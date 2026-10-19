@@ -1,0 +1,30 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node and Next
+node_modules/
+.next/
+dist/
+build/
+coverage/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Data
+data/
+*.parquet
+*.pgn
+*.zst
+
+# Local tools and OS
+.claude/settings.local.json
+Thumbs.db
+.DS_Store
