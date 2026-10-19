@@ -1,0 +1,15 @@
+# Normalize all text to LF in the repo and the working tree.
+* text=auto eol=lf
+
+# JSON-based files stay text.
+*.excalidraw text eol=lf
+*.json text eol=lf
+*.svg text eol=lf
+
+# Images are binary.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
