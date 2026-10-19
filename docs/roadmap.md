@@ -1,0 +1,42 @@
+# Roadmap
+
+Order of work from design to launch. Time estimates assume part-time work alongside college and will need adjusting.
+
+## Phase A: Validate before building (1-2 weeks, parallel with setup)
+- Run a week of manual 10-minute sessions with 5-10 friends (BITS chess club): positions picked with Stockfish and Claude from their Lichess games.
+- Measure: do they come back unprompted? Does the focus cue show up in their real games?
+- 5-second name test for "Premove" with target users (later, see branding doc).
+
+## Phase B: Foundations (1-2 weeks)
+- Monorepo: `web/` (Next.js), `api/` (FastAPI), `workers/`, shared generated client.
+- Docker Compose for local dev; CI with lint, type checks, tests.
+- Postgres schema v1: users, linked accounts, games, move analysis, items, attempts, skill mastery, plans, events.
+
+## Phase C: MVP 1, the instant report (2-3 weeks)
+- Landing page; Lichess username input; ndjson import.
+- In-browser Stockfish analysis of the last 50 games.
+- Feature tags (phase, structure, motifs), time-vs-criticality heuristic.
+- Report cards: style, clock, you-think-vs-data, biggest leak with a solvable position, share card.
+- This alone is a demo-able, resume-worthy product.
+
+## Phase D: MVP 2, daily coaching (3-4 weeks)
+- Lichess OAuth sign-in; setup (cue, length, weekly target); web push.
+- Rule-based planner and session generator; hint ladder; "why not my move"; end-on-a-win; next-game focus.
+- Nightly sync and session precompute; transfer check v1; Monday recap.
+- Capacity governor config and waitlist tables (off until needed).
+
+## Phase E: ML track (7-8 weeks part-time, can overlap C/D)
+See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded coach evaluation.
+
+## Phase F: Launch (1-2 weeks)
+- Deploy to Cloudflare + Oracle free VM; backups; monitoring.
+- Load test; security checks (authorization tests).
+- Soft launch: friends -> BITS -> r/chess / Lichess forums.
+- Track activation, D1/D7, North Star, Ellis survey after 2 weeks.
+
+## Later
+- Concept library + SEO pages; AdSense on SEO pages only.
+- Opening trials; positional micro-lessons; tablebase endgame drills.
+- Player model (knowledge tracing) once attempt data exists.
+- Domain purchase and branding once the product works.
+- Chess.com support; freemium when the switch gate is met; mobile app.

@@ -1,0 +1,97 @@
+# Growth, Retention, Metrics and Monetization
+
+See diagrams 01 (journey), 05 (measurement), 06 (monetization), 07 (capacity governor).
+
+## Target user
+People who want to get better at chess but won't sit through lectures or long study. Mostly young, social-media-native players; Lichess users first.
+
+## Avoiding the Duolingo problem
+Critics say Duolingo users maintain streaks instead of learning and mistake the app for the goal. Chess forums report the same with puzzles (50 puzzles a day for 58 days, no improvement). Our rules:
+1. **Check transfer to real games** and count progress only from real games.
+2. **Train decisions,** including positions with nothing to find and tempting tactics that fail.
+3. **Train with a clock.**
+4. **Build from the user's own mistakes, explain before drilling.**
+5. **Introduce new ideas in blocks, then mix** (switching too often hurts new learning).
+6. **End each session with one focus for the next real game.**
+7. **Make master games active** (guess-the-move, "what's the plan?").
+8. **Reward quality, not attendance** (weekly target, real-event notifications).
+
+## Retention techniques with evidence
+| Technique | Evidence | In Premove |
+|---|---|---|
+| If-then plans (implementation intentions) | Meta-analysis of 94 studies, d = 0.65 | Onboarding cue: "After X, I do my session"; notifications at that moment |
+| Tiny first step | Duolingo: one lesson counts toward streak raised D14 retention 3.3%, new learners on a streak +19% (but fewer full daily goals) | One tap opens a ready position; minimum must still be real practice |
+| Habits take time | Lally 2010: median 66 days (18-254); one missed day doesn't break it | Plan for an 8-week risk window; missed days cost nothing |
+| ~85% success | Wilson et al. 2019 (theory/simulation) | Adaptive difficulty |
+| Peak-end rule | Kahneman | End every session on a win |
+| Short varied items | Attention research | 30-90 s items, alternating formats |
+| Endowed progress | Nunes and Dreze 2006: 34% vs 19% redemption | "Your profile is 20% built"; weekly goal starts slightly filled |
+| Goal gradient | Kivetz et al. 2006 | Short cycles ("3 sessions left this week") |
+| Fresh start effect | Dai, Milkman and Riis 2014 | New focus blocks on Mondays / 1st of month; comeback framed as a new start |
+| Notification discipline | Duolingo protected the channel | Notify only on real events |
+
+**Avoid:** fear-of-loss streaks, loot-box style random rewards, early leaderboards (Duolingo's leaderboards raised learning time 17% but can discourage beginners; add later, optional, friends-only, comparing improvement).
+
+## Measurement system
+**User-facing pyramid** (lead with process: 2024 sport goal-setting meta-analysis, process goals d = 1.36, performance d = 0.44, outcome d = 0.09):
+- Process (every session): sessions done, blunder check used in real games, focus cue applied, calculation claims verified.
+- Performance (weekly, real games): blunders per game, blunders under time pressure, winning positions converted, time use score, accuracy in focus structure.
+- Outcome (monthly): rating, 30-game rolling.
+
+**Week-1 visible win:** free pieces given away per game (changes fastest at club level, measurable in 5-10 games).
+
+**When users see progress:** in session (right/wrong only); after a real game ("you used it", only when true); Monday recap (1 process + 1 performance metric, only if the change beats noise, min 5 games); milestones (threshold held for 10 games); monthly before/after positions + rating.
+
+**Team-facing:**
+- North Star: weekly learning-active users (practiced AND played a real game).
+- Activation: report + first session within 24 h.
+- Retention: D1/D7/D30 cohorts; week-over-week returning users (Duolingo's CURR idea). Benchmark: consumer social M6 retention good ~25%, great ~45%.
+- Product-market fit: Sean Ellis test, 40%+ "very disappointed".
+- Transfer rate: share of trained ideas later applied correctly in real games (our moat).
+
+## Validation before building the full app
+Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
+
+## Monetization roadmap
+- **Phase 0:** build and test with friends/campus. No monetization.
+- **Phase 1: free + AdSense,** but ads only on public SEO pages (opening guides, master game pages, theme pages), never inside training or the report. Reasons: Pandora 21-month experiment (35M users; each extra ad per hour cut listening ~2% and active days ~1.9%, effect kept growing for a year); ~25% of Indian traffic blocks ads; Lichess is ad-free; AdSense bans ads on navigation/behavioral and low-content screens. Revenue will be small (Indian education RPM estimated ~Rs 165-415 per 1,000 pageviews). AdSense requires the applicant to be 18+ and to own the site.
+- **Switch gate (suggested):** WLAU 2,000+, week-4 retention curve flattening, Ellis 40%+.
+- **Phase 2: freemium with a 14-21 day reverse trial** (full Pro, then free). Freemium median trial-to-paid 2.1% vs hard paywall 10.7% with similar 1-year retention (RevenueCat 2026); top freemium ~5% (Elena Verna).
+- **Free forever:** one daily session, instant report, weekly recap, in-browser "why not my move". Never gate the habit.
+- **Pro:** unlimited extra sessions, deep LLM coach chat, opening lab and trials, full deep reviews, monthly report, no ads.
+- **Pricing principles:** regional pricing (India vs global), monthly + discounted annual, founding-member price, student plan, upgrade prompts at value moments, one-click cancel. Decoy pricing works (Economist experiment) but use carefully.
+- Chess.com precedent: free tier gets 1 full game review per day.
+
+## Capacity governor and waitlist
+Principle: run free; pay only when demand is proven. If demand never comes, it stays a zero-cost portfolio project.
+- **Free-tier limits (estimates):** onboarding deep profiles on the free VM (~200/day at 200 games, ~400/day at 100 games); PostHog 1M events/month; Resend 3k emails/month. Starting cap ~500 active coaching seats.
+- **Never gated:** instant report (runs in the browser), SEO pages, ads.
+- **Modes:** Open (<70% seats), Batched (70-90%: profiles ready next morning), Waitlist (>90%), Expand (after spend gate).
+- **Cheap savings first:** overnight batching, 100-game profiles, client-assisted analysis, analytics sampling, dormant seats (inactive 21+ days release their seat, data kept, priority on return).
+- **Waitlist mechanics:** join after the free report; 2 short questions + Lichess activity check give a priority score; referral bump with a cap (Robinhood grew a few hundred to ~1M this way); 3 skip-the-line invites per active user; Monday batch releases; invites expire after 7 days; value while waiting; honest copy. Keep waits under ~30 days (~50% convert within a month, under 20% after 90 days).
+- **Spend gate (all must hold):** 200+ waiting and projected wait > 30 days; week-4 retention ~25%+ (our threshold); invite acceptance 40%+; monthly spend <= ad revenue + a personal cap.
+- **Expand:** smallest paid step first (cheap analysis worker, Cloudflare $5 plan), drain the waitlist ~25% per week, pause if retention or system health drops.
+- **Implementation:** `capacity_config` (seat_cap, daily_onboarding_slots, mode), `waitlist_entries` (priority_score, referral_code, referred_by, invites_left, status, invited_at), weekly invite job, mode switch as a config flag, small admin page.
+
+## Sources
+- Implementation intentions: https://cancercontrol.cancer.gov/brp/research/constructs/implementation-intentions
+- Duolingo streak experiment: https://blog.duolingo.com/improving-the-streak
+- How Duolingo reignited growth: https://lennysnewsletter.com/p/how-duolingo-reignited-user-growth
+- Endowed progress, goal gradient: https://en.wikipedia.org/wiki/Goal_pursuit
+- 85% rule: https://pmc.ncbi.nlm.nih.gov/articles/PMC6831579
+- Fresh start effect: https://faculty.wharton.upenn.edu/wp-content/uploads/2014/06/Dai_Fresh_Start_2014_Mgmt_Sci.pdf
+- Goal setting in sport meta-analysis: https://lida.sport-iat.de/svd/Record/4090395?lng=en
+- What is good retention: https://www.lennysnewsletter.com/p/what-is-good-retention-issue-29
+- Pandora ad-load experiment: https://arxiv.org/html/2412.05516v1
+- Ad blocking report 2026: https://eyeo.com/wp-content/uploads/2026/05/eyeo_2026-ad-blocking-report.pdf
+- AdSense India estimates: https://upgrowth.in/how-to-calculate-google-adsense-earnings-india/
+- AdSense screens policy: https://support.google.com/publisherpolicies/answer/11112688
+- AdSense eligibility: https://support.google.com/adsense/answer/9724
+- RevenueCat benchmarks 2026: https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026.md
+- Reverse trials: https://www.elenaverna.com/p/reverse-trials-examples
+- Decoy effect: https://thinkinsights.net/strategy/decoy-effect
+- Chess.com tiers: https://support.chess.com/article/442-what-is-the-difference-between-gold-vs-platinum-vs-diamond-memberships
+- Robinhood waitlist: https://thegrowthplaybook.substack.com/p/how-robinhood-turned-a-landing-page
+- Waitlist conversion: https://theventurecrew.substack.com/p/whats-a-good-waitlist-conversion
+- Duolingo critique: https://mathiasbarra.substack.com/p/duolingo-is-ruining-language-learning
+- Puzzles not transferring: https://chess.com/forum/view/general/i-do-since-58-days-50-puzzles-per-day-but-i-dont-improve-what-do-i-wrong

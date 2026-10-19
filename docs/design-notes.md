@@ -1,0 +1,210 @@
+# Premove (working name): Design Notes (v0.3, Oct 2026)
+
+Working notes behind the Excalidraw diagrams in `/diagrams`. Sections are in the order decisions were made; later sections override earlier ones where they conflict. Not the final spec.
+
+## Positioning
+- Target user: wants to improve, will not sit through lectures or long study.
+- Competitors (Chessiro, D4 Chess Club, Sensei, Aimchess, Chess.com Game Review) compete on explanations. We compete on habit, low effort, and proof that training transfers to real games.
+- Plan: web platform (PWA) first, real users, then a mobile app on the same API.
+
+## 1. User journey
+1. Discover: Reddit, Lichess forums, college chess clubs, friends' shared profile cards.
+2. Instant report, no signup: enter Lichess username (Chess.com in phase 2), games stream in with a progress bar, 3-question self-rating, optional 5 quick calibration positions (replaces the earlier 2-minute bot game). First session happens right after signup.
+3. Aha moment: style (open vs closed, sharp vs quiet), time profile (slow on obvious moves, rushed on critical ones), perception gap (what you think vs your data), the one leak costing the most points, shareable card.
+4. Commit: sign up only after value is seen, if-then cue ("After X, I do my session"), 5 or 10 minutes, weekly target instead of a fragile streak.
+5. Week 1: one visible win by day 7 (e.g. fewer hung pieces).
+6. Weeks 2-8 (habit window, Lally 2010 median 66 days): hidden 1-2 week focus blocks, Monday recap, "you used it" moments, opening trials when evidence is strong.
+7. Lapse and return: missed days cost nothing, comeback on Monday or 1st of month, hook from a real game event, short re-entry session.
+8. Month 2+: monthly before/after report, Pro tier, friends leagues later.
+- North Star: weekly learning-active users (practiced AND played a real game).
+- Inspiration: Duolingo (try before signup), Spotify Wrapped (share card), Headspace (personalized onboarding), Strava (real activity as source of truth).
+
+## 2. Daily session (~10 min)
+- Entry: one tap from cue, session precomputed overnight, first position already loaded.
+- Warm-up (1-2 min): position from the user's last real game.
+- Core (5-6 min, 4-6 items): timed decision positions, "which move is the blunder", "anything here?" (sometimes nothing), one new idea in a block then mixed review, difficulty tuned to ~85% success (Wilson et al. 2019).
+- Story beat (1-2 min): master game moment in the same pawn structure, guess the next moves.
+- Close (30 s): end on a solvable win (peak-end), one line of real progress, focus for the next real game (implementation intention).
+- Branches: hint ladder on wrong answers; "why not my move" plays the engine refutation step by step; fast move on a critical position: if correct, user states the line and the engine checks it (right line = credit, wrong line = lucky); if wrong, penalize directly.
+- Every attempt logged: item, skills, correct, time, hints.
+
+## 3. Hidden plan loop
+- Inputs: real games, session attempts, user input (self-rating, "what I saw", opening comfort).
+- Game analysis: eval of each user move, phase, pawn structure, missed motif tags, time vs criticality, ECO.
+  - Obvious move: large gap between best and second-best move. Critical move: several close candidates, or a single only-move.
+- Player model: ~30 skills, each with mastery + uncertainty (Elo/IRT style, like Duolingo Birdbrain), style by structure, time profile, points lost per leak.
+- Planner (hidden): focus = points lost x improvability x low mastery; 1-2 week blocks; spaced review.
+- Session generator (overnight): items at ~85% predicted success from the item bank (own mistakes, 6.1M CC0 Lichess puzzles, "nothing here" items, master game fragments).
+- Fast loop: every session updates mastery. Slow loop: weekly transfer check on real games. High drill scores + low transfer = change the format.
+- Opening trial: only with strong evidence; 2-3 openings, tactics from them, 5-10 real games, judged on results, accuracy, comfort.
+- Guardrails: minimum evidence before claims, general training while data is thin, every explanation engine-checked, plan hidden but progress visible.
+
+## 4. Architecture
+Principles (mapped to the FreeCodeCamp system design concepts):
+- Push compute to the client: Stockfish WASM and Maia-2 (ONNX Runtime Web) run in the browser, so interactive analysis costs nothing per user and scales with users.
+- Stateless API servers behind a load balancer; scale horizontally.
+- Modular monolith first (FastAPI: auth, import, profile, planner, sessions, coach). Split a module out only when it needs separate scaling. No microservices or Kafka at the start.
+- Async everything heavy: job queue (Redis first, managed queue later) + workers that autoscale on queue depth; onboarding jobs get priority; jobs idempotent (job id = game id).
+- Caching layers: CDN (static app, item bank), Redis (sessions, rate limits, tomorrow's precomputed session), eval cache keyed by position hash seeded from the Lichess eval DB (416M positions, CC0), LLM explanation cache keyed by (position, move).
+- Data: Postgres primary (users, games, move analysis, attempts, skills, plans), read replicas, partition attempts/moves by month later; object storage for raw PGNs; analytics events to a warehouse; feature flags + A/B testing; error tracking.
+- LLM coach gateway: engine facts -> small LLM verbalizes -> claim check -> cache; per-user budget; template fallback if the LLM is down.
+- Provider limits: Lichess export streams ndjson (~25-60 games/s depending on auth); Chess.com allows unlimited serial requests but parallel ones may get 429, so one shared per-provider limiter plus ETag/If-Modified-Since and incremental sync. Chess.com asks apps that access user data or are commercial to contact them, so plan for that before monetizing.
+
+Scaling path:
+- Stage 0 (0-1k): 1 API + 1 worker, managed Postgres + Redis, tens of dollars/month.
+- Stage 1 (1k-50k): 2+ API servers, autoscaled workers, read replica, CDN, caches, A/B tests.
+- Stage 2 (50k+): partition big tables, warehouse, split analysis + coach services, client-assisted analysis (browser analyzes its own games, like Lichess fishnet), Chess.com partnership.
+
+Capacity math (estimates, benchmark before trusting):
+- Instant report: 50 games, ~1,300 uncached moves x 10 ms = ~13 CPU-s (a few seconds on 4 cores).
+- Deep profile: 200 games, ~5,000 uncached moves x 80 ms = ~7 CPU-min per new user. 1,000 signups/day = ~5 vCPUs busy.
+- Daily sync: ~3 games/user; 100k daily users = ~10 vCPUs.
+- LLM: ~5 calls/session x (1,500 in + 200 out tokens) on Haiku 5.5 ($0.10 / $0.50 per M) = ~$0.001/session.
+
+Failure modes: traffic spike (CDN + queue absorb, report shows progress), provider down or 429 (backoff, cached games), LLM down (template explanation), worker crash (idempotent retries), bad deploy (flags, rollback).
+
+## v0.2 decisions (Oct 18)
+
+### Lichess first
+- Phase 1 imports Lichess only. Lichess ToS allows personal or commercial use of its services, including the API, subject to rate limits; its databases are CC0. Chess.com (serial-only API, commercial/user-data apps must contact them) moves to phase 2.
+- Trade-off: many casual Indian players are on Chess.com, so the early audience is smaller. Optional PGN upload can cover Chess.com users until phase 2.
+
+### Measurement system (diagram 5)
+- User-facing pyramid. Process (every session): sessions done, blunder check used in real games, focus cue applied, calculation claims verified. Performance (weekly, real games): blunders per game, blunders under time pressure, winning positions converted, time use score, accuracy in focus structure. Outcome (monthly): rating, 30-game rolling.
+- Rationale: 2024 sport goal-setting meta-analysis (27 studies): process goals d = 1.36, performance d = 0.44, outcome d = 0.09. Burgoyne et al. 2019 reanalysis: serious study + play is the strongest predictor of chess rating (beta .62), instruction alone smaller (.19).
+- Week-1 visible win: free pieces given away per game (fast to change at club level, measurable in 5-10 games).
+- Time pressure metric supported by a 68M-game Lichess analysis: blunders climb as the clock runs down.
+- When users see progress: in session (right/wrong only), after a real game ("you used it", only when true), Monday recap (1 process + 1 performance metric, only if change beats noise, min 5 games), milestones (threshold held 10 games), monthly (before/after positions + rating).
+- Team-facing: North Star = weekly learning-active users; activation = report + first session within 24h; D1/D7/D30 cohorts and week-over-week returning users (Duolingo CURR idea); Sean Ellis test (40%+ very disappointed); transfer rate.
+- Benchmark reference: consumer social M6 retention good ~25%, great ~45% (Lenny Rachitsky).
+
+### Monetization roadmap (diagram 6)
+- Phase 0: build and test with friends/campus, no monetization.
+- Phase 1: free + AdSense, but ads only on public SEO content pages (opening guides, master game pages, theme pages), never inside sessions or the report. Reasons: Pandora 21-month experiment (each extra ad/hour cut listening ~2%, active days ~1.9%, effect kept growing for a year); ~25% of Indian traffic blocks ads (eyeo 2026); Lichess is ad-free; AdSense prohibits ads on navigation/behavioral screens and low-content screens. Revenue will be small: Indian education RPM estimated at roughly Rs 165-415 per 1,000 pageviews.
+- Switch gate (suggested): WLAU 2,000+, week-4 retention curve flattening, Ellis test 40%+.
+- Phase 2: freemium with a 14-21 day reverse trial (full Pro, then free). Freemium median trial-to-paid 2.1% vs hard paywall 10.7%, with similar 1-year retention (RevenueCat 2026); top freemium ~5% (Elena Verna).
+- Free forever: one daily session, instant report, weekly recap, in-browser "why not my move". Never gate the habit.
+- Pro: unlimited extra sessions, deep LLM coach chat, opening lab and trials, full deep reviews, monthly report, no ads.
+- Pricing principles: regional pricing, monthly + annual discount, founding-member price, student plan, upgrade prompts at value moments, one-click cancel. Decoy pricing (Economist experiment) exists but use carefully.
+
+## Tech stack (proposed Oct 18)
+- Frontend: TypeScript + Next.js (React, App Router). SSG/ISR for SEO content pages, client components for the board and sessions. Tailwind + shadcn/ui. chess.js for rules, react-chessboard (MIT) for the board; avoid chessground unless open-sourcing (GPL-3.0).
+- In-browser engines: Stockfish WASM in a Web Worker (GPL-3.0: ship as a separate file and link its source), Maia-2 via ONNX Runtime Web (check license).
+- Backend: Python + FastAPI + Pydantic, SQLAlchemy + Alembic. Workers: Python (Celery or arq) on Redis. python-chess + native Stockfish for batch analysis.
+- Data: PostgreSQL, Redis, S3-compatible object storage.
+- Auth: Lichess OAuth as sign-in (proves account ownership) + email magic link.
+- Ops: Docker from day one, GitHub Actions CI, pytest + Playwright, Sentry, PostHog. Typed API client generated from FastAPI's OpenAPI schema.
+- Hosting: start on a PaaS (backend) + managed Postgres; Next.js on a plan that allows commercial use once ads go live; move to AWS when scale needs it.
+- Mobile later: React Native (Expo) on the same API.
+
+## License and cost audit (Oct 18)
+Licenses (not legal advice):
+- Permissive, no obligations beyond keeping notices: TypeScript (Apache-2.0), Python (PSF), Next.js, React, Tailwind, shadcn/ui, FastAPI, Pydantic, SQLAlchemy, Alembic, arq, ONNX Runtime (MIT), chess.js (BSD-2), react-chessboard (MIT), Celery (BSD-3), PostgreSQL (PostgreSQL License), Playwright (Apache-2.0), pytest (MIT), Docker Engine (Apache-2.0). Maia-2 code is MIT; weights license not stated, confirm before shipping.
+- GPL-3.0: python-chess and Stockfish (incl. lichess-org/stockfish-web). Server-side use is not distribution, so no obligation to open the backend. Shipping Stockfish WASM to browsers is distribution: keep it a separate worker file, include the license, link the exact source. A future mobile app bundling Stockfish or python-chess needs a GPL plan.
+- Avoid copying AGPL/GPL UI code: Lichess lila (AGPL), chessground (GPL). Check piece-set image licenses (some Lichess sets are non-commercial).
+- Redis 8 is tri-licensed (AGPLv3/RSALv2/SSPL); running it unmodified for our own app is fine. Valkey (BSD) avoids the question.
+- Lichess databases CC0; Lichess ToS allows commercial use within rate limits. Do not use Lichess branding to imply affiliation.
+
+Cost traps and fixes:
+- Vercel Hobby is non-commercial (ads need Pro, $20/seat + usage; overage bandwidth ~$0.15/GB; spend alerts do not stop billing unless a hard limit is set). Stockfish NNUE files are tens of MB per new user, so serving them from Vercel bandwidth adds up. Fix: Cloudflare (Workers paid $5/mo, static assets free, no egress fees) or keep Vercel and serve engine files from R2.
+- Pay-per-command Redis (Upstash PAYG $0.20/100k commands) + polling job queues = bills even when idle. Fix: fixed-size Valkey/Redis container or a fixed plan.
+- Supabase free pauses after 7 days idle; Pro is $25/mo with spend cap. Neon free scales to zero, but paid compute is per CU-hour (~$0.106), so an always-awake DB (workers polling) costs ~$77/mo per 1 CU; size small or pick Supabase Pro.
+- Railway bills usage with no hard stop by default; set usage limits.
+- PostHog free 1M events/mo; track only key events, cap replays. Sentry free: 5k errors, 1 user.
+- Email: Resend free 3k/mo, $20 for 50k; SES ~$0.10 per 1k at volume. Prefer web push (free).
+- R2: 10 GB free, $0.015/GB-month, free egress.
+- LLM: hard monthly cap + per-user budget + explanation cache.
+- Docker Desktop free for orgs under 250 employees and under $10M revenue. GitHub Actions free for public repos.
+
+## AI-assisted coding risk controls (Oct 18)
+Evidence: Veracode 2025 (LLM code insecure ~45% of the time; XSS 86%, log injection 88%; newer models not more secure), GitClear (duplicated blocks ~8x in 2024, less refactoring), Lovable CVE-2025-48757 (170+ apps exposed via missing Supabase RLS and client-side DB access), Replit agent deleted a production DB during a code freeze (2025), METR RCT (experienced devs 19% slower with AI while expecting a 24% speedup).
+Controls:
+- Architecture: no client-side database access; every read/write goes through FastAPI with auth checks. Design docs and module boundaries first; typed contracts (Pydantic, TypeScript, generated OpenAPI client).
+- Security: per-endpoint authorization tests (user A cannot read user B), React escaping only (no raw HTML from LLM output), rate limits, secrets in env vars, Dependabot + secret scanning + CodeQL (free for public repos), ruff/bandit/eslint.
+- Data safety: separate dev and prod databases; AI tools never get prod credentials; nightly backups to R2 and a restore drill; Alembic migrations reviewed by hand.
+- Quality: CI must pass lint, type checks (mypy, tsc), unit tests for chess logic, Playwright e2e on key flows; small PRs; Shrish reads and can explain every merged change.
+- Scale: load test (k6 or Locust) before launch, indexes and query review, queue + idempotent jobs, monitoring and alerts.
+
+## Near-zero cost plan for the first months
+- Frontend + SEO pages: Cloudflare free (static assets unlimited, 100k Worker requests/day, commercial use not restricted). Upgrade to $5/mo near the cap.
+- Engine files, backups: R2 free tier (10 GB, free egress).
+- API, workers, Postgres, Valkey: one Oracle Always Free ARM VM (2 OCPU / 12 GB since June 2026) with Docker Compose. Risk: Oracle cut limits without notice in 2026, so keep backups and keep it portable to a ~$5 VPS.
+- Monitoring/analytics: Sentry free, PostHog free (1M events). Email: Resend free (3k/mo) + web push.
+- LLM: template explanations from engine facts at first; small LLM later at ~$0.001/session.
+- CI: GitHub public repo. Lichess API free.
+- Only unavoidable cost: a domain (needed for AdSense, which also requires the applicant to be 18+ and to own the site).
+
+## Capacity governor and waitlist (Oct 18, diagram 7)
+Principle: run free; pay only when demand is proven. If demand never comes, it stays a zero-cost portfolio project.
+- Free-tier binding constraints (estimates, measure in production): onboarding deep profiles on the free 2-OCPU VM (~7 CPU-min each at 200 games, so ~200/day with headroom, ~400/day at 100 games); PostHog 1M events/month (keep ~8 events/session); Resend 3k emails/month (push first). Daily sync, DB and Cloudflare are not the limit early on. Starting seat cap: ~500 active coaching seats, tune from real numbers.
+- Never gated: instant report computed in the browser (Stockfish WASM), SEO pages, ads.
+- Modes: Open (<70% seats), Batched (70-90%: profiles ready next morning using night CPU), Waitlist (>90%: new coaching seats queued), Expand (after spend gate).
+- Cheap savings before any waitlist: overnight batching, 100-game profiles, client-assisted analysis, analytics sampling, dormant seats (inactive 21+ days keep data, release seat, reactivate with priority).
+- Waitlist mechanics: join after the free report; 2 short questions + Lichess activity check give a priority score; referral bump (Robinhood style) with a cap; each active user gets 3 skip-the-line invites; Monday batch releases sized to freed seats; invites expire after 7 days; give value while waiting (report, small browser-generated position set); honest copy. Keep waits under ~30 days (about 50% convert within a month vs under 20% after 90 days).
+- Spend gate (all must hold): projected wait > 30 days with 200+ waiting; current cohort week-4 retention healthy (target ~25%+, my threshold); invite acceptance 40%+; monthly spend <= ad revenue + a fixed personal cap.
+- Expand: smallest step first (cheap analysis worker VPS, Cloudflare $5 plan), drain waitlist ~25% per week, stop if retention or system health drops.
+- Implementation: capacity_config (seat_cap, daily_onboarding_slots, mode), waitlist_entries (priority_score, referral_code, referred_by, invites_left, status, invited_at), weekly invite job, mode switch as config/feature flag (no deploy), small admin page.
+
+## Positional ideas and endgames in the curriculum (Oct 18)
+- Yes, they are taught, but as just-in-time micro-lessons inside sessions, not titled courses. Rationale: chess skill rests on recognizing position types (chunks/templates, Gobet & Simon; masters hold ~50,000+ chunks), worked examples help novices and should fade with expertise (expertise reversal, Kalyuga/Sweller).
+- Positional concepts: detected deterministically with python-chess feature tags (material signature: bishop pair, exchange, opposite-colored bishops; pawn structures: IQP, hanging pawns, Carlsbad, closed center; bad bishop; outposts; space). Triggered when mistakes cluster around a feature or it recurs in the user's games. Micro-lesson (~90 s): spot it in your own position, one principle + master-game worked example of the plan, 2-3 plan-choice positions verified by engine, spaced review, transfer check. Guidance fades over exposures.
+- Endgames: (a) theoretical must-knows taught proactively by rating band (K+Q/K+R mates, opposition and key squares, Lucena, Philidor, opposite-colored bishop draws, wrong bishop + rook pawn), played out against a perfect defender using the free Lichess 7-piece tablebase; (b) practical conversion trained from the user's own endgames when the conversion metric is low. Priority set by points lost (endgame theory low priority below ~1500 except basics).
+- Concept library: every concept the user has met becomes a revisitable card ("12 ideas learned"); the same concepts become public SEO pages. ~40-60 concepts written once, engine/tablebase-verified, ideally reviewed by a strong player. Write our own annotations (moves of historic games are fine to use; others' annotations are not).
+
+## Our own ML components (Oct 18)
+Rule: ship a heuristic first, replace it with a model only when it beats the heuristic on a held-out metric.
+Buildable now from public data (no users needed):
+- Mistake theme classifier: train on the Lichess puzzle DB (6.1M positions with theme tags, CC0) to tag user mistakes (fork, pin, back rank...). Metric: per-theme F1 vs rule-based tagger.
+- Expected think-time model: from Lichess game dumps with clock data, predict how long strong players spend on a position; flag slow-obvious and rushed-critical moves. Metric: error vs eval-gap heuristic.
+- Blunder-risk model: predict probability a player at rating R blunders in a position given clock; start from Maia-2 features, personalize later. Metric: AUC/log loss vs rating-only baseline.
+- Grounded coach evaluation: hallucination rate on ACT-Eval, raw LLM vs engine-grounded + claim check.
+Needs real users:
+- Knowledge tracing / player model (IRT or Elo-style, later deep KT), like Duolingo Birdbrain. Metric: AUC on held-out attempts.
+- Style embeddings + opening recommendation (collaborative filtering: players like you do well in X). Metric: predicting future results by opening.
+- Notification timing (bandits), churn prediction.
+Compute: train on a laptop or free Colab/Kaggle GPUs; serve in browser (ONNX Runtime Web) or on the free VM CPU.
+
+## ML compute plan (Oct 18)
+Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GHz), Windows 11, integrated Intel graphics (no CUDA GPU). RAM not confirmed (this model usually ships with 8 GB).
+- Laptop is fine for: data exploration with DuckDB/Polars on subsets, gradient-boosted models (LightGBM) on up to a few million rows, evaluation, ONNX export, the ACT-Eval coach evaluation (API calls), and later knowledge tracing.
+- Not on the laptop: full Lichess monthly dumps (tens of GB compressed), CNN training on millions of positions, Maia-2 feature extraction at scale, running Stockfish over millions of positions.
+- Free offload: Kaggle Notebooks (T4/P100, 12 h sessions, weekly GPU quota shown in account, commonly ~30 h) for CNN training and heavy preprocessing; Colab free as backup; Oracle free VM for overnight CPU extraction jobs before launch.
+- Avoid engine cost: use only dump games that already contain Lichess %eval annotations (a small share of games) plus the Lichess eval DB, so no Stockfish runs are needed for training data. Stream-decompress dumps and keep only filtered rows as Parquet.
+- Order: (1) puzzle DB to Parquet + rule-based baseline; (2) theme classifier v1 LightGBM on laptop, v2 small CNN on Kaggle; (3) streaming extraction of evaluated, clocked games; (4) think-time model; (5) blunder-risk model; (6) ACT-Eval coach evaluation; (7) ONNX export and integration. Track experiments locally (MLflow) and write a short model card per model.
+
+## Name and domain (Oct 18, deferred until there is a working product)
+- Working name: Premove.
+- DNS/RDAP check (Oct 18): taken: premove.com (since 2003, Network Solutions, expires Dec 2027), premove.gg and premove.ai (registered via Porkbun, no website on either per Shrish), premove.app (fleet management SaaS), premove.io. Appear unregistered (NXDOMAIN): premovechess.com, premove.co, premove.in, getpremove.com, playpremove.com, premove.club. Confirm at a registrar.
+- SEO notes: Google treats .co/.io/.ai as generic; .gg and .in are country-targeted. Keyword-in-domain gives little ranking boost but helps clarity and click-through.
+- Recommended: premovechess.com as primary, premove.in as an India redirect, optionally premove.co. Watch premove.gg/.ai in case someone launches a chess product.
+
+## Positioning insight: "Different is better than better" (Oct 18, deferred until there is a working product)
+- The axis of better in chess training is better analysis and explanations (Chess.com Game Review, Chessiro, D4, Aimchess). Do not compete there.
+- Category of one: the chess coach for people who won't study chess; 10 minutes a day, proven in your real games.
+- Onlyness statement draft: "Premove is the only chess trainer that proves your training shows up in your real games, in 10 minutes a day, for players who won't sit through lessons."
+- Implications: lead marketing with the difference (habit, instinct, transfer proof, time management), not feature comparisons; build brand associations (instinct, quick daily ritual, "you used it" moments). Accuracy still has to be good enough: different only works if the coach is trustworthy.
+
+## Phase B foundations (Oct 19)
+Details and sources: docs/phase-b-decisions.md.
+- Repo is private. It can go public later. GitHub Free gives 2,000 Actions minutes per month.
+- Every task runs on `feat/<task>`. Main only receives work with passing tests.
+- Secrets only in `.env`, gitignored from the first commit. gitleaks runs as a pre-commit hook and in CI.
+- Coding, tests and git run in Claude Code. Cowork handles planning, research and docs.
+- Worker queue: arq was approved, then found in maintenance-only mode. Taskiq chosen instead (approved Oct 19).
+- Animation: CSS + Tailwind for UI motion, React ViewTransition for page transitions, Motion for the hero. No GSAP. Respect reduced motion.
+- Local dev on Windows: Docker runs only Postgres and Valkey. api, worker and web run natively. A `full` Compose profile checks parity.
+- Branch protection on private repos needs GitHub Pro. Get it free through the GitHub Student Developer Pack.
+- Phase B runs as 8 sessions (0-7). See the session plan in docs/phase-b-decisions.md.
+- Tooling: Python 3.13 with a uv workspace, Node 24 LTS with npm workspaces, openapi-typescript + openapi-fetch, mypy, pre-commit.
+- Compose: postgres:18, valkey/valkey:9, api, worker, web. All images run on arm64.
+- Schema v1: uuidv7 keys, text + CHECK for statuses, adds sessions, eval_cache and auth_tokens. No OAuth token storage.
+- Eval cache is filled on demand. The full Lichess eval DB is too large for the free VM.
+- Risk: the Cloudflare free plan caps a Worker at 3 MiB gzipped. Keep SSR small.
+- (Oct 20) Plans use Claude Code plan mode, saved to plans/ via project-level `plansDirectory`. Cowork reviews each plan (docs/review-checklist.md) and each branch diff before merge. Guardrails in CLAUDE.md block unplanned dependencies and bloat.
+
+## Open decisions
+- How the week-1 win (free pieces given away per game) is shown in the UI.
+- Skill taxonomy (~30 skills) and how motifs are detected.
+- Pricing and what stays free.
+- Minimum age and data policy (many chess players are minors).
+- Final name and domain purchase (after a working product).

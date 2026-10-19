@@ -1,0 +1,8 @@
+# Session Log
+
+One line per session, appended by /handoff. Format: `date | task | outcome | next step`.
+
+2026-10-18 | Design and planning (InternPrep chat) | All plans, diagrams and docs shipped to this folder | Kickoff in docs/kickoff-prompt.md
+2026-10-19 | Phase B planning (Cowork) | Decisions in docs/phase-b-decisions.md, 8-session plan | Session 0 setup, then feat/repo-skeleton
+2026-10-19 | Session 0 setup (part 1) | uv, Python 3.13, gh installed, commands copied | WSL2, Docker, gh login, repo
+2026-10-20 | Session 0 setup (part 2) | Docker, WSL2, gh verified, gitleaks installed, private remote created | feat/repo-skeleton

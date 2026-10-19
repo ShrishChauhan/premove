@@ -1,0 +1,17 @@
+[
+{"type":"text","id":"cg0","x":300,"y":-30,"text":"7. Capacity Governor (grow only when users prove it)","fontSize":28},
+{"type":"rectangle","id":"op","x":0,"y":60,"width":260,"height":190,"roundness":{"type":3},"backgroundColor":"#b2f2bb","fillStyle":"solid","strokeColor":"#22c55e","label":{"text":"MODE 1: OPEN\nSeats used < 70%\nSign up and start\ncoaching right away","fontSize":18}},
+{"type":"arrow","id":"ca1","x":262,"y":155,"width":36,"height":0,"points":[[0,0],[36,0]],"endArrowhead":"arrow"},
+{"type":"rectangle","id":"bt","x":300,"y":60,"width":260,"height":190,"roundness":{"type":3},"backgroundColor":"#fff3bf","fillStyle":"solid","strokeColor":"#f59e0b","label":{"text":"MODE 2: BATCHED\nSeats 70-90%\nDeep profile 'ready\ntomorrow' (night CPU)\nCheap savings kick in","fontSize":18}},
+{"type":"arrow","id":"ca2","x":562,"y":155,"width":36,"height":0,"points":[[0,0],[36,0]],"endArrowhead":"arrow"},
+{"type":"rectangle","id":"wl","x":600,"y":60,"width":260,"height":190,"roundness":{"type":3},"backgroundColor":"#ffd8a8","fillStyle":"solid","strokeColor":"#f59e0b","strokeWidth":3,"label":{"text":"MODE 3: WAITLIST\nSeats > 90%\nNew coaching seats\nqueued; Monday batches\nfrom freed seats","fontSize":18}},
+{"type":"arrow","id":"ca3","x":862,"y":155,"width":36,"height":0,"points":[[0,0],[36,0]],"endArrowhead":"arrow"},
+{"type":"diamond","id":"sg","x":900,"y":30,"width":260,"height":250,"backgroundColor":"#ffc9c9","fillStyle":"solid","strokeColor":"#ef4444","label":{"text":"SPEND GATE\nWait > 30 days\nW4 retention OK\nInvites accepted\nSpend <= ads + cap","fontSize":16}},
+{"type":"arrow","id":"ca4","x":1030,"y":282,"width":0,"height":66,"points":[[0,0],[0,66]],"endArrowhead":"arrow","strokeColor":"#15803d","label":{"text":"all yes","fontSize":16}},
+{"type":"rectangle","id":"ex","x":900,"y":350,"width":260,"height":190,"roundness":{"type":3},"backgroundColor":"#d0bfff","fillStyle":"solid","strokeColor":"#8b5cf6","label":{"text":"MODE 4: EXPAND\nAdd the smallest paid\nstep, then drain the\nwaitlist ~25% a week,\nwatching retention","fontSize":18}},
+{"type":"arrow","id":"ca5","x":898,"y":445,"width":-768,"height":-190,"points":[[0,0],[-768,0],[-768,-190]],"endArrowhead":"arrow","strokeColor":"#8b5cf6","label":{"text":"more seats: back to Open","fontSize":16}},
+{"type":"arrow","id":"ca6","x":1162,"y":155,"width":0,"height":0,"points":[[0,0],[20,0],[20,480],[-120,480]],"endArrowhead":"arrow","strokeColor":"#ef4444","label":{"text":"no","fontSize":16}},
+{"type":"rectangle","id":"pf","x":740,"y":590,"width":300,"height":140,"roundness":{"type":3},"backgroundColor":"#c3fae8","fillStyle":"solid","strokeColor":"#06b6d4","label":{"text":"STAY FREE\nKeep the waitlist and\nfree tier; portfolio\nproject at zero cost","fontSize":18}},
+{"type":"rectangle","id":"always","x":0,"y":500,"width":340,"height":230,"roundness":{"type":3},"backgroundColor":"#a5d8ff","fillStyle":"solid","strokeColor":"#4a9eed","strokeWidth":3,"label":{"text":"NEVER GATED\nInstant report runs in the\nuser's browser (Stockfish\nWASM): zero server cost\nSEO pages + ads keep\nrunning in every mode","fontSize":18}},
+{"type":"rectangle","id":"lad","x":370,"y":500,"width":340,"height":230,"roundness":{"type":3},"backgroundColor":"#fff3bf","fillStyle":"solid","strokeColor":"#f59e0b","label":{"text":"CHEAP SAVINGS FIRST\n1. Overnight batch profiles\n2. 100 games, not 200\n3. Browser helps analyze\n4. Sample analytics events\n5. Free seats of users\n   inactive 21+ days","fontSize":18}}
+]

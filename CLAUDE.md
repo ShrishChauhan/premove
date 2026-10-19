@@ -1,0 +1,62 @@
+# Premove (working name)
+
+Habit-first chess trainer: 10-minute daily sessions built from the user's Lichess games; progress proven in real games.
+
+## Where things are (read only what the task needs)
+- Build order: docs/roadmap.md
+- Architecture, stack, hosting, licenses, costs: docs/architecture-stack-and-costs.md
+- Phase B tooling, schema v1, Compose, CI: docs/phase-b-decisions.md
+- Coaching, sessions, curriculum: docs/coaching-and-curriculum.md
+- ML components and compute plan: docs/ml-plan.md
+- Metrics, retention, monetization, waitlist: docs/growth-retention-and-monetization.md
+- Quality and risk controls: docs/engineering-quality-and-risks.md
+- Token rules: docs/token-efficiency.md
+- Diagrams: diagrams/previews/*.png
+
+## Fixed decisions
+- Lichess only in phase 1. Web (Next.js PWA) first.
+- Stack: TypeScript + Next.js, Python 3 + FastAPI, PostgreSQL, Valkey, Docker.
+- Workers: Taskiq on Valkey. Animation: CSS, React ViewTransition, Motion. Respect reduced motion.
+- Local dev: Docker runs Postgres and Valkey only. api, worker and web run natively.
+- Stockfish WASM and Maia-2 run in the browser. The engine is the source of truth; the LLM only verbalizes engine facts.
+- Near-zero hosting: Cloudflare, R2, one Oracle free VM.
+- No client-side database access. Every endpoint checks auth.
+- GPL: keep Stockfish WASM as a separate worker file. Do not copy Lichess lila or chessground code.
+
+## Session handoff (always)
+- Start: plan mode (Shift+Tab), then /pickup. Plans save to plans/ (.claude/settings.json).
+- Cowork reviews each plan with docs/review-checklist.md. Code starts only after approval.
+- Before merging to main, Cowork reviews the branch diff.
+- End: run /handoff. It overwrites HANDOFF.md, appends docs/session-log.md, commits. Then /clear.
+- Hand off at task end or when context passes about half full. Do not drag long sessions.
+- Coding, tests and git run in Claude Code. Cowork handles planning, research and docs.
+
+## Guardrails (no drift, no bloat)
+- No new dependency, service, framework or top-level folder unless the approved plan lists it with a reason.
+- Build only this session's task. No code for later needs. Split work over about 400 changed lines.
+
+## Git and secrets
+- Every task runs on a feature branch `feat/<task>`. Main only receives work with passing tests.
+- A mid-task handoff commits to the feature branch and lists failing tests in HANDOFF.md.
+- Secrets live only in `.env`. `.gitignore` lists `.env` from the first commit.
+- `.env.example` holds placeholders only.
+- gitleaks runs as a pre-commit hook. Never skip it with `--no-verify`.
+
+## Working rules
+- Plan before code for anything non-trivial.
+- One task per session. When done: tests pass, merge to main, add a lesson below if any.
+- Never read data files: data/, *.parquet, *.pgn, *.zst, *.csv over 1 MB, model weights, node_modules, lockfiles, build output. Query data with DuckDB and print small summaries.
+- Use quiet commands: `git log --oneline -n 15`, `pytest -q --tb=short`, `npm ci --silent`.
+- Tests first for chess logic.
+- Shrish must be able to explain every merged change; explain non-obvious code briefly.
+
+## Writing rules (docs, PRs, commits, error messages)
+- One name per thing. Active voice. Verbs for actions.
+- Max ~20 words per instruction, ~25 per sentence. No semicolons. No em dashes.
+- No marketing adjectives, hedging stacks or phrasal verbs.
+
+## Compact instructions
+When compacting, keep: current task, decisions made, files changed, failing tests, next step.
+
+## Lessons learned (one line each, under 15 words; prune when stale)
+-
