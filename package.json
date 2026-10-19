@@ -1,0 +1,8 @@
+{
+  "name": "premove",
+  "private": true,
+  "workspaces": ["web", "packages/api-client"],
+  "engines": {
+    "node": ">=24"
+  }
+}
