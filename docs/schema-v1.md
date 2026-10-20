@@ -1,6 +1,6 @@
 # Schema v1
 
-The Postgres schema, built in three sessions (5a, 5b, 5c in docs/phase-b-decisions.md). This file lists only the tables that exist. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
+The Postgres schema, built in three sessions (5a, 5b, 5c in docs/phase-b-decisions.md). Schema v1 is complete with 12 tables. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
 
 ## Rules
 - Primary keys: `uuid DEFAULT uuidv7()`. Postgres 18 has it built in. Ids are time-ordered and not guessable.
@@ -100,6 +100,69 @@ Training positions.
 | themes | text[] | Theme tags. Default empty |
 | origin_game_id | uuid, nullable | References `games`, cascade on delete. Indexed. Set exactly when `source` is `user_game` |
 | created_at | timestamptz | Default `now()` |
+
+### plans
+The weekly hidden plan.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | References `users`, cascade on delete |
+| week_start | date | A Monday (`ck_plans_week_start_monday`). Unique together with `user_id` |
+| focus_skills | text[] | Skill keys. Default empty |
+| focus_cue | text, nullable | One focus for the next real game |
+| created_at | timestamptz | Default `now()` |
+
+### sessions
+One daily session, precomputed overnight. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key. Unique together with `user_id`, the target of the `attempts` FK |
+| user_id | uuid | References `users`, cascade on delete |
+| plan_id | uuid, nullable | References `plans`. Set to NULL when the plan is deleted. Indexed. NULL before the first plan exists |
+| scheduled_for | date | The user's local date. Unique together with `user_id` |
+| status | text | `scheduled`, `started`, `completed` or `missed` |
+| item_ids | uuid[] | Items in order. At least one. No FK on array elements |
+| completed_at | timestamptz, nullable | Set exactly when `status` is `completed` |
+| created_at | timestamptz | Default `now()` |
+
+### attempts
+One answer to one item inside a session.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | Copied from the session. Indexed |
+| session_id | uuid | With `user_id`, references `sessions (id, user_id)`, cascade on delete. Indexed |
+| item_id | uuid | References `items`, cascade on delete. Indexed |
+| correct | boolean | |
+| hints_used | integer | 0 to 3, the steps of the hint ladder |
+| time_ms | integer | Not negative |
+| created_at | timestamptz | Default `now()` |
+
+### skill_mastery
+| Column | Type | Rule |
+|---|---|---|
+| user_id | uuid | References `users`, cascade on delete. Primary key with `skill_key` |
+| skill_key | text | Snake case, such as `forks`. No fixed list yet |
+| score | double precision | Mastery from 0 to 1 |
+| attempt_count | integer | Default 0. Not negative |
+| updated_at | timestamptz | Default `now()`. The code that writes the row sets it |
+| created_at | timestamptz | Default `now()` |
+
+### events
+Product analytics for signed-in users. PostHog covers pre-signup events.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | References `users`, cascade on delete. Indexed |
+| name | text | Snake case, such as `session_started` |
+| props | jsonb | A JSON object. Default `{}`. Must not hold personal data such as email or names |
+| created_at | timestamptz | Default `now()` |
+
+## Training conventions
+- A week starts on Monday in the user's timezone.
+- `sessions.scheduled_for` is the user's local date, not a timestamp.
+- An attempt's `user_id` always matches its session's `user_id`. The composite FK enforces it.
+- Deleting a plan keeps its sessions and attempts. They hold training history.
 
 ## Eval conventions
 - Evals are from White's view, as in the Lichess eval DB. Positive favors White.

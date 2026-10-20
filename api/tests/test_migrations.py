@@ -21,6 +21,11 @@ TABLES = {
     "move_analysis",
     "eval_cache",
     "items",
+    "plans",
+    "sessions",
+    "attempts",
+    "skill_mastery",
+    "events",
 }
 
 

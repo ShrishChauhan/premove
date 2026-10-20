@@ -1,0 +1,292 @@
+import json
+from datetime import UTC, date, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+pytestmark = pytest.mark.anyio
+
+# Position after 1. e4, without move counters.
+EPD = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -"
+MONDAY = date(2026, 10, 19)
+
+
+async def insert_user(db: AsyncConnection) -> UUID:
+    result = await db.execute(text("INSERT INTO users DEFAULT VALUES RETURNING id"))
+    user_id: UUID = result.scalar_one()
+    return user_id
+
+
+async def insert_item(db: AsyncConnection) -> UUID:
+    # A puzzle item, so no game is needed.
+    result = await db.execute(
+        text(
+            "INSERT INTO items (source, epd, solution_uci)"
+            " VALUES ('lichess_puzzle', :epd, ARRAY['d8h4']) RETURNING id"
+        ),
+        {"epd": EPD},
+    )
+    item_id: UUID = result.scalar_one()
+    return item_id
+
+
+async def insert_plan(db: AsyncConnection, user_id: UUID, **overrides: Any) -> UUID:
+    row = {
+        "user_id": user_id,
+        "week_start": MONDAY,
+        "focus_skills": ["forks"],
+        "focus_cue": "Check every capture before you move.",
+    } | overrides
+    result = await db.execute(
+        text(
+            "INSERT INTO plans (user_id, week_start, focus_skills, focus_cue)"
+            " VALUES (:user_id, :week_start, :focus_skills, :focus_cue) RETURNING id"
+        ),
+        row,
+    )
+    plan_id: UUID = result.scalar_one()
+    return plan_id
+
+
+async def insert_session(db: AsyncConnection, user_id: UUID, **overrides: Any) -> UUID:
+    row = {
+        "user_id": user_id,
+        "plan_id": None,
+        "scheduled_for": MONDAY,
+        "status": "scheduled",
+        "item_ids": [uuid4()],
+        "completed_at": None,
+    } | overrides
+    result = await db.execute(
+        text(
+            "INSERT INTO sessions (user_id, plan_id, scheduled_for, status, item_ids, completed_at)"
+            " VALUES (:user_id, :plan_id, :scheduled_for, :status, :item_ids, :completed_at)"
+            " RETURNING id"
+        ),
+        row,
+    )
+    session_id: UUID = result.scalar_one()
+    return session_id
+
+
+async def insert_attempt(
+    db: AsyncConnection, user_id: UUID, session_id: UUID, item_id: UUID, **overrides: Any
+) -> None:
+    row = {
+        "user_id": user_id,
+        "session_id": session_id,
+        "item_id": item_id,
+        "correct": True,
+        "hints_used": 0,
+        "time_ms": 30_000,
+    } | overrides
+    await db.execute(
+        text(
+            "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms)"
+            " VALUES (:user_id, :session_id, :item_id, :correct, :hints_used, :time_ms)"
+        ),
+        row,
+    )
+
+
+async def insert_skill(db: AsyncConnection, user_id: UUID, **overrides: Any) -> None:
+    row = {"user_id": user_id, "skill_key": "forks", "score": 0.5, "attempt_count": 4} | overrides
+    await db.execute(
+        text(
+            "INSERT INTO skill_mastery (user_id, skill_key, score, attempt_count)"
+            " VALUES (:user_id, :skill_key, :score, :attempt_count)"
+        ),
+        row,
+    )
+
+
+async def insert_event(db: AsyncConnection, user_id: UUID, **overrides: Any) -> None:
+    row = {"user_id": user_id, "name": "session_started", "props": json.dumps({"items": 5})}
+    row |= overrides
+    await db.execute(
+        text(
+            "INSERT INTO events (user_id, name, props)"
+            " VALUES (:user_id, :name, CAST(:props AS jsonb))"
+        ),
+        row,
+    )
+
+
+async def test_plan_unique_per_user_and_week(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_plan(db, user_id)
+
+    with pytest.raises(IntegrityError, match="uq_plans_user_id_week_start"):
+        await insert_plan(db, user_id)
+
+
+async def test_plan_week_starts_on_monday(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_plans_week_start_monday"):
+        await insert_plan(db, user_id, week_start=date(2026, 10, 20))
+
+
+async def test_session_unique_per_user_and_day(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_session(db, user_id)
+
+    with pytest.raises(IntegrityError, match="uq_sessions_user_id_scheduled_for"):
+        await insert_session(db, user_id)
+
+
+async def test_session_accepts_no_plan(db: AsyncConnection) -> None:
+    session_id = await insert_session(db, await insert_user(db), plan_id=None)
+
+    result = await db.execute(
+        text("SELECT plan_id FROM sessions WHERE id = :id"), {"id": session_id}
+    )
+    assert result.scalar_one() is None
+
+
+async def test_session_status_rejects_unknown(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_status_known"):
+        await insert_session(db, user_id, status="paused")
+
+
+@pytest.mark.parametrize(
+    ("status", "completed_at"), [("completed", None), ("scheduled", datetime.now(UTC))]
+)
+async def test_session_completed_at_matches_status(
+    db: AsyncConnection, status: str, completed_at: datetime | None
+) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_completed_at_matches_status"):
+        await insert_session(db, user_id, status=status, completed_at=completed_at)
+
+
+async def test_session_needs_items(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_item_ids_not_empty"):
+        await insert_session(db, user_id, item_ids=[])
+
+
+async def test_deleting_plan_keeps_sessions(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    plan_id = await insert_plan(db, user_id)
+    session_id = await insert_session(db, user_id, plan_id=plan_id)
+
+    await db.execute(text("DELETE FROM plans WHERE id = :id"), {"id": plan_id})
+
+    result = await db.execute(
+        text("SELECT plan_id FROM sessions WHERE id = :id"), {"id": session_id}
+    )
+    assert result.scalar_one() is None
+
+
+async def test_attempt_session_must_belong_to_user(db: AsyncConnection) -> None:
+    session_id = await insert_session(db, await insert_user(db))
+    other_user = await insert_user(db)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="fk_attempts_session_id_sessions"):
+        await insert_attempt(db, other_user, session_id, item_id)
+
+
+async def test_attempt_item_must_exist(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+
+    with pytest.raises(IntegrityError, match="fk_attempts_item_id_items"):
+        await insert_attempt(db, user_id, session_id, uuid4())
+
+
+@pytest.mark.parametrize("hints_used", [-1, 4])
+async def test_attempt_hints_in_range(db: AsyncConnection, hints_used: int) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="ck_attempts_hints_used_range"):
+        await insert_attempt(db, user_id, session_id, item_id, hints_used=hints_used)
+
+
+async def test_attempt_time_not_negative(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="ck_attempts_time_not_negative"):
+        await insert_attempt(db, user_id, session_id, item_id, time_ms=-1)
+
+
+async def test_skill_mastery_unique_per_user_and_skill(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_skill(db, user_id)
+
+    with pytest.raises(IntegrityError, match="pk_skill_mastery"):
+        await insert_skill(db, user_id)
+
+
+@pytest.mark.parametrize("score", [-0.1, 1.1])
+async def test_skill_mastery_score_in_range(db: AsyncConnection, score: float) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_skill_mastery_score_range"):
+        await insert_skill(db, user_id, score=score)
+
+
+async def test_skill_mastery_attempt_count_not_negative(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_skill_mastery_attempt_count_not_negative"):
+        await insert_skill(db, user_id, attempt_count=-1)
+
+
+async def test_skill_key_must_be_snake_case(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_skill_mastery_skill_key_format"):
+        await insert_skill(db, user_id, skill_key="Forks")
+
+
+async def test_event_props_default_to_empty(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await db.execute(
+        text("INSERT INTO events (user_id, name) VALUES (:id, 'app_opened')"), {"id": user_id}
+    )
+
+    result = await db.execute(text("SELECT props FROM events WHERE user_id = :id"), {"id": user_id})
+    assert result.scalar_one() == {}
+
+
+async def test_event_props_must_be_object(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_events_props_object"):
+        await insert_event(db, user_id, props=json.dumps([1, 2]))
+
+
+async def test_event_name_must_be_snake_case(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_events_name_format"):
+        await insert_event(db, user_id, name="Session Started")
+
+
+async def test_deleting_user_deletes_training_rows(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    plan_id = await insert_plan(db, user_id)
+    session_id = await insert_session(db, user_id, plan_id=plan_id)
+    await insert_attempt(db, user_id, session_id, await insert_item(db))
+    await insert_skill(db, user_id)
+    await insert_event(db, user_id)
+
+    await db.execute(text("DELETE FROM users"))
+
+    for table in ("plans", "sessions", "attempts", "skill_mastery", "events"):
+        result = await db.execute(text(f"SELECT count(*) FROM {table}"))
+        assert result.scalar_one() == 0, table

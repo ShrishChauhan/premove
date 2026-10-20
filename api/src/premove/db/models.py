@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -6,13 +6,15 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     MetaData,
     Text,
     UniqueConstraint,
+    Uuid,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Fixed constraint names, so tests and later migrations can refer to them.
@@ -27,6 +29,7 @@ NAMING_CONVENTION = {
 UCI_MOVE = "[a-h][1-8][a-h][1-8][qrbn]?"
 # Exactly one score: centipawns, or moves to mate.
 ONE_SCORE = "(eval_cp IS NULL) <> (mate IS NULL)"
+SNAKE_CASE = "[a-z][a-z0-9_]*"
 
 
 class Base(DeclarativeBase):
@@ -195,4 +198,109 @@ class Item(Base):
     origin_game_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("games.id", ondelete="CASCADE"), index=True
     )
+    created_at: Mapped[datetime] = created_at()
+
+
+class Plan(Base):
+    # The weekly hidden plan. week_start is a Monday in the user's timezone.
+    __tablename__ = "plans"
+    __table_args__ = (
+        UniqueConstraint("user_id", "week_start"),
+        CheckConstraint("extract(isodow FROM week_start) = 1", name="week_start_monday"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    week_start: Mapped[date]
+    focus_skills: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    focus_cue: Mapped[str | None]
+    created_at: Mapped[datetime] = created_at()
+
+
+class TrainingSession(Base):
+    # One daily session, precomputed overnight. Named to avoid SQLAlchemy's Session.
+    __tablename__ = "sessions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "scheduled_for"),
+        # Target of the attempts FK, so an attempt's user matches its session's user.
+        UniqueConstraint("id", "user_id"),
+        CheckConstraint(
+            "status IN ('scheduled', 'started', 'completed', 'missed')", name="status_known"
+        ),
+        CheckConstraint(
+            "(status = 'completed') = (completed_at IS NOT NULL)",
+            name="completed_at_matches_status",
+        ),
+        CheckConstraint("cardinality(item_ids) >= 1", name="item_ids_not_empty"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # NULL before the first weekly plan exists. Replacing a plan keeps its sessions.
+    plan_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("plans.id", ondelete="SET NULL"), index=True
+    )
+    # The user's local date.
+    scheduled_for: Mapped[date]
+    status: Mapped[str]
+    # Ordered item list. Postgres cannot put a FK on array elements.
+    item_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
+    completed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = created_at()
+
+
+class Attempt(Base):
+    # One answer to one item inside a session.
+    __tablename__ = "attempts"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["session_id", "user_id"], ["sessions.id", "sessions.user_id"], ondelete="CASCADE"
+        ),
+        # The hint ladder has three steps.
+        CheckConstraint("hints_used BETWEEN 0 AND 3", name="hints_used_range"),
+        CheckConstraint("time_ms >= 0", name="time_not_negative"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    # Copied from the session so ML queries skip a join. The composite FK keeps it in sync.
+    user_id: Mapped[UUID] = mapped_column(index=True)
+    session_id: Mapped[UUID] = mapped_column(index=True)
+    item_id: Mapped[UUID] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    correct: Mapped[bool]
+    hints_used: Mapped[int]
+    time_ms: Mapped[int]
+    created_at: Mapped[datetime] = created_at()
+
+
+class SkillMastery(Base):
+    __tablename__ = "skill_mastery"
+    __table_args__ = (
+        CheckConstraint(f"skill_key ~ '^{SNAKE_CASE}$'", name="skill_key_format"),
+        CheckConstraint("score BETWEEN 0 AND 1", name="score_range"),
+        CheckConstraint("attempt_count >= 0", name="attempt_count_not_negative"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    skill_key: Mapped[str] = mapped_column(primary_key=True)
+    score: Mapped[float]
+    attempt_count: Mapped[int] = mapped_column(server_default=text("0"))
+    # The code that writes the row sets it. The DB gives only the first value.
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_at: Mapped[datetime] = created_at()
+
+
+class Event(Base):
+    # Product analytics. props must not hold personal data.
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint(f"name ~ '^{SNAKE_CASE}$'", name="name_format"),
+        CheckConstraint("jsonb_typeof(props) = 'object'", name="props_object"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    props: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
     created_at: Mapped[datetime] = created_at()

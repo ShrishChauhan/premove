@@ -60,11 +60,11 @@ Rules:
 | move_analysis | game_id, ply, epd, move_uci, eval_cp, mate, best_move_uci, clock_ms, think_ms, classification, tags | Primary key (game_id, ply). The eval is after the move, from White's view. A mating move stores `mate = 0` (decided Oct 20) |
 | eval_cache | epd, depth, eval_cp, mate, best_move_uci, source | Key: EPD (FEN without move counters), the same key as the Lichess eval DB. Filled on demand. The full 416M-position DB is too large for the free VM |
 | items | id, source, epd, solution_uci, themes, origin_game_id | Positions from the user's games or the Lichess puzzle DB. `solution_uci` is a `text[]` of UCI moves (decided Oct 20) |
-| sessions | id, user_id, plan_id, scheduled_for, status, item_ids, completed_at | One daily session. Precomputed overnight |
-| attempts | id, user_id, session_id, item_id, correct, hints_used, time_ms, created_at | Input for skill mastery and the ML models |
-| skill_mastery | user_id, skill_key, score, attempt_count, updated_at | Primary key (user_id, skill_key) |
-| plans | id, user_id, week_start, focus_skills, focus_cue | The weekly hidden plan |
-| events | id, user_id, name, props (jsonb), created_at | Product analytics. About 8 key events per session |
+| sessions | id, user_id, plan_id, scheduled_for, status, item_ids, completed_at | One daily session. Precomputed overnight. Unique (user_id, scheduled_for). `plan_id` is nullable and set to NULL when its plan is deleted. `item_ids` is a `uuid[]` (decided Oct 20) |
+| attempts | id, user_id, session_id, item_id, correct, hints_used, time_ms, created_at | Input for skill mastery and the ML models. Composite FK (session_id, user_id) to sessions, so the user always matches the session (decided Oct 20) |
+| skill_mastery | user_id, skill_key, score, attempt_count, updated_at | Primary key (user_id, skill_key). `score` runs 0 to 1. `skill_key` is snake case |
+| plans | id, user_id, week_start, focus_skills, focus_cue | The weekly hidden plan. Unique (user_id, week_start). `week_start` is a Monday |
+| events | id, user_id, name, props (jsonb), created_at | Product analytics. About 8 key events per session. Needs a user. PostHog covers pre-signup events |
 
 Deferred to Phase D: waitlist and capacity governor tables.
 
