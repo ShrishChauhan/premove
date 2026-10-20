@@ -1,6 +1,6 @@
 # Session 5a: schema v1 tooling and account tables
 
-- Status: in progress
+- Status: done
 - Session: 5a (part 1 of row 5 in docs/phase-b-decisions.md, if Decision 1 is accepted)
 - Task: SQLAlchemy and Alembic setup, CI Postgres service, the first migration with `users`, `auth_tokens`, `linked_accounts`, constraint tests first, `docs/schema-v1.md`
 - Branch: feat/schema-v1-accounts (Decision 1)

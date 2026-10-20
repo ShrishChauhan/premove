@@ -66,3 +66,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - FastAPI include_router copies routes at call time. Fill sub-routers first.
 - Python write_text on Windows writes CRLF. Pass a LF newline argument or use sed.
 - Postgres 18 images keep data in /var/lib/postgresql, not .../data.
+- asyncpg to localhost on Windows is slow. Use 127.0.0.1 locally.
