@@ -17,24 +17,19 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `web/next.config.ts`: `transpilePackages`, standalone only when `NEXT_OUTPUT=standalone`, tracing and turbopack roots at the repo root.
 - `web/Dockerfile` (one build stage, `USER node`). `web` in compose `full` profile with healthcheck. `web/public/.gitkeep`.
 - CI: drift check in `web` job, new `e2e` job (postgres, valkey services), web image build in `docker` job.
-- All 7 Cowork review changes applied. Decisions 1 to 4 accepted as recommended.
-- Checks: pytest 79 passed, mypy clean, Vitest 5 passed, lint, typecheck, prettier clean, Playwright 1 passed.
-- Drift proven: a new `HealthStatus` field makes `git diff --exit-code` exit 1. Full profile: five services healthy.
-- CI run 39479103647 green on all 6 jobs (about 2 min). Hand-written diff about 375 lines.
+- Cowork changes 1 to 7 applied. Decisions 1 to 4 accepted. Tests: pytest 79, Vitest 5, Playwright 1 passed.
+- Drift check proven to fail on schema change. Full profile healthy. CI run 39479103647 green, 6 jobs. Diff about 375 lines.
 
 ## In progress (exact stopping point)
 - None. Waiting on Cowork review of `git diff main...feat/web-api-client`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Generated client files are committed. CI regenerates and fails on drift.
-- Playwright runs against the real API, Postgres and Valkey in the CI `e2e` job.
-- `/status` is public for now. Listed for Session 7 hardening in docs/issues-log.md.
+- Generated client files committed. Playwright hits the real API in CI. `/status` public until Session 7.
 
 ## Files changed
 - Created: `api/src/premove/openapi_export.py`, `api/tests/test_openapi_export.py`, `packages/api-client/{openapi.json,tsconfig.json,src/index.ts,src/schema.d.ts}`
 - Created: `web/app/status/{page.tsx,health.ts,health.test.ts}`, `web/e2e/status.spec.ts`, `web/playwright.config.ts`, `web/Dockerfile`, `web/public/.gitkeep`, plan file
-- Changed: `packages/api-client/package.json`, `web/{package.json,next.config.ts,vitest.config.mts,.prettierignore}`, `package-lock.json`
-- Changed: `compose.yaml`, `.github/workflows/ci.yml`, `.env.example` (`API_URL`), `.gitignore`, `.dockerignore`
+- Changed: `packages/api-client/package.json`, `web/{package.json,next.config.ts,vitest.config.mts,.prettierignore}`, `package-lock.json`, `compose.yaml`, `.github/workflows/ci.yml`, `.env.example` (`API_URL`), `.gitignore`, `.dockerignore`
 - Changed: docs/{phase-b-decisions,design-notes,issues-log,session-log}.md, CLAUDE.md, HANDOFF.md
 
 ## Open problems / failing tests
