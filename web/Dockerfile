@@ -1,5 +1,5 @@
 # Build from the repo root: docker build -f web/Dockerfile .
-FROM node:24-slim AS build
+FROM node:25-slim AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 # Manifests first. This layer stays cached until a package.json or the lockfile changes.
@@ -14,7 +14,7 @@ COPY web web
 # Standalone output bundles only the files the server needs.
 RUN NEXT_OUTPUT=standalone npm run build -w @premove/web
 
-FROM node:24-slim
+FROM node:25-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 # The standalone tree mirrors the repo, so the server lives at web/server.js.

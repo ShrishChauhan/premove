@@ -1,7 +1,7 @@
 # Build from the repo root: docker build -f workers/Dockerfile .
-FROM ghcr.io/astral-sh/uv:0.13.1 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
 
-FROM python:3.13-slim-trixie AS build
+FROM python:3.14-slim-trixie AS build
 COPY --from=uv /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=0
 WORKDIR /app
@@ -18,7 +18,7 @@ COPY workers/src workers/src
 RUN uv sync --locked --no-dev --package premove-workers --no-editable
 
 # Same base as the build stage, because the venv links to its python.
-FROM python:3.13-slim-trixie
+FROM python:3.14-slim-trixie
 RUN useradd --system --uid 10001 app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
