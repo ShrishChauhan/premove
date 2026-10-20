@@ -24,7 +24,7 @@ dev = [
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["api/src", "api/tests", "workers/src", "workers/tests"]
+files = ["api/src", "api/tests", "api/migrations", "workers/src", "workers/tests"]
 
 # asyncpg ships no type hints.
 [[tool.mypy.overrides]]
@@ -33,3 +33,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["api/tests", "workers/tests"]
+
+
+[tool.alembic]
+# Run alembic from the repo root. %(here)s is this file's folder.
+script_location = "%(here)s/api/migrations"

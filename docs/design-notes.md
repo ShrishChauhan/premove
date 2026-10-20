@@ -205,6 +205,7 @@ Details and sources: docs/phase-b-decisions.md.
 - (Oct 20) Session 2: asyncpg is the Postgres driver (psycopg async refuses the Windows default loop). The import module is `premove.importer` (`import` is a keyword). `require_user` rejects every request until sign-in ships. Module routers go in `MODULE_ROUTERS` in `premove/main.py`.
 - (Oct 20) Session 3: the queue uses `RedisStreamBroker`, not `ListQueueBroker`. A stream broker redelivers jobs a crashed worker never acknowledged. The API sends jobs by task name and never imports worker code.
 - (Oct 20) Session 4: `compose.yaml` starts postgres and valkey by default. The `full` profile adds api and worker from built images. `web` joins in Session 6. Postgres 18 data lives under `/var/lib/postgresql`. The worker healthcheck pings Valkey, because Taskiq has no HTTP port.
+- (Oct 20) Session 5a: schema v1 splits into 5a, 5b, 5c to stay near 400 lines each. `games` is unique per (linked_account_id, provider_game_id), because two users can share a game. DB tests use the anyio plugin, not pytest-asyncio. Test fixtures refuse a database whose name lacks `_test` or matches DATABASE_URL.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

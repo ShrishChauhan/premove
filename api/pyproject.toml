@@ -3,9 +3,11 @@ name = "premove-api"
 version = "0.0.0"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.0",
     "asyncpg>=0.32.0",
     "fastapi>=0.151.0",
     "pydantic-settings>=2.16.0",
+    "sqlalchemy[asyncio]>=2.1.5",
     "taskiq>=0.13.0",
     "taskiq-redis>=1.2.4",
     "uvicorn>=0.54.0",
