@@ -4,7 +4,7 @@ Cowork uses this list for every plan review and every pre-merge diff review. Eac
 
 ## Plan review
 1. Scope: the plan covers only this session's row in the session plan. Nothing from later sessions.
-2. Fixed decisions: the plan matches "Fixed decisions" in CLAUDE.md and docs/phase-b-decisions.md.
+2. Fixed decisions: the plan matches "Fixed decisions" in CLAUDE.md and docs/product/phase-b-decisions.md.
 3. Dependencies: every new library, service, framework or top-level folder has a reason, a license and a "why not existing tools". Otherwise "None".
 4. License: no GPL or AGPL code copied. Stockfish WASM stays a separate worker file.
 5. Security: secrets only in `.env`. No client-side database access. Every endpoint checks auth.
@@ -21,4 +21,4 @@ Cowork uses this list for every plan review and every pre-merge diff review. Eac
 4. No Co-Authored-By or "Generated with" lines in any commit message or the PR body (`git log --format=%B main..feat/<task>`).
 5. Tests and CI pass. No skipped or deleted tests.
 6. Changed lines stay near the plan's estimate. Flag anything over about 400 lines.
-7. HANDOFF.md, docs/session-log.md and the plan Status are updated.
+7. HANDOFF.md, docs/process/session-log.md and the plan Status are updated.

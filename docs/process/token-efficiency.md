@@ -15,12 +15,12 @@ Distilled from four project resources (two Claude Code token guides, a video on 
 1. **One task per session.** Example tasks: "Lichess import worker", "report card UI", "theme classifier baseline". When the task is done: merge to main once tests pass, add any lesson to CLAUDE.md, `/rename`, then `/clear`.
 2. **Hand off instead of dragging a long session.** The loop:
    - **Work** on one task.
-   - **`/handoff`** at task end, or when `/context` shows the window about half full. It overwrites `HANDOFF.md` (under 40 lines: done, exact stopping point, decisions, files changed, failing tests, next step), appends one line to `docs/session-log.md`, updates docs and CLAUDE.md lessons if needed, runs tests and commits.
+   - **`/handoff`** at task end, or when `/context` shows the window about half full. It overwrites `HANDOFF.md` (under 40 lines: done, exact stopping point, decisions, files changed, failing tests, next step), appends one line to `docs/process/session-log.md`, updates docs and CLAUDE.md lessons if needed, runs tests and commits.
    - **Branches:** every task runs on `feat/<task>`. Main only receives work with passing tests. A mid-task handoff commits to the feature branch and lists failing tests in `HANDOFF.md`.
    - **`/clear`** (free, unlike `/compact`).
    - **`/pickup`** in the new session: reads `HANDOFF.md` and only the files it names, summarizes in 5 bullets, proposes a plan.
    A 40-line handoff replaces thousands of tokens of history, and the next session starts with the important facts at the top of a small context. Use `/compact` only when you must keep the conversation itself.
-3. **Plan mode first** (Shift+Tab), then `/pickup`. `plansDirectory` in the project's `.claude/settings.json` saves each plan to `plans/`. Cowork reviews it with `docs/review-checklist.md` before code. Wrong-path code is the most expensive waste.
+3. **Plan mode first** (Shift+Tab), then `/pickup`. `plansDirectory` in the project's `.claude/settings.json` saves each plan to `plans/`. Cowork reviews it with `docs/process/review-checklist.md` before code. Wrong-path code is the most expensive waste.
 4. **Correct by rewinding, not by follow-ups.** Press Esc as soon as it goes off track; use `/rewind` (or double Esc) to drop the failed attempt, then restate the instruction.
 5. **Don't leave a session idle for long mid-task**, especially on usage credits (5-minute cache). Finish, or hand off and clear.
 6. **Pick the model once per session.** Sonnet for normal coding; Opus only for big design decisions, at the start of a fresh session. Lower `/effort` for simple edits.

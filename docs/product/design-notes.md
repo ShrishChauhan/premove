@@ -185,7 +185,7 @@ Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GH
 - Implications: lead marketing with the difference (habit, instinct, transfer proof, time management), not feature comparisons; build brand associations (instinct, quick daily ritual, "you used it" moments). Accuracy still has to be good enough: different only works if the coach is trustworthy.
 
 ## Phase B foundations (Oct 19)
-Details and sources: docs/phase-b-decisions.md.
+Details and sources: docs/product/phase-b-decisions.md.
 - Repo is private. It can go public later. GitHub Free gives 2,000 Actions minutes per month.
 - Every task runs on `feat/<task>`. Main only receives work with passing tests.
 - Secrets only in `.env`, gitignored from the first commit. gitleaks runs as a pre-commit hook and in CI.
@@ -194,14 +194,14 @@ Details and sources: docs/phase-b-decisions.md.
 - Animation: CSS + Tailwind for UI motion, React ViewTransition for page transitions, Motion for the hero. No GSAP. Respect reduced motion.
 - Local dev on Windows: Docker runs only Postgres and Valkey. api, worker and web run natively. A `full` Compose profile checks parity.
 - Branch protection on private repos needs GitHub Pro. Get it free through the GitHub Student Developer Pack.
-- Phase B runs as 8 sessions (0-7). See the session plan in docs/phase-b-decisions.md.
+- Phase B runs as 8 sessions (0-7). See the session plan in docs/product/phase-b-decisions.md.
 - Tooling: Python 3.13 with a uv workspace, Node 24 LTS with npm workspaces, openapi-typescript + openapi-fetch, mypy, pre-commit.
 - Compose: postgres:18, valkey/valkey:9, api, worker, web. All images run on arm64.
 - Schema v1: uuidv7 keys, text + CHECK for statuses, adds sessions, eval_cache and auth_tokens. No OAuth token storage.
 - Eval cache is filled on demand. The full Lichess eval DB is too large for the free VM.
 - Risk: the Cloudflare free plan caps a Worker at 3 MiB gzipped. Keep SSR small.
-- (Oct 20) Plans use Claude Code plan mode, saved to plans/ via project-level `plansDirectory`. Cowork reviews each plan (docs/review-checklist.md) and each branch diff before merge. Guardrails in CLAUDE.md block unplanned dependencies and bloat.
-- (Oct 20) Commits and PRs carry Shrish's name only (Claude attribution off in project settings). Claude Code permissions are project-scoped in .claude/settings.json: no pushes to main, no force-push, no merges. Issues raised in sessions go to docs/issues-log.md for Cowork review.
+- (Oct 20) Plans use Claude Code plan mode, saved to plans/ via project-level `plansDirectory`. Cowork reviews each plan (docs/process/review-checklist.md) and each branch diff before merge. Guardrails in CLAUDE.md block unplanned dependencies and bloat.
+- (Oct 20) Commits and PRs carry Shrish's name only (Claude attribution off in project settings). Claude Code permissions are project-scoped in .claude/settings.json: no pushes to main, no force-push, no merges. Issues raised in sessions go to docs/process/issues-log.md for Cowork review.
 - (Oct 20) Session 2: asyncpg is the Postgres driver (psycopg async refuses the Windows default loop). The import module is `premove.importer` (`import` is a keyword). `require_user` rejects every request until sign-in ships. Module routers go in `MODULE_ROUTERS` in `premove/main.py`.
 - (Oct 20) Session 3: the queue uses `RedisStreamBroker`, not `ListQueueBroker`. A stream broker redelivers jobs a crashed worker never acknowledged. The API sends jobs by task name and never imports worker code.
 - (Oct 20) Session 4: `compose.yaml` starts postgres and valkey by default. The `full` profile adds api and worker from built images. `web` joins in Session 6. Postgres 18 data lives under `/var/lib/postgresql`. The worker healthcheck pings Valkey, because Taskiq has no HTTP port.
@@ -210,7 +210,9 @@ Details and sources: docs/phase-b-decisions.md.
 - (Oct 20) Session 5c: `sessions.plan_id` is nullable, so sessions run before the first plan. Deleting a plan sets it to NULL and keeps training history. One session per user per local day. `item_ids` is a `uuid[]` without element FKs. `attempts` uses a composite FK (session_id, user_id), so an attempt cannot land in another user's session. The session model class is `TrainingSession`.
 - (Oct 20) Session 6a: row 6 splits into 6a (app shell) and 6b (API client, `/healthz` page, Playwright, web container). shadcn uses Base UI and the `cn` package, with no components until a page needs one. `next dev` and `next start` bind to 127.0.0.1. Prettier and eslint run in npm scripts and the CI `web` job, not pre-commit. TypeScript stays on 5.x. The scaffold enables Cache Components, so 6b request-time fetches need Suspense or `connection()`.
 - (Oct 21) Session 6b: `openapi.json` and `schema.d.ts` are generated and committed. The CI `web` job regenerates both and fails on drift. `/status` fetches `/healthz` on the Next.js server through `createApiClient`, so the API needs no CORS. Playwright runs in a new CI `e2e` job against the real API, Postgres and Valkey. Standalone output is on only in the web Dockerfile (`NEXT_OUTPUT=standalone`). The web image uses one build stage, because npm installs some packages under `web/node_modules`.
+- (Oct 21) Phase C plan drafted in docs/product/phase-c-decisions.md: browser-side import and analysis, `packages/chess-core`, proposed engine switch to the `stockfish` npm package (license and loading), Diátaxis docs with ADRs, STE-lite plus Vale. Shrish decided all 8 on Oct 21: no deploy until Phase F, report kept in the browser.
 - (Oct 21) Session 7: CI runs only the jobs whose files changed, from the branch diff against main. Main runs every job. Every Action is pinned to a commit SHA. Next.js build cache cut the web build from 11 s to 3 s. Dependabot runs monthly, grouped, with a 7-day cooldown. Valkey password and hiding the API docs pages move to Phase F. Phase B is done.
+- (Oct 21) Session C0: docs moved into Diátaxis folders with `git mv` (product, process, reference, tutorials). `engineering-quality-and-risks.md` went to `docs/product/`. README run steps moved to `docs/tutorials/getting-started.md`. README keeps a short quick start. `plans/` keeps the old paths as a record.
 
 - (Oct 20) Config rule: new variables go into `.env.example` with safe local placeholders. Until production, `.env` is a plain copy of it. Real values are written into `.env` in one run before production.
 

@@ -18,6 +18,7 @@ Order of work from design to launch. Time estimates assume part-time work alongs
 - Feature tags (phase, structure, motifs), time-vs-criticality heuristic.
 - Report cards: style, clock, you-think-vs-data, biggest leak with a solvable position, share card.
 - This alone is a demo-able, resume-worthy product.
+- Documentation system (Diátaxis, ADRs, docstrings, Vale). Session plan: docs/product/phase-c-decisions.md.
 
 ## Phase D: MVP 2, daily coaching (3-4 weeks)
 - Lichess OAuth sign-in; setup (cue, length, weekly target); web push.

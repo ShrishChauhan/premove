@@ -22,7 +22,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 6a | Scaffold uses `@tailwindcss/turbopack`, not `@tailwindcss/postcss` as the plan said. No postcss config | closed | Cowork: keep. Same project and license (MIT), Next 16 default, works with OpenNext
 2026-10-20 | Session 6a | Scaffold enables `cacheComponents` and `partialPrefetching` in next.config.ts | closed | Cowork: keep. Session 6b /status uses `connection()` inside Suspense for the request-time fetch
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml
-2026-10-20 | Session 1 | gitleaks generic-api-key rule flagged the Data row in docs/architecture-stack-and-costs.md | fixed | Line reworded, facts unchanged
+2026-10-20 | Session 1 | gitleaks generic-api-key rule flagged the Data row in docs/product/architecture-stack-and-costs.md | fixed | Line reworded, facts unchanged
 2026-10-20 | Session 1 | Claude Code added Co-Authored-By trailers to all 5 commits | fixed | Trailers stripped, both branches force-pushed by Shrish
 2026-10-20 | Session 1 | HANDOFF.md quoted the phrase that trips generic-api-key, so the commit failed | fixed | Line reworded. Describe flagged phrases, never quote them
 2026-10-20 | Session 1 | Amending the root commit failed: it has no .pre-commit-config.yaml | answered | Cowork: acceptable. One-off for the .gitignore-only root commit
@@ -47,3 +47,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 5b | Plan listed three game CHECK tests. Built as one parametrized test with 3 cases | answered | Cowork: fine. Same coverage, less repetition
 2026-10-20 | Session 5c | Diff is about 680 lines without the plan, over the 400 guideline | answered | Decision 5 accepted it. Generated migration (199) and tests (293) make up most of it
 2026-10-20 | Session 5c | `sessions.item_ids` has no FK on array elements, so it can point at a deleted item | answered | Cowork: accept. Items die only with the user. The session builder must skip missing items
+2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | open | C1 link check needs a way to mark example paths

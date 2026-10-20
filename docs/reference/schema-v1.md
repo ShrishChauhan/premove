@@ -1,6 +1,6 @@
 # Schema v1
 
-The Postgres schema, built in three sessions (5a, 5b, 5c in docs/phase-b-decisions.md). Schema v1 is complete with 12 tables. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
+The Postgres schema, built in three sessions (5a, 5b, 5c in docs/product/phase-b-decisions.md). Schema v1 is complete with 12 tables. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
 
 ## Rules
 - Primary keys: `uuid DEFAULT uuidv7()`. Postgres 18 has it built in. Ids are time-ordered and not guessable.

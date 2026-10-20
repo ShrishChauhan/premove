@@ -99,7 +99,7 @@ One task per Claude Code session, on branch `feat/<task>`. Each session ends wit
 | 2 | feat/api-skeleton | FastAPI app, settings, module folders, `/healthz`, deny-by-default auth dependency, pytest, mypy | `pytest -q` passes. A protected route returns 401 without a token. `/healthz` returns 503 when Postgres is down |
 | 3 | feat/worker-skeleton | Taskiq broker on Valkey, `ping` task, API endpoint that enqueues it | Test with the in-memory broker passes. Against local Valkey, the worker runs `ping` from the API |
 | 4 | feat/compose | `compose.yaml` (deps by default, `full` profile), Dockerfiles for api and worker, CI arm64 image build | `docker compose up -d` gets Postgres and Valkey healthy. The `full` profile gets all services healthy. CI builds arm64 images |
-| 5a | feat/schema-v1-accounts | SQLAlchemy and Alembic setup, CI Postgres service, `users`, `auth_tokens`, `linked_accounts`, constraint tests first, `docs/schema-v1.md` | Upgrade and downgrade run clean in CI. Constraint tests pass |
+| 5a | feat/schema-v1-accounts | SQLAlchemy and Alembic setup, CI Postgres service, `users`, `auth_tokens`, `linked_accounts`, constraint tests first, `docs/reference/schema-v1.md` | Upgrade and downgrade run clean in CI. Constraint tests pass |
 | 5b | feat/schema-v1-games | `games`, `move_analysis`, `eval_cache`, `items` with constraint tests | Same as 5a |
 | 5c | feat/schema-v1-training | `plans`, `sessions`, `attempts`, `skill_mastery`, `events` with constraint tests | Same as 5a |
 | 6a | feat/web-skeleton | Next.js 16, TS strict, Tailwind, shadcn init, eslint, prettier, Vitest, CI `web` job | `npm run build` passes. CI `web` job green |

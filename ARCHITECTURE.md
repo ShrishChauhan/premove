@@ -1,0 +1,89 @@
+# Architecture
+
+This page is a map of the Premove code. Read it before you change code in an area that is new to you. It tells you what each part does, how data moves and which rules you must not break.
+
+For the reasons behind each choice, read the decision records in `docs/explanation/decisions/`. For words with a project meaning, read `docs/reference/glossary.md`.
+
+## Bird's eye view
+
+Premove is a chess trainer. A player gives a Lichess username. Premove reads the player's games, finds the habits that lose points and trains them in short daily training sessions.
+
+The system has three running parts and two data stores:
+
+```mermaid
+flowchart LR
+  B[Browser: web app, engine workers] -->|HTTPS| L[Lichess API]
+  B -->|HTTPS, typed client| A[API: FastAPI]
+  A --> P[(PostgreSQL)]
+  A -->|jobs| V[(Valkey)]
+  W[Worker: Taskiq] -->|jobs| V
+  W --> P
+```
+
+- The web app runs in the browser. Chess engines also run in the browser, in Web Workers. Analysis costs the server nothing.
+- The API owns all data access. The browser never talks to the database.
+- The worker runs slow jobs from a queue in Valkey. The API puts jobs on the queue and returns at once.
+
+## Code map
+
+| Path | What it is | Entry point |
+|---|---|---|
+| `web/` | Next.js app (App Router). Pages, components, browser-side analysis | `web/app/layout.tsx`, `web/app/page.tsx` |
+| `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
+| `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
+| `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
+| `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration | `workers/src/premove_workers/worker.py` |
+| `compose.yaml` | Postgres and Valkey for local work. The `full` profile adds api, worker and web | |
+| `.github/` | CI workflow, the CI path rules and Dependabot | `.github/workflows/ci.yml` |
+| `docs/` | Documentation, sorted by reader need (see `docs/README.md`) | |
+
+### API modules
+
+Each folder in `api/src/premove/` is one module with one job. Empty modules hold a place for a later phase.
+
+| Module | Job | Status |
+|---|---|---|
+| `health` | `GET /healthz`: is the API up, can it reach Postgres | Done |
+| `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
+| `auth` | `require_user` dependency. Sign-in comes in Phase D | Rejects every request |
+| `db` | SQLAlchemy engine and models for schema v1 | Done |
+| `importer` | Import games from Lichess on the server | Phase D |
+| `profile`, `planner`, `sessions`, `coach` | Player profile, weekly plan, daily training session, explanations | Phase D |
+
+## Data flow
+
+### Now (end of Phase B)
+1. The browser opens `/status`.
+2. The Next.js server calls `GET /healthz` through `createApiClient`.
+3. The API opens a Postgres connection and runs `SELECT 1`.
+4. The page shows "API: ok, Postgres: up", "API: ok, Postgres: down" or "API: unreachable".
+
+### Instant report (Phase C)
+1. The browser downloads the last 50 games from Lichess as ndjson.
+2. `packages/chess-core` parses the games into typed objects.
+3. A pool of Stockfish workers analyzes the player's moves. Positions that already have a Lichess eval are skipped.
+4. `packages/chess-core` tags each move and builds the report data.
+5. The web app shows the report cards. The report stays in the browser.
+
+Details: `docs/product/phase-c-decisions.md`.
+
+## Invariants
+
+These rules hold everywhere. A change that breaks one needs a new decision record first.
+
+- **Deny by default.** Every route in a module router needs a signed-in user. Add module routers to `MODULE_ROUTERS` in `api/src/premove/main.py`. Only `health` routes are public. `api/tests/test_auth.py` checks this.
+- **No database access from the browser.** All reads and writes go through the API.
+- **The API never imports worker code.** It sends jobs by task name (`api/src/premove/jobs/names.py`). The worker imports from `premove`, not the reverse.
+- **The engine is the source of truth.** Text that explains a move states only facts from the engine and the tags.
+- **GPL boundary.** Stockfish ships as separate files and talks to our code only through UCI messages. Do not copy code from GPL or AGPL projects (Lichess lila, chessground, chessops).
+- **Generated files match their source.** `packages/api-client/openapi.json` and `src/schema.d.ts` come from the API. CI fails when they differ.
+- **Secrets live only in `.env`.** `.env.example` holds safe placeholders. gitleaks runs before each commit and in CI.
+- **Local services bind to 127.0.0.1.** On Windows, `localhost` tries IPv6 first and each connection waits about 2 seconds.
+
+## Cross-cutting concerns
+
+- **Configuration:** `api/src/premove/settings.py` reads `.env` from the working directory. Run the API and worker from the repo root. The web app reads `API_URL`.
+- **Database:** Postgres 18. Keys are `uuid DEFAULT uuidv7()`. Statuses are `text` with `CHECK` constraints. Schema reference: `docs/reference/schema-v1.md`.
+- **Tests:** pytest for Python, Vitest for TypeScript, one Playwright test for the full path. Database tests use a database whose name ends in `_test`.
+- **CI:** GitHub Actions. On branches, only the jobs whose files changed run. Main runs every job. Rules: `.github/scripts/ci-changes.sh`.
+- **Documentation:** rules in `docs/reference/documentation-style.md`. Every pull request updates the docs its change affects.
