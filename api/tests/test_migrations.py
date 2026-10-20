@@ -13,7 +13,15 @@ from sqlalchemy.pool import NullPool
 from premove.db.engine import asyncpg_url
 from premove.db.models import Base
 
-ACCOUNT_TABLES = {"users", "auth_tokens", "linked_accounts"}
+TABLES = {
+    "users",
+    "auth_tokens",
+    "linked_accounts",
+    "games",
+    "move_analysis",
+    "eval_cache",
+    "items",
+}
 
 
 def table_names(url: str) -> set[str]:
@@ -49,7 +57,7 @@ def test_upgrade_downgrade_round_trip(migrated_db: str) -> None:
     assert table_names(migrated_db) == {"alembic_version"}
 
     command.upgrade(config, "head")
-    assert table_names(migrated_db) == ACCOUNT_TABLES | {"alembic_version"}
+    assert table_names(migrated_db) == TABLES | {"alembic_version"}
 
 
 def test_models_match_migration(migrated_db: str) -> None:

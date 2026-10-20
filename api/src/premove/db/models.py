@@ -12,6 +12,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Fixed constraint names, so tests and later migrations can refer to them.
@@ -22,6 +23,10 @@ NAMING_CONVENTION = {
     "ck": "ck_%(table_name)s_%(constraint_name)s",
     "ix": "ix_%(column_0_label)s",
 }
+
+UCI_MOVE = "[a-h][1-8][a-h][1-8][qrbn]?"
+# Exactly one score: centipawns, or moves to mate.
+ONE_SCORE = "(eval_cp IS NULL) <> (mate IS NULL)"
 
 
 class Base(DeclarativeBase):
@@ -84,4 +89,110 @@ class LinkedAccount(Base):
     username: Mapped[str]
     # Drives the incremental `since` import.
     last_synced_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = created_at()
+
+
+class Game(Base):
+    # One row per linked account. Two of our users who play each other each get a row.
+    __tablename__ = "games"
+    __table_args__ = (
+        UniqueConstraint("linked_account_id", "provider_game_id"),
+        CheckConstraint(
+            "speed IN ('ultra_bullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence')",
+            name="speed_known",
+        ),
+        CheckConstraint("color IN ('white', 'black')", name="color_known"),
+        CheckConstraint("result IN ('win', 'loss', 'draw')", name="result_known"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    linked_account_id: Mapped[UUID] = mapped_column(
+        ForeignKey("linked_accounts.id", ondelete="CASCADE")
+    )
+    provider_game_id: Mapped[str]
+    played_at: Mapped[datetime]
+    speed: Mapped[str]
+    # color and result are from the account owner's view.
+    color: Mapped[str]
+    result: Mapped[str]
+    # R2 object key, built from provider and game id, so a shared game is stored once.
+    pgn_key: Mapped[str]
+    created_at: Mapped[datetime] = created_at()
+
+
+class MoveAnalysis(Base):
+    # Evals are from White's view, after the played move. A mating move stores mate = 0.
+    __tablename__ = "move_analysis"
+    __table_args__ = (
+        CheckConstraint("ply >= 1", name="ply_positive"),
+        CheckConstraint(ONE_SCORE, name="one_score"),
+        CheckConstraint(f"move_uci ~ '^{UCI_MOVE}$'", name="move_uci_format"),
+        CheckConstraint(f"best_move_uci ~ '^{UCI_MOVE}$'", name="best_move_uci_format"),
+        CheckConstraint(
+            "classification IN ('good', 'inaccuracy', 'mistake', 'blunder')",
+            name="classification_known",
+        ),
+        CheckConstraint("clock_ms >= 0", name="clock_not_negative"),
+        CheckConstraint("think_ms >= 0", name="think_not_negative"),
+    )
+
+    game_id: Mapped[UUID] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), primary_key=True
+    )
+    ply: Mapped[int] = mapped_column(primary_key=True)
+    # Position before the move. best_move_uci is the engine's best move here.
+    epd: Mapped[str]
+    move_uci: Mapped[str]
+    best_move_uci: Mapped[str]
+    eval_cp: Mapped[int | None]
+    mate: Mapped[int | None]
+    clock_ms: Mapped[int | None]
+    think_ms: Mapped[int | None]
+    classification: Mapped[str]
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    created_at: Mapped[datetime] = created_at()
+
+
+class EvalCache(Base):
+    # Eval of epd itself, from White's view. Same key as the Lichess eval DB.
+    __tablename__ = "eval_cache"
+    __table_args__ = (
+        CheckConstraint("depth >= 1", name="depth_positive"),
+        CheckConstraint(ONE_SCORE, name="one_score"),
+        CheckConstraint(f"best_move_uci ~ '^{UCI_MOVE}$'", name="best_move_uci_format"),
+        CheckConstraint("source IN ('lichess', 'stockfish')", name="source_known"),
+    )
+
+    epd: Mapped[str] = mapped_column(primary_key=True)
+    depth: Mapped[int]
+    eval_cp: Mapped[int | None]
+    mate: Mapped[int | None]
+    best_move_uci: Mapped[str]
+    source: Mapped[str]
+    created_at: Mapped[datetime] = created_at()
+
+
+class Item(Base):
+    # A training position from the user's games or the Lichess puzzle DB.
+    __tablename__ = "items"
+    __table_args__ = (
+        CheckConstraint("source IN ('user_game', 'lichess_puzzle')", name="source_known"),
+        CheckConstraint(
+            "(source = 'user_game') = (origin_game_id IS NOT NULL)", name="origin_matches_source"
+        ),
+        # One or more UCI moves. An empty array joins to '' and fails.
+        CheckConstraint(
+            f"array_to_string(solution_uci, ' ') ~ '^{UCI_MOVE}( {UCI_MOVE})*$'",
+            name="solution_uci_line",
+        ),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    source: Mapped[str]
+    epd: Mapped[str]
+    solution_uci: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    themes: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    origin_game_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("games.id", ondelete="CASCADE"), index=True
+    )
     created_at: Mapped[datetime] = created_at()

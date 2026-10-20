@@ -4,36 +4,37 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-20
-- Task: Session 5a (schema v1 tooling and account tables), plan plans/luminous-wandering-lark.md
-- Branch: feat/schema-v1-accounts
-- Status: done. PR #5 open (https://github.com/ShrishChauhan/premove/pull/5), awaiting Cowork merge review.
+- Task: Session 5b (schema v1 game tables), plan plans/eager-wondering-lighthouse.md
+- Branch: feat/schema-v1-games
+- Status: done. PR #6 open (https://github.com/ShrishChauhan/premove/pull/6), awaiting Cowork merge review.
 
 ## Done
-- `api/src/premove/db/models.py`: `Base` (naming convention), `User`, `AuthToken`, `LinkedAccount`. `db/engine.py`: `asyncpg_url()`.
-- Alembic: `[tool.alembic]` in root `pyproject.toml`, `api/migrations/env.py`, revision `3d6f8f3388e2_schema_v1_accounts.py`. No `alembic.ini`.
-- Tests: `api/tests/test_migrations.py` (4), `api/tests/test_schema_accounts.py` (12). Fixtures `migrated_db`, `db`, guard `check_test_database` in `api/tests/conftest.py`.
-- CI `python` job: postgres:18 service, `createdb premove_test`, migrate up, down, up. Run 39424811338 green on all 4 jobs.
-- Cowork review changes 1 to 3 applied. Decisions 1 to 4 accepted and recorded in docs/phase-b-decisions.md and docs/design-notes.md.
-- Done checks: `uv run pytest -q` 26 passed, 0 skipped. `uv run mypy` clean. pre-commit passed. CLI `upgrade head` gives 3 tables plus `alembic_version`. `downgrade base` leaves only `alembic_version`.
+- `api/src/premove/db/models.py`: `Game`, `MoveAnalysis`, `EvalCache`, `Item`. Shared `UCI_MOVE` and `ONE_SCORE` CHECK fragments.
+- Migration `api/migrations/versions/46451aad172d_schema_v1_games.py`, down_revision `3d6f8f3388e2`.
+- Tests: `api/tests/test_schema_games.py` (28). `test_migrations.py` uses `TABLES` (7 tables).
+- Cowork review change 1 applied: `mate = 0` after a mating move, `test_move_analysis_accepts_checkmate_final_move`.
+- Decisions 1 to 5 accepted. Recorded in docs/phase-b-decisions.md and docs/design-notes.md.
+- Done checks: `uv run pytest -q` 54 passed, 0 skipped. `uv run mypy` clean. pre-commit passed.
+- `upgrade head` gives 7 tables. `downgrade 3d6f8f3388e2` leaves 3. `downgrade base` leaves only `alembic_version`.
+- CI run 39430499311 green on all 4 jobs.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/schema-v1-accounts`.
+- None. Waiting on Cowork review of `git diff main...feat/schema-v1-games`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Row 5 split into 5a, 5b (`feat/schema-v1-games`), 5c (`feat/schema-v1-training`).
-- `games` unique key is (linked_account_id, provider_game_id). DB tests use the anyio plugin.
-- No `anyio_backend` fixture. anyio 4 defaults to asyncio.
+- `move_analysis` eval is after the move, from White's view. Mating move: `mate = 0`, `eval_cp` NULL.
+- `games.result` is win, loss or draw from the owner's view. `items.solution_uci` is `text[]`.
+- Ratings on `games` and a puzzle id on `items` are deferred.
+- The plan's three game CHECK tests became one parametrized `test_game_fields_reject_unknown` (3 cases).
 
 ## Files changed
-- Created: `api/src/premove/db/{__init__,engine,models}.py`, `api/migrations/{env.py,script.py.mako,README}`, `api/migrations/versions/3d6f8f3388e2_schema_v1_accounts.py`
-- Created: `api/tests/test_migrations.py`, `api/tests/test_schema_accounts.py`, `docs/schema-v1.md`, `plans/luminous-wandering-lark.md`
-- Changed: `api/pyproject.toml`, `pyproject.toml`, `uv.lock`, `api/tests/conftest.py`, `.env.example`, `.github/workflows/ci.yml`
-- Changed: docs/phase-b-decisions.md, docs/design-notes.md, docs/issues-log.md, docs/session-log.md, HANDOFF.md, CLAUDE.md
+- Created: `api/tests/test_schema_games.py`, `api/migrations/versions/46451aad172d_schema_v1_games.py`, `plans/eager-wondering-lighthouse.md`
+- Changed: `api/src/premove/db/models.py`, `api/tests/test_migrations.py`
+- Changed: docs/schema-v1.md, docs/phase-b-decisions.md, docs/design-notes.md, docs/issues-log.md, docs/session-log.md, HANDOFF.md, CLAUDE.md
 
 ## Open problems / failing tests
-- No failing tests. New issues in docs/issues-log.md: diff about 640 lines, `.env` lacks POSTGRES_* values, slow `localhost` on Windows, extra Mako and MarkupSafe dependencies.
+- No failing tests. New issues in docs/issues-log.md: browser-sent evals in `eval_cache`, diff about 650 lines.
 
 ## Next step (first thing the next session does)
-1. Shrish adds `TEST_DATABASE_URL` and POSTGRES_* to `.env`, then runs `docker compose exec postgres createdb -U <user> premove_test`.
-2. Cowork reviews PR #5. Shrish merges with Squash and merge.
-3. Start Session 5b (feat/schema-v1-games) with /pickup in plan mode.
+1. Cowork reviews PR #6. Shrish merges with Squash and merge.
+2. Start Session 5c (feat/schema-v1-training) with /pickup in plan mode.
