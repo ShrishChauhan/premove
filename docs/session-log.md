@@ -13,3 +13,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-10-20 | Session 5a (feat/schema-v1-accounts) | Alembic, CI Postgres, 3 account tables, Cowork changes applied, CI green, PR #5 open | Cowork reviews PR #5, then session 5b
 2026-10-20 | Session 5b (feat/schema-v1-games) | 4 game tables, 28 constraint tests, Cowork change applied, CI green, PR #6 open | Cowork reviews PR #6, then session 5c
 2026-10-20 | Session 5c (feat/schema-v1-training) | 5 training tables, 23 constraint tests, both Cowork changes applied, CI green, PR #7 open | Cowork reviews PR #7, then session 6
+2026-10-20 | Session 6a (feat/web-skeleton) | Next.js shell, shadcn trimmed, Vitest, CI web job green, PR #8 open | Cowork reviews PR #8, then session 6b
