@@ -19,7 +19,7 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 | API client | openapi-typescript + openapi-fetch | Types only plus a small fetch wrapper. Keeps the Cloudflare Worker bundle small. CI fails when the client differs from the API schema |
 | Lint and format | ruff (Python), eslint + prettier (TS) | Standard, fast |
 | Type checks | mypy with the Pydantic plugin, `tsc --noEmit` | Matches the quality doc. Astral's ty is still beta |
-| Tests | pytest + pytest-asyncio, Vitest, Playwright (one smoke test) | |
+| Tests | pytest + the anyio plugin (ships with Starlette), Vitest, Playwright (one smoke test) | anyio needs no extra dependency (decided Oct 20) |
 | Git hooks | pre-commit with gitleaks, ruff, ruff-format, file hygiene | gitleaks blocks keys before they enter history. CI runs gitleaks again |
 
 ## Docker Compose (local dev and the Oracle VM)
@@ -56,7 +56,7 @@ Rules:
 | users | id, email (nullable), display_name, timezone, created_at | Minimal personal data |
 | auth_tokens | id, email, token_hash, purpose, expires_at, used_at | Magic links. Store a hash, never the raw token |
 | linked_accounts | id, user_id, provider, provider_user_id, username, last_synced_at | Unique (provider, provider_user_id). `last_synced_at` drives the incremental `since` import |
-| games | id, linked_account_id, provider_game_id, played_at, speed, color, result, pgn_key | Unique (provider, provider_game_id) makes imports idempotent. Raw PGN lives in R2, keyed by `pgn_key` |
+| games | id, linked_account_id, provider_game_id, played_at, speed, color, result, pgn_key | Unique (linked_account_id, provider_game_id) makes imports idempotent. Two of our users can share one game, so each gets a row (decided Oct 20). Raw PGN lives in R2, keyed by `pgn_key` |
 | move_analysis | game_id, ply, epd, move_uci, eval_cp, mate, best_move_uci, clock_ms, think_ms, classification, tags | Primary key (game_id, ply) |
 | eval_cache | epd, depth, eval_cp, mate, best_move_uci, source | Key: EPD (FEN without move counters), the same key as the Lichess eval DB. Filled on demand. The full 416M-position DB is too large for the free VM |
 | items | id, source, epd, solution_uci, themes, origin_game_id | Positions from the user's games or the Lichess puzzle DB |
@@ -93,7 +93,9 @@ One task per Claude Code session, on branch `feat/<task>`. Each session ends wit
 | 2 | feat/api-skeleton | FastAPI app, settings, module folders, `/healthz`, deny-by-default auth dependency, pytest, mypy | `pytest -q` passes. A protected route returns 401 without a token. `/healthz` returns 503 when Postgres is down |
 | 3 | feat/worker-skeleton | Taskiq broker on Valkey, `ping` task, API endpoint that enqueues it | Test with the in-memory broker passes. Against local Valkey, the worker runs `ping` from the API |
 | 4 | feat/compose | `compose.yaml` (deps by default, `full` profile), Dockerfiles for api and worker, CI arm64 image build | `docker compose up -d` gets Postgres and Valkey healthy. The `full` profile gets all services healthy. CI builds arm64 images |
-| 5 | feat/schema-v1 | SQLAlchemy models, first Alembic migration, constraint tests written first, `docs/schema-v1.md` | Upgrade and downgrade run clean in CI. Constraint tests pass |
+| 5a | feat/schema-v1-accounts | SQLAlchemy and Alembic setup, CI Postgres service, `users`, `auth_tokens`, `linked_accounts`, constraint tests first, `docs/schema-v1.md` | Upgrade and downgrade run clean in CI. Constraint tests pass |
+| 5b | feat/schema-v1-games | `games`, `move_analysis`, `eval_cache`, `items` with constraint tests | Same as 5a |
+| 5c | feat/schema-v1-training | `plans`, `sessions`, `attempts`, `skill_mastery`, `events` with constraint tests | Same as 5a |
 | 6 | feat/web-skeleton | Next.js 16, TS strict, Tailwind, shadcn, generated API client, page that shows `/healthz`, Vitest, one Playwright test | `npm run build` passes. CI fails on client drift. Playwright smoke test passes |
 | 7 | feat/phase-b-exit | CI path filters and caching, Dependabot, README "run locally" steps, fresh-clone test | A fresh clone reaches a running stack by following the README alone. CI run under 5 minutes |
 

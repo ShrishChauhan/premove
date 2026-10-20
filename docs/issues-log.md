@@ -2,10 +2,9 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Session 7). Add a startup check that rejects placeholder values in production (Phase F)
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
-2026-10-20 | Session 4 | Local .env lacks POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, so plain `docker compose up -d` fails | open | Shrish copies the three lines from .env.example. Local checks used `--env-file .env.example`
-2026-10-20 | Session 4 | .dockerignore also excludes .github, .claude, setup, tools (not listed in the plan) | open | Cowork: keep? None are needed in an image
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml
@@ -23,3 +22,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 3 | uv add wrote a [tool.uv.sources] line into workers/pyproject.toml that duplicates the root one | answered | Cowork: keep. Harmless, and workers/pyproject.toml describes its own dependency
 2026-10-20 | Session 3 | Python write_text on Windows wrote CRLF into pyproject.toml and settings.py | fixed | Converted to LF before commit. Lesson added to CLAUDE.md
 2026-10-20 | Session 3 | AsyncKicker is not exported from the taskiq top level | answered | Import it from taskiq.kicker
+2026-10-20 | Session 4 | Local .env lacks POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, so plain `docker compose up -d` fails | fixed | Shrish added them (placeholder values kept for local dev)
+2026-10-20 | Session 4 | .dockerignore also excludes .github, .claude, setup, tools (not listed in the plan) | answered | Cowork: keep. None are needed in an image
+2026-10-20 | Session 5a | Diff is about 640 lines without plan and uv.lock, over the 400 estimate | answered | Cowork: accept. Generated migration and tests make up the excess. Hand-written code is within budget
+2026-10-20 | Session 5a | Compose still sees no POSTGRES_* in .env, and Claude Code cannot read .env | answered | New rule: .env is a plain copy of .env.example until production. Shrish re-copies it
+2026-10-20 | Session 5a | asyncpg to localhost on Windows takes about 2 s per connection (IPv6 tried first) | fixed | Cowork switched .env.example URLs to 127.0.0.1
+2026-10-20 | Session 5a | Alembic pulls Mako (MIT) and MarkupSafe (BSD-3), not named in the plan | answered | Cowork: fine. Alembic needs them. MIT and BSD-3
+2026-10-20 | Session 5a | pyproject_async template also wrote a root alembic.ini | fixed | Deleted. Alembic CLI now prints no INFO logs, which is acceptable

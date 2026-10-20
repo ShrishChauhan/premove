@@ -4,38 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-20
-- Task: Session 4 (Compose and Dockerfiles)
-- Branch: feat/compose
-- Status: done. PR #4 open (https://github.com/ShrishChauhan/premove/pull/4), awaiting Cowork merge review.
+- Task: Session 5a (schema v1 tooling and account tables), plan plans/luminous-wandering-lark.md
+- Branch: feat/schema-v1-accounts
+- Status: done. PR #5 open (https://github.com/ShrishChauhan/premove/pull/5), awaiting Cowork merge review.
 
 ## Done
-- `compose.yaml`: postgres:18 and valkey/valkey:9 by default. Profile `full` adds `api` and `worker`. Ports on 127.0.0.1. Volumes `pgdata`, `valkeydata`.
-- `api/Dockerfile`, `workers/Dockerfile`: uv 0.13.1 build stage, python:3.13-slim-trixie runtime, venv only, user `app`. `.dockerignore` at root.
-- `.github/workflows/ci.yml`: new `docker` job on `ubuntu-24.04-arm`. Validates Compose, builds both images, import smoke test.
-- Cowork review changes 1 to 3 applied: env only via `environment:`, `start_period` on every healthcheck, CI duration recorded.
-- Done checks: `uv run pytest -q` 10 passed. `docker compose --env-file .env.example config --quiet` exit 0.
-- Default `up -d`: postgres and valkey healthy, api and worker not started. `--profile full up -d --build --wait`: all four healthy.
-- `/healthz` returned `{"status":"ok","postgres":"up"}`. `whoami` in api and worker returned `app`. Worker log: "Listening started".
-- `--profile full down`: `premovechess_pgdata` and `premovechess_valkeydata` remain. Images about 250 MB each.
-- CI run 39419993751 green: secrets, lint, python, docker. `docker` job took 25 s, `uname -m` printed `aarch64`.
+- `api/src/premove/db/models.py`: `Base` (naming convention), `User`, `AuthToken`, `LinkedAccount`. `db/engine.py`: `asyncpg_url()`.
+- Alembic: `[tool.alembic]` in root `pyproject.toml`, `api/migrations/env.py`, revision `3d6f8f3388e2_schema_v1_accounts.py`. No `alembic.ini`.
+- Tests: `api/tests/test_migrations.py` (4), `api/tests/test_schema_accounts.py` (12). Fixtures `migrated_db`, `db`, guard `check_test_database` in `api/tests/conftest.py`.
+- CI `python` job: postgres:18 service, `createdb premove_test`, migrate up, down, up. Run 39424811338 green on all 4 jobs.
+- Cowork review changes 1 to 3 applied. Decisions 1 to 4 accepted and recorded in docs/phase-b-decisions.md and docs/design-notes.md.
+- Done checks: `uv run pytest -q` 26 passed, 0 skipped. `uv run mypy` clean. pre-commit passed. CLI `upgrade head` gives 3 tables plus `alembic_version`. `downgrade base` leaves only `alembic_version`.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/compose`.
+- None. Waiting on Cowork review of `git diff main...feat/schema-v1-accounts`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- All three plan Decisions accepted: `web` waits for Session 6, worker healthcheck pings Valkey, slim Python base plus uv binary.
-- Postgres 18 volume at `/var/lib/postgresql`. Logged in docs/design-notes.md and docs/phase-b-decisions.md.
+- Row 5 split into 5a, 5b (`feat/schema-v1-games`), 5c (`feat/schema-v1-training`).
+- `games` unique key is (linked_account_id, provider_game_id). DB tests use the anyio plugin.
+- No `anyio_backend` fixture. anyio 4 defaults to asyncio.
 
 ## Files changed
-- Created: `compose.yaml`, `.dockerignore`, `api/Dockerfile`, `workers/Dockerfile`, plans/whimsical-cooking-eich.md
-- Changed: `.github/workflows/ci.yml`, `workers/README.md`, docs/design-notes.md, docs/phase-b-decisions.md
-- Changed: HANDOFF.md, CLAUDE.md, docs/issues-log.md, docs/session-log.md, setup/plan-template.md, setup/claude-commands/pickup.md, .claude/commands/pickup.md
+- Created: `api/src/premove/db/{__init__,engine,models}.py`, `api/migrations/{env.py,script.py.mako,README}`, `api/migrations/versions/3d6f8f3388e2_schema_v1_accounts.py`
+- Created: `api/tests/test_migrations.py`, `api/tests/test_schema_accounts.py`, `docs/schema-v1.md`, `plans/luminous-wandering-lark.md`
+- Changed: `api/pyproject.toml`, `pyproject.toml`, `uv.lock`, `api/tests/conftest.py`, `.env.example`, `.github/workflows/ci.yml`
+- Changed: docs/phase-b-decisions.md, docs/design-notes.md, docs/issues-log.md, docs/session-log.md, HANDOFF.md, CLAUDE.md
 
 ## Open problems / failing tests
-- No failing tests. `uv run pytest -q`: 10 passed, 1 warning (Starlette prefers httpx2).
-- New issues in docs/issues-log.md: local `.env` lacks POSTGRES_* values, `.dockerignore` excludes extra folders.
+- No failing tests. New issues in docs/issues-log.md: diff about 640 lines, `.env` lacks POSTGRES_* values, slow `localhost` on Windows, extra Mako and MarkupSafe dependencies.
 
 ## Next step (first thing the next session does)
-1. Shrish adds POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB to `.env` (copy from `.env.example`).
-2. Cowork reviews PR #4. Shrish merges with Squash and merge.
-3. Start Session 5 (feat/schema-v1, docs/phase-b-decisions.md row 5) with /pickup in plan mode.
+1. Shrish adds `TEST_DATABASE_URL` and POSTGRES_* to `.env`, then runs `docker compose exec postgres createdb -U <user> premove_test`.
+2. Cowork reviews PR #5. Shrish merges with Squash and merge.
+3. Start Session 5b (feat/schema-v1-games) with /pickup in plan mode.
