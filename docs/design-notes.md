@@ -203,6 +203,7 @@ Details and sources: docs/phase-b-decisions.md.
 - (Oct 20) Plans use Claude Code plan mode, saved to plans/ via project-level `plansDirectory`. Cowork reviews each plan (docs/review-checklist.md) and each branch diff before merge. Guardrails in CLAUDE.md block unplanned dependencies and bloat.
 - (Oct 20) Commits and PRs carry Shrish's name only (Claude attribution off in project settings). Claude Code permissions are project-scoped in .claude/settings.json: no pushes to main, no force-push, no merges. Issues raised in sessions go to docs/issues-log.md for Cowork review.
 - (Oct 20) Session 2: asyncpg is the Postgres driver (psycopg async refuses the Windows default loop). The import module is `premove.importer` (`import` is a keyword). `require_user` rejects every request until sign-in ships. Module routers go in `MODULE_ROUTERS` in `premove/main.py`.
+- (Oct 20) Session 3: the queue uses `RedisStreamBroker`, not `ListQueueBroker`. A stream broker redelivers jobs a crashed worker never acknowledged. The API sends jobs by task name and never imports worker code.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

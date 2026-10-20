@@ -4,17 +4,19 @@ members = ["api", "workers"]
 
 [tool.uv.sources]
 premove-api = { workspace = true }
+premove-workers = { workspace = true }
 
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-src = ["api/src"]
+src = ["api/src", "workers/src"]
 
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
     "mypy>=2.4.0",
     "premove-api",
+    "premove-workers",
     "pytest>=9.1.1",
     "ruff==0.17.1",
 ]
@@ -22,7 +24,7 @@ dev = [
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["api/src", "api/tests"]
+files = ["api/src", "api/tests", "workers/src", "workers/tests"]
 
 # asyncpg ships no type hints.
 [[tool.mypy.overrides]]
@@ -30,4 +32,4 @@ module = "asyncpg"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["api/tests"]
+testpaths = ["api/tests", "workers/tests"]
