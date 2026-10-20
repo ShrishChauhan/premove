@@ -1,14 +1,32 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, Depends, FastAPI
+from taskiq import AsyncBroker
+from taskiq_redis import RedisStreamBroker
 
 from premove.auth.dependencies import require_user
 from premove.health.router import router as health_router
+from premove.jobs.router import router as jobs_router
+from premove.settings import get_settings
 
 # Module routers. Each one needs auth on every route. Add new modules here.
-MODULE_ROUTERS: list[APIRouter] = []
+MODULE_ROUTERS: list[APIRouter] = [jobs_router]
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Premove API")
+def create_app(broker: AsyncBroker | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Build the Valkey broker here, not at import, so tests can pass their own.
+        # A stream broker redelivers jobs that a crashed worker never acknowledged.
+        app.state.broker = broker or RedisStreamBroker(str(get_settings().valkey_url))
+        await app.state.broker.startup()
+        try:
+            yield
+        finally:
+            await app.state.broker.shutdown()
+
+    app = FastAPI(title="Premove API", lifespan=lifespan)
 
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)
