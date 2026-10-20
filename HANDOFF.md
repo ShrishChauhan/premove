@@ -6,7 +6,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Date: 2026-10-20
 - Task: Session 2 (API skeleton)
 - Branch: feat/api-skeleton
-- Status: done. PR #2 open (https://github.com/ShrishChauhan/premove/pull/2), awaiting Cowork merge review.
+- Status: done. PR #2 merged as d1bcb8b.
 
 ## Done
 - `premove` package in `api/src/premove/`: `main.py` (`create_app`, `MODULE_ROUTERS`), `settings.py` (`Settings`, `get_settings`).
@@ -35,5 +35,5 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Open issues in docs/issues-log.md: public /docs and /openapi.json (Session 7), httpx2 warning.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #2. Shrish merges with Squash and merge.
+1. Done: PR #2 merged to main as d1bcb8b. Commit Cowork's uncommitted edits (HANDOFF.md, docs/issues-log.md) on the Session 3 branch.
 2. Start Session 3 (feat/worker-skeleton, docs/phase-b-decisions.md row 3) with /pickup in plan mode.
