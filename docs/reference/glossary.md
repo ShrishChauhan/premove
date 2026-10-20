@@ -1,0 +1,63 @@
+# Glossary
+
+Each term below has one meaning in this project. Use the term as written, in code, docs, tests and the UI. Do not use a synonym. Add a term here in the same pull request that introduces it.
+
+Code names are in code font. A term marked "Phase C" or later is planned and not in the code yet.
+
+## Product terms
+
+| Term | Meaning | Code name |
+|---|---|---|
+| Visitor | A person who uses the site without signing in | |
+| User | A person with an account. A row in `users` | `User` |
+| Linked account | A user's account on a chess site, for example Lichess | `LinkedAccount`, `linked_accounts` |
+| Provider | The chess site that holds the games. Only `lichess` in phase 1 | `provider` |
+| Instant report | The analysis of a visitor's last 50 games, shown as report cards. Phase C | `Report` |
+| Report card | One screen of the instant report: style, clock, you think vs your data, biggest leak, share card | `ReportCard` |
+| Leak | A habit that loses points again and again, found from tags | `Leak` |
+| Biggest leak | The leak that costs the most points. Its report card has a position to solve | |
+| Share card | A PNG image of the report that a visitor can share. Made in the browser | |
+| Training session | One daily practice of about 10 minutes. Not a login session | `TrainingSession`, `sessions` |
+| Item | One position to solve in a training session | `Item`, `items` |
+| Attempt | One try at one item, with the result and the time used | `Attempt`, `attempts` |
+| Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
+| Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
+| Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
+| Focus cue | One short instruction for the user's next real game | `focus_cue` |
+
+## Chess and analysis terms
+
+| Term | Meaning | Code name |
+|---|---|---|
+| Ply | One move by one side. A full move is two plies | `ply` |
+| UCI move | A move as start and end squares, for example `e2e4`. Also the protocol to talk to an engine | `move_uci` |
+| SAN | Standard Algebraic Notation, for example `Nf3` | |
+| EPD | A position as FEN without the move counters. The key of the eval cache | `epd` |
+| Eval | The engine's score of a position, from White's view. In centipawns, or as mate in N | `eval_cp`, `mate` |
+| Centipawn | One hundredth of a pawn. The unit of `eval_cp` | `cp` |
+| Win chance | An eval converted to the chance to win, from 0 to 100 | `winChance` |
+| Move classification | The size of an error: inaccuracy, mistake or blunder, from the drop in win chance | `classification` |
+| Tag | A fact about a move or position, for example phase, clock bucket or motif | `tags` |
+| Phase | Opening, middlegame or endgame. Phase C takes it from Lichess `division` | `phase` |
+| Division | The Lichess field that gives the plies where the middlegame and endgame start | `division` |
+| Critical position | A position with several close candidate moves, or one only move | |
+| Obvious position | A position where one move is far better than all others | |
+| Clock bucket | Time left when the move was made: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
+| Motif | A tactical pattern, for example a hanging piece | `motif` |
+
+## Engineering terms
+
+| Term | Meaning | Code name |
+|---|---|---|
+| Module | One folder in `api/src/premove/` with one job and its own router | |
+| Module router | The FastAPI router of a module. It goes in `MODULE_ROUTERS` | `MODULE_ROUTERS` |
+| Job | A unit of slow work that the worker runs from the queue | |
+| Task name | The string that names a job. The API sends jobs by task name | `premove.jobs.names` |
+| Broker | The Taskiq object that puts jobs on Valkey and takes them off | `broker` |
+| Engine worker | A Web Worker in the browser that runs one Stockfish instance. Phase C | |
+| Engine pool | The set of engine workers that share the analysis. Phase C | |
+| Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
+| Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |
+| Drift | A difference between a generated file and its source. CI fails on drift | |
+| Decision record | A file in `docs/explanation/decisions/` that records one lasting choice. Also called ADR | |
+| Build session | One Claude Code work session for one task. Not a training session | |
