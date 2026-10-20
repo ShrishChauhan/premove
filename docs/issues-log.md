@@ -4,6 +4,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 ## Open
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
+2026-10-20 | Session 4 | Local .env lacks POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, so plain `docker compose up -d` fails | open | Shrish copies the three lines from .env.example. Local checks used `--env-file .env.example`
+2026-10-20 | Session 4 | .dockerignore also excludes .github, .claude, setup, tools (not listed in the plan) | open | Cowork: keep? None are needed in an image
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

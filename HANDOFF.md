@@ -4,36 +4,38 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-20
-- Task: Session 3 (worker skeleton)
-- Branch: feat/worker-skeleton
-- Status: done. PR #3 merged.
+- Task: Session 4 (Compose and Dockerfiles)
+- Branch: feat/compose
+- Status: done. PR #4 open (https://github.com/ShrishChauhan/premove/pull/4), awaiting Cowork merge review.
 
 ## Done
-- `api/src/premove/jobs/`: `names.py` (`PING = "premove.ping"`), `router.py` (`get_broker`, `POST /jobs/ping` returns 202 `JobQueued`).
-- `main.py`: `create_app(broker=None)` with a lifespan that builds `RedisStreamBroker` and starts and stops it. Jobs router is in `MODULE_ROUTERS`.
-- `settings.py`: `valkey_url: RedisDsn`, required.
-- `workers/src/premove_workers/`: `tasks.py` (`ping` returns "pong"), `worker.py` (broker plus `register_task`). `workers/README.md`.
-- Cowork review changes 1 to 3 applied: stream broker, Valkey on 127.0.0.1 only, decision recorded in docs.
-- Manual check: API returned 202 with task id 195d8a17... The worker log showed `premove.ping` ran with that id and logged `pong`.
-- CI run 39418056918 green: secrets, lint, python.
+- `compose.yaml`: postgres:18 and valkey/valkey:9 by default. Profile `full` adds `api` and `worker`. Ports on 127.0.0.1. Volumes `pgdata`, `valkeydata`.
+- `api/Dockerfile`, `workers/Dockerfile`: uv 0.13.1 build stage, python:3.13-slim-trixie runtime, venv only, user `app`. `.dockerignore` at root.
+- `.github/workflows/ci.yml`: new `docker` job on `ubuntu-24.04-arm`. Validates Compose, builds both images, import smoke test.
+- Cowork review changes 1 to 3 applied: env only via `environment:`, `start_period` on every healthcheck, CI duration recorded.
+- Done checks: `uv run pytest -q` 10 passed. `docker compose --env-file .env.example config --quiet` exit 0.
+- Default `up -d`: postgres and valkey healthy, api and worker not started. `--profile full up -d --build --wait`: all four healthy.
+- `/healthz` returned `{"status":"ok","postgres":"up"}`. `whoami` in api and worker returned `app`. Worker log: "Listening started".
+- `--profile full down`: `premovechess_pgdata` and `premovechess_valkeydata` remain. Images about 250 MB each.
+- CI run 39419993751 green: secrets, lint, python, docker. `docker` job took 25 s, `uname -m` printed `aarch64`.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/worker-skeleton`.
+- None. Waiting on Cowork review of `git diff main...feat/compose`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- All four plan Decisions accepted: send by name, route behind auth, no result backend, keep the ping route.
-- Broker is `RedisStreamBroker` (Cowork). Logged in docs/design-notes.md and docs/phase-b-decisions.md.
-- Resolved versions: taskiq 0.13.0, taskiq-redis 1.2.4, redis 8.1.0.
+- All three plan Decisions accepted: `web` waits for Session 6, worker healthcheck pings Valkey, slim Python base plus uv binary.
+- Postgres 18 volume at `/var/lib/postgresql`. Logged in docs/design-notes.md and docs/phase-b-decisions.md.
 
 ## Files changed
-- Created: `api/src/premove/jobs/**`, `api/tests/test_jobs.py`, `workers/src/premove_workers/**`, `workers/tests/test_tasks.py`, `workers/README.md`
-- Changed: `api/src/premove/main.py`, `settings.py`, `api/tests/conftest.py`, `pyproject.toml`, `api/pyproject.toml`, `workers/pyproject.toml`, `uv.lock`
-- Changed: HANDOFF.md, CLAUDE.md, docs/design-notes.md, docs/phase-b-decisions.md, docs/issues-log.md, docs/session-log.md, the plan
+- Created: `compose.yaml`, `.dockerignore`, `api/Dockerfile`, `workers/Dockerfile`, plans/whimsical-cooking-eich.md
+- Changed: `.github/workflows/ci.yml`, `workers/README.md`, docs/design-notes.md, docs/phase-b-decisions.md
+- Changed: HANDOFF.md, CLAUDE.md, docs/issues-log.md, docs/session-log.md, setup/plan-template.md, setup/claude-commands/pickup.md, .claude/commands/pickup.md
 
 ## Open problems / failing tests
-- No failing tests. `uv run pytest -q`: 10 passed, 1 warning (Starlette prefers httpx2). mypy strict passes.
-- New issues logged in docs/issues-log.md: redundant uv source line in workers/pyproject.toml, CRLF from Python writes.
+- No failing tests. `uv run pytest -q`: 10 passed, 1 warning (Starlette prefers httpx2).
+- New issues in docs/issues-log.md: local `.env` lacks POSTGRES_* values, `.dockerignore` excludes extra folders.
 
 ## Next step (first thing the next session does)
-1. Done: PR #3 merged. Commit Cowork's uncommitted edits (HANDOFF.md, docs/issues-log.md) on the Session 4 branch.
-2. Start Session 4 (feat/compose, docs/phase-b-decisions.md row 4) with /pickup in plan mode.
+1. Shrish adds POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB to `.env` (copy from `.env.example`).
+2. Cowork reviews PR #4. Shrish merges with Squash and merge.
+3. Start Session 5 (feat/schema-v1, docs/phase-b-decisions.md row 5) with /pickup in plan mode.

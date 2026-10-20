@@ -28,7 +28,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Cowork reviews each plan with docs/review-checklist.md. No build until the plan file has a Cowork Review section.
 - Approving in plan mode is not permission to build. /pickup only plans.
 - Before merging to main, Cowork reviews the branch diff.
-- End: run /handoff. It overwrites HANDOFF.md, appends docs/session-log.md, commits. Then /clear.
+- End: run /handoff yourself right after the PR opens, before merge review. Never wait for the merge. Then /clear.
 - Hand off at task end or when context passes about half full. Do not drag long sessions.
 - Coding, tests and git run in Claude Code. Cowork handles planning, research and docs.
 
@@ -65,3 +65,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
 - FastAPI include_router copies routes at call time. Fill sub-routers first.
 - Python write_text on Windows writes CRLF. Pass a LF newline argument or use sed.
+- Postgres 18 images keep data in /var/lib/postgresql, not .../data.
