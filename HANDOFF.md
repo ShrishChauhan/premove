@@ -6,7 +6,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Date: 2026-10-20
 - Task: Session 3 (worker skeleton)
 - Branch: feat/worker-skeleton
-- Status: done. PR #3 open (https://github.com/ShrishChauhan/premove/pull/3), awaiting Cowork merge review.
+- Status: done. PR #3 merged.
 
 ## Done
 - `api/src/premove/jobs/`: `names.py` (`PING = "premove.ping"`), `router.py` (`get_broker`, `POST /jobs/ping` returns 202 `JobQueued`).
@@ -35,5 +35,5 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - New issues logged in docs/issues-log.md: redundant uv source line in workers/pyproject.toml, CRLF from Python writes.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #3. Shrish merges with Squash and merge.
+1. Done: PR #3 merged. Commit Cowork's uncommitted edits (HANDOFF.md, docs/issues-log.md) on the Session 4 branch.
 2. Start Session 4 (feat/compose, docs/phase-b-decisions.md row 4) with /pickup in plan mode.
