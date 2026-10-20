@@ -6,6 +6,8 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.151.0",
     "pydantic-settings>=2.16.0",
+    "taskiq>=0.13.0",
+    "taskiq-redis>=1.2.4",
     "uvicorn>=0.54.0",
 ]
 
