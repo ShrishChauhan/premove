@@ -38,7 +38,7 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 
 ## CI (GitHub Actions, private repo)
 - Budget: 2,000 free minutes per month on GitHub Free. Keep a full run under 5 minutes.
-- Jobs: `python` (ruff, mypy, pytest with a postgres:18 service container), `web` (eslint, tsc, Vitest, build, client drift check), `secrets` (gitleaks), `docker` (build api and worker images on `ubuntu-24.04-arm`).
+- Jobs: `python` (ruff, mypy, pytest with a postgres:18 service container), `web` (eslint, tsc, Vitest, build, client drift check), `e2e` (Playwright against the API with postgres:18 and valkey:9 service containers, added Oct 21), `secrets` (gitleaks), `docker` (build api, worker and web images on `ubuntu-24.04-arm`).
 - Arm64 hosted runners work in private repos since Jan 2026 and count against the free minutes.
 - Path filters run only the jobs whose folders changed. Cache uv and npm. Cancel superseded runs.
 - Branch rule: main only accepts merges with green CI.

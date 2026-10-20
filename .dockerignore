@@ -17,3 +17,7 @@ diagrams
 plans
 setup
 tools
+**/node_modules
+**/.next
+web/test-results
+web/playwright-report
