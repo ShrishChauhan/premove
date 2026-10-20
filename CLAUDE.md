@@ -43,7 +43,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - `.env.example` holds placeholders only.
 - gitleaks runs as a pre-commit hook. Never skip it with `--no-verify`.
 - Commits and PRs carry Shrish's name only. No Co-Authored-By trailers, no "Generated with Claude Code" lines.
-- Never push to main or force-push. Shrish merges PRs. Permissions live in .claude/settings.json (source: setup/claude-settings.json).
+- Push `feat/` branches and open PRs yourself. Never push to main or force-push. Shrish merges PRs. Permissions live in .claude/settings.json (source: setup/claude-settings.json).
 
 ## Working rules
 - Plan before code for anything non-trivial.
@@ -64,3 +64,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 ## Lessons learned (one line each, under 15 words; prune when stale)
 - gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
 - FastAPI include_router copies routes at call time. Fill sub-routers first.
+- Python write_text on Windows writes CRLF. Pass newline="
+" or use sed.

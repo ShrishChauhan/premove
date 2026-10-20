@@ -4,6 +4,9 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 ## Open
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
+2026-10-20 | Session 3 | uv add wrote a [tool.uv.sources] line into workers/pyproject.toml that duplicates the root one | open | Harmless. Cowork: keep or remove?
+2026-10-20 | Session 3 | Python write_text on Windows wrote CRLF into pyproject.toml and settings.py | fixed | Converted to LF before commit. Lesson added to CLAUDE.md
+2026-10-20 | Session 3 | AsyncKicker is not exported from the taskiq top level | answered | Import it from taskiq.kicker
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

@@ -1,6 +1,6 @@
 # Plan: worker skeleton
 
-- Status: in progress
+- Status: done
 - Session: 3
 - Task: Taskiq broker on Valkey, `ping` task, API endpoint that enqueues it
 - Branch: feat/worker-skeleton (from main at d1bcb8b)
