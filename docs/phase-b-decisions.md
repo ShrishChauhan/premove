@@ -7,6 +7,7 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 - Decision: **Taskiq** with the `taskiq-redis` broker on Valkey. It is async-first, MIT, actively released (0.13.0, Sep 2026) and has a FastAPI integration.
 - Fallback: SAQ (async, Redis or Postgres broker, built-in web UI). Celery stays the mature option, but it is sync-first.
 - Tests use Taskiq's in-memory broker, so unit tests need no Valkey.
+- Broker: `RedisStreamBroker` (decided Oct 20). It acknowledges each job and redelivers unacknowledged ones after a worker crash.
 
 ## Monorepo tooling
 | Area | Choice | Why |
