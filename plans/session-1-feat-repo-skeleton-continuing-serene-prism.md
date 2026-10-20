@@ -1,6 +1,6 @@
 # Plan: repo skeleton
 
-- Status: approved (supersedes plans/elegant-sauteeing-pelican.md)
+- Status: done (supersedes plans/elegant-sauteeing-pelican.md)
 - Session: 1
 - Task: git init, folders, hygiene files, version pins, uv and npm workspaces, pre-commit, first CI workflow
 - Branch: feat/repo-skeleton (from a one-commit main)

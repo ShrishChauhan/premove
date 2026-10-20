@@ -6,34 +6,30 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Date: 2026-10-20
 - Task: Session 1 (repo skeleton)
 - Branch: feat/repo-skeleton
-- Status: built and pushed, not handed off
+- Status: done. PR #1 open, awaiting Cowork review.
 
 ## Done
-- 4 branch commits on a 1-commit main. Both pushed. Plan: plans/session-1-feat-repo-skeleton-continuing-serene-prism.md.
-- CI green on first push: run 39325784667 (secrets 8s, lint 21s).
-- Every done check in the plan passes: hooks, fake key test, `.env` test, eol, uv and npm workspaces.
+- Co-Authored-By trailers stripped from all commits. Main is a63911c. Shrish force-pushed both branches.
+- Committed wrap-up notes (69fc49f) and the Write(./.env) deny-rule removal (2852932).
+- CI green on 2852932: run 39404419147 (secrets 5s, lint 12s).
+- PR #1 opened: https://github.com/ShrishChauhan/premove/pull/1. No Claude attribution.
 
 ## In progress (exact stopping point)
-- Co-Authored-By trailers sit on all 5 commits (main efe3c6a plus 4 on the branch). CLAUDE.md now forbids them.
-- PR not opened. /handoff not run. Nothing committed after the push.
-- Uncommitted Cowork edits: CLAUDE.md, README.md, docs/design-notes.md, the plan, setup/, docs/issues-log.md.
+- None. Waiting on Cowork review of `git diff main...feat/repo-skeleton`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- gitleaks-system hook gets `pass_filenames: false`. The v8.30.1 upstream hook omits it and crashes.
-- pre-commit pinned to gitleaks v8.30.1. autoupdate picked v8.30.0.
-- docs/architecture-stack-and-costs.md line 25 reworded. Its old wording tripped generic-api-key.
+- Root commit amend used `PRE_COMMIT_ALLOW_NO_CONFIG=1`. That commit has no hook config.
+- HANDOFF.md line about the reworded doc no longer quotes the flagged phrase.
 
 ## Files changed
-- Created: hygiene files, .pre-commit-config.yaml, workspaces, lockfiles, .github/workflows/ci.yml
-- Changed by hooks: tools/excalidraw_convert.py (ruff format), .claude/settings.json (LF)
+- Changed: HANDOFF.md, CLAUDE.md, docs/issues-log.md, docs/session-log.md, the session 1 plan
+- Changed: .claude/settings.json, setup/claude-settings.json (Write(./.env) deny rule removed)
 
 ## Open problems / failing tests
-- No failing tests.
-- Stripping trailers rewrites main's commit too. Main then needs a force-push. Shrish runs it.
+- No failing tests. `pre-commit run --all-files` passes all 11 hooks.
+- `uv run ruff` fails: ruff is not installed in .venv. The pre-commit ruff hooks pass.
+- Issues logged in docs/issues-log.md: see the 2026-10-20 Session 1 lines.
 
 ## Next step (first thing the next session does)
-1. Restart Claude Code so the new .claude/settings.json loads. Check attribution is off.
-2. Strip the trailers from all 5 commits. Keep messages otherwise unchanged.
-3. Shrish force-pushes main and feat/repo-skeleton with `!`. Settings deny force-push for Claude.
-4. Confirm CI is green again. Shrish opens the PR without a "Generated with" line.
-5. Run /handoff (the new version in .claude/commands/handoff.md).
+1. Cowork reviews PR #1. Shrish merges with Squash and merge.
+2. Start session 2 from docs/roadmap.md with /pickup in plan mode.

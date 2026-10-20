@@ -61,4 +61,4 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 When compacting, keep: current task, decisions made, files changed, failing tests, next step.
 
 ## Lessons learned (one line each, under 15 words; prune when stale)
--
+- gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
