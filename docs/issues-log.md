@@ -6,6 +6,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
+2026-10-20 | Session 5b | Diff is about 650 lines without the plan, over the 400 guideline | answered | Decision 4 accepted it. Generated migration (181) and tests (274) make up most of it
+2026-10-20 | Session 5b | Plan listed three game CHECK tests. Built as one parametrized test with 3 cases | open | Same coverage. Cowork to confirm in diff review
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

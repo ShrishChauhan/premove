@@ -1,6 +1,6 @@
 # Session 5b: schema v1 game tables
 
-- Status: in progress (Cowork Review change 1 applied, Decisions 1 to 5 accepted)
+- Status: done (Cowork Review change 1 applied, Decisions 1 to 5 accepted)
 - Session: 5b (row 5b in docs/phase-b-decisions.md)
 - Task: `games`, `move_analysis`, `eval_cache`, `items` with constraint tests
 - Branch: feat/schema-v1-games
