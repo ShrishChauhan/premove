@@ -1,11 +1,13 @@
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
+from premove import main
 from premove.auth.dependencies import require_user
 from premove.main import create_app
 
@@ -35,6 +37,21 @@ def test_protected_route_401_with_any_token(app: FastAPI) -> None:
     _add_protected_route(app)
 
     response = TestClient(app).get("/test-protected", headers={"Authorization": "Bearer abc"})
+
+    assert response.status_code == 401
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_module_router_route_401_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    sample = APIRouter()
+
+    @sample.get("/sample")
+    async def sample_route() -> dict[str, str]:
+        return {"ok": "yes"}
+
+    monkeypatch.setattr(main, "MODULE_ROUTERS", [sample])
+
+    response = TestClient(create_app()).get("/sample")
 
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"

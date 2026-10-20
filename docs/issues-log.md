@@ -2,6 +2,10 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-20 | Session 2 | Plan was built before Cowork review after plan-mode approve | fixed | pickup.md now has a build gate. CLAUDE.md rule added
+2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
+2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
+2026-10-20 | Session 2 | fastapi 0.151 pulls opentelemetry-api transitively | answered | Cowork: fine. Apache-2.0, unused by our code
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

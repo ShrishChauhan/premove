@@ -129,3 +129,16 @@ Build:
 - uv_build (MIT or Apache-2.0): uv's own build backend. Needed so the workspace installs `premove` as a package.
 
 Services and top-level folders: None. `api/src/` and `api/tests/` sit inside the existing `api/` folder.
+
+## Review (Cowork, 2026-10-20, after the fact)
+- Verdict: approve with changes. Note: this plan was built before Cowork reviewed it. The code matches the plan.
+- Checklist: scope, fixed decisions, licenses, security, tests-first and size pass. No trailers on the 3 commits.
+
+Required changes:
+1. `main.py`: FastAPI copies a router's routes at `include_router` time. Routes added to `protected` after `app.include_router(protected)` never reach the app. Make the order explicit: a `MODULE_ROUTERS: list[APIRouter] = []` list, each included into `protected`, then `app.include_router(protected)` last. Fix the comment to say this.
+2. `test_auth.py`: add a test that builds the app with a sample router in `MODULE_ROUTERS` and checks its route returns 401 without a token. Today the walk test passes only because no module routes exist.
+
+Notes (no change needed):
+- asyncpg over psycopg is the right call for native Windows dev. Accept all four Decisions as recommended.
+- `/docs` and `/openapi.json` stay public until deploy hardening. Log it in docs/issues-log.md as open for Session 7.
+- Run the manual `/healthz` 503 check (step 9) and record the result in HANDOFF.md.
