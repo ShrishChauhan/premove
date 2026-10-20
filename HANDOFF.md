@@ -4,36 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session 7 (Phase B exit), plan plans/abstract-churning-wave.md
-- Branch: feat/phase-b-exit
-- Status: done. PR #10 open (https://github.com/ShrishChauhan/premove/pull/10), awaiting Cowork merge review.
+- Task: Session C0 (docs structure), plan plans/start-phase-c-session-quirky-squid.md
+- Branch: feat/docs-structure
+- Status: done. PR #16 open (https://github.com/ShrishChauhan/premove/pull/16), awaiting Cowork merge review.
 
 ## Done
-- `.github/scripts/ci-changes.sh`: reads changed paths on stdin, prints `python=`, `web=`, `docker=`. Python implies web. Web implies docker.
-- `.github/workflows/ci.yml`: `changes` job diffs `origin/main...HEAD`. Main and `workflow_dispatch` run all jobs. `python`, `web`, `e2e`, `docker` have `needs: changes` plus `if:`.
-- `ci.yml`: Next.js cache on `web/.next/cache` in `web` and `e2e`. Key excludes `web/node_modules`, `web/.next`, `web/next-env.d.ts`. Every `uses:` pinned to a SHA with a version comment.
-- `.github/dependabot.yml`: github-actions, npm, uv, docker (`/api`, `/workers`, `/web`). Monthly, grouped, cooldown 7 days.
-- `README.md`: status, code folders, Run locally, Run the tests, Full stack in Docker, CI rules.
-- Cowork changes 1 to 5 applied. Decisions 1 to 5 accepted.
-- Fresh-clone test passed with no README change: `/status` ok, pytest 79, mypy clean, Vitest 5, Playwright 1, full profile 5 healthy.
-- Cache: cold web build 11 s, warm 3 s. CI run 39488524750 green, 7 jobs, 2 min 13 s. Diff 347 lines added.
+- Commit `41ea356`: Cowork drafts committed unchanged (ARCHITECTURE.md, CONTRIBUTING.md, docs/README.md, docs/explanation/decisions/, docs/how-to/, docs/reference/ drafts, phase-c-decisions).
+- Commit `8450e09`: 18 `git mv` renames, 0 line changes. 13 to docs/product/, schema-v1 to docs/reference/, 4 to docs/process/.
+- Commit `0387620`: every old `docs/<name>.md` path rewritten (except plans/). New `docs/tutorials/getting-started.md` from the README run sections. README cut to quick start, folder table, CI pointer.
+- CLAUDE.md: new paths plus docs index, code map, `docs/how-to/`, `docs/reference/glossary.md` lines.
+- Cowork review changes 1 to 4 applied. Decisions 1 to 3 accepted.
+- CI run 39500447791 green: `changes`, `lint`, `secrets` passed. `python`, `web`, `e2e`, `docker` skipped (Session 7 docs-only check confirmed).
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/phase-b-exit`.
+- None. Waiting on Cowork review of `git diff main...feat/docs-structure`.
 
-## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Own bash filter, no paths-filter Action. Dependabot monthly. Valkey password and API docs pages move to Phase F. No Docker layer cache.
+## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
+- engineering-quality-and-risks.md goes to docs/product/ (added to the C0 move map). plans/ keeps old paths. Link check script stays in scratch.
 
 ## Files changed
-- Created: `.github/scripts/ci-changes.sh`, `.github/dependabot.yml`, `plans/abstract-churning-wave.md`
-- Changed: `.github/workflows/ci.yml`, `README.md`, docs/{phase-b-decisions,design-notes,roadmap,issues-log,session-log}.md, CLAUDE.md, HANDOFF.md
+- Created: `docs/tutorials/getting-started.md`, `plans/start-phase-c-session-quirky-squid.md`, plus the committed Cowork drafts
+- Moved: 18 docs (see commit `8450e09`)
+- Changed: README.md, CLAUDE.md, CONTRIBUTING.md, .claude/commands/handoff.md, setup/claude-commands/handoff.md, 11 moved docs (path fixes), docs/product/design-notes.md, docs/process/{issues-log,session-log}.md, HANDOFF.md
 
 ## Open problems / failing tests
-- No failing tests. Filter checks 10 of 10 (scratch script, not committed). `pre-commit run --all-files` passes.
-- New in docs/issues-log.md: 9 high npm audit findings, skipped `unrs-resolver` postinstall, slow `npm ci` in Temp, PowerShell path of README not run end to end.
+- No code changed, so no test suites ran. Scratch link check: 49 files, 0 broken. `uvx pre-commit run --all-files` passes.
+- New in docs/process/issues-log.md: link check flags the made-up example `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. C1 needs a way to mark example paths.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #10. Shrish merges with Squash and merge.
-2. Shrish: Settings > Advanced Security, turn on Dependabot alerts and security updates.
-3. First docs-only branch: confirm `python`, `web`, `e2e`, `docker` show as skipped.
-4. Start Phase C (roadmap) with /pickup in plan mode. Phase C needs a session plan first.
+1. Cowork reviews PR #16. Shrish merges with Squash and merge.
+2. Shrish: update claude.ai project instructions to docs/process/token-efficiency.md and docs/product/design-notes.md.
+3. Start C1 (feat/docs-lint) with /pickup in plan mode. Consider a committed link check in pre-commit.

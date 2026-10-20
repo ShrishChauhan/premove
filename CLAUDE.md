@@ -75,3 +75,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - shadcn init adds a button component and extra packages. Check package.json afterward.
 - npm workspaces nest some packages in web/node_modules. Docker must install there.
 - CI cache keys: next typegen writes web/next-env.d.ts. Exclude it from hashFiles.
+- Put git mv renames in their own commit. Reviewers then see 100% renames.

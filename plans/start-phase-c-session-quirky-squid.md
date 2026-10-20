@@ -1,6 +1,6 @@
 # Session C0: docs structure
 
-- Status: in progress
+- Status: done
 - Session: C0 (Phase C)
 - Task: Move docs into the Diátaxis folders, commit the Cowork drafts, move README run steps into a tutorial, fix every path
 - Branch: feat/docs-structure
