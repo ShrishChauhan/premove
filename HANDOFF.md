@@ -28,8 +28,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Files changed
 - Created: `api/src/premove/**`, `api/tests/conftest.py`, `test_auth.py`, `test_health.py`
 - Changed: `pyproject.toml`, `api/pyproject.toml`, `uv.lock`, `.github/workflows/ci.yml`, `.claude/commands/pickup.md`
-- Changed: HANDOFF.md, CLAUDE.md, docs/issues-log.md, docs/design-notes.md, docs/session-log.md, the session 2 plan
-- Cowork edits committed: CLAUDE.md, docs/issues-log.md, setup/claude-commands/pickup.md
+- Changed: HANDOFF.md, CLAUDE.md, docs/issues-log.md, docs/design-notes.md, docs/session-log.md, the plan, setup/claude-commands/pickup.md (Cowork)
 
 ## Open problems / failing tests
 - No failing tests. `uv run pytest -q`: 7 passed, 1 warning (Starlette prefers httpx2).
