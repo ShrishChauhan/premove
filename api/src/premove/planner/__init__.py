@@ -1,0 +1,1 @@
+"""Weekly hidden plan."""
