@@ -69,3 +69,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Postgres 18 images keep data in /var/lib/postgresql, not .../data.
 - asyncpg to localhost on Windows is slow. Use 127.0.0.1 locally.
 - Alembic autogenerate writes CRLF and unformatted code. Strip CR, then ruff format.
+- shadcn init adds a button component and extra packages. Check package.json afterward.

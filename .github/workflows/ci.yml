@@ -85,6 +85,29 @@ jobs:
       - name: Test
         run: uv run pytest -q --tb=short
 
+  web:
+    runs-on: ubuntu-24.04
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install workspaces
+        run: npm ci
+      - name: Lint
+        run: npm run lint -w @premove/web
+      - name: Format check
+        run: npm run format:check -w @premove/web
+      - name: Type check
+        run: npm run typecheck -w @premove/web
+      - name: Test
+        run: npm test -w @premove/web
+      - name: Build
+        run: npm run build -w @premove/web
+
   docker:
     # Arm64, the same CPU type as the Oracle VM.
     runs-on: ubuntu-24.04-arm
