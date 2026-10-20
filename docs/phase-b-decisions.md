@@ -27,11 +27,13 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 - Every service has a healthcheck. `api` and `worker` start only after Postgres and Valkey are healthy.
 - Named volumes for Postgres and Valkey data. Config comes from `.env`. `.env.example` holds placeholders.
 - All images run on arm64. The Oracle VM is ARM, and the official postgres and valkey images ship arm64 builds.
+- Postgres 18 images store data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`. The `pgdata` volume mounts there (decided Oct 20).
+- `web` joins the `full` profile in Session 6, when the web app exists. Until then `full` runs four services (decided Oct 20).
 
 ## Local development on Windows
 - The repo lives on `E:\Projects\PremoveChess`, a Windows drive. Docker bind mounts from Windows drives are slow and miss file change events.
 - Daily dev: Docker runs only `postgres` and `valkey`. `api`, `worker` and `web` run natively with uv and npm, so hot reload works.
-- Parity check: `docker compose --profile full up --build` runs all five services from built images. Run it before merging Compose or Dockerfile changes.
+- Parity check: `docker compose --profile full up --build` runs all services from built images. Run it before merging Compose or Dockerfile changes.
 - `.gitattributes` forces LF line endings, so shell scripts work inside Linux containers.
 
 ## CI (GitHub Actions, private repo)
