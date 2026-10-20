@@ -6,6 +6,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 2 | fastapi 0.151 pulls opentelemetry-api transitively | answered | Cowork: fine. Apache-2.0, unused by our code
+2026-10-20 | Session 2 | ruff sorted `premove` as third-party, so imports moved | fixed | Added `src = ["api/src"]` to [tool.ruff]
+2026-10-20 | Session 2 | Routes added to `protected` after include_router never reached the app | fixed | MODULE_ROUTERS list plus test_module_router_route_401_without_token
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

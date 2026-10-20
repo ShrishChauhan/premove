@@ -1,6 +1,6 @@
 # Plan: API skeleton
 
-- Status: in progress (approved by Shrish 2026-10-20)
+- Status: done
 - Session: 2
 - Task: FastAPI app, settings, module folders, `/healthz`, deny-by-default auth dependency, pytest, mypy
 - Branch: feat/api-skeleton (from main at c072cdb)

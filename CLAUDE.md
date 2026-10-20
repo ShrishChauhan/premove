@@ -63,3 +63,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 
 ## Lessons learned (one line each, under 15 words; prune when stale)
 - gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
+- FastAPI include_router copies routes at call time. Fill sub-routers first.

@@ -7,3 +7,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-10-19 | Session 0 setup (part 1) | uv, Python 3.13, gh installed, commands copied | WSL2, Docker, gh login, repo
 2026-10-20 | Session 0 setup (part 2) | Docker, WSL2, gh verified, gitleaks installed, private remote created | feat/repo-skeleton
 2026-10-20 | Session 1 (feat/repo-skeleton) | Skeleton built, trailers stripped, CI green, PR #1 open | Cowork reviews PR #1, then session 2
+2026-10-20 | Session 2 (feat/api-skeleton) | API skeleton built, Cowork changes applied, CI green, PR #2 open | Cowork reviews PR #2, then session 3
