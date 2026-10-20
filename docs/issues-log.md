@@ -9,6 +9,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Session 7 | `npm ci` reports 9 high severity audit findings | open | Not fixed here. Dependabot security updates should open PRs once alerts are on. Review `npm audit` if they do not
 2026-10-21 | Session 7 | npm skips the `unrs-resolver` postinstall script (not in allowScripts) | open | Lint, build and tests pass without it. Decide whether to allow it with `npm approve-scripts`
 2026-10-21 | Session 7 | `npm ci` took 7 minutes in a fresh clone under the Windows Temp folder on C: | answered | Likely antivirus scanning Temp. Not a README problem. The fresh-clone test still passed
+2026-10-21 | Session 7 | Fresh-clone test ran in Git Bash. Claude Code blocked PowerShell `cp` outside the repo | open | README claims both shells work. Shrish to run the README steps once in PowerShell
 
 ## Closed
 2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | closed | Cowork: keep. `public/` is the Next.js static folder and the Dockerfile copies it

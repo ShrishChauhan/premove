@@ -1,6 +1,6 @@
 # Plan: Session 7, Phase B exit
 
-- Status: in progress
+- Status: done
 - Session: 7
 - Task: CI path filters and caching, Dependabot, README "run locally" steps, fresh-clone test
 - Branch: feat/phase-b-exit
