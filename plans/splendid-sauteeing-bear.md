@@ -1,6 +1,6 @@
 # Session 5c: schema v1 training tables
 
-- Status: in progress (Cowork Review changes 1 and 2 applied, Decisions 1 to 5 accepted)
+- Status: done (Cowork Review changes 1 and 2 applied, Decisions 1 to 5 accepted)
 - Session: 5c (row 5c in docs/phase-b-decisions.md)
 - Task: `plans`, `sessions`, `attempts`, `skill_mastery`, `events` with constraint tests
 - Branch: feat/schema-v1-training
