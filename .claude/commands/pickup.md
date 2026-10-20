@@ -19,3 +19,4 @@ Start this session from the handoff. This must run in plan mode (Shift+Tab). If 
    - I sent a message containing "Cowork approved" or "apply the review".
    If either is missing, do not build. Reply "Plan needs Cowork review first." and stop.
 7. When the gate passes: apply every required change from the Review section, show me what changed, then check out the branch the plan names (create `feat/<task>` from main for a new task) and follow the steps in order.
+8. The build ends with /handoff on the feature branch, before merge review. Do not stop after the PR. Do not wait for the merge. The session is finished only when /handoff replies "Ready for merge review."

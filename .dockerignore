@@ -1,0 +1,19 @@
+# Keep secrets and bulk out of the Docker build context.
+.env
+.env.*
+!.env.example
+.git
+.github
+.claude
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+node_modules
+data
+docs
+diagrams
+plans
+setup
+tools

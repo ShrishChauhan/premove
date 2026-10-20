@@ -60,3 +60,25 @@ jobs:
         run: uv run mypy
       - name: Test
         run: uv run pytest -q --tb=short
+
+  docker:
+    # Arm64, the same CPU type as the Oracle VM.
+    runs-on: ubuntu-24.04-arm
+    env:
+      # Placeholders. The import smoke test never connects.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      VALKEY_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Show runner CPU
+        run: uname -m
+      - name: Validate compose.yaml
+        run: docker compose --env-file .env.example config --quiet
+      - name: Build api image
+        run: docker build -f api/Dockerfile -t premove-api:ci .
+      - name: Build worker image
+        run: docker build -f workers/Dockerfile -t premove-worker:ci .
+      - name: Import smoke test
+        run: |
+          docker run --rm -e DATABASE_URL -e VALKEY_URL premove-api:ci python -c "import premove.main"
+          docker run --rm -e DATABASE_URL -e VALKEY_URL premove-worker:ci python -c "import premove_workers.worker"

@@ -204,6 +204,7 @@ Details and sources: docs/phase-b-decisions.md.
 - (Oct 20) Commits and PRs carry Shrish's name only (Claude attribution off in project settings). Claude Code permissions are project-scoped in .claude/settings.json: no pushes to main, no force-push, no merges. Issues raised in sessions go to docs/issues-log.md for Cowork review.
 - (Oct 20) Session 2: asyncpg is the Postgres driver (psycopg async refuses the Windows default loop). The import module is `premove.importer` (`import` is a keyword). `require_user` rejects every request until sign-in ships. Module routers go in `MODULE_ROUTERS` in `premove/main.py`.
 - (Oct 20) Session 3: the queue uses `RedisStreamBroker`, not `ListQueueBroker`. A stream broker redelivers jobs a crashed worker never acknowledged. The API sends jobs by task name and never imports worker code.
+- (Oct 20) Session 4: `compose.yaml` starts postgres and valkey by default. The `full` profile adds api and worker from built images. `web` joins in Session 6. Postgres 18 data lives under `/var/lib/postgresql`. The worker healthcheck pings Valkey, because Taskiq has no HTTP port.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

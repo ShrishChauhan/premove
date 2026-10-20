@@ -14,6 +14,8 @@ Headings for every plan-mode plan. Plans are saved in plans/. Cowork appends the
 ## Steps (in order, with file paths)
 1.
 
+The last steps are always: push `feat/<task>`, open the PR, confirm CI is green, run /handoff. /handoff comes before merge review.
+
 ## Files to create or change
 -
 

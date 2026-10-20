@@ -1,0 +1,84 @@
+# Daily dev: `docker compose up -d` starts postgres and valkey only.
+# Parity check: `docker compose --profile full up -d --build` adds api and worker.
+# Compose reads .env for ${VAR} values. Keep POSTGRES_PASSWORD free of @ / : characters,
+# because it is pasted into DATABASE_URL below.
+
+x-app-env: &app-env
+  # Service names, not localhost. Inside a container, localhost is the container itself.
+  DATABASE_URL: postgresql://${POSTGRES_USER:?set in .env}:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/${POSTGRES_DB:?set in .env}
+  VALKEY_URL: redis://valkey:6379/0
+
+x-app-depends: &app-depends
+  postgres:
+    condition: service_healthy
+  valkey:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql, not .../data.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+
+  valkey:
+    image: valkey/valkey:9
+    ports:
+      # Valkey has no password, so bind to localhost only.
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  api:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: *app-depends
+    healthcheck:
+      # urlopen raises on any non-2xx, so a 503 from /healthz fails the check.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  worker:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    environment: *app-env
+    depends_on: *app-depends
+    healthcheck:
+      # Taskiq workers have no HTTP port. Check that the container reaches Valkey.
+      test: ["CMD", "python", "-c", "import os, redis; redis.Redis.from_url(os.environ['VALKEY_URL']).ping()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pgdata:
+  valkeydata:
