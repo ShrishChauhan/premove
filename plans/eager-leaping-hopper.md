@@ -1,6 +1,6 @@
 # Plan: Session 6b, web API client
 
-- Status: in progress
+- Status: done
 - Session: 6b
 - Task: OpenAPI export, generated API client, page that shows `/healthz`, one Playwright test, web Dockerfile, `web` in the `full` profile
 - Branch: feat/web-api-client
