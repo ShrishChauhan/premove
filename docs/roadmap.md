@@ -7,7 +7,7 @@ Order of work from design to launch. Time estimates assume part-time work alongs
 - Measure: do they come back unprompted? Does the focus cue show up in their real games?
 - 5-second name test for "Premove" with target users (later, see branding doc).
 
-## Phase B: Foundations (1-2 weeks)
+## Phase B: Foundations (1-2 weeks, done Oct 21)
 - Monorepo: `web/` (Next.js), `api/` (FastAPI), `workers/`, shared generated client.
 - Docker Compose for local dev; CI with lint, type checks, tests.
 - Postgres schema v1: users, linked accounts, games, move analysis, items, attempts, skill mastery, plans, events.

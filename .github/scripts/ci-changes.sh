@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Reads changed file paths on stdin, one per line.
+# Prints which CI job groups must run: python=, web=, docker= with true or false.
+# A new top-level code folder needs a pattern here, or no code job runs for it.
+set -euo pipefail
+
+files=$(cat)
+
+matches() {
+  if grep -qE "$1" <<<"$files"; then echo true; else echo false; fi
+}
+
+all=$(matches '^\.github/(workflows/ci\.yml|scripts/ci-changes\.sh)$')
+python=$(matches '^(api/|workers/|pyproject\.toml$|uv\.lock$|\.python-version$)')
+web=$(matches '^(web/|packages/|package\.json$|package-lock\.json$|\.nvmrc$)')
+compose=$(matches '^(compose\.yaml|\.dockerignore|\.env\.example)$')
+
+if [ "$all" = true ]; then
+  python=true web=true compose=true
+fi
+# The web job checks the API client against the API schema, so API changes run it too.
+if [ "$python" = true ]; then
+  web=true
+fi
+docker=$compose
+if [ "$web" = true ]; then
+  docker=true
+fi
+
+echo "python=$python"
+echo "web=$web"
+echo "docker=$docker"

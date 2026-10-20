@@ -4,37 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session 6b (web API client), plan plans/eager-leaping-hopper.md
-- Branch: feat/web-api-client
-- Status: done. PR #9 open (https://github.com/ShrishChauhan/premove/pull/9), awaiting Cowork merge review.
+- Task: Session 7 (Phase B exit), plan plans/abstract-churning-wave.md
+- Branch: feat/phase-b-exit
+- Status: done. PR #10 open (https://github.com/ShrishChauhan/premove/pull/10), awaiting Cowork merge review.
 
 ## Done
-- `api/src/premove/openapi_export.py`: `main(argv)` writes the schema as LF JSON, sorted keys. Test `api/tests/test_openapi_export.py`.
-- `packages/api-client`: `createApiClient(baseUrl, fetch?)` in `src/index.ts` (openapi-fetch). Generated `openapi.json`, `src/schema.d.ts`. Script `generate`.
-- `web/app/status/health.ts`: `getApiHealth` returns `ok`, `postgres-down` or `unreachable`. Test `health.test.ts` (4 cases, written first).
-- `web/app/status/page.tsx`: Suspense plus `connection()`. Reads `API_URL`, default `http://127.0.0.1:8000`.
-- Playwright: `web/playwright.config.ts` starts uvicorn and `next start`. Test `web/e2e/status.spec.ts`. Script `e2e`.
-- `web/next.config.ts`: `transpilePackages`, standalone only when `NEXT_OUTPUT=standalone`, tracing and turbopack roots at the repo root.
-- `web/Dockerfile` (one build stage, `USER node`). `web` in compose `full` profile with healthcheck. `web/public/.gitkeep`.
-- CI: drift check in `web` job, new `e2e` job (postgres, valkey services), web image build in `docker` job.
-- Cowork changes 1 to 7 applied. Decisions 1 to 4 accepted. Tests: pytest 79, Vitest 5, Playwright 1 passed.
-- Drift check proven to fail on schema change. Full profile healthy. CI run 39479103647 green, 6 jobs. Diff about 375 lines.
+- `.github/scripts/ci-changes.sh`: reads changed paths on stdin, prints `python=`, `web=`, `docker=`. Python implies web. Web implies docker.
+- `.github/workflows/ci.yml`: `changes` job diffs `origin/main...HEAD`. Main and `workflow_dispatch` run all jobs. `python`, `web`, `e2e`, `docker` have `needs: changes` plus `if:`.
+- `ci.yml`: Next.js cache on `web/.next/cache` in `web` and `e2e`. Key excludes `web/node_modules`, `web/.next`, `web/next-env.d.ts`. Every `uses:` pinned to a SHA with a version comment.
+- `.github/dependabot.yml`: github-actions, npm, uv, docker (`/api`, `/workers`, `/web`). Monthly, grouped, cooldown 7 days.
+- `README.md`: status, code folders, Run locally, Run the tests, Full stack in Docker, CI rules.
+- Cowork changes 1 to 5 applied. Decisions 1 to 5 accepted.
+- Fresh-clone test passed with no README change: `/status` ok, pytest 79, mypy clean, Vitest 5, Playwright 1, full profile 5 healthy.
+- Cache: cold web build 11 s, warm 3 s. CI run 39488524750 green, 7 jobs, 2 min 13 s. Diff 347 lines added.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/web-api-client`.
+- None. Waiting on Cowork review of `git diff main...feat/phase-b-exit`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Generated client files committed. Playwright hits the real API in CI. `/status` public until Session 7.
+- Own bash filter, no paths-filter Action. Dependabot monthly. Valkey password and API docs pages move to Phase F. No Docker layer cache.
 
 ## Files changed
-- Created: `api/src/premove/openapi_export.py`, `api/tests/test_openapi_export.py`, `packages/api-client/{openapi.json,tsconfig.json,src/index.ts,src/schema.d.ts}`
-- Created: `web/app/status/{page.tsx,health.ts,health.test.ts}`, `web/e2e/status.spec.ts`, `web/playwright.config.ts`, `web/Dockerfile`, `web/public/.gitkeep`, plan file
-- Changed: `packages/api-client/package.json`, `web/{package.json,next.config.ts,vitest.config.mts,.prettierignore}`, `package-lock.json`, `compose.yaml`, `.github/workflows/ci.yml`, `.env.example` (`API_URL`), `.gitignore`, `.dockerignore`
-- Changed: docs/{phase-b-decisions,design-notes,issues-log,session-log}.md, CLAUDE.md, HANDOFF.md
+- Created: `.github/scripts/ci-changes.sh`, `.github/dependabot.yml`, `plans/abstract-churning-wave.md`
+- Changed: `.github/workflows/ci.yml`, `README.md`, docs/{phase-b-decisions,design-notes,roadmap,issues-log,session-log}.md, CLAUDE.md, HANDOFF.md
 
 ## Open problems / failing tests
-- No failing tests. New in docs/issues-log.md: `web/public/.gitkeep` needs Cowork confirmation.
+- No failing tests. Filter checks 10 of 10 (scratch script, not committed). `pre-commit run --all-files` passes.
+- New in docs/issues-log.md: 9 high npm audit findings, skipped `unrs-resolver` postinstall, slow `npm ci` in Temp, PowerShell path of README not run end to end.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #9. Shrish merges with Squash and merge.
-2. Start Session 7 (feat/phase-b-exit) with /pickup in plan mode.
+1. Cowork reviews PR #10. Shrish merges with Squash and merge.
+2. Shrish: Settings > Advanced Security, turn on Dependabot alerts and security updates.
+3. First docs-only branch: confirm `python`, `web`, `e2e`, `docker` show as skipped.
+4. Start Phase C (roadmap) with /pickup in plan mode. Phase C needs a session plan first.
