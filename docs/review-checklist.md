@@ -18,6 +18,7 @@ Cowork uses this list for every plan review and every pre-merge diff review. Eac
 1. Files changed match the plan's file list. Explain any extra file.
 2. Dependency files (`pyproject.toml`, `package.json`, `uv.lock`, `package-lock.json`, `compose.yaml`) change only as the plan says.
 3. No secrets, `.env` files or large data files are committed.
-4. Tests and CI pass. No skipped or deleted tests.
-5. Changed lines stay near the plan's estimate. Flag anything over about 400 lines.
-6. HANDOFF.md, docs/session-log.md and the plan Status are updated.
+4. No Co-Authored-By or "Generated with" lines in any commit message or the PR body (`git log --format=%B main..feat/<task>`).
+5. Tests and CI pass. No skipped or deleted tests.
+6. Changed lines stay near the plan's estimate. Flag anything over about 400 lines.
+7. HANDOFF.md, docs/session-log.md and the plan Status are updated.

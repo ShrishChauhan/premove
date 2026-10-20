@@ -31,5 +31,6 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Issues logged in docs/issues-log.md: see the 2026-10-20 Session 1 lines.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #1. Shrish merges with Squash and merge.
-2. Start session 2 from docs/roadmap.md with /pickup in plan mode.
+1. Done: PR #1 merged to main as c072cdb.
+2. Start session 2 (feat/api-skeleton, docs/phase-b-decisions.md Session plan row 2) with /pickup in plan mode.
+3. Commit Cowork's uncommitted edits (docs/issues-log.md, docs/review-checklist.md, HANDOFF.md) on the session 2 branch.
