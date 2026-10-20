@@ -64,5 +64,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 ## Lessons learned (one line each, under 15 words; prune when stale)
 - gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
 - FastAPI include_router copies routes at call time. Fill sub-routers first.
-- Python write_text on Windows writes CRLF. Pass newline="
-" or use sed.
+- Python write_text on Windows writes CRLF. Pass a LF newline argument or use sed.
