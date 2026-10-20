@@ -2,10 +2,13 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
-2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Session 7). Add a startup check that rejects placeholder values in production (Phase F)
-2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening. Web `/status` joins this list (Session 6b)
+2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Phase F). Add a startup check that rejects placeholder values in production (Phase F)
+2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Phase F deploy hardening (moved from Session 7, Oct 21). Web `/status` joins this list (Session 6b)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
+2026-10-21 | Session 7 | `npm ci` reports 9 high severity audit findings | open | Not fixed here. Dependabot security updates should open PRs once alerts are on. Review `npm audit` if they do not
+2026-10-21 | Session 7 | npm skips the `unrs-resolver` postinstall script (not in allowScripts) | open | Lint, build and tests pass without it. Decide whether to allow it with `npm approve-scripts`
+2026-10-21 | Session 7 | `npm ci` took 7 minutes in a fresh clone under the Windows Temp folder on C: | answered | Likely antivirus scanning Temp. Not a README problem. The fresh-clone test still passed
 
 ## Closed
 2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | closed | Cowork: keep. `public/` is the Next.js static folder and the Dockerfile copies it

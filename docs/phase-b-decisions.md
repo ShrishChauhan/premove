@@ -40,7 +40,13 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 - Budget: 2,000 free minutes per month on GitHub Free. Keep a full run under 5 minutes.
 - Jobs: `python` (ruff, mypy, pytest with a postgres:18 service container), `web` (eslint, tsc, Vitest, build, client drift check), `e2e` (Playwright against the API with postgres:18 and valkey:9 service containers, added Oct 21), `secrets` (gitleaks), `docker` (build api, worker and web images on `ubuntu-24.04-arm`).
 - Arm64 hosted runners work in private repos since Jan 2026 and count against the free minutes.
-- Path filters run only the jobs whose folders changed. Cache uv and npm. Cancel superseded runs.
+- Path filters run only the jobs whose folders changed. `.github/scripts/ci-changes.sh` reads the branch diff against main (decided Oct 21):
+  - `api/`, `workers/`, Python config: python, web, e2e, docker. The web job checks the API client against the API schema.
+  - `web/`, `packages/`, npm config: web, e2e, docker. `compose.yaml`, `.dockerignore`, `.env.example`: docker.
+  - `secrets` and `lint` always run. Pushes to main and manual runs run every job.
+- Cache uv, npm and the Next.js build cache. Cancel superseded runs.
+- Every `uses:` is pinned to a full commit SHA with a version comment. A moved tag cannot run new code in CI.
+- Dependabot (`.github/dependabot.yml`): Actions, npm, uv and Dockerfiles. Monthly, grouped, 7-day cooldown. Shrish turns on alerts and security updates in repo settings after merge.
 - Branch rule: main only accepts merges with green CI.
 - GitHub Free does not enforce branch protection on private repos. GitHub Pro does. The GitHub Student Developer Pack gives Pro free to verified students. Until then, the rule is a habit, not a lock.
 
