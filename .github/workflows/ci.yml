@@ -46,3 +46,17 @@ jobs:
       - name: Run pre-commit hooks
         # The secrets job covers gitleaks.
         run: SKIP=gitleaks-system uvx pre-commit run --all-files --show-diff-on-failure
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install workspace and dev tools
+        run: uv sync --locked
+      - name: Type check
+        run: uv run mypy
+      - name: Test
+        run: uv run pytest -q --tb=short

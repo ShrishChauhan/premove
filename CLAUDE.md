@@ -25,7 +25,8 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 
 ## Session handoff (always)
 - Start: plan mode (Shift+Tab), then /pickup. Plans save to plans/ (.claude/settings.json).
-- Cowork reviews each plan with docs/review-checklist.md. Code starts only after approval.
+- Cowork reviews each plan with docs/review-checklist.md. No build until the plan file has a Cowork Review section.
+- Approving in plan mode is not permission to build. /pickup only plans.
 - Before merging to main, Cowork reviews the branch diff.
 - End: run /handoff. It overwrites HANDOFF.md, appends docs/session-log.md, commits. Then /clear.
 - Hand off at task end or when context passes about half full. Do not drag long sessions.
@@ -62,3 +63,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 
 ## Lessons learned (one line each, under 15 words; prune when stale)
 - gitleaks flags quoted secret-like phrases in docs. Describe them, never quote.
+- FastAPI include_router copies routes at call time. Fill sub-routers first.

@@ -1,0 +1,1 @@
+"""Daily training sessions."""
