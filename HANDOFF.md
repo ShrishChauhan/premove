@@ -11,8 +11,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Done
 - `premove` package in `api/src/premove/`: `main.py` (`create_app`, `MODULE_ROUTERS`), `settings.py` (`Settings`, `get_settings`).
 - `auth/dependencies.py`: `require_user` returns 401 with `WWW-Authenticate: Bearer` for every request.
-- `health/router.py`: `postgres_is_up` (asyncpg `SELECT 1`), `GET /healthz` gives 200 or 503.
-- Empty modules: importer, profile, planner, sessions, coach.
+- `health/router.py`: `postgres_is_up` (asyncpg `SELECT 1`), `GET /healthz` gives 200 or 503. Empty modules: importer, profile, planner, sessions, coach.
 - Root `dev` group: pytest, httpx, mypy, ruff 0.17.1. mypy strict with the Pydantic plugin.
 - CI job `python` (uv sync --locked, mypy, pytest). Run 39407300048 green: secrets, lint, python.
 - Cowork review changes 1 and 2 applied in 9465ede. `.claude/commands/pickup.md` synced from setup/.
