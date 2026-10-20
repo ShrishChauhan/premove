@@ -1,6 +1,6 @@
 # Session 6a: web skeleton
 
-- Status: in progress
+- Status: done
 - Session: 6a (Phase B, row 6 split into 6a and 6b)
 - Task: Next.js 16 app in `web/` with TS strict, Tailwind, shadcn, eslint, prettier, Vitest and a CI `web` job
 - Branch: feat/web-skeleton

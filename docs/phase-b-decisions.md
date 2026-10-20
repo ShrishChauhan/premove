@@ -28,7 +28,7 @@ Research run on Oct 19, 2026. Scope: Phase B only. Each choice favors free tiers
 - Named volumes for Postgres and Valkey data. Config comes from `.env`. `.env.example` holds placeholders.
 - All images run on arm64. The Oracle VM is ARM, and the official postgres and valkey images ship arm64 builds.
 - Postgres 18 images store data under `/var/lib/postgresql`, not `/var/lib/postgresql/data`. The `pgdata` volume mounts there (decided Oct 20).
-- `web` joins the `full` profile in Session 6, when the web app exists. Until then `full` runs four services (decided Oct 20).
+- `web` joins the `full` profile in Session 6b, with the web Dockerfile. Until then `full` runs four services (decided Oct 20).
 
 ## Local development on Windows
 - The repo lives on `E:\Projects\PremoveChess`, a Windows drive. Docker bind mounts from Windows drives are slow and miss file change events.
@@ -96,7 +96,8 @@ One task per Claude Code session, on branch `feat/<task>`. Each session ends wit
 | 5a | feat/schema-v1-accounts | SQLAlchemy and Alembic setup, CI Postgres service, `users`, `auth_tokens`, `linked_accounts`, constraint tests first, `docs/schema-v1.md` | Upgrade and downgrade run clean in CI. Constraint tests pass |
 | 5b | feat/schema-v1-games | `games`, `move_analysis`, `eval_cache`, `items` with constraint tests | Same as 5a |
 | 5c | feat/schema-v1-training | `plans`, `sessions`, `attempts`, `skill_mastery`, `events` with constraint tests | Same as 5a |
-| 6 | feat/web-skeleton | Next.js 16, TS strict, Tailwind, shadcn, generated API client, page that shows `/healthz`, Vitest, one Playwright test | `npm run build` passes. CI fails on client drift. Playwright smoke test passes |
+| 6a | feat/web-skeleton | Next.js 16, TS strict, Tailwind, shadcn init, eslint, prettier, Vitest, CI `web` job | `npm run build` passes. CI `web` job green |
+| 6b | feat/web-api-client | OpenAPI export, generated API client, page that shows `/healthz`, one Playwright test, web Dockerfile, `web` in the `full` profile | CI fails on client drift. Playwright smoke test passes |
 | 7 | feat/phase-b-exit | CI path filters and caching, Dependabot, README "run locally" steps, fresh-clone test | A fresh clone reaches a running stack by following the README alone. CI run under 5 minutes |
 
 ## Risks found
