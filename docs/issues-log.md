@@ -5,6 +5,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Session 7). Add a startup check that rejects placeholder values in production (Phase F)
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
+2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
 
 ## Closed
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml

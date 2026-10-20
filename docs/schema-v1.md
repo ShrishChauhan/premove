@@ -46,6 +46,68 @@ Magic sign-in links. No foreign key to `users`, because the email may not have a
 | last_synced_at | timestamptz, nullable | Drives the incremental `since` import |
 | created_at | timestamptz | Default `now()` |
 
+### games
+One row per linked account. Two of our users who play each other each get their own row.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| linked_account_id | uuid | References `linked_accounts`, cascade on delete |
+| provider_game_id | text | Unique together with `linked_account_id`. Imports stay idempotent |
+| played_at | timestamptz | When the game started |
+| speed | text | `ultra_bullet`, `bullet`, `blitz`, `rapid`, `classical` or `correspondence`. Our names, not Lichess spellings |
+| color | text | `white` or `black`, the account owner's side |
+| result | text | `win`, `loss` or `draw`, from the account owner's view. The importer skips aborted and unfinished games |
+| pgn_key | text | R2 object key, built from provider and game id. A shared game is stored once |
+| created_at | timestamptz | Default `now()` |
+
+### move_analysis
+One row per move of an analyzed game.
+| Column | Type | Rule |
+|---|---|---|
+| game_id | uuid | References `games`, cascade on delete. Primary key with `ply` |
+| ply | integer | 1 is White's first move. At least 1 |
+| epd | text | Position before the move |
+| move_uci | text | The move played, in UCI such as `e2e4` or `e7e8q` |
+| best_move_uci | text | The engine's best move in `epd`. UCI |
+| eval_cp | integer, nullable | Eval after the played move, in centipawns |
+| mate | integer, nullable | Moves to mate after the played move. Exactly one of `eval_cp`, `mate` is set |
+| clock_ms | integer, nullable | Clock after the move. Not negative. NULL when the game had no clock |
+| think_ms | integer, nullable | Time spent on the move. Not negative |
+| classification | text | `good`, `inaccuracy`, `mistake` or `blunder` |
+| tags | text[] | Feature tags. Default empty. No fixed vocabulary yet |
+| created_at | timestamptz | Default `now()` |
+
+### eval_cache
+Engine evals keyed by position, filled on demand.
+| Column | Type | Rule |
+|---|---|---|
+| epd | text | Primary key. FEN without move counters, the same key as the Lichess eval DB |
+| depth | integer | Search depth. At least 1 |
+| eval_cp | integer, nullable | Eval of `epd` itself |
+| mate | integer, nullable | Exactly one of `eval_cp`, `mate` is set |
+| best_move_uci | text | UCI |
+| source | text | `lichess` (eval DB or cloud eval) or `stockfish` (our browser engine) |
+| created_at | timestamptz | Default `now()` |
+
+### items
+Training positions.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| source | text | `user_game` or `lichess_puzzle` |
+| epd | text | Starting position |
+| solution_uci | text[] | One or more UCI moves, in order |
+| themes | text[] | Theme tags. Default empty |
+| origin_game_id | uuid, nullable | References `games`, cascade on delete. Indexed. Set exactly when `source` is `user_game` |
+| created_at | timestamptz | Default `now()` |
+
+## Eval conventions
+- Evals are from White's view, as in the Lichess eval DB. Positive favors White.
+- `mate` counts moves to mate. It is negative when Black mates.
+- After a mating move the position has no eval. Store `mate = 0` with `eval_cp` NULL.
+- A `move_analysis` row holds the eval after its move. The eval before it is the previous row's eval. For ply 1, use the start position.
+- `eval_cache` holds the eval of its own `epd`.
+
 ## Commands
 Run from the repo root. Alembic reads `[tool.alembic]` in `pyproject.toml` and `DATABASE_URL` from `.env`.
 - Apply all migrations: `uv run alembic upgrade head`

@@ -56,10 +56,10 @@ Rules:
 | users | id, email (nullable), display_name, timezone, created_at | Minimal personal data |
 | auth_tokens | id, email, token_hash, purpose, expires_at, used_at | Magic links. Store a hash, never the raw token |
 | linked_accounts | id, user_id, provider, provider_user_id, username, last_synced_at | Unique (provider, provider_user_id). `last_synced_at` drives the incremental `since` import |
-| games | id, linked_account_id, provider_game_id, played_at, speed, color, result, pgn_key | Unique (linked_account_id, provider_game_id) makes imports idempotent. Two of our users can share one game, so each gets a row (decided Oct 20). Raw PGN lives in R2, keyed by `pgn_key` |
-| move_analysis | game_id, ply, epd, move_uci, eval_cp, mate, best_move_uci, clock_ms, think_ms, classification, tags | Primary key (game_id, ply) |
+| games | id, linked_account_id, provider_game_id, played_at, speed, color, result, pgn_key | Unique (linked_account_id, provider_game_id) makes imports idempotent. Two of our users can share one game, so each gets a row (decided Oct 20). Raw PGN lives in R2, keyed by `pgn_key`. `color` and `result` (win, loss, draw) are from the account owner's view (decided Oct 20) |
+| move_analysis | game_id, ply, epd, move_uci, eval_cp, mate, best_move_uci, clock_ms, think_ms, classification, tags | Primary key (game_id, ply). The eval is after the move, from White's view. A mating move stores `mate = 0` (decided Oct 20) |
 | eval_cache | epd, depth, eval_cp, mate, best_move_uci, source | Key: EPD (FEN without move counters), the same key as the Lichess eval DB. Filled on demand. The full 416M-position DB is too large for the free VM |
-| items | id, source, epd, solution_uci, themes, origin_game_id | Positions from the user's games or the Lichess puzzle DB |
+| items | id, source, epd, solution_uci, themes, origin_game_id | Positions from the user's games or the Lichess puzzle DB. `solution_uci` is a `text[]` of UCI moves (decided Oct 20) |
 | sessions | id, user_id, plan_id, scheduled_for, status, item_ids, completed_at | One daily session. Precomputed overnight |
 | attempts | id, user_id, session_id, item_id, correct, hints_used, time_ms, created_at | Input for skill mastery and the ML models |
 | skill_mastery | user_id, skill_key, score, attempt_count, updated_at | Primary key (user_id, skill_key) |
