@@ -109,8 +109,7 @@
       "PowerShell(gh auth:*)",
       "Read(./.env)",
       "Read(./.env.local)",
-      "Edit(./.env)",
-      "Write(./.env)"
+      "Edit(./.env)"
     ]
   }
 }
