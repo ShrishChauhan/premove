@@ -201,6 +201,7 @@ Details and sources: docs/phase-b-decisions.md.
 - Eval cache is filled on demand. The full Lichess eval DB is too large for the free VM.
 - Risk: the Cloudflare free plan caps a Worker at 3 MiB gzipped. Keep SSR small.
 - (Oct 20) Plans use Claude Code plan mode, saved to plans/ via project-level `plansDirectory`. Cowork reviews each plan (docs/review-checklist.md) and each branch diff before merge. Guardrails in CLAUDE.md block unplanned dependencies and bloat.
+- (Oct 20) Commits and PRs carry Shrish's name only (Claude attribution off in project settings). Claude Code permissions are project-scoped in .claude/settings.json: no pushes to main, no force-push, no merges. Issues raised in sessions go to docs/issues-log.md for Cowork review.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

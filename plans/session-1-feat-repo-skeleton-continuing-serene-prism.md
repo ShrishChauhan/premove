@@ -147,3 +147,12 @@ All four accepted as recommended by Cowork on 2026-10-20.
   - Step 15 fetches the checksum file once from GitHub. If auto mode blocks it, ask Shrish to run it with `!`.
   - If gitleaks flags anything in existing docs at step 11, stop and show it, as the Risks section says.
   - Set Status to approved when building starts. plans/elegant-sauteeing-pelican.md stays as the superseded draft.
+
+## Merge review (Cowork, 2026-10-20)
+- Verdict: merge approved (diff checklist in docs/review-checklist.md passes).
+- Files match the plan. No new dependencies. Both lockfiles hold only the empty workspaces.
+- No `.env`, `settings.local.json` or probe file is tracked. The CI gitleaks checksum is a literal.
+- 11,535 added lines, but about 11,300 are existing docs and diagrams. Hand-written config is about 200 lines.
+- The reworded Data row keeps the same facts.
+- Later, not now: pin GitHub Actions to commit SHAs (Session 7 hardening).
+- Run /handoff on the branch before merging, so HANDOFF.md, the session log and this plan's Status land in the same squash.

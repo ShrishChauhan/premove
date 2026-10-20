@@ -23,6 +23,8 @@ Status (Oct 2026): design and planning. No code yet. Name, domain and positionin
 | `docs/session-log.md` | One line per session, appended by /handoff |
 | `setup/claude-commands/handoff.md`, `pickup.md` | Claude Code commands `/handoff` and `/pickup`. One-time step: copy both into `.claude/commands/` |
 | `docs/kickoff-prompt.md` | Project instructions and first message for the new claude.ai Project |
+| `docs/issues-log.md` | Issues Claude Code raises in sessions, for Cowork review |
+| `setup/claude-settings.json` | Source for the project's .claude/settings.json (permissions, attribution, plans folder) |
 | `plans/` | Plan-mode plans, one per session, each with a Cowork review |
 | `docs/review-checklist.md` | Checklist Cowork uses to review plans and branch diffs |
 | `setup/plan-template.md` | Headings every plan uses |

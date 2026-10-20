@@ -4,33 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-20
-- Task: Session 0 (environment setup)
-- Branch: none (no local git repo yet)
-- Status: done
+- Task: Session 1 (repo skeleton)
+- Branch: feat/repo-skeleton
+- Status: built and pushed, not handed off
 
 ## Done
-- Verified: WSL default version 2, Docker 29.8.2, Compose v5.6.0, Docker Desktop engine running.
-- Verified: gh logged in as ShrishChauhan, scopes repo and workflow.
-- Installed: gitleaks 8.30.1 via winget. Needs a new terminal to appear on PATH.
-- Created: https://github.com/ShrishChauhan/premove (private, empty, nothing pushed).
+- 4 branch commits on a 1-commit main. Both pushed. Plan: plans/session-1-feat-repo-skeleton-continuing-serene-prism.md.
+- CI green on first push: run 39325784667 (secrets 8s, lint 21s).
+- Every done check in the plan passes: hooks, fake key test, `.env` test, eol, uv and npm workspaces.
 
 ## In progress (exact stopping point)
-- None. Session 0 is closed.
+- Co-Authored-By trailers sit on all 5 commits (main efe3c6a plus 4 on the branch). CLAUDE.md now forbids them.
+- PR not opened. /handoff not run. Nothing committed after the push.
+- Uncommitted Cowork edits: CLAUDE.md, README.md, docs/design-notes.md, the plan, setup/, docs/issues-log.md.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Remote created before git init. First push happens in feat/repo-skeleton.
+- gitleaks-system hook gets `pass_filenames: false`. The v8.30.1 upstream hook omits it and crashes.
+- pre-commit pinned to gitleaks v8.30.1. autoupdate picked v8.30.0.
+- docs/architecture-stack-and-costs.md line 25 reworded. Its old wording tripped generic-api-key.
 
 ## Files changed
-- HANDOFF.md, docs/session-log.md
+- Created: hygiene files, .pre-commit-config.yaml, workspaces, lockfiles, .github/workflows/ci.yml
+- Changed by hooks: tools/excalidraw_convert.py (ruff format), .claude/settings.json (LF)
 
 ## Open problems / failing tests
-- No tests exist yet.
-- No commit made. The folder is not a git repo yet. git init belongs to feat/repo-skeleton.
-- Auto mode blocks `gh repo create`. Shrish runs such outward-facing commands with `!`.
+- No failing tests.
+- Stripping trailers rewrites main's commit too. Main then needs a force-push. Shrish runs it.
 
 ## Next step (first thing the next session does)
-0. Setup before Session 1 (see Cowork prompt): copy setup/claude-commands/*.md to .claude/commands/. Create project .claude/settings.json with plansDirectory ./plans. Restart Claude Code.
-1. Open a new terminal. Check `gitleaks version` prints 8.30.1.
-2. Create feat/repo-skeleton per docs/phase-b-decisions.md row 1.
-3. git init, `.gitignore` with `.env` in the first commit, add remote ShrishChauhan/premove.
-4. Done when: `pre-commit run --all-files` passes, a fake key is blocked, CI is green on first push.
+1. Restart Claude Code so the new .claude/settings.json loads. Check attribution is off.
+2. Strip the trailers from all 5 commits. Keep messages otherwise unchanged.
+3. Shrish force-pushes main and feat/repo-skeleton with `!`. Settings deny force-push for Claude.
+4. Confirm CI is green again. Shrish opens the PR without a "Generated with" line.
+5. Run /handoff (the new version in .claude/commands/handoff.md).
