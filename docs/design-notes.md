@@ -207,6 +207,8 @@ Details and sources: docs/phase-b-decisions.md.
 - (Oct 20) Session 4: `compose.yaml` starts postgres and valkey by default. The `full` profile adds api and worker from built images. `web` joins in Session 6. Postgres 18 data lives under `/var/lib/postgresql`. The worker healthcheck pings Valkey, because Taskiq has no HTTP port.
 - (Oct 20) Session 5a: schema v1 splits into 5a, 5b, 5c to stay near 400 lines each. `games` is unique per (linked_account_id, provider_game_id), because two users can share a game. DB tests use the anyio plugin, not pytest-asyncio. Test fixtures refuse a database whose name lacks `_test` or matches DATABASE_URL.
 
+- (Oct 20) Config rule: new variables go into `.env.example` with safe local placeholders. Until production, `.env` is a plain copy of it. Real values are written into `.env` in one run before production.
+
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
 - Skill taxonomy (~30 skills) and how motifs are detected.

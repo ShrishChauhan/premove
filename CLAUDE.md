@@ -40,7 +40,8 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Every task runs on a feature branch `feat/<task>`. Main only receives work with passing tests.
 - A mid-task handoff commits to the feature branch and lists failing tests in HANDOFF.md.
 - Secrets live only in `.env`. `.gitignore` lists `.env` from the first commit.
-- `.env.example` holds placeholders only.
+- `.env.example` holds placeholders only. Every new variable goes there, with a safe local placeholder, in the same commit that needs it.
+- Never ask Shrish to edit `.env` mid-build. He re-copies `.env.example` to `.env`. Real values go into `.env` once, before production.
 - gitleaks runs as a pre-commit hook. Never skip it with `--no-verify`.
 - Commits and PRs carry Shrish's name only. No Co-Authored-By trailers, no "Generated with Claude Code" lines.
 - Push `feat/` branches and open PRs yourself. Never push to main or force-push. Shrish merges PRs. Permissions live in .claude/settings.json (source: setup/claude-settings.json).
