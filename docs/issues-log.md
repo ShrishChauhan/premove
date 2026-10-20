@@ -6,11 +6,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening. Web `/status` joins this list (Session 6b)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
-2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | answered | Added empty `web/public/.gitkeep`. Cowork to confirm
-2026-10-21 | Session 6b | Separate deps stage in web/Dockerfile broke the build. npm installs some packages under `web/node_modules` | fixed | One build stage: manifests and `npm ci` first, then sources
-2026-10-21 | Session 6b | Next.js warns `next start` does not support standalone output | answered | Standalone only when `NEXT_OUTPUT=standalone`, set in web/Dockerfile
 
 ## Closed
+2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | closed | Cowork: keep. `public/` is the Next.js static folder and the Dockerfile copies it
+2026-10-21 | Session 6b | Separate deps stage in web/Dockerfile broke the build. npm installs some packages under `web/node_modules` | closed | One build stage: manifests and `npm ci` first, then sources
+2026-10-21 | Session 6b | Next.js warns `next start` does not support standalone output | closed | Standalone only when `NEXT_OUTPUT=standalone`, set in web/Dockerfile
 2026-10-20 | Session 6a | shadcn init added `cn` (not in plan) | closed | Shrish: keep. npm view shows repo github.com/shadcn-ui/cn, maintainer shadcn, MIT. It replaces clsx and tailwind-merge
 2026-10-20 | Session 6a | shadcn init added `shadcn` as a dependency (not in plan) | closed | Shrish: keep. globals.css imports its tailwind.css theme file
 2026-10-20 | Session 6a | shadcn init added `@base-ui/react`, `lucide-react` and `components/ui/button.tsx` | closed | Shrish: removed. No page uses a component yet. Add them back with the first component
