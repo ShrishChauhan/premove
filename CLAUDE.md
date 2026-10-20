@@ -3,14 +3,17 @@
 Habit-first chess trainer: 10-minute daily sessions built from the user's Lichess games; progress proven in real games.
 
 ## Where things are (read only what the task needs)
-- Build order: docs/roadmap.md
-- Architecture, stack, hosting, licenses, costs: docs/architecture-stack-and-costs.md
-- Phase B tooling, schema v1, Compose, CI: docs/phase-b-decisions.md
-- Coaching, sessions, curriculum: docs/coaching-and-curriculum.md
-- ML components and compute plan: docs/ml-plan.md
-- Metrics, retention, monetization, waitlist: docs/growth-retention-and-monetization.md
-- Quality and risk controls: docs/engineering-quality-and-risks.md
-- Token rules: docs/token-efficiency.md
+- Docs index: docs/README.md. Code map: ARCHITECTURE.md.
+- Build order: docs/product/roadmap.md
+- Architecture, stack, hosting, licenses, costs: docs/product/architecture-stack-and-costs.md
+- Phase B tooling, schema v1, Compose, CI: docs/product/phase-b-decisions.md
+- Coaching, sessions, curriculum: docs/product/coaching-and-curriculum.md
+- ML components and compute plan: docs/product/ml-plan.md
+- Metrics, retention, monetization, waitlist: docs/product/growth-retention-and-monetization.md
+- Quality and risk controls: docs/product/engineering-quality-and-risks.md
+- Token rules: docs/process/token-efficiency.md
+- Task guides (add a module, migration, API client, CI rule): docs/how-to/
+- Project terms: docs/reference/glossary.md
 - Diagrams: diagrams/previews/*.png
 
 ## Fixed decisions
@@ -25,7 +28,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 
 ## Session handoff (always)
 - Start: plan mode (Shift+Tab), then /pickup. Plans save to plans/ (.claude/settings.json).
-- Cowork reviews each plan with docs/review-checklist.md. No build until the plan file has a Cowork Review section.
+- Cowork reviews each plan with docs/process/review-checklist.md. No build until the plan file has a Cowork Review section.
 - Approving in plan mode is not permission to build. /pickup only plans.
 - Before merging to main, Cowork reviews the branch diff.
 - End: run /handoff yourself right after the PR opens, before merge review. Never wait for the merge. Then /clear.

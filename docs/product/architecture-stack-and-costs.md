@@ -28,7 +28,7 @@ See diagrams 04 (architecture) and 04b (scaling, capacity, failures).
 | Tooling | Python 3.13 + uv workspace, Node 24 LTS + npm workspaces, ruff, mypy, eslint, prettier, pre-commit with gitleaks |
 | Mobile later | React Native (Expo) on the same API |
 
-Repo layout: one private repository with `web/`, `api/`, `workers/` and `packages/api-client/`. Phase B details: docs/phase-b-decisions.md.
+Repo layout: one private repository with `web/`, `api/`, `workers/` and `packages/api-client/`. Phase B details: docs/product/phase-b-decisions.md.
 
 Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a large share of job postings; Python is required for chess analysis and ML; Next.js solves SEO (Google indexes server-rendered HTML in the first pass, client-rendered content only later).
 
@@ -83,7 +83,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 | LLM usage growth | Hard monthly cap, per-user budget, explanation cache |
 
 ## Sources
-- Phase B research sources: see docs/phase-b-decisions.md
+- Phase B research sources: see docs/product/phase-b-decisions.md
 - Lichess architecture: https://mintlify.wiki/lichess-org/lila/architecture
 - Lichess API rate limits: https://mintlify.wiki/lichess-org/lila/api/rate-limits
 - Chess.com Published-Data API: https://support.chess.com/en/articles/9650547-published-data-api

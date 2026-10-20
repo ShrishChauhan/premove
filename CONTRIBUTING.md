@@ -1,6 +1,6 @@
 # Contributing
 
-This page tells you how to make a change and get it merged. To set up your computer and run the project, follow "Run locally" in `README.md` first.
+This page tells you how to make a change and get it merged. To set up your computer and run the project, follow `docs/tutorials/getting-started.md` first.
 
 ## Before you start
 

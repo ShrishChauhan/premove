@@ -22,10 +22,10 @@ Research run on Oct 21, 2026. Scope: Phase C only. Phase C builds the instant re
 - Anonymous rate: about 25 games per second, so 50 games take about 2 seconds.
 - Why the browser: each visitor uses their own IP rate limit, and our server does no work per report.
 - Lichess's own browser demo app calls the API directly. Session C2 confirms CORS for the games export.
-- Phase D sign-in and nightly sync still import on the server, as `docs/architecture-stack-and-costs.md` says.
+- Phase D sign-in and nightly sync still import on the server, as `docs/product/architecture-stack-and-costs.md` says.
 
 ### Engine: change the package (decided Oct 21, C2 confirms)
-`docs/architecture-stack-and-costs.md` names `@lichess-org/stockfish-web`. Two facts argue for a change:
+`docs/product/architecture-stack-and-costs.md` names `@lichess-org/stockfish-web`. Two facts argue for a change:
 - npm lists `@lichess-org/stockfish-web` 0.5.0 as AGPL-3.0-or-later, not GPL-3.0. Its README says it "is not straight-forward to load and use".
 - `stockfish` 19.0.1 on npm (GPL-3.0, Stockfish 19) ships single-threaded "lite" builds. They need no SharedArrayBuffer and no cross-origin isolation headers.
 
@@ -78,7 +78,7 @@ Plan:
 - No comment on every line or variable. Comments explain why, not what. Names and types explain what.
 
 ### Writing standard: STE-lite plus a style guide
-- Prose follows the STE-lite rules in `CLAUDE.md` and `docs/token-efficiency.md`, from ASD-STE100 Issue 9.
+- Prose follows the STE-lite rules in `CLAUDE.md` and `docs/process/token-efficiency.md`, from ASD-STE100 Issue 9.
 - The key STE rules:
   - Rule 5.1: 20 words maximum in a procedure sentence. Rule 6.3: 25 in a description sentence.
   - Rule 5.2: one instruction per sentence. Rule 5.3: steps use the imperative.
@@ -157,7 +157,7 @@ Sessions C0 and C1 come first, so all Phase C code follows the standard from its
 ### C0 move map
 | From `docs/` | To |
 |---|---|
-| roadmap, research-and-competitors, coaching-and-curriculum, growth-retention-and-monetization, user-journey-walkthrough, ml-plan, branding-deferred, architecture-stack-and-costs, design-notes, phase-b-decisions, phase-c-decisions, kickoff-prompt | `docs/product/` |
+| roadmap, research-and-competitors, coaching-and-curriculum, growth-retention-and-monetization, user-journey-walkthrough, ml-plan, branding-deferred, architecture-stack-and-costs, design-notes, phase-b-decisions, phase-c-decisions, kickoff-prompt, engineering-quality-and-risks | `docs/product/` |
 | schema-v1 | `docs/reference/` |
 | review-checklist, token-efficiency, issues-log, session-log | `docs/process/` |
 
