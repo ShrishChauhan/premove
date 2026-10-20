@@ -3,40 +3,38 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-10-20
-- Task: Session 6a (web skeleton), plan plans/dazzling-watching-cerf.md
-- Branch: feat/web-skeleton
-- Status: done. PR #8 open (https://github.com/ShrishChauhan/premove/pull/8), awaiting Cowork merge review.
+- Date: 2026-10-21
+- Task: Session 6b (web API client), plan plans/eager-leaping-hopper.md
+- Branch: feat/web-api-client
+- Status: done. PR #9 open (https://github.com/ShrishChauhan/premove/pull/9), awaiting Cowork merge review.
 
 ## Done
-- `web/`: Next.js 16.4.2 App Router, TS strict plus `noUncheckedIndexedAccess`, Tailwind 4 via `@tailwindcss/turbopack`.
-- shadcn init (base-nova, Base UI): `web/components.json`, `web/lib/utils.ts` (`cn` package), theme in `web/app/globals.css`. No components.
-- `web/app/page.tsx` static "Premove" home page. `web/app/layout.tsx` sets title and Geist font.
-- `web/package.json` scripts: dev and start bind 127.0.0.1, lint, typecheck (`next typegen && tsc --noEmit`), format, format:check, test.
-- eslint-config-prettier last in `web/eslint.config.mjs`. `web/.prettierrc.json` sets printWidth 100.
-- Vitest: `web/vitest.config.mts`, test `web/app/page.test.tsx` (written first).
-- `web/next.config.ts`: `poweredByHeader: false`.
-- CI job `web` in `.github/workflows/ci.yml`: npm ci, lint, format check, typecheck, test, build.
-- Cowork changes applied: localhost dev server, issues-log edit in first commit. Decisions 1 to 4 accepted.
-- Shrish trimmed shadcn: kept cn, shadcn, class-variance-authority, tw-animate-css, Geist. Removed button.tsx, @base-ui/react, lucide-react.
-- Checks: Vitest 1 passed. Build compiled, `/` static. Lint, typecheck, prettier, pre-commit clean. Diff 350 lines without lockfile.
-- CI run 39445406183 green on all 5 jobs (1m21s).
+- `api/src/premove/openapi_export.py`: `main(argv)` writes the schema as LF JSON, sorted keys. Test `api/tests/test_openapi_export.py`.
+- `packages/api-client`: `createApiClient(baseUrl, fetch?)` in `src/index.ts` (openapi-fetch). Generated `openapi.json`, `src/schema.d.ts`. Script `generate`.
+- `web/app/status/health.ts`: `getApiHealth` returns `ok`, `postgres-down` or `unreachable`. Test `health.test.ts` (4 cases, written first).
+- `web/app/status/page.tsx`: Suspense plus `connection()`. Reads `API_URL`, default `http://127.0.0.1:8000`.
+- Playwright: `web/playwright.config.ts` starts uvicorn and `next start`. Test `web/e2e/status.spec.ts`. Script `e2e`.
+- `web/next.config.ts`: `transpilePackages`, standalone only when `NEXT_OUTPUT=standalone`, tracing and turbopack roots at the repo root.
+- `web/Dockerfile` (one build stage, `USER node`). `web` in compose `full` profile with healthcheck. `web/public/.gitkeep`.
+- CI: drift check in `web` job, new `e2e` job (postgres, valkey services), web image build in `docker` job.
+- Cowork changes 1 to 7 applied. Decisions 1 to 4 accepted. Tests: pytest 79, Vitest 5, Playwright 1 passed.
+- Drift check proven to fail on schema change. Full profile healthy. CI run 39479103647 green, 6 jobs. Diff about 375 lines.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/web-skeleton`.
+- None. Waiting on Cowork review of `git diff main...feat/web-api-client`.
 
 ## Decisions made (also logged in docs/design-notes.md if they change a plan)
-- Row 6 split into 6a and 6b in docs/phase-b-decisions.md. `web` joins `full` profile in 6b.
-- Prettier and eslint run in npm scripts and CI, not pre-commit. TypeScript stays 5.x.
+- Generated client files committed. Playwright hits the real API in CI. `/status` public until Session 7.
 
 ## Files changed
-- Created: `web/app/{page,layout,page.test}.tsx`, `web/app/globals.css`, `web/{next.config.ts,tsconfig.json,eslint.config.mjs,vitest.config.mts,components.json}`, `web/lib/utils.ts`, `web/.prettierrc.json`, `web/.prettierignore`, `plans/dazzling-watching-cerf.md`
-- Changed: `web/package.json`, `package-lock.json`, `.gitignore`, `.github/workflows/ci.yml`
-- Changed: docs/phase-b-decisions.md, docs/design-notes.md, docs/issues-log.md, docs/session-log.md, CLAUDE.md, HANDOFF.md
+- Created: `api/src/premove/openapi_export.py`, `api/tests/test_openapi_export.py`, `packages/api-client/{openapi.json,tsconfig.json,src/index.ts,src/schema.d.ts}`
+- Created: `web/app/status/{page.tsx,health.ts,health.test.ts}`, `web/e2e/status.spec.ts`, `web/playwright.config.ts`, `web/Dockerfile`, `web/public/.gitkeep`, plan file
+- Changed: `packages/api-client/package.json`, `web/{package.json,next.config.ts,vitest.config.mts,.prettierignore}`, `package-lock.json`, `compose.yaml`, `.github/workflows/ci.yml`, `.env.example` (`API_URL`), `.gitignore`, `.dockerignore`
+- Changed: docs/{phase-b-decisions,design-notes,issues-log,session-log}.md, CLAUDE.md, HANDOFF.md
 
 ## Open problems / failing tests
-- No failing tests. Open in docs/issues-log.md: Tailwind turbopack loader instead of postcss, scaffold `cacheComponents` on.
+- No failing tests. New in docs/issues-log.md: `web/public/.gitkeep` needs Cowork confirmation.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #8. Shrish merges with Squash and merge.
-2. Start Session 6b (feat/web-api-client) with /pickup in plan mode.
+1. Cowork reviews PR #9. Shrish merges with Squash and merge.
+2. Start Session 7 (feat/phase-b-exit) with /pickup in plan mode.

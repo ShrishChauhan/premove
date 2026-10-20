@@ -1,5 +1,5 @@
 # Daily dev: `docker compose up -d` starts postgres and valkey only.
-# Parity check: `docker compose --profile full up -d --build` adds api and worker.
+# Parity check: `docker compose --profile full up -d --build` adds api, worker and web.
 # Compose reads .env for ${VAR} values. Keep POSTGRES_PASSWORD free of @ / : characters,
 # because it is pasted into DATABASE_URL below.
 
@@ -74,6 +74,26 @@ services:
     healthcheck:
       # Taskiq workers have no HTTP port. Check that the container reaches Valkey.
       test: ["CMD", "python", "-c", "import os, redis; redis.Redis.from_url(os.environ['VALKEY_URL']).ping()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    environment:
+      # The Next.js server calls the API over the Compose network.
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3

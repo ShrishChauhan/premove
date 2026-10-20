@@ -3,17 +3,20 @@ Claude Code appends issues raised in a session at /handoff. Cowork reviews them 
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
 2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Session 7). Add a startup check that rejects placeholder values in production (Phase F)
-2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening
+2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Session 7 deploy hardening. Web `/status` joins this list (Session 6b)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
-2026-10-20 | Session 6a | shadcn init added `cn` (not in plan) | answered | Shrish: keep. npm view shows repo github.com/shadcn-ui/cn, maintainer shadcn, MIT. It replaces clsx and tailwind-merge
-2026-10-20 | Session 6a | shadcn init added `shadcn` as a dependency (not in plan) | answered | Shrish: keep. globals.css imports its tailwind.css theme file
-2026-10-20 | Session 6a | shadcn init added `@base-ui/react`, `lucide-react` and `components/ui/button.tsx` | answered | Shrish: removed. No page uses a component yet. Add them back with the first component
-2026-10-20 | Session 6a | shadcn init added the Geist font through `next/font/google` | answered | Shrish: keep. The build fetches it, which works in CI
-2026-10-20 | Session 6a | Scaffold uses `@tailwindcss/turbopack`, not `@tailwindcss/postcss` as the plan said. No postcss config | open | Same Tailwind project and license (MIT). Default of create-next-app 16.4.2. Cowork to confirm
-2026-10-20 | Session 6a | Scaffold enables `cacheComponents` and `partialPrefetching` in next.config.ts | open | create-next-app 16.4.2 defaults, kept. 6b request-time fetches need Suspense or `connection()`
+2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | answered | Added empty `web/public/.gitkeep`. Cowork to confirm
+2026-10-21 | Session 6b | Separate deps stage in web/Dockerfile broke the build. npm installs some packages under `web/node_modules` | fixed | One build stage: manifests and `npm ci` first, then sources
+2026-10-21 | Session 6b | Next.js warns `next start` does not support standalone output | answered | Standalone only when `NEXT_OUTPUT=standalone`, set in web/Dockerfile
 
 ## Closed
+2026-10-20 | Session 6a | shadcn init added `cn` (not in plan) | closed | Shrish: keep. npm view shows repo github.com/shadcn-ui/cn, maintainer shadcn, MIT. It replaces clsx and tailwind-merge
+2026-10-20 | Session 6a | shadcn init added `shadcn` as a dependency (not in plan) | closed | Shrish: keep. globals.css imports its tailwind.css theme file
+2026-10-20 | Session 6a | shadcn init added `@base-ui/react`, `lucide-react` and `components/ui/button.tsx` | closed | Shrish: removed. No page uses a component yet. Add them back with the first component
+2026-10-20 | Session 6a | shadcn init added the Geist font through `next/font/google` | closed | Shrish: keep. The build fetches it, which works in CI
+2026-10-20 | Session 6a | Scaffold uses `@tailwindcss/turbopack`, not `@tailwindcss/postcss` as the plan said. No postcss config | closed | Cowork: keep. Same project and license (MIT), Next 16 default, works with OpenNext
+2026-10-20 | Session 6a | Scaffold enables `cacheComponents` and `partialPrefetching` in next.config.ts | closed | Cowork: keep. Session 6b /status uses `connection()` inside Suspense for the request-time fetch
 2026-10-20 | Session 1 | gitleaks-system hook in v8.30.1 needs `pass_filenames: false` (upstream omits it) | fixed | Set in .pre-commit-config.yaml
 2026-10-20 | Session 1 | gitleaks generic-api-key rule flagged the Data row in docs/architecture-stack-and-costs.md | fixed | Line reworded, facts unchanged
 2026-10-20 | Session 1 | Claude Code added Co-Authored-By trailers to all 5 commits | fixed | Trailers stripped, both branches force-pushed by Shrish
