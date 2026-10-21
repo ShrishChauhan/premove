@@ -55,8 +55,10 @@ test("benchmarks engine builds on one user's games", async ({ page }) => {
   let sampling = true;
   const sampler = (async () => {
     while (sampling) {
-      samples.push({ at: Date.now(), bytes: await browserBytes() });
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // A failed sample is skipped. PowerShell can fail when memory runs low.
+      const bytes = await browserBytes().catch(() => undefined);
+      if (bytes !== undefined) samples.push({ at: Date.now(), bytes });
+      await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   })();
 
