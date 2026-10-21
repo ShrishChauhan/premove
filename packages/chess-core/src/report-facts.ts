@@ -19,7 +19,7 @@ export type AnalyzedMove = {
   evalAfter: Eval;
   /** The top 2 lines before the move. Lichess evals have none. */
   lines?: Line[];
-  /** The two-pass pass whose evals this move keeps (ADR 0012). Engine moves only. */
+  /** The pass whose evals this move keeps (ADR 0012). Engine moves only. One-pass runs keep "full". */
   pass?: "shallow" | "full";
 };
 

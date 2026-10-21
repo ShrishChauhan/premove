@@ -7,6 +7,8 @@ import { expect, type Page, test } from "@playwright/test";
 // LAB_IGNORE_LICHESS=1 drops Lichess evals, so the engine analyzes every move.
 // LAB_ONE_PASS=1 turns two-pass off.
 // LAB_COMPARE=1 runs one pass, then two-pass, and writes the criticality check (C5).
+// LAB_NOISE=1 runs one pass, one pass in reverse game order, then two-pass. It writes the
+// noise floor and the card rates of each run (C6).
 // The C2 speed grid is in commit eb4c434. The C4b two-pass experiment is in commit 2fedbee.
 test.skip(!process.env.LAB_BENCH, "Set LAB_BENCH=1 to run the engine pool");
 
@@ -14,7 +16,8 @@ test.skip(!process.env.LAB_BENCH, "Set LAB_BENCH=1 to run the engine pool");
 const USER = process.env.LAB_USER ?? "german11";
 const IGNORE_LICHESS = !!process.env.LAB_IGNORE_LICHESS;
 const ONE_PASS = !!process.env.LAB_ONE_PASS;
-const COMPARE = !!process.env.LAB_COMPARE;
+const NOISE = !!process.env.LAB_NOISE;
+const COMPARE = !!process.env.LAB_COMPARE || NOISE;
 // Lichess returns 404 to the HeadlessChrome user agent. Send a plain Chrome one.
 test.use({
   userAgent:
@@ -30,7 +33,8 @@ async function readReport(page: Page) {
 }
 
 test("analyzes one user's games with the engine pool", async ({ page }) => {
-  test.setTimeout(30 * 60_000);
+  // The noise mode runs three analyses.
+  test.setTimeout((NOISE ? 60 : 30) * 60_000);
   await page.goto("/lab");
   await page.getByLabel("Lichess username").fill(USER);
   await page.getByRole("button", { name: "Fetch games" }).click();
@@ -49,6 +53,13 @@ test("analyzes one user's games with the engine pool", async ({ page }) => {
     // The one-pass run keeps its full lines in the page for the two-pass run to compare.
     await page.getByRole("button", { name: "Analyze" }).click();
     await waitForStatus(page, /^(done|analysis failed)/, 25);
+    if (NOISE) {
+      // A different job order gives the engines a different hash state on purpose.
+      await page.getByLabel("Reverse game order").check();
+      await page.getByRole("button", { name: "Analyze" }).click();
+      await waitForStatus(page, /^(done|analysis failed)/, 25);
+      await page.getByLabel("Reverse game order").uncheck();
+    }
     await page.getByLabel("Two-pass").check();
   }
   await page.getByRole("button", { name: "Analyze" }).click();
@@ -70,6 +81,11 @@ test("analyzes one user's games with the engine pool", async ({ page }) => {
       JSON.stringify(report.run.criticality, null, 2),
     );
     expect(report.run.criticality.compared).toBeGreaterThan(0);
+  }
+  if (NOISE) {
+    await writeFile("test-results/lab-noise.json", JSON.stringify(report.run.noise, null, 2));
+    expect(report.run.noise.floorAll.compared).toBeGreaterThan(0);
+    expect(report.run.noise.depthShallow.compared).toBeGreaterThan(0);
   }
   if (ONE_PASS) {
     expect(report.run.twoPass).toBeNull();
