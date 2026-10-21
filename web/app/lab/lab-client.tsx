@@ -1,6 +1,12 @@
 "use client";
 
-import { type AnalysisJob, analysisJobs, userColor } from "@premove/chess-core";
+import {
+  type AnalysisJob,
+  analysisJobs,
+  criticality,
+  type Line,
+  userColor,
+} from "@premove/chess-core";
 import { useRef, useState } from "react";
 
 import { fetchGames } from "@/app/lab/games";
@@ -39,6 +45,8 @@ type Run = {
   partialFlaggedShare?: number;
   /** Engine time of the shallow pass, summed over workers, in seconds. */
   shallowSeconds?: number;
+  /** Shallow against full lines on unflagged moves. Set on a two-pass run after a one-pass run. */
+  criticality?: CriticalityCheck;
   failed?: number;
   cancelled?: boolean;
   error?: string;
@@ -55,7 +63,60 @@ type Report = {
   run?: Run;
 };
 
+/** How well criticality from shallow lines matches criticality from full lines (ADR 0012). */
+type CriticalityCheck = {
+  /** Moves the two-pass run kept at the shallow pass, with lines in both runs. */
+  compared: number;
+  agreement: number;
+  /** Moves that are critical with the full lines. Under 20 makes the result low confidence. */
+  referenceCritical: number;
+  precision: number;
+  recall: number;
+  lowConfidence: boolean;
+  /** Counts by full-line label, then shallow-line label. */
+  counts: Record<string, Record<string, number>>;
+};
+
 const share = (part: number, all: number) => (all ? part / all : 0);
+const moveKey = (gameId: string, ply: number) => `${gameId}:${ply}`;
+
+function checkCriticality(
+  analyses: MoveAnalysis[],
+  jobs: AnalysisJob[],
+  fullLines: Map<string, Line[]>,
+): CriticalityCheck {
+  const fens = new Map(jobs.map((j) => [moveKey(j.gameId, j.ply), j.fenBefore]));
+  const counts: Record<string, Record<string, number>> = {};
+  let compared = 0;
+  let agree = 0;
+  let shallowCritical = 0;
+  let referenceCritical = 0;
+  let bothCritical = 0;
+  for (const a of analyses) {
+    const key = moveKey(a.gameId, a.ply);
+    const fen = fens.get(key);
+    const full = fullLines.get(key);
+    if (a.pass !== "shallow" || !fen || !full || !a.lines) continue;
+    const reference = criticality(fen, full) ?? "none";
+    const shallow = criticality(fen, a.lines) ?? "none";
+    compared++;
+    if (reference === shallow) agree++;
+    if (shallow === "critical") shallowCritical++;
+    if (reference === "critical") referenceCritical++;
+    if (reference === "critical" && shallow === "critical") bothCritical++;
+    counts[reference] ??= {};
+    counts[reference][shallow] = (counts[reference][shallow] ?? 0) + 1;
+  }
+  return {
+    compared,
+    agreement: share(agree, compared),
+    referenceCritical,
+    precision: share(bothCritical, shallowCritical),
+    recall: share(bothCritical, referenceCritical),
+    lowConfidence: referenceCritical < 20,
+    counts,
+  };
+}
 
 function summarize(analyses: MoveAnalysis[]) {
   const engine = analyses.filter((a) => a.source === "engine");
@@ -84,6 +145,8 @@ export function LabClient() {
   const [report, setReport] = useState<Report>({ userAgent: "", cores: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const jsonRef = useRef<HTMLPreElement>(null);
+  // The full lines of the last one-pass run, for the criticality check.
+  const fullLinesRef = useRef(new Map<string, Line[]>());
 
   async function onFetch() {
     setStatus("fetching");
@@ -151,12 +214,19 @@ export function LabClient() {
           );
         },
       });
+      if (!setting) {
+        fullLinesRef.current = new Map(
+          analyses.flatMap((a) => (a.lines ? [[moveKey(a.gameId, a.ply), a.lines]] : [])),
+        );
+      }
+      const compare = setting && fullLinesRef.current.size > 0;
       const run: Run = {
         ...base,
         loadMs,
         partialSeconds,
         totalSeconds: seconds(),
         ...summarize(analyses),
+        criticality: compare ? checkCriticality(analyses, used, fullLinesRef.current) : undefined,
         failed: failed.length,
       };
       setReport((r) => ({ ...r, run }));
