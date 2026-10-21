@@ -4,35 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session C1 (docs lint), plan plans/clever-riding-hamming.md
-- Branch: feat/docs-lint
-- Status: done. PR #17 open (https://github.com/ShrishChauhan/premove/pull/17), awaiting Cowork merge review.
+- Task: Session C2 (engine spike), plan plans/start-phase-c-session-lazy-locket.md
+- Branch: feat/engine-spike
+- Status: done. PR #19 open (https://github.com/ShrishChauhan/premove/pull/19), CI green, awaiting Cowork merge review.
 
 ## Done
-- `pyproject.toml`: ruff `D`, Google convention. `*/tests/*` exempt, `D103` exempt in `api/migrations/versions/`.
-- Docstrings in 20 Python files. The route docstrings change the OpenAPI text, so `packages/api-client/openapi.json` and `src/schema.d.ts` were regenerated.
-- `web/eslint.config.mjs`: `eslint-plugin-jsdoc` ^65.4.0 (`require-jsdoc` publicOnly, `require-param`, `check-param-names`, `no-types`). TSDoc on web exports and `createApiClient`.
-- `.pre-commit-config.yaml`: local hooks `eslint-web` and `vale` (vale==3.22.0.0, verbose). CI lint job skips `eslint-web`.
-- `.vale.ini`, `.vale/styles/Premove/` (7 rules, all warnings).
-- `.github/dependabot.yml` ignore rules. New `docs/reference/versions.md`. Dependabot review rule in CONTRIBUTING.md and the review checklist.
-- READMEs: `api/`, `web/`, `workers/`, `packages/api-client/`. The Docs step is in `setup/plan-template.md` and `docs/process/review-checklist.md`.
-- All Cowork review changes 1 to 5 applied. Decisions 1A, 2A and 3 accepted.
+- `web/app/lab/`: `uci.ts` (`parseInfo`, `parseBestMove`), `positions.ts` (`userPositions`), `games.ts` (`fetchGames`), `engine.ts` (`startEngine`, 120 s timeout), `bench.ts` (`summarize`, `agreement`, `runBench`), `page.tsx` (`notFound()` in production), `lab-client.tsx`.
+- `web/e2e/lab-bench.spec.ts`: opt-in bench (`LAB_BENCH=1`). `web/playwright.config.ts` starts only `npm run dev` in that mode.
+- `web/scripts/copy-engine.mjs` and `engine:copy`, `predev`, `prebuild` scripts. `web/public/engine/` is gitignored except README.md.
+- ADR 0011 (status proposed): `stockfish` 19.0.1 lite single build, 50,000 nodes, MultiPV 2, 4 workers. CORS confirmed.
+- Phone (Galaxy F55): 13.2 pos/s at 4 workers. A full report takes 98 to 151 s. ADR recommends partial results after 20 games.
+- Review changes 1 to 6 applied. Decisions 1A, 2A, 3A, 4 yes accepted.
+- Out of plan: `require_serial: true` on the Vale hook (CI race, also broke main after C1). `web/AGENTS.md` gitignored.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/docs-lint`.
+- None. Waiting on Cowork review of `git diff main...feat/engine-spike`.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- Pins go in the new `docs/reference/versions.md`, not `environment.md`. ESLint now runs in pre-commit too. Stay on ESLint 9.
+- Full 99 MB build rejected for download size. `stockfish-web` not measured, stays the fallback.
+- Time budget sized for users with no Lichess evals (about 1,450 positions).
 
 ## Files changed
-- Created: `.vale.ini`, `.vale/styles/Premove/*.yml`, `docs/reference/versions.md`, `api/README.md`, `web/README.md`, `packages/api-client/README.md`, `plans/clever-riding-hamming.md`
-- Changed: `pyproject.toml`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `web/package.json`, `package-lock.json`, `web/eslint.config.mjs`, 5 TS files, 20 Python files, api-client generated files, `workers/README.md`, CONTRIBUTING.md, CLAUDE.md, `docs/README.md`, `setup/plan-template.md`, `docs/process/{review-checklist,issues-log,session-log}.md`, `docs/product/design-notes.md`
+- Created: `web/app/lab/*` (10 files), `web/e2e/lab-bench.spec.ts`, `web/scripts/copy-engine.mjs`, `web/public/engine/README.md`, `docs/explanation/decisions/0011-stockfish-lite-single-engine.md`
+- Changed: `web/package.json`, `package-lock.json`, `.gitignore`, `.pre-commit-config.yaml`, `web/{playwright.config.ts,eslint.config.mjs,.prettierignore,README.md}`, ADR 0004 and index, `docs/product/{architecture-stack-and-costs,phase-c-decisions,design-notes}.md`, `docs/reference/{versions,glossary}.md`, `docs/process/{issues-log,session-log}.md`, CLAUDE.md
 
 ## Open problems / failing tests
-- No failing tests. pytest: 79 passed. mypy: clean. ruff: all checks passed. Web lint, format, typecheck and 5 Vitest tests pass. CI run 39584741780: all 7 jobs green.
-- Vale: 449 warnings, 0 errors (C9 fixes them). 5 issues logged in `docs/process/issues-log.md`.
+- No failing tests. Vitest: 22 passed. Lint, typecheck, Prettier clean. Build passes. Bench: 1 passed (14.1 min). CI run 39615828718: all jobs green.
+- `app/page.test.tsx` timed out once under low memory (712 MB free). It passes alone and in reruns.
+- Issues logged: diff size (about 600 code lines), AGENTS.md, Vale race, DevTools throttle, curl user agent, depth 18 reference.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #17. Shrish merges with Squash and merge.
-2. Shrish closes ESLint 10 PR #14: `gh pr close 14 --comment "Stay on ESLint 9 until eslint-config-next plugins support 10. Ignore rule added."`
-3. Start C2 (feat/engine-spike) with /pickup in plan mode. Its plan needs a Docs step.
+1. Cowork reviews PR #19. Shrish accepts ADR 0011 (partial results after 20 games) and merges with Squash and merge.
+2. Start C3 (feat/chess-core) with /pickup in plan mode.

@@ -1,6 +1,6 @@
 # Plan: Session C2, engine spike
 
-- Status: in progress
+- Status: done
 - Session: C2
 - Task: Lab page that fetches one user's games in the browser and benchmarks engine builds in workers. Write the engine ADR.
 - Branch: feat/engine-spike
