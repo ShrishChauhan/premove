@@ -1,6 +1,6 @@
 # Plan: Session C4, engine pool
 
-- Status: in progress
+- Status: done (phone run pending, two-pass moved to C4b)
 - Session: C4
 - Task: Engine worker pool, UCI wrapper, analysis queue with progress and cancel, Lichess eval reuse. Measure the two-pass speed idea.
 - Branch: feat/engine-pool
