@@ -124,6 +124,11 @@
 ## New dependencies, services or top-level folders (each with reason, license, why existing tools are not enough)
 - None
 
+## Build notes
+- Laptop busy again: a `claude` process used about 0.8 core and Chrome about 0.45. The laptop table is a note.
+- Laptop, `thibault`, 1,402 engine moves: reference 118 s partial, 253 s total. 10,000 nodes at threshold 2: 31 % flagged, recall 92 / 97 / 98 %, projected 68 s and 138 s.
+- Phone run not done in the build session. Shrish runs it from the PR body before merge.
+
 ## Accepted decisions
 - 1 C (`thibault`, Lichess evals ignored), 2 A, 3 A.
 
