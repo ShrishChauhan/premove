@@ -2,6 +2,7 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-22 | Session C6 | Diff is 626 added lines, about 516 without the plan file, over the 400 guideline | open | Code about 175, tests 105, lab 140, docs and ADR about 95. The lab mode is in its own commit. Cowork: accept or ask for a split
 2026-10-22 | Session C6 | Two full runs differ by 4.5 points on `german11` rushed critical (20 to 26 positions) | open | Hash noise makes reports differ between runs. C6a cards should treat small samples with care. Clearing the hash per move is an option with an unknown time cost
 2026-10-22 | Session C5b | Diff is 445 added lines, over the 400 guideline | open | The plan file is 140 of them. Code, tests and fixtures are about 230. Cowork: accept or ask for a split
 2026-10-22 | Session C5b | Plan listed a `docs/README.md` change for the new how-to. Not made | answered | `docs/README.md` links the how-to folder, not single guides
