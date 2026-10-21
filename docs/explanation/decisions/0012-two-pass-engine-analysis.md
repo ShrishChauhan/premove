@@ -28,7 +28,7 @@ Chosen option: two-pass with a 10,000 node shallow pass and a threshold of 1 poi
 
 ### How it works
 
-- Each engine move gets the searches of ADR 0011 at 10,000 nodes: MultiPV 2 before the move, and MultiPV 1 after it when the played move is not one of the 2 lines.
+- Each engine move first gets the searches of ADR 0011 at 10,000 nodes. That is MultiPV 2 before the move. A played move outside the 2 lines also gets MultiPV 1 after it.
 - The pool computes the drop in the mover's win chance from these evals (`moverDrop` in `@premove/chess-core`).
 - A drop of 1 point or more flags the move. The same worker then runs the searches again at 50,000 nodes and keeps those evals. Unflagged moves keep the shallow evals.
 - The two passes run per move, so games finish in job order and the partial report works as before.
