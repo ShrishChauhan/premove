@@ -2,6 +2,8 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-22 | Session C5b | Diff is 445 added lines, over the 400 guideline | open | The plan file is 140 of them. Code, tests and fixtures are about 230. Cowork: accept or ask for a split
+2026-10-22 | Session C5b | Plan listed a `docs/README.md` change for the new how-to. Not made | answered | `docs/README.md` links the how-to folder, not single guides
 2026-10-22 | Session C5 | Criticality from 10,000 node lines fails the 90 % bar: critical precision 88.6 %, recall 84.2 %. Flexible is noisier | open | ADR 0012 follow-up C5. C6 picks a fix with a time measurement before a card uses criticality or slow-flexible. Cowork (C5b review): cards show rates (for example "you rush 20 % of critical moves"), not single labels. C6 judges the shallow-line error on the rate a card shows. Shallow lines found 132 critical moves against 139 in the full run
 2026-10-22 | Session C5 | The criticality check does not separate hash noise from depth. The one-pass and two-pass runs had different hash states | answered | Cowork (C5b review): C6 first measures a noise floor with two one-pass runs on the same moves, before it picks a criticality fix
 2026-10-22 | Session C5 | Lichess adds no increment on each side's first move, and stores the initial clock as 30003 cs | answered | timeSpentCs leaves the increment out on plies 0 and 1 and floors at 0. Not in the plan text

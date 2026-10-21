@@ -1,6 +1,6 @@
 # Plan: Session C5b, board tags
 
-- Status: in progress (reviewed, approve with changes, review changes applied)
+- Status: done. PR #25, CI green
 - Session: C5b
 - Task: Board tags in `packages/chess-core`: center type, hanging piece, missed capture, obvious vs critical. Write `docs/how-to/add-a-tag.md`.
 - Branch: `feat/board-tags` (new, from main at 2ba9be3, which holds C5)

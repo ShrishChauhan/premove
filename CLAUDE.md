@@ -83,3 +83,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Lichess returns 404 to the HeadlessChrome user agent. Playwright specs set a Chrome one.
 - Bash tool heredocs with nested quotes can fail. Write scripts to the job tmp dir.
 - Lichess clocks: no increment on first moves. Initial clock stored a few cs over.
+- chess.js rejects FENs without both kings. Synthetic test FENs need kings.
