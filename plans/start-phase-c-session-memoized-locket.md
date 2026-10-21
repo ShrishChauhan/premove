@@ -1,6 +1,6 @@
 # Plan: Session C4b, two-pass experiment
 
-- Status: in progress
+- Status: in progress (steps 1 to 5 and 7 to 9 done, step 6 phone run pending)
 - Session: C4b
 - Task: Measure the two-pass idea on the phone and the laptop. A shallow pass on every engine move, then 50,000 nodes only where the win chance drops. Report time, share flagged and error recall.
 - Branch: feat/engine-two-pass

@@ -81,3 +81,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - DevTools CPU throttle barely slows Web Workers. Measure engine speed on a real phone.
 - Lichess single-game PGN export redirects anonymous calls. Use POST /api/games/export/_ids.
 - Lichess returns 404 to the HeadlessChrome user agent. Playwright specs set a Chrome one.
+- Bash tool heredocs with nested quotes can fail. Write scripts to the job tmp dir.
