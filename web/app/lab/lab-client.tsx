@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import { type Agreement, type BenchResult, agreement, runBench } from "@/app/lab/bench";
-import type { Analysis, SearchLimit } from "@/app/lab/engine";
+import type { Analysis, SearchLimit } from "@/lib/engine/worker-engine";
 import { fetchGames } from "@/app/lab/games";
 import { type UserPosition, userPositions } from "@/app/lab/positions";
 

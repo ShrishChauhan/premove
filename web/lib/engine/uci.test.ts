@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBestMove, parseInfo } from "@/app/lab/uci";
+import { parseBestMove, parseInfo } from "@/lib/engine/uci";
 
 describe("parseInfo", () => {
   it("reads depth, score in centipawns, nodes and the first PV move", () => {

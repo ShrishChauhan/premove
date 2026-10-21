@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { agreement, summarize } from "@/app/lab/bench";
-import type { Score } from "@/app/lab/uci";
+import type { Score } from "@/lib/engine/uci";
 
 describe("summarize", () => {
   it("returns count, positions per second, median and p95", () => {

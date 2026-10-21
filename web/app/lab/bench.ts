@@ -1,5 +1,5 @@
-import { type Analysis, type SearchLimit, startEngine } from "@/app/lab/engine";
-import type { Score } from "@/app/lab/uci";
+import { type Analysis, type SearchLimit, startEngine } from "@/lib/engine/worker-engine";
+import type { Score } from "@/lib/engine/uci";
 
 /** Speed figures for one benchmark run. */
 export type Summary = {

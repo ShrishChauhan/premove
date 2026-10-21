@@ -1,4 +1,4 @@
-import { type InfoLine, parseBestMove, parseInfo } from "@/app/lab/uci";
+import { type InfoLine, parseBestMove, parseInfo } from "@/lib/engine/uci";
 
 /** How far the engine searches each position. */
 export type SearchLimit = { nodes: number } | { depth: number };
