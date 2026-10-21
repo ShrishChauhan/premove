@@ -36,6 +36,7 @@ Plan:
 - Use a fixed search budget per position (depth or node limit). Session C2 measures the speed and picks the limit.
 - Budget: 50 games give about 1,300 to 2,000 user positions. At 4 workers and about 100 ms each, analysis takes 30 to 50 seconds.
 - C2 result (ADR 0011): the lite single-threaded build, 50,000 nodes, MultiPV 2. A mid-range phone does about 13 positions per second at 4 workers. A full report takes about 100 to 150 s, so partial results after 20 games are required.
+- C4 result (ADR 0011, follow-up): 51 % of engine moves need a second search after the move, with MultiPV 1. A 50-game report needs about 1.5 searches per user move. Phone, 4 workers, `german11` (699 engine moves): partial report at 43 s, all games at 88 s, about 8 moves per second. For about 1,450 moves that gives about 90 s and 180 s, over budget. C4b (two-pass) runs before C5.
 - GPL: ship the engine as separate files in `web/public/engine/`, with its license and a source link. Our code talks to it only through UCI messages.
 
 ### Chess libraries
@@ -143,11 +144,16 @@ One task per Claude Code session, on branch `feat/<task>`. Each session ends wit
 | C4 | feat/engine-pool | Engine worker pool, UCI wrapper, analysis queue with progress and cancel, Lichess eval reuse | Tests pass with a fake engine. Lab page analyzes 50 games inside the time budget |
 | C5 | feat/move-tags | Classification, phase, clock buckets, critical vs obvious, time vs criticality, open or closed center, hanging piece, missed capture. Tests first | Each tag has fixture tests. Values match hand-checked positions |
 | C6 | feat/report-model | Report math: five card data objects from tags, minimum sample rule, biggest-leak position choice. Tests first | Golden report for a fixture user matches the expected JSON |
-| C7 | feat/landing-analyze | Landing page, username input, analyzing screen with progress and the 3 self-rating taps, error states (unknown user, no games, rate limit, offline) | Playwright with a mocked Lichess response passes each state |
-| C8 | feat/report-cards | Five report cards, the solve-this-position board (react-chessboard), share card PNG, reduced motion | Playwright: landing to report to solved position passes. Axe finds no serious accessibility issue |
+| C6b | none (Cowork and Shrish) | Design session. Cowork writes the brief, references and a draft DESIGN.md. Shrish generates 2 or 3 directions in Claude Design or Stitch and picks one. The design system and mobile screens follow: landing, analyzing, five report cards. Cowork reviews with the anti-slop checklist in `docs/product/design-approach.md` | Shrish has picked a direction. The design system and key screens exist and pass the checklist |
+| C7 | feat/landing-analyze | Landing page built to the C6b design, username input, analyzing screen with progress and the 3 self-rating taps, error states (unknown user, no games, rate limit, offline) | Playwright with a mocked Lichess response passes each state |
+| C8 | feat/report-cards | Five report cards built to the C6b design, the solve-this-position board (react-chessboard), share card PNG, reduced motion | Playwright: landing to report to solved position passes. Axe finds no serious accessibility issue |
 | C9 | feat/docs-handover | Handover test: a fresh agent with no project context reads only the repo docs and adds a small tag. Fix each gap it hits. Vale switches to errors | The agent ships the tag with tests from the docs alone. Vale passes as errors |
 
 Sessions C0 and C1 come first, so all Phase C code follows the standard from its first line.
+
+C6b comes before C7, so the UI sessions build to a chosen design, not to text alone. Shrish and Cowork talk through the approach again before C6b starts.
+
+Before C9 ends, Cowork writes `docs/product/phase-d-decisions.md` and `docs/product/phase-e-decisions.md` (session plans), so the next phases are planned when Phase C closes.
 
 ### C0 inputs (Cowork drafts, Oct 21, uncommitted on main)
 - `ARCHITECTURE.md`, `CONTRIBUTING.md`

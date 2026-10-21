@@ -80,3 +80,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Lichess API returns 404 to curl's default user agent. Send a browser user agent.
 - DevTools CPU throttle barely slows Web Workers. Measure engine speed on a real phone.
 - Lichess single-game PGN export redirects anonymous calls. Use POST /api/games/export/_ids.
+- Lichess returns 404 to the HeadlessChrome user agent. Playwright specs set a Chrome one.

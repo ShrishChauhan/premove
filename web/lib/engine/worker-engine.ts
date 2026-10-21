@@ -1,25 +1,11 @@
-import { type InfoLine, parseBestMove, parseInfo } from "@/app/lab/uci";
-
-/** How far the engine searches each position. */
-export type SearchLimit = { nodes: number } | { depth: number };
-
-/** The engine's answer for one position. */
-export type Analysis = {
-  bestMove: string | null;
-  /** The last info line for each MultiPV rank, best first. */
-  lines: InfoLine[];
-  ms: number;
-};
+import type { Engine, Line, Search, SearchLimit } from "@/lib/engine/pool";
+import { type InfoLine, parseBestMove, parseInfo, toWhiteEval } from "@/lib/engine/uci";
 
 // A crashed worker (for example out of memory) sends no error event. A timeout ends the wait.
 const TIMEOUT_MS = 120_000;
 
-/** One running engine worker. */
-export type Engine = {
-  loadMs: number;
-  analyze: (fen: string, limit: SearchLimit) => Promise<Analysis>;
-  quit: () => void;
-};
+/** A running engine worker, with its load time. */
+export type WorkerEngine = Engine & { loadMs: number };
 
 /**
  * Starts a Stockfish worker and waits until it answers `readyok`.
@@ -27,7 +13,7 @@ export type Engine = {
  * @param url - The engine script under `/engine/`.
  * @returns The engine, with its load time in ms.
  */
-export async function startEngine(url: string): Promise<Engine> {
+export async function startEngine(url: string): Promise<WorkerEngine> {
   const start = performance.now();
   const worker = new Worker(url);
   let listener: ((line: string) => void) | null = null;
@@ -54,27 +40,32 @@ export async function startEngine(url: string): Promise<Engine> {
   });
   send("setoption name Hash value 16");
   // MultiPV 2 matches the report: the gap to the second move marks critical positions.
-  send("setoption name MultiPV value 2");
+  let multiPv = 2;
+  send(`setoption name MultiPV value ${multiPv}`);
   send("isready");
   await waitFor((line) => line === "readyok");
   const loadMs = performance.now() - start;
 
-  async function analyze(fen: string, limit: SearchLimit): Promise<Analysis> {
-    const lines: InfoLine[] = [];
-    let bestMove: string | null = null;
+  async function analyze(fen: string, limit: SearchLimit, lineCount: number): Promise<Search> {
+    if (lineCount !== multiPv) {
+      // The engine is idle between searches, so it takes the option at once.
+      multiPv = lineCount;
+      send(`setoption name MultiPV value ${multiPv}`);
+    }
+    const infos: InfoLine[] = [];
     const begin = performance.now();
     const finished = waitFor((line) => {
       const info = parseInfo(line);
-      if (info) lines[info.multipv - 1] = info;
-      const move = parseBestMove(line);
-      if (move === undefined) return false;
-      bestMove = move;
-      return true;
+      if (info) infos[info.multipv - 1] = info;
+      return parseBestMove(line) !== undefined;
     });
     send(`position fen ${fen}`);
     send("nodes" in limit ? `go nodes ${limit.nodes}` : `go depth ${limit.depth}`);
     await finished;
-    return { bestMove, lines: lines.filter(Boolean), ms: performance.now() - begin };
+    const lines: Line[] = infos
+      .filter(Boolean)
+      .map((info) => ({ uci: info.move, eval: toWhiteEval(info.score, fen) }));
+    return { lines, ms: performance.now() - begin };
   }
 
   return { loadMs, analyze, quit: () => worker.terminate() };

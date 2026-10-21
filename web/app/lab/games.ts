@@ -1,8 +1,8 @@
-import type { LichessGame } from "@/app/lab/positions";
+import { type Game, parseGames } from "@premove/chess-core";
 
 /** The result of one games-export request. */
 export type FetchResult =
-  | { ok: true; status: number; ms: number; games: LichessGame[] }
+  | { ok: true; status: number; ms: number; games: Game[]; skipped: number }
   | {
       ok: false;
       status?: number;
@@ -15,7 +15,7 @@ export type FetchResult =
  *
  * @param username - The Lichess username.
  * @param max - The number of games to request.
- * @returns The parsed games, or the kind of failure.
+ * @returns The games chess-core could parse, or the kind of failure.
  */
 export async function fetchGames(username: string, max = 50): Promise<FetchResult> {
   const params = new URLSearchParams({
@@ -41,10 +41,7 @@ export async function fetchGames(username: string, max = 50): Promise<FetchResul
       response.status === 404 ? "not-found" : response.status === 429 ? "rate-limited" : "http";
     return { ok: false, status: response.status, ms: performance.now() - start, error };
   }
-  const text = await response.text();
-  const games = text
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map((line) => JSON.parse(line) as LichessGame);
-  return { ok: true, status: response.status, ms: performance.now() - start, games };
+  const { games, skipped } = parseGames(await response.text());
+  const ms = performance.now() - start;
+  return { ok: true, status: response.status, ms, games, skipped: skipped.length };
 }

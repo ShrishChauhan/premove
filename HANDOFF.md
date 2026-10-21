@@ -4,34 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session C3 (chess-core), plan plans/start-phase-c-session-jolly-leaf.md
-- Branch: feat/chess-core
-- Status: done. PR #20 open (https://github.com/ShrishChauhan/premove/pull/20), CI run 39626637570 green, awaiting Cowork merge review.
+- Task: Session C4 (engine pool), plan plans/start-phase-c-session-sunny-phoenix.md
+- Branch: feat/engine-pool
+- Status: done. PR #21 open (https://github.com/ShrishChauhan/premove/pull/21), CI run 39646509163 green.
 
 ## Done
-- `packages/chess-core/src/`: `parse.ts` (`parseGames`, `parseGame`), `players.ts` (`userColor`), `types.ts` (`Game`, `Move`, `Eval`, `Player`, `SkipReason`, `ParseResult`), `index.ts`.
-- Skip reasons: `not-json`, `missing-fields`, `variant`, `from-position`, `illegal-move`, `no-moves`.
-- Fixtures: `lichess-50.ndjson` (thibault, 120 KB), `lichess-50.summary.json`, `pgn/*.pgn` (5 games), `edge-cases.ndjson`. Script: `scripts/fetch-fixture.mjs`.
-- `packages/eslint.config.mjs` lints chess-core and api-client. Pre-commit hook `eslint-packages`. CI web job runs package lint, format, types, tests.
-- `web/Dockerfile` copies `packages/chess-core/package.json`. `.gitignore` allows `packages/chess-core/fixtures/pgn/*.pgn`.
-- Review changes 1 to 5 applied. Decisions 1A, 2A, 3A, 4A accepted.
+- `packages/chess-core/src/analysis-jobs.ts`: `analysisJobs(game, color)`, `AnalysisJob`, `DEFAULT_MIDDLEGAME_PLY = 20`. Reuses Lichess evals before and after the move.
+- `web/lib/engine/pool.ts`: `analyzeGames`, `poolSize` (min(4, cores), 2 when unknown), `PARTIAL_REPORT_GAMES = 20`, `Engine`, `MoveAnalysis`, `Progress`. Cancel by `AbortSignal`, one retry on a new worker.
+- A second search with MultiPV 1 runs after the move when the played move is not in the top 2 lines (Review change 1).
+- `web/lib/engine/uci.ts` `toWhiteEval`. `worker-engine.ts` `startEngine` implements `Engine` and switches MultiPV per search.
+- `/lab`: Fetch games, Analyze, Cancel, JSON. C2 grid deleted. `web/e2e/lab-run.spec.ts` (LAB_BENCH=1, LAB_USER, default `german11`).
+- `web/Dockerfile` copies `packages/chess-core`. Docs: ARCHITECTURE, glossary, ADR 0011 follow-up, phase-c-decisions, design-notes, chess-core README, CLAUDE.md lesson.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/chess-core`.
+- None. Phone run done and recorded in the ADR 0011 follow-up: 43 s partial, 88 s total, 699 engine moves, 0 failed. About 1,450 moves would take about 90 s and 180 s. C4b goes before C5.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- `clocks[i]` = clock after ply i. Non-mate games have one extra trailing entry, ignored. Proven by the PGN test.
-- No `analysis` entry after a mating move. `evalAfter` stays undefined. mate = 0 applies in Phase D.
-- `packages/README.md` not created (did not exist). Each package has its own README.
+- 1A, 2A, 3B (`german11`), 4A. Size rule fired at about 720 lines. The two-pass experiment moved to C4b (`feat/engine-two-pass`).
+- 51 % of engine moves need the second search, so about 1.5 searches per user move.
 
 ## Files changed
-- Created: `packages/chess-core/*` (src, fixtures, scripts, configs, READMEs), `packages/eslint.config.mjs`
-- Changed: `package.json`, `package-lock.json`, `packages/api-client/{package.json,README.md}`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `.gitignore`, `web/Dockerfile`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `docs/reference/{glossary,versions}.md`, `docs/process/{issues-log,session-log}.md`, CLAUDE.md
+- Created: `packages/chess-core/src/analysis-jobs{,.test}.ts`, `web/lib/engine/pool{,.test}.ts`, `web/e2e/lab-run.spec.ts`
+- Moved: `web/app/lab/{uci,uci.test,engine}.ts` to `web/lib/engine/`. Deleted: `web/app/lab/{bench,positions}{,.test}.ts`, `web/e2e/lab-bench.spec.ts`
+- Changed: `web/app/lab/{games.ts,lab-client.tsx,page.tsx}`, `web/{package.json,next.config.ts,Dockerfile,playwright.config.ts}`, `package-lock.json`, docs listed above
 
 ## Open problems / failing tests
-- No failing tests. chess-core Vitest: 28 passed. Web Vitest: 22 passed. Lint, typecheck, Prettier, pre-commit clean. CI all jobs green.
-- Issues logged: single-game PGN export redirects to signup, diff size about 590 code lines.
+- No failing tests. chess-core Vitest 36 passed. Web Vitest 29 passed. Lint, typecheck, Prettier, pre-commit clean. Laptop lab-run passed (5.7 min).
+- Laptop time (325 s) is not a speed result. Another process kept 2 of 4 cores busy.
+- Issues logged: size rule split, HeadlessChrome 404, existing dev server on 192.168.1.5, laptop CPU contention.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #20. Shrish merges with Squash and merge.
-2. Start C4 (feat/engine-pool) with /pickup in plan mode.
+1. Cowork reviews PR #21. Shrish merges with Squash and merge.
+2. Plan C4b (feat/engine-two-pass) with /pickup in plan mode, before C5: shallow pass on every move, then 50,000 nodes where the eval drops. Target: about 1,450 moves inside 60 s partial and 150 s total.

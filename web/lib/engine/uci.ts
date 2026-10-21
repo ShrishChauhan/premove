@@ -1,3 +1,5 @@
+import type { Eval } from "@premove/chess-core";
+
 /** A score from the side to move: centipawns, or moves to mate (negative when getting mated). */
 export type Score = { cp: number } | { mate: number };
 
@@ -49,4 +51,18 @@ export function parseBestMove(line: string): string | null | undefined {
   const words = line.trim().split(/\s+/);
   if (words[0] !== "bestmove") return undefined;
   return words[1] === "(none)" ? null : words[1];
+}
+
+/**
+ * Turns a score from the side to move into an eval from White's view.
+ *
+ * @param score - The engine score for the position.
+ * @param fen - The position the engine searched.
+ * @returns The eval in the chess-core form, as Lichess sends it.
+ */
+export function toWhiteEval(score: Score, fen: string): Eval {
+  const sign = fen.split(" ")[1] === "b" ? -1 : 1;
+  // `|| 0` turns -0 into 0, so a flipped mate 0 stays mate 0.
+  if ("mate" in score) return { kind: "mate", mate: sign * score.mate || 0 };
+  return { kind: "cp", cp: sign * score.cp || 0 };
 }

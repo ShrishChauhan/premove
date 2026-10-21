@@ -1,124 +1,129 @@
 "use client";
 
+import { type AnalysisJob, analysisJobs, userColor } from "@premove/chess-core";
 import { useRef, useState } from "react";
 
-import { type Agreement, type BenchResult, agreement, runBench } from "@/app/lab/bench";
-import type { Analysis, SearchLimit } from "@/app/lab/engine";
 import { fetchGames } from "@/app/lab/games";
-import { type UserPosition, userPositions } from "@/app/lab/positions";
+import { type MoveAnalysis, type SearchLimit, analyzeGames, poolSize } from "@/lib/engine/pool";
+import { startEngine } from "@/lib/engine/worker-engine";
 
-const LITE = "stockfish-19-lite-single";
-const FULL = "stockfish-19-single";
-const WORKERS = [1, 2, 4];
-// Each full worker loads a 99 MB network. Four of them only repeat the two-worker result.
-const FULL_WORKERS = [1, 2];
-const LIMITS: SearchLimit[] = [
-  { nodes: 50_000 },
-  { nodes: 100_000 },
-  { nodes: 200_000 },
-  { depth: 10 },
-  { depth: 12 },
-];
-const REFERENCE_LIMIT: SearchLimit = { depth: 18 };
-// Speed runs use an even sample of the positions, so the grid ends in minutes.
-const SPEED_SAMPLE = 120;
-// Quality compares the first positions of the sample with the deep reference.
-const QUALITY_SAMPLE = 50;
+const ENGINE_URL = "/engine/stockfish-19-lite-single.js";
+// ADR 0011: 50,000 nodes per search.
+const LIMIT: SearchLimit = { nodes: 50_000 };
 
-type Run =
-  | (Omit<BenchResult, "analyses"> & {
-      agreement?: Agreement;
-      /** Projected time for all positions of the 50 games at this speed. */
-      secondsForAllPositions: number;
-    })
-  | { build: string; workers: number; limit: SearchLimit; error: string };
+type Run = {
+  workers: number;
+  limit: SearchLimit;
+  /** Slowest engine load, in ms. */
+  loadMs: number;
+  /** Seconds from the start until the first 20 games were done. */
+  partialSeconds?: number;
+  totalSeconds?: number;
+  engineMoves: number;
+  /** Share of engine moves whose played move was not in the top 2 lines. */
+  secondSearchShare?: number;
+  /** Engine time of all second searches, summed over workers, in seconds. */
+  secondSearchSeconds?: number;
+  failed?: number;
+  cancelled?: boolean;
+  error?: string;
+};
 
 type Report = {
   userAgent: string;
   cores: number;
   fetch?: { username: string; status?: number; ms: number; error?: string; games?: number };
-  positions?: number;
-  sample?: number;
-  reference?: { build: string; limit: SearchLimit; seconds: number };
-  runs: Run[];
+  skippedGames?: number;
+  moves?: { total: number; lichess: number; engine: number };
+  run?: Run;
 };
 
-function evenSample<T>(items: T[], size: number): T[] {
-  if (items.length <= size) return items;
-  return Array.from({ length: size }, (_, i) => items[Math.floor((i * items.length) / size)]!);
+function summarize(analyses: MoveAnalysis[]) {
+  const engine = analyses.filter((a) => a.source === "engine");
+  const second = engine.filter((a) => a.searches === 2);
+  return {
+    engineMoves: engine.length,
+    secondSearchShare: engine.length ? second.length / engine.length : 0,
+    secondSearchSeconds: second.reduce((sum, a) => sum + a.afterMs, 0) / 1000,
+  };
 }
 
-/** Lab controls: fetch games, run the quality reference, run the speed grid, show JSON. */
+/** Lab controls: fetch a user's games, analyze them with the engine pool, show JSON. */
 export function LabClient() {
   const [username, setUsername] = useState("");
-  const [includeFull, setIncludeFull] = useState(false);
   const [status, setStatus] = useState("idle");
-  const [positions, setPositions] = useState<UserPosition[]>([]);
-  const [reference, setReference] = useState<Analysis[]>([]);
-  const [report, setReport] = useState<Report>({ userAgent: "", cores: 0, runs: [] });
+  const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const [report, setReport] = useState<Report>({ userAgent: "", cores: 0 });
+  const abortRef = useRef<AbortController | null>(null);
   const jsonRef = useRef<HTMLPreElement>(null);
-  const sample = evenSample(positions, SPEED_SAMPLE).map((position) => position.fen);
 
   async function onFetch() {
     setStatus("fetching");
     const device = { userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency };
-    setReport((r) => ({ ...r, ...device }));
+    setReport(device);
     const result = await fetchGames(username);
     if (!result.ok) {
-      setReport((r) => ({ ...r, fetch: { username, ...result } }));
+      setReport({ ...device, fetch: { username, ...result } });
       setStatus(`fetch failed: ${result.error}`);
       return;
     }
-    const all = result.games.flatMap((game) => userPositions(game, username));
-    setPositions(all);
-    const { games, ...rest } = result;
-    setReport((r) => ({
-      ...r,
+    const all = result.games.flatMap((game) => {
+      const color = userColor(game, username);
+      return color ? analysisJobs(game, color) : [];
+    });
+    const lichess = all.filter((j) => j.lichess).length;
+    setJobs(all);
+    const { games, skipped, ...rest } = result;
+    setReport({
+      ...device,
       fetch: { username, ...rest, games: games.length },
-      positions: all.length,
-      sample: Math.min(all.length, SPEED_SAMPLE),
-    }));
-    setStatus(`fetched ${games.length} games, ${all.length} positions`);
+      skippedGames: skipped,
+      moves: { total: all.length, lichess, engine: all.length - lichess },
+    });
+    setStatus(`fetched ${games.length} games, ${all.length} moves`);
   }
 
-  async function onReference() {
-    setStatus("running reference");
-    const run = await runBench(sample.slice(0, QUALITY_SAMPLE), LITE, 4, REFERENCE_LIMIT);
-    setReference(run.analyses);
-    const seconds = (run.endedAt - run.startedAt) / 1000;
-    setReport((r) => ({ ...r, reference: { build: LITE, limit: REFERENCE_LIMIT, seconds } }));
-    setStatus("done: reference");
-  }
-
-  async function onGrid() {
-    const builds = includeFull ? [LITE, FULL] : [LITE];
-    const total = positions.length;
-    for (const build of builds) {
-      for (const workers of build === FULL ? FULL_WORKERS : WORKERS) {
-        for (const limit of LIMITS) {
-          setStatus(`running ${build} ${JSON.stringify(limit)} x${workers}`);
-          let row: Run;
-          try {
-            const { analyses, ...run } = await runBench(sample, build, workers, limit);
-            const quality = reference.length
-              ? agreement(analyses.slice(0, QUALITY_SAMPLE), reference)
-              : undefined;
-            const secondsForAllPositions = total / run.summary.positionsPerSecond;
-            row = { ...run, agreement: quality, secondsForAllPositions };
-          } catch (error) {
-            row = { build, workers, limit, error: String(error) };
-          }
-          setReport((r) => ({ ...r, runs: [...r.runs, row] }));
-          // A failed worker count fails at every limit. Skip the rest.
-          if ("error" in row) break;
-        }
-      }
+  async function onAnalyze() {
+    const workers = poolSize(navigator.hardwareConcurrency);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let loadMs = 0;
+    let partialSeconds: number | undefined;
+    const begin = performance.now();
+    const seconds = () => (performance.now() - begin) / 1000;
+    const base = { workers, limit: LIMIT, engineMoves: 0 };
+    setStatus("analyzing");
+    try {
+      const { analyses, failed } = await analyzeGames(jobs, {
+        createEngine: async () => {
+          const engine = await startEngine(ENGINE_URL);
+          loadMs = Math.max(loadMs, engine.loadMs);
+          return engine;
+        },
+        size: workers,
+        limit: LIMIT,
+        signal: controller.signal,
+        onProgress: (p) => {
+          if (p.partialReady && partialSeconds === undefined) partialSeconds = seconds();
+          setStatus(
+            `analyzing ${p.movesDone}/${p.movesTotal} moves, ${p.gamesDone}/${p.gamesTotal} games`,
+          );
+        },
+      });
+      const run = { ...base, loadMs, partialSeconds, totalSeconds: seconds() };
+      setReport((r) => ({ ...r, run: { ...run, ...summarize(analyses), failed: failed.length } }));
+      setStatus("done: analysis");
+    } catch (error) {
+      const cancelled = error instanceof DOMException && error.name === "AbortError";
+      setReport((r) => ({ ...r, run: { ...base, loadMs, cancelled, error: String(error) } }));
+      setStatus(cancelled ? "cancelled" : `analysis failed: ${String(error)}`);
+    } finally {
+      abortRef.current = null;
     }
-    setStatus("done: grid");
   }
 
   const json = JSON.stringify(report, null, 2);
-  const busy = status.startsWith("running") || status === "fetching";
+  const busy = status.startsWith("analyzing") || status === "fetching";
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
@@ -135,26 +140,18 @@ export function LabClient() {
         </button>
         <button
           className="rounded border px-3 py-1"
-          disabled={busy || !positions.length}
-          onClick={onReference}
+          disabled={busy || !jobs.length}
+          onClick={onAnalyze}
         >
-          Run quality reference
+          Analyze
         </button>
         <button
           className="rounded border px-3 py-1"
-          disabled={busy || !positions.length}
-          onClick={onGrid}
+          disabled={!status.startsWith("analyzing")}
+          onClick={() => abortRef.current?.abort()}
         >
-          Run speed grid
+          Cancel
         </button>
-        <label className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={includeFull}
-            onChange={(event) => setIncludeFull(event.target.checked)}
-          />
-          Include the 99 MB full build
-        </label>
       </div>
       <p data-testid="lab-status">{status}</p>
       <button
