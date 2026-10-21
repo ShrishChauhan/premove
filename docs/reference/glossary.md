@@ -40,11 +40,11 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Tag | A fact about a move or position, for example phase, clock bucket or motif | `tags` |
 | Phase | Opening, middlegame or endgame. Phase C takes it from Lichess `division`. Without a middlegame ply, the middlegame starts at ply 20 | `phase` |
 | Division | The Lichess field that gives the plies where the middlegame and endgame start | `division` |
-| Criticality | How many moves keep the eval: critical, normal, flexible or forced. From the gap between the two best engine lines | `criticality` |
+| Criticality | How many moves keep the eval: critical, obvious, normal, flexible or forced. From the gap between the two best engine lines | `criticality` |
 | Critical position | Only one good move. The second-best move loses 10 points of win chance or more | `"critical"` |
 | Flexible position | Several good moves. The second-best move loses under 2 points | `"flexible"` |
 | Forced position | One legal move | `"forced"` |
-| Obvious move | Planned for C5b: a critical move that is easy to see, for example a recapture or a check evasion. Not in the code yet | |
+| Obvious move | A critical move that is easy to see: a check evasion with at most 2 legal moves, a recapture, or the only legal capture. `splitObvious` marks it | `"obvious"` |
 | Clock bucket | Time left before the move: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
 | Time spent | The clock time a move took. Lichess adds no increment on each side's first move | `timeSpentCs` |
 | Move budget | The time for an average move: initial time plus 40 increments, over 40 moves | `moveBudgetCs` |
@@ -52,6 +52,9 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Rushed critical | A move under half the move budget on a critical position, with 30 s or more left | `"rushed-critical"` |
 | Slow flexible | A move over twice the move budget on a flexible position | `"slow-flexible"` |
 | Motif | A tactical pattern, for example a hanging piece | `motif` |
+| Center type | The pawns on the d and e files. Closed: a white and a black pawn block each other. Open: no block and at most 2 pawns. Mixed: the rest | `center` |
+| Hanging piece | A knight, bishop, rook or queen that is attacked, and undefended or attacked by a cheaper piece. Pawns and kings never hang. Pins are ignored in v1 | `hangingPieces`, `hangsPiece` |
+| Missed capture | The engine's best move takes a hanging piece, and the played move does not | `missedCapture` |
 
 ## Engineering terms
 

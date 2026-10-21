@@ -9,6 +9,7 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `pgn/*.pgn` | 5 games from `lichess-50.ndjson` as PGN. The tests compare their `[%clk]` and `[%eval]` comments with the parsed clocks and evals |
 | `edge-cases.ndjson` | Short games written by hand: missing fields, variants, mate evals, castling, promotion, en passant |
 | `move-tags.json` | Tag cases with hand-checked expected values (C5). Each `note` shows the arithmetic. The Phase D Python port must pass the same cases |
+| `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. The Phase D Python port must pass the same cases |
 
 ## How `lichess-50.ndjson` was made
 The query matches the report import: `max=50`, `clocks`, `evals`, `opening`, `division`, `accuracy` and `finished`, all `true`.

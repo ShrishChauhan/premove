@@ -4,7 +4,7 @@
 
 Chess logic as pure TypeScript functions, with no React and no browser APIs. Phase C runs it in the browser. Phase D ports it to Python, and the port must pass the same fixtures.
 
-Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Board tags (C5b) and report math (C6) come later.
+Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Session C5b adds the board tags. Report math (C6) comes later.
 
 ## Entry points
 
@@ -18,7 +18,10 @@ Session C3 adds the parser. Session C4 adds the list of moves to analyze. Sessio
 - `timeSpentCs`, `timeLeftCs`, `clockBucket`, `moveBudgetCs` in `src/clock.ts`: clock facts for one move. Undefined for games without clocks.
 - `criticality(fenBefore, lines)`: critical, normal, flexible or forced, from the gap between the two best engine lines.
 - `timeUse(game, ply, criticality)`: `rushed-critical`, `slow-flexible` or undefined.
-- Each tag threshold is a named constant in `src/move-tags.ts` or `src/clock.ts`. `docs/reference/glossary.md` defines each tag value.
+- `center(fen)`: open, closed or mixed, from the pawns on the d and e files.
+- `hangingPieces(fen, color)`, `hangsPiece(fenAfter)`, `missedCapture(fenBefore, playedUci, bestUci)`: the v1 motifs.
+- `splitObvious(criticality, fenBefore, bestUci, previous)`: turns a critical position into `obvious` when the best move is easy to see.
+- Each tag threshold is a named constant in `src/move-tags.ts`, `src/board-tags.ts` or `src/clock.ts`. `docs/how-to/add-a-tag.md` shows how to add a tag. `docs/reference/glossary.md` defines each tag value.
 - `src/types.ts`: `Game`, `Move`, `Eval`, `Line`, `Player`, `SkipReason`.
 
 ## Rules the parser follows

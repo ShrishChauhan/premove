@@ -1,6 +1,7 @@
-// Test helpers for `fixtures/move-tags.json`. Only test files import this module.
+// Test helpers for `fixtures/move-tags.json` and `fixtures/board-tags.json`. Only test files import this module.
 import { readFileSync } from "node:fs";
 
+import type { Center, PreviousMove } from "./board-tags";
 import type { ClockBucket } from "./clock";
 import type { Criticality, ErrorClass, Phase, TimeUse } from "./move-tags";
 import type { Eval, Game, Line } from "./types";
@@ -37,10 +38,33 @@ type TagCases = {
   timeUse: (Named & GameInput & { criticality?: Criticality; expected?: TimeUse })[];
 };
 
-/** The parsed fixture file. */
-export const tagCases: TagCases = JSON.parse(
-  readFileSync(new URL("../fixtures/move-tags.json", import.meta.url), "utf8"),
-);
+type BoardCases = {
+  center: (Named & { fen: string; expected: Center })[];
+  hangingPieces: (Named & { fen: string; color: "w" | "b"; expected: string[] })[];
+  hangsPiece: (Named & { fenAfter: string; expected: boolean })[];
+  missedCapture: (Named & {
+    fenBefore: string;
+    playedUci: string;
+    bestUci: string;
+    expected: boolean;
+  })[];
+  splitObvious: (Named & {
+    position?: Criticality;
+    fenBefore: string;
+    bestUci: string;
+    previous?: PreviousMove;
+    expected?: Criticality;
+  })[];
+};
+
+const readFixture = (file: string) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/${file}`, import.meta.url), "utf8"));
+
+/** The parsed move tag fixtures. */
+export const tagCases: TagCases = readFixture("move-tags.json");
+
+/** The parsed board tag fixtures. */
+export const boardCases: BoardCases = readFixture("board-tags.json");
 
 /**
  * Builds a game with only the fields the clock and phase tags read.

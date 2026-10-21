@@ -61,6 +61,7 @@ Plan:
 - Time vs criticality: flag fast moves on critical positions and slow moves on flexible positions.
 - Position type: open or closed center from the pawns on the d and e files.
 - Motifs v1: hanging piece and missed capture only. More motifs wait for Phase E (ML).
+- C5b result: board tags in `packages/chess-core/src/board-tags.ts`. Center is open, closed or mixed. Obvious moves: a check evasion with at most 2 legal moves, a recapture, or the only legal capture. `criticality()` stays gap-only, so ADR 0012 numbers keep their meaning. Motifs are board facts. C6 counts them only on inaccuracies or worse.
 - Minimum sample: a card states a claim only when it rests on at least a set number of positions. Otherwise it says "not enough data". The number goes in `packages/chess-core` as one named constant.
 
 ### Report storage: the browser only (decided Oct 21)

@@ -2,11 +2,11 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
-2026-10-22 | Session C5 | Criticality from 10,000 node lines fails the 90 % bar: critical precision 88.6 %, recall 84.2 %. Flexible is noisier | open | ADR 0012 follow-up C5. C6 picks a fix with a time measurement before a card uses criticality or slow-flexible
-2026-10-22 | Session C5 | The criticality check does not separate hash noise from depth. The one-pass and two-pass runs had different hash states | open | Question for Cowork: measure a noise floor (two one-pass runs) in C6?
+2026-10-22 | Session C5 | Criticality from 10,000 node lines fails the 90 % bar: critical precision 88.6 %, recall 84.2 %. Flexible is noisier | open | ADR 0012 follow-up C5. C6 picks a fix with a time measurement before a card uses criticality or slow-flexible. Cowork (C5b review): cards show rates (for example "you rush 20 % of critical moves"), not single labels. C6 judges the shallow-line error on the rate a card shows. Shallow lines found 132 critical moves against 139 in the full run
+2026-10-22 | Session C5 | The criticality check does not separate hash noise from depth. The one-pass and two-pass runs had different hash states | answered | Cowork (C5b review): C6 first measures a noise floor with two one-pass runs on the same moves, before it picks a criticality fix
 2026-10-22 | Session C5 | Lichess adds no increment on each side's first move, and stores the initial clock as 30003 cs | answered | timeSpentCs leaves the increment out on plies 0 and 1 and floors at 0. Not in the plan text
-2026-10-22 | Session C5 | New file `packages/chess-core/src/test-fixtures.ts` (test helper), not named in the plan | open | Cowork to confirm. Only test files import it
-2026-10-22 | Session C5 | Web Vitest failed once while the 12-minute lab run used the CPU, then passed 35 of 35 | open | Probably timeouts under load. Run unit tests after bench runs
+2026-10-22 | Session C5 | New file `packages/chess-core/src/test-fixtures.ts` (test helper), not named in the plan | answered | Cowork (C5b review): fine as a test-only helper. Only test files import it
+2026-10-22 | Session C5 | Web Vitest failed once while the 12-minute lab run used the CPU, then passed 35 of 35 | answered | Cowork (C5b review): run unit tests after bench runs, not during
 2026-10-22 | Session C5 | Win chance treats every mate as 100 or 0, so mate in 3 to +9 grades as a 3.5 point drop (good) | open | Fine for v1 (Cowork review). C6: the biggest-leak card must never show a missed mate as a small error without a check
 2026-10-21 | Session C2 | CI lint failed on main after C1: parallel Vale runs overwrote the binary (Text file busy) | fixed | `require_serial: true` on the vale hook. Not in the C2 plan, needed for green CI
 2026-10-21 | Session C2 | Diff is about 600 hand-written code lines plus 140 test lines, over the 350 estimate | open | Review change 1 (Playwright bench) and the bench fixes after two lost runs added most of it. Spike code, replaced in C3 and C4
