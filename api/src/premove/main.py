@@ -1,3 +1,5 @@
+"""FastAPI app factory and the app that uvicorn runs."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,6 +17,16 @@ MODULE_ROUTERS: list[APIRouter] = [jobs_router]
 
 
 def create_app(broker: AsyncBroker | None = None) -> FastAPI:
+    """Build the API app.
+
+    Args:
+        broker: Broker for queued jobs. Tests pass their own. If None, the app
+            connects to Valkey at startup.
+
+    Returns:
+        The app with public routes and module routers behind `require_user`.
+    """
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Build the Valkey broker here, not at import, so tests can pass their own.

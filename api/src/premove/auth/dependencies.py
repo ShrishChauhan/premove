@@ -1,3 +1,5 @@
+"""Auth dependencies that protect module routers."""
+
 from typing import Annotated, NoReturn
 
 from fastapi import Depends, HTTPException, status
@@ -10,8 +12,14 @@ bearer = HTTPBearer(auto_error=False)
 async def require_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> NoReturn:
-    # Sign-in does not exist yet, so no token can be valid. Every request is rejected.
-    # The sign-in session replaces this body and returns the user.
+    """Reject the request until sign-in exists.
+
+    Sign-in does not exist yet, so no token can be valid. The sign-in session
+    replaces this body and returns the user.
+
+    Raises:
+        HTTPException: Always, with status 401.
+    """
     detail = "Not authenticated" if credentials is None else "Invalid token"
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

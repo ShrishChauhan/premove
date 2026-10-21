@@ -1,3 +1,5 @@
+"""Public health check route: is the API up, can it reach Postgres."""
+
 import logging
 from typing import Annotated, Literal
 
@@ -13,11 +15,14 @@ router = APIRouter()
 
 
 class HealthStatus(BaseModel):
+    """Body of `GET /healthz`."""
+
     status: Literal["ok", "unavailable"]
     postgres: Literal["up", "down"]
 
 
 async def postgres_is_up(settings: Annotated[Settings, Depends(get_settings)]) -> bool:
+    """Return True if Postgres answers `SELECT 1` inside the health check timeout."""
     try:
         conn = await asyncpg.connect(str(settings.database_url), timeout=settings.healthz_timeout_s)
         try:
@@ -35,6 +40,7 @@ async def postgres_is_up(settings: Annotated[Settings, Depends(get_settings)]) -
 async def healthz(
     response: Response, postgres_up: Annotated[bool, Depends(postgres_is_up)]
 ) -> HealthStatus:
+    """Report API and Postgres status. Answer 503 when Postgres is down."""
     if postgres_up:
         return HealthStatus(status="ok", postgres="up")
     response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
