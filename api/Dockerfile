@@ -1,5 +1,5 @@
 # Build from the repo root: docker build -f api/Dockerfile .
-FROM ghcr.io/astral-sh/uv:0.13.1 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
 
 FROM python:3.13-slim-trixie AS build
 COPY --from=uv /uv /bin/uv
