@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Healthz */
+        /**
+         * Healthz
+         * @description Report API and Postgres status. Answer 503 when Postgres is down.
+         */
         get: operations["healthz_healthz_get"];
         put?: never;
         post?: never;
@@ -30,7 +33,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Queue Ping */
+        /**
+         * Queue Ping
+         * @description Queue a ping job to check that the worker runs jobs.
+         */
         post: operations["queue_ping_jobs_ping_post"];
         delete?: never;
         options?: never;
@@ -42,7 +48,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** HealthStatus */
+        /**
+         * HealthStatus
+         * @description Body of `GET /healthz`.
+         */
         HealthStatus: {
             /**
              * Postgres
@@ -55,7 +64,10 @@ export interface components {
              */
             status: "ok" | "unavailable";
         };
-        /** JobQueued */
+        /**
+         * JobQueued
+         * @description Body of a 202 answer: the ID of the queued job.
+         */
         JobQueued: {
             /** Task Id */
             task_id: string;

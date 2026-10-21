@@ -4,34 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session C0 (docs structure), plan plans/start-phase-c-session-quirky-squid.md
-- Branch: feat/docs-structure
-- Status: done. PR #16 open (https://github.com/ShrishChauhan/premove/pull/16), awaiting Cowork merge review.
+- Task: Session C1 (docs lint), plan plans/clever-riding-hamming.md
+- Branch: feat/docs-lint
+- Status: done. PR #17 open (https://github.com/ShrishChauhan/premove/pull/17), awaiting Cowork merge review.
 
 ## Done
-- Commit `41ea356`: Cowork drafts committed unchanged (ARCHITECTURE.md, CONTRIBUTING.md, docs/README.md, docs/explanation/decisions/, docs/how-to/, docs/reference/ drafts, phase-c-decisions).
-- Commit `8450e09`: 18 `git mv` renames, 0 line changes. 13 to docs/product/, schema-v1 to docs/reference/, 4 to docs/process/.
-- Commit `0387620`: every old `docs/<name>.md` path rewritten (except plans/). New `docs/tutorials/getting-started.md` from the README run sections. README cut to quick start, folder table, CI pointer.
-- CLAUDE.md: new paths plus docs index, code map, `docs/how-to/`, `docs/reference/glossary.md` lines.
-- Cowork review changes 1 to 4 applied. Decisions 1 to 3 accepted.
-- CI run 39500447791 green: `changes`, `lint`, `secrets` passed. `python`, `web`, `e2e`, `docker` skipped (Session 7 docs-only check confirmed).
+- `pyproject.toml`: ruff `D`, Google convention. `*/tests/*` exempt, `D103` exempt in `api/migrations/versions/`.
+- Docstrings in 20 Python files. The route docstrings change the OpenAPI text, so `packages/api-client/openapi.json` and `src/schema.d.ts` were regenerated.
+- `web/eslint.config.mjs`: `eslint-plugin-jsdoc` ^65.4.0 (`require-jsdoc` publicOnly, `require-param`, `check-param-names`, `no-types`). TSDoc on web exports and `createApiClient`.
+- `.pre-commit-config.yaml`: local hooks `eslint-web` and `vale` (vale==3.22.0.0, verbose). CI lint job skips `eslint-web`.
+- `.vale.ini`, `.vale/styles/Premove/` (7 rules, all warnings).
+- `.github/dependabot.yml` ignore rules. New `docs/reference/versions.md`. Dependabot review rule in CONTRIBUTING.md and the review checklist.
+- READMEs: `api/`, `web/`, `workers/`, `packages/api-client/`. The Docs step is in `setup/plan-template.md` and `docs/process/review-checklist.md`.
+- All Cowork review changes 1 to 5 applied. Decisions 1A, 2A and 3 accepted.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/docs-structure`.
+- None. Waiting on Cowork review of `git diff main...feat/docs-lint`.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- engineering-quality-and-risks.md goes to docs/product/ (added to the C0 move map). plans/ keeps old paths. Link check script stays in scratch.
+- Pins go in the new `docs/reference/versions.md`, not `environment.md`. ESLint now runs in pre-commit too. Stay on ESLint 9.
 
 ## Files changed
-- Created: `docs/tutorials/getting-started.md`, `plans/start-phase-c-session-quirky-squid.md`, plus the committed Cowork drafts
-- Moved: 18 docs (see commit `8450e09`)
-- Changed: README.md, CLAUDE.md, CONTRIBUTING.md, .claude/commands/handoff.md, setup/claude-commands/handoff.md, 11 moved docs (path fixes), docs/product/design-notes.md, docs/process/{issues-log,session-log}.md, HANDOFF.md
+- Created: `.vale.ini`, `.vale/styles/Premove/*.yml`, `docs/reference/versions.md`, `api/README.md`, `web/README.md`, `packages/api-client/README.md`, `plans/clever-riding-hamming.md`
+- Changed: `pyproject.toml`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `.github/dependabot.yml`, `web/package.json`, `package-lock.json`, `web/eslint.config.mjs`, 5 TS files, 20 Python files, api-client generated files, `workers/README.md`, CONTRIBUTING.md, CLAUDE.md, `docs/README.md`, `setup/plan-template.md`, `docs/process/{review-checklist,issues-log,session-log}.md`, `docs/product/design-notes.md`
 
 ## Open problems / failing tests
-- No code changed, so no test suites ran. Scratch link check: 49 files, 0 broken. `uvx pre-commit run --all-files` passes.
-- New in docs/process/issues-log.md: link check flags the made-up example `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. C1 needs a way to mark example paths.
+- No failing tests. pytest: 79 passed. mypy: clean. ruff: all checks passed. Web lint, format, typecheck and 5 Vitest tests pass. CI run 39584741780: all 7 jobs green.
+- Vale: 449 warnings, 0 errors (C9 fixes them). 5 issues logged in `docs/process/issues-log.md`.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #16. Shrish merges with Squash and merge.
-2. Shrish: update claude.ai project instructions to docs/process/token-efficiency.md and docs/product/design-notes.md.
-3. Start C1 (feat/docs-lint) with /pickup in plan mode. Consider a committed link check in pre-commit.
+1. Cowork reviews PR #17. Shrish merges with Squash and merge.
+2. Shrish closes ESLint 10 PR #14: `gh pr close 14 --comment "Stay on ESLint 9 until eslint-config-next plugins support 10. Ignore rule added."`
+3. Start C2 (feat/engine-spike) with /pickup in plan mode. Its plan needs a Docs step.

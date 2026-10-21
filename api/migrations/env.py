@@ -1,3 +1,5 @@
+"""Alembic environment: run migrations on the async engine, or print the SQL."""
+
 import asyncio
 
 from alembic import context
@@ -14,13 +16,16 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    # Tests pass the test database here. The CLI uses DATABASE_URL from .env.
+    """Return the asyncpg URL to migrate.
+
+    Tests pass the test database in `config.attributes`. The CLI uses `DATABASE_URL` from `.env`.
+    """
     url = config.attributes.get("database_url") or str(get_settings().database_url)
     return asyncpg_url(url)
 
 
 def run_migrations_offline() -> None:
-    # `alembic upgrade head --sql` prints the SQL without connecting.
+    """Print the migration SQL without a connection, for `alembic upgrade head --sql`."""
     context.configure(
         url=database_url(),
         target_metadata=target_metadata,
@@ -32,12 +37,14 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
+    """Run the migrations on an open connection."""
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()
 
 
 async def run_async_migrations() -> None:
+    """Open an async engine and run the migrations on it."""
     engine = create_async_engine(database_url(), poolclass=pool.NullPool)
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)

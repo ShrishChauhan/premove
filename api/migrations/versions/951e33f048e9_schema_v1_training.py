@@ -1,4 +1,4 @@
-"""schema v1 training
+"""Schema v1 training.
 
 Revision ID: 951e33f048e9
 Revises: 46451aad172d

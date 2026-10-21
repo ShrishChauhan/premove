@@ -1,3 +1,8 @@
+"""Convert simplified diagram JSON into Excalidraw files.
+
+Usage: `python tools/excalidraw_convert.py <src_dir> <out_dir>`.
+"""
+
 import json
 import os
 import random
@@ -10,6 +15,7 @@ NOW = int(time.time() * 1000)
 
 
 def text_size(text, fs):
+    """Estimate the width and height of text at font size `fs`."""
     lines = text.split("\n")
     w = max(len(l) for l in lines) * fs * 0.55
     h = len(lines) * fs * LINE_H
@@ -17,6 +23,7 @@ def text_size(text, fs):
 
 
 def base(e):
+    """Return the Excalidraw fields that every element shares."""
     return {
         "id": e["id"],
         "type": e["type"],
@@ -47,6 +54,7 @@ def base(e):
 
 
 def text_el(tid, text, fs, x, y, color, container=None, align="left", valign="top"):
+    """Return an Excalidraw text element, sized to its text."""
     w, h = text_size(text, fs)
     el = base({"id": tid, "type": "text", "x": x, "y": y, "strokeColor": color})
     el.update(
@@ -70,6 +78,7 @@ def text_el(tid, text, fs, x, y, color, container=None, align="left", valign="to
 
 
 def convert(src):
+    """Convert a list of simplified elements into an Excalidraw document."""
     out = []
     for e in src:
         t = e["type"]

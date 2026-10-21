@@ -1,0 +1,7 @@
+# No em dashes. Write two sentences.
+extends: existence
+message: "Do not use an em dash. Write two sentences."
+level: warning
+nonword: true
+tokens:
+  - "—"

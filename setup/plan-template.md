@@ -25,6 +25,9 @@ The last steps are always: push `feat/<task>`, open the PR, confirm CI is green,
 ## Done means (each check has a command and its expected result)
 -
 
+## Docs (what this change updates: docstrings, reference, how-to, ADR, README, glossary)
+-
+
 ## Decisions for Shrish (plain language: options, recommendation, why)
 -
 

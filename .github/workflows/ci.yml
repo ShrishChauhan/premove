@@ -66,8 +66,8 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Run pre-commit hooks
-        # The secrets job covers gitleaks.
-        run: SKIP=gitleaks-system uvx pre-commit run --all-files --show-diff-on-failure
+        # The secrets job covers gitleaks. The web job runs ESLint, which needs node_modules.
+        run: SKIP=gitleaks-system,eslint-web uvx pre-commit run --all-files --show-diff-on-failure
 
   python:
     needs: changes

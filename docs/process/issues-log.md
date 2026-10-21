@@ -3,13 +3,23 @@ Claude Code appends issues raised in a session at /handoff. Cowork reviews them 
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
 2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Phase F). Add a startup check that rejects placeholder values in production (Phase F)
-2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Phase F deploy hardening (moved from Session 7, Oct 21). Web `/status` joins this list (Session 6b)
+2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Phase F deploy hardening (moved from Session 7, Oct 21). Web `/status` joins this list (Session 6b). `/healthz` also opens a new Postgres connection per request, so a flood can use up connections. Phase F: cache the Postgres check for a few seconds or rate-limit the route (Cowork scaling review, Oct 21)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
 2026-10-20 | Session 5b | `eval_cache` rows with source `stockfish` will come from browsers, and a client could send a false eval | open | The session that writes to `eval_cache` must validate or limit browser evals. The schema cannot
 2026-10-21 | Session 7 | `npm ci` reports 9 high severity audit findings | open | Not fixed here. Dependabot security updates should open PRs once alerts are on. Review `npm audit` if they do not
 2026-10-21 | Session 7 | npm skips the `unrs-resolver` postinstall script (not in allowScripts) | open | Lint, build and tests pass without it. Decide whether to allow it with `npm approve-scripts`
 2026-10-21 | Session 7 | `npm ci` took 7 minutes in a fresh clone under the Windows Temp folder on C: | answered | Likely antivirus scanning Temp. Not a README problem. The fresh-clone test still passed
 2026-10-21 | Session 7 | Fresh-clone test ran in Git Bash. Claude Code blocked PowerShell `cp` outside the repo | open | README claims both shells work. Shrish to run the README steps once in PowerShell
+2026-10-21 | Cowork (scaling review) | No rule against queries that scan a whole table | open | Phase D, first session with real queries: add to docs/process/review-checklist.md. Every query on a large table uses an index. No `ORDER BY random()`, no `COUNT(*)` on large tables, keyset paging instead of `OFFSET`. Check new queries with `EXPLAIN`
+2026-10-21 | Cowork (scaling review) | Game import will write about 4,000 `move_analysis` rows per user | open | Phase D importer: insert in bulk (one multi-row insert or COPY per game batch), not one row per statement
+2026-10-21 | Cowork (scaling review) | No database connection pool size is set | open | Phase D, first session that adds a SQLAlchemy engine: set pool size and max overflow on purpose. API processes plus worker processes, times pool size, must stay under Postgres `max_connections` (100 default). Write the budget in docs/reference/
+2026-10-21 | Cowork (scaling review) | The API container runs one uvicorn process, so it uses one CPU core | open | Phase F: run one process per core on the Oracle VM and measure. Recheck the connection budget after the change
+2026-10-21 | Cowork (scaling review) | No load test or performance baseline | open | Phase F, before launch: one load test from a separate machine against the deployed API. Record p95 latency and requests per second, and which resource fills first (CPU, network, database)
+2026-10-21 | Session C1 | Vale reports 449 warnings in existing docs (277 semicolons, 116 sentence length, 22 contractions, 18 terms, 12 banned words, 4 phrasal verbs) | open | C9 fixes them and switches Vale rules to errors. `PhrasalVerbs` flags "set up" often. Cowork to confirm the list
+2026-10-21 | Session C1 | `packages/api-client` has TSDoc, but no ESLint checks it. ESLint runs only in `web/` | open | C3 sets up lint for `packages/` with `packages/chess-core`
+2026-10-21 | Session C1 | First CI run failed: Prettier checks Markdown in `web/`, and `web/README.md` was unformatted | fixed | Ran Prettier on it. The pre-commit hooks do not run Prettier
+2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | open | getting-started already says to run `npm ci`. Cowork to decide if that is enough
+2026-10-21 | Session C1 | ESLint PR #14 (ESLint 10) stays open | open | Shrish closes it after this PR merges. Command in HANDOFF.md
 
 ## Closed
 2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | closed | Cowork: keep. `public/` is the Next.js static folder and the Dockerfile copies it
@@ -47,4 +57,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 5b | Plan listed three game CHECK tests. Built as one parametrized test with 3 cases | answered | Cowork: fine. Same coverage, less repetition
 2026-10-20 | Session 5c | Diff is about 680 lines without the plan, over the 400 guideline | answered | Decision 5 accepted it. Generated migration (199) and tests (293) make up most of it
 2026-10-20 | Session 5c | `sessions.item_ids` has no FK on array elements, so it can point at a deleted item | answered | Cowork: accept. Items die only with the user. The session builder must skip missing items
-2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | open | C1 link check needs a way to mark example paths
+2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | answered | Example paths stay in code spans. A lasting link check is decided in C9 (handover)

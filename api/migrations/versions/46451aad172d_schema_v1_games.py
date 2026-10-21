@@ -1,4 +1,4 @@
-"""schema v1 games
+"""Schema v1 games.
 
 Revision ID: 46451aad172d
 Revises: 3d6f8f3388e2

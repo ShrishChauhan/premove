@@ -1,3 +1,4 @@
+/** Landing page. */
 export default function Page() {
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-2 p-6">

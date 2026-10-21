@@ -1,3 +1,5 @@
+"""SQLAlchemy models for schema v1. Reference: `docs/reference/schema-v1.md`."""
+
 from datetime import date, datetime
 from typing import Any, ClassVar
 from uuid import UUID
@@ -33,20 +35,28 @@ SNAKE_CASE = "[a-z][a-z0-9_]*"
 
 
 class Base(DeclarativeBase):
+    """Base of every model. Sets constraint names and column types."""
+
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
     type_annotation_map: ClassVar[dict[Any, Any]] = {str: Text, datetime: DateTime(timezone=True)}
 
 
 def uuidv7_pk() -> Mapped[UUID]:
-    # uuidv7() is built into Postgres 18. Ids are time-ordered and not guessable.
+    """Return a `uuidv7()` primary key column.
+
+    `uuidv7()` is built into Postgres 18. IDs are time-ordered and not guessable.
+    """
     return mapped_column(primary_key=True, server_default=text("uuidv7()"))
 
 
 def created_at() -> Mapped[datetime]:
+    """Return a column that Postgres sets to the insert time."""
     return mapped_column(server_default=func.now())
 
 
 class User(Base):
+    """A person with an account."""
+
     __tablename__ = "users"
     __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
 
@@ -59,7 +69,11 @@ class User(Base):
 
 
 class AuthToken(Base):
-    # Magic sign-in links. No FK to users: the email may not have an account yet.
+    """A magic sign-in link.
+
+    No FK to users: the email may not have an account yet.
+    """
+
     __tablename__ = "auth_tokens"
     __table_args__ = (
         CheckConstraint("octet_length(token_hash) = 32", name="token_hash_sha256"),
@@ -79,6 +93,8 @@ class AuthToken(Base):
 
 
 class LinkedAccount(Base):
+    """A user's account on a provider, for example Lichess."""
+
     __tablename__ = "linked_accounts"
     __table_args__ = (
         UniqueConstraint("provider", "provider_user_id"),
@@ -96,7 +112,11 @@ class LinkedAccount(Base):
 
 
 class Game(Base):
-    # One row per linked account. Two of our users who play each other each get a row.
+    """One game of one linked account.
+
+    Two of our users who play each other each get a row.
+    """
+
     __tablename__ = "games"
     __table_args__ = (
         UniqueConstraint("linked_account_id", "provider_game_id"),
@@ -124,7 +144,11 @@ class Game(Base):
 
 
 class MoveAnalysis(Base):
-    # Evals are from White's view, after the played move. A mating move stores mate = 0.
+    """Engine analysis of one move in a game.
+
+    Evals are from White's view, after the played move. A mating move stores mate = 0.
+    """
+
     __tablename__ = "move_analysis"
     __table_args__ = (
         CheckConstraint("ply >= 1", name="ply_positive"),
@@ -157,7 +181,11 @@ class MoveAnalysis(Base):
 
 
 class EvalCache(Base):
-    # Eval of epd itself, from White's view. Same key as the Lichess eval DB.
+    """Cached eval of a position, by EPD and depth.
+
+    The eval is of `epd` itself, from White's view. Same key as the Lichess eval DB.
+    """
+
     __tablename__ = "eval_cache"
     __table_args__ = (
         CheckConstraint("depth >= 1", name="depth_positive"),
@@ -176,7 +204,8 @@ class EvalCache(Base):
 
 
 class Item(Base):
-    # A training position from the user's games or the Lichess puzzle DB.
+    """A position to solve, from the user's games or the Lichess puzzle DB."""
+
     __tablename__ = "items"
     __table_args__ = (
         CheckConstraint("source IN ('user_game', 'lichess_puzzle')", name="source_known"),
@@ -202,7 +231,8 @@ class Item(Base):
 
 
 class Plan(Base):
-    # The weekly hidden plan. week_start is a Monday in the user's timezone.
+    """The weekly hidden plan. `week_start` is a Monday in the user's timezone."""
+
     __tablename__ = "plans"
     __table_args__ = (
         UniqueConstraint("user_id", "week_start"),
@@ -218,7 +248,11 @@ class Plan(Base):
 
 
 class TrainingSession(Base):
-    # One daily session, precomputed overnight. Named to avoid SQLAlchemy's Session.
+    """One daily training session, built overnight.
+
+    Named to avoid a clash with SQLAlchemy's `Session`.
+    """
+
     __tablename__ = "sessions"
     __table_args__ = (
         UniqueConstraint("user_id", "scheduled_for"),
@@ -250,7 +284,8 @@ class TrainingSession(Base):
 
 
 class Attempt(Base):
-    # One answer to one item inside a session.
+    """One try at one item inside a training session."""
+
     __tablename__ = "attempts"
     __table_args__ = (
         ForeignKeyConstraint(
@@ -273,6 +308,8 @@ class Attempt(Base):
 
 
 class SkillMastery(Base):
+    """A user's score for one skill."""
+
     __tablename__ = "skill_mastery"
     __table_args__ = (
         CheckConstraint(f"skill_key ~ '^{SNAKE_CASE}$'", name="skill_key_format"),
@@ -292,7 +329,8 @@ class SkillMastery(Base):
 
 
 class Event(Base):
-    # Product analytics. props must not hold personal data.
+    """A product analytics event. `props` must not hold personal data."""
+
     __tablename__ = "events"
     __table_args__ = (
         CheckConstraint(f"name ~ '^{SNAKE_CASE}$'", name="name_format"),

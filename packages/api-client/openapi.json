@@ -2,6 +2,7 @@
   "components": {
     "schemas": {
       "HealthStatus": {
+        "description": "Body of `GET /healthz`.",
         "properties": {
           "postgres": {
             "enum": [
@@ -28,6 +29,7 @@
         "type": "object"
       },
       "JobQueued": {
+        "description": "Body of a 202 answer: the ID of the queued job.",
         "properties": {
           "task_id": {
             "title": "Task Id",
@@ -56,6 +58,7 @@
   "paths": {
     "/healthz": {
       "get": {
+        "description": "Report API and Postgres status. Answer 503 when Postgres is down.",
         "operationId": "healthz_healthz_get",
         "responses": {
           "200": {
@@ -84,6 +87,7 @@
     },
     "/jobs/ping": {
       "post": {
+        "description": "Queue a ping job to check that the worker runs jobs.",
         "operationId": "queue_ping_jobs_ping_post",
         "responses": {
           "202": {

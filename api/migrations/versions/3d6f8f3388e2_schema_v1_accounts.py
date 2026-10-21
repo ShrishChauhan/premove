@@ -1,4 +1,4 @@
-"""schema v1 accounts
+"""Schema v1 accounts.
 
 Revision ID: 3d6f8f3388e2
 Revises:

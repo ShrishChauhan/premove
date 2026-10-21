@@ -1,10 +1,19 @@
 import { createApiClient } from "@premove/api-client";
 
+/** API health as the status page shows it. */
 export type ApiHealth = "ok" | "postgres-down" | "unreachable";
 
 const TIMEOUT_MS = 3000;
 
-// Calls GET /healthz. Never throws, so the status page always renders.
+/**
+ * Call `GET /healthz` and map the answer to an {@link ApiHealth}.
+ *
+ * Never throws, so the status page always renders.
+ *
+ * @param baseUrl - API base URL, for example `http://127.0.0.1:8000`.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @returns The API health.
+ */
 export async function getApiHealth(
   baseUrl: string,
   fetch?: typeof globalThis.fetch,

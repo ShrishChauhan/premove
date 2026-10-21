@@ -1,0 +1,13 @@
+# STE rule 9.3: no phrasal verbs.
+extends: substitution
+message: "Use '%s' instead of '%s'."
+level: warning
+ignorecase: true
+swap:
+  take out: remove
+  fire up: start
+  find out: learn
+  carry out: do
+  set up: configure
+  turn off: disable
+  turn on: enable

@@ -1,3 +1,5 @@
+"""API and worker settings from the environment and `.env`."""
+
 from functools import lru_cache
 
 from pydantic import PostgresDsn, RedisDsn
@@ -5,7 +7,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Reads .env from the working directory. Run the api from the repo root.
+    """Settings from the environment and `.env`.
+
+    Reads `.env` from the working directory. Run the API from the repo root.
+    """
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: PostgresDsn
@@ -15,5 +21,8 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    # Used as a FastAPI dependency, so tests replace it with dependency_overrides.
+    """Return the settings, read once.
+
+    Used as a FastAPI dependency, so tests replace it with `dependency_overrides`.
+    """
     return Settings()

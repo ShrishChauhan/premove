@@ -12,6 +12,11 @@ from premove.main import create_app
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Write the schema to the one path in `argv`.
+
+    Args:
+        argv: Command arguments. If None, read `sys.argv`.
+    """
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         raise SystemExit("usage: python -m premove.openapi_export <output.json>")
