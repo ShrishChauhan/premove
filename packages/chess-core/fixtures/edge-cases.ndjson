@@ -1,0 +1,14 @@
+{"id":"noDivis","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{"user":{"name":"Alice","id":"alice"},"rating":1500},"black":{"aiLevel":3}},"winner":"white","moves":"e4 e5 Qh5 Nc6","clocks":[18003,18003,17800,17700,17600],"clock":{"initial":180,"increment":2,"totalTime":260}}
+{"id":"corresp","rated":false,"variant":"standard","speed":"correspondence","perf":"correspondence","createdAt":1700000000000,"status":"draw","players":{"white":{},"black":{"user":{"name":"Bob","id":"bob"},"rating":1600}},"moves":"d4 d5 c4 e6","division":{"middle":2}}
+{"id":"mateEva","rated":true,"variant":"standard","speed":"rapid","perf":"rapid","createdAt":1700000000000,"status":"mate","players":{"white":{"user":{"name":"Alice","id":"alice"}},"black":{"user":{"name":"Bob","id":"bob"}}},"winner":"black","moves":"f3 e5 g4 Qh4#","clocks":[60003,60003,59000,58000],"clock":{"initial":600,"increment":0,"totalTime":600},"analysis":[{"eval":-10},{"mate":-3},{"mate":-1}],"division":{}}
+{"id":"chess96","rated":true,"variant":"chess960","speed":"blitz","perf":"chess960","createdAt":1700000000000,"status":"resign","initialFen":"bbnnrkrq/pppppppp/8/8/8/8/PPPPPPPP/BBNNRKRQ w KQkq - 0 1","players":{"white":{},"black":{}},"moves":"e4 e5"}
+{"id":"fromPos","rated":false,"variant":"fromPosition","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","initialFen":"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1","players":{"white":{},"black":{}},"moves":"e4 Kd7"}
+{"id":"illegal","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":"e4 e5 Ke3"}
+{"id":"noMoves","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":""}
+{"moves":"e4 e5"}
+{not json
+
+{"id":"castleK","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":"e4 e5 Nf3 Nf6 Bc4 Bc5 O-O O-O"}
+{"id":"castleQ","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":"d4 d5 Nc3 Nc6 Bf4 Bf5 Qd2 Qd7 O-O-O O-O-O"}
+{"id":"promote","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":"h4 g5 hxg5 h6 gxh6 Nf6 h7 Rg8 h8=Q"}
+{"id":"enPassa","rated":true,"variant":"standard","speed":"blitz","perf":"blitz","createdAt":1700000000000,"status":"resign","players":{"white":{},"black":{}},"moves":"e4 a6 e5 d5 exd6"}

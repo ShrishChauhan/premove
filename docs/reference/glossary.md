@@ -59,6 +59,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Search limit | How far the engine searches one position: a node count or a depth. ADR 0011 | `SearchLimit` |
 | Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
 | Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |
+| Fixture | A committed test input file. The chess-core fixtures are real Lichess exports | `packages/chess-core/fixtures/` |
 | Drift | A difference between a generated file and its source. CI fails on drift | |
 | Decision record | A file in `docs/explanation/decisions/` that records one lasting choice. Also called ADR | |
 | Build session | One Claude Code work session for one task. Not a training session | |

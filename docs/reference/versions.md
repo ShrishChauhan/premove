@@ -12,6 +12,7 @@ These versions stay fixed. Dependabot ignores major updates for them. A change n
 | ruff | 0.17.1 | `pyproject.toml`, `.pre-commit-config.yaml` | One version for local runs and the hook |
 | Vale | 3.22.0.0 | `.pre-commit-config.yaml` | Installed from PyPI in the hook env |
 | `stockfish` | 19.0.1, exact | `web/package.json` | The engine files and ADR 0011 speed numbers depend on this build |
-| `chess.js` | 1.4.0, exact | `web/package.json` | Rules and SAN for the lab. C3 moves it to `packages/chess-core` |
+| `chess.js` | 1.4.0, exact | `packages/chess-core/package.json`, `web/package.json` | Rules, SAN and UCI. Web keeps its copy for the lab until C4 removes the lab |
+| `typescript-eslint` | 8.x | `packages/*/package.json` | Same major as the copy in `eslint-config-next` |
 
 Ignore rules live in `.github/dependabot.yml`.

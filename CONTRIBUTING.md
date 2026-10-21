@@ -32,6 +32,8 @@ Run these from the repo root:
 | Python types | `uv run mypy` |
 | Web lint, format, types | `npm run lint -w @premove/web`, `npm run format:check -w @premove/web`, `npm run typecheck -w @premove/web` |
 | Web tests | `npm test -w @premove/web` |
+| Package lint | `npm run lint -w @premove/chess-core -w @premove/api-client` |
+| Package format, types, tests | `npm run format:check -w @premove/chess-core`, `npm run typecheck -w @premove/chess-core`, `npm test -w @premove/chess-core` |
 | End-to-end | `npm run build -w @premove/web`, then `npm run e2e -w @premove/web` |
 
 If you change an API route or model, regenerate the client and commit the result:

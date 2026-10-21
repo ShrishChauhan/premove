@@ -67,7 +67,7 @@ jobs:
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Run pre-commit hooks
         # The secrets job covers gitleaks. The web job runs ESLint, which needs node_modules.
-        run: SKIP=gitleaks-system,eslint-web uvx pre-commit run --all-files --show-diff-on-failure
+        run: SKIP=gitleaks-system,eslint-web,eslint-packages uvx pre-commit run --all-files --show-diff-on-failure
 
   python:
     needs: changes
@@ -131,6 +131,14 @@ jobs:
         run: npm run typecheck -w @premove/web
       - name: Test
         run: npm test -w @premove/web
+      - name: Lint packages
+        run: npm run lint -w @premove/chess-core -w @premove/api-client
+      - name: Format check packages
+        run: npm run format:check -w @premove/chess-core
+      - name: Type check packages
+        run: npm run typecheck -w @premove/chess-core
+      - name: Test packages
+        run: npm test -w @premove/chess-core
       - name: Restore Next.js build cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
