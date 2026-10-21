@@ -28,7 +28,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | closed | Cowork: the `npm ci` note in getting-started is enough
 2026-10-21 | Session C1 | ESLint PR #14 (ESLint 10) stays open | open | Shrish closes it after this PR merges. Command in HANDOFF.md
 2026-10-21 | Session C3 | Lichess redirects anonymous single-game PGN exports (`/game/export/{id}`) to signup after one request | answered | Use `POST /api/games/export/_ids` for several games at once. The fixtures README has the command
-
 2026-10-21 | Session C3 | Diff is about 590 hand-written lines (230 source, 206 tests), over the 400 guideline. Tests and fixture checks make up the extra | open | Cowork: accept or ask for a split
 
 ## Closed
