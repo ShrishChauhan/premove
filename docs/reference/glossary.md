@@ -58,6 +58,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Engine pool | The set of engine workers that share the analysis. 1 to 4 workers, one per core | `analyzeGames`, `poolSize` |
 | Analysis job | One user move that needs evals before and after it. Not a worker queue job | `AnalysisJob` |
 | Partial report | The report from the first 20 analyzed games, shown while the rest runs | `partialReady`, `PARTIAL_REPORT_GAMES` |
+| Two-pass analysis | A shallow search on every move, then the full search only on flagged moves. Measured in C4b, not adopted | `simulateTwoPass` |
+| Reference pass | The 50,000 node run that the two-pass experiment compares against | |
 | Search limit | How far the engine searches one position: a node count or a depth. ADR 0011 | `SearchLimit` |
 | Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
 | Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |

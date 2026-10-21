@@ -140,6 +140,87 @@ Only depth 10 fits 60 seconds, and its evals are often wrong. With 50,000 nodes,
 - The laptop run took 325 s, with 206 s to the first 20 games. Another process kept about 2 of the 4 cores busy, so this number is not a speed result.
 - `/lab` now runs the C4 pool. The bench moved to `web/e2e/lab-run.spec.ts`. The C2 speed grid is in commit eb4c434.
 
+## Follow-up (C4b)
+
+C4b measured two-pass analysis. A shallow pass runs on every engine move. A move is flagged when its shallow win-chance drop reaches a threshold. Only flagged moves would get the 50,000 node searches. The experiment changes nothing in the pool.
+
+- Method: `/lab` runs the 50,000 node pass (the reference pass), then shallow passes at 5,000 and 10,000 nodes on the same moves. `web/app/lab/two-pass.ts` pairs the runs per move.
+- Error levels are drops in the mover's win chance, 0 to 100: inaccuracy 5, mistake 10, blunder 15 points. These are the Lichess levels. Each level counts worse errors too.
+- Recall is the share of reference errors that the shallow pass flags. It measures agreement with the 50,000 node pass, not with a deeper truth.
+- Time is a projection, not an end-to-end run: shallow time plus the reference time of flagged moves. Workers do not split flagged moves perfectly, so the projection is slightly optimistic.
+- A level with fewer than 20 reference errors is marked low confidence.
+- Pass order: the reference first, then 5,000, then 10,000 nodes. Heat makes later passes on a phone look slower.
+- Test user: `thibault` with Lichess evals ignored (Decision 1 C). 50 games, 1,402 engine moves, close to the 1,450 worst case.
+
+### Laptop
+
+4 cores, Chrome headless through Playwright. Another process kept about 1 of 4 cores busy, so the times are slower than a quiet laptop. The phone decides.
+
+| Pass | Order | Partial | Total | Second search |
+|---|---|---|---|---|
+| 50,000 nodes (reference) | 1 | 117.6 s | 253.4 s | 41 % |
+| 5,000 nodes | 2 | 16.9 s | 31.5 s | 40 % |
+| 10,000 nodes | 3 | 14.5 s | 33.7 s | 40 % |
+
+Reference errors: 256 inaccuracies or worse, 148 mistakes or worse, 99 blunders. No level is low confidence.
+
+| Shallow | Threshold | Flagged | Recall inaccuracy (256) | Recall mistake (148) | Recall blunder (99) | Projected partial | Projected total |
+|---|---|---|---|---|---|---|---|
+| 5,000 | 1 | 39.4 % | 92.6 % | 95.3 % | 94.9 % | 78.9 s | 156.4 s |
+| 5,000 | 2 | 31.2 % | 89.1 % | 95.3 % | 94.9 % | 67.9 s | 133.0 s |
+| 5,000 | 3 | 25.2 % | 85.2 % | 94.6 % | 94.9 % | 57.8 s | 115.2 s |
+| 5,000 | 5 | 17.4 % | 75.8 % | 89.2 % | 92.9 % | 46.3 s | 91.9 s |
+| 10,000 | 1 | 38.6 % | 94.1 % | 97.3 % | 98.0 % | 76.7 s | 157.3 s |
+| 10,000 | 2 | 30.9 % | 92.2 % | 96.6 % | 98.0 % | 68.0 s | 137.6 s |
+| 10,000 | 3 | 25.5 % | 88.7 % | 95.3 % | 98.0 % | 59.1 s | 119.5 s |
+| 10,000 | 5 | 18.0 % | 79.3 % | 92.6 % | 96.0 % | 47.5 s | 95.5 s |
+
+- 10,000 nodes costs almost the same time as 5,000 and catches more blunders. Fixed cost per search dominates at these limits.
+- Only 10,000 nodes at threshold 1 or 2 meets the recall bar (blunder 98 %, mistake 95 %, inaccuracy 90 %).
+- Two-pass cuts the laptop total from 253 s to about 138 s at 10,000 nodes and threshold 2. The partial report drops from 118 s to about 68 s. The laptop misses the 60 s partial target, but it was busy.
+
+### Phone
+
+Samsung Galaxy F55 5G, Android, 8 cores, Chrome 155, 4 workers. `thibault`, Lichess evals ignored, 1,402 engine moves, 0 failed. The passes started at 0 s, 160 s and 179 s.
+
+| Pass | Order | Partial | Total | Second search |
+|---|---|---|---|---|
+| 50,000 nodes (reference) | 1 | 61.6 s | 148.2 s | 40 % |
+| 5,000 nodes | 2 | 8.5 s | 19.4 s | 41 % |
+| 10,000 nodes | 3 | 14.6 s | 34.7 s | 40 % |
+
+Reference errors: 257 inaccuracies or worse, 154 mistakes or worse, 102 blunders. No level is low confidence.
+
+| Shallow | Threshold | Flagged | Recall inaccuracy (257) | Recall mistake (154) | Recall blunder (102) | Projected partial | Projected total |
+|---|---|---|---|---|---|---|---|
+| 5,000 | 1 | 39.7 % | 91.8 % | 94.8 % | 97.1 % | 42.2 s | 93.4 s |
+| 5,000 | 2 | 32.1 % | 89.9 % | 94.8 % | 97.1 % | 37.6 s | 81.3 s |
+| 5,000 | 3 | 26.7 % | 85.2 % | 92.9 % | 95.1 % | 33.3 s | 71.9 s |
+| 5,000 | 5 | 17.8 % | 77.0 % | 88.3 % | 93.1 % | 23.7 s | 55.2 s |
+| 10,000 | 1 | 38.4 % | 93.8 % | 96.8 % | 99.0 % | 46.5 s | 107.4 s |
+| 10,000 | 2 | 30.8 % | 91.4 % | 95.5 % | 98.0 % | 40.1 s | 94.5 s |
+| 10,000 | 3 | 25.5 % | 89.1 % | 95.5 % | 98.0 % | 36.3 s | 85.8 s |
+| 10,000 | 5 | 18.0 % | 78.6 % | 92.2 % | 97.1 % | 30.6 s | 71.2 s |
+
+- The reference pass alone took 62 s to the partial report and 148 s in total for 1,402 moves. It just misses the 60 s partial target.
+- Two-pass at 10,000 nodes meets Decision 2 A at thresholds 1 and 2. No 5,000 node row meets it.
+- Cowork recommends 10,000 nodes, threshold 1, for its margin. Recall: blunder 99.0 %, mistake 96.8 %, inaccuracy 93.8 %. Projected 47 s partial and 107 s total.
+- On the phone, 10,000 nodes took about twice as long as 5,000 nodes. On the busy laptop the two took about the same time.
+- The reference ran first, on a cool phone. The shallow passes ran after it and may be slightly slow from heat.
+- Adoption, with an end-to-end run of the real pool, is a later session with its own ADR.
+
+### Unflagged moves
+
+Unflagged moves keep shallow evals and shallow lines. C5's critical vs obvious tag needs MultiPV 2 lines on every move. C5 must check whether shallow lines are good enough for it.
+
+### If the phone misses the bar
+
+If no threshold meets the bar on the phone, the adoption session chooses one of:
+
+- a lower node limit for the reference search,
+- fewer games in the partial report,
+- MultiPV 1 on the search before the move.
+
 ## More information
 
 - Plan: `plans/start-phase-c-session-lazy-locket.md`

@@ -67,8 +67,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 5c | Diff is about 680 lines without the plan, over the 400 guideline | answered | Decision 5 accepted it. Generated migration (199) and tests (293) make up most of it
 2026-10-20 | Session 5c | `sessions.item_ids` has no FK on array elements, so it can point at a deleted item | answered | Cowork: accept. Items die only with the user. The session builder must skip missing items
 2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | answered | Example paths stay in code spans. A lasting link check is decided in C9 (handover)
-2026-10-21 | Session C4 | Size rule (Review change 4) fired: about 720 added lines before step 8 (392 tests). The two-pass experiment moved to C4b | open | Cowork: confirm C4b goes before C5
+2026-10-21 | Session C4 | Size rule (Review change 4) fired: about 720 added lines before step 8 (392 tests). The two-pass experiment moved to C4b | answered | Cowork approved C4b before C5. C4b ran on 2026-10-22
 2026-10-21 | Session C4 | Lichess now returns 404 to the HeadlessChrome user agent. C2 headless runs were not affected | fixed | `lab-run.spec.ts` sets a Chrome user agent. Real browsers are fine
 2026-10-21 | Session C4 | A dev server was already running on 192.168.1.5:3000 (PID 17000), so Playwright could not start its own | answered | The laptop run used it with a temporary config, deleted after. Process left running
 2026-10-21 | Session C4 | Another process kept about 2 of 4 laptop cores busy, so the laptop lab-run time (325 s) is not a speed result | open | The phone run decides the budget. Rerun on a quiet laptop if needed
 2026-10-21 | Session C4 | The planned `git mv` of lab-bench.spec.ts shows as delete plus add, because the rewrite changed most lines | answered | No action
+2026-10-22 | Session C4b | Laptop busy again: a `claude` process used about 0.8 core and Chrome about 0.45 during the run | open | Laptop table is a note. The phone run decides
+2026-10-22 | Session C4b | Phone run not done in the build session | answered | Shrish ran it on 2026-10-22. Table in ADR 0011
