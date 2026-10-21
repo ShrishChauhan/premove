@@ -1,0 +1,8 @@
+# STE rule 6.3: 25 words or fewer in a description sentence.
+extends: occurrence
+message: "Write 25 words or fewer in a sentence."
+level: warning
+scope: sentence
+ignorecase: false
+max: 25
+token: \b(\w+)\b

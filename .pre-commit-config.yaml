@@ -40,3 +40,14 @@ repos:
         entry: npm run lint -w @premove/web --silent
         files: ^web/.*\.(ts|tsx|mjs)$
         pass_filenames: false
+
+      # Prose lint. Rules are warnings, so Vale reports them and exits 0.
+      - id: vale
+        name: vale (prose)
+        language: python
+        additional_dependencies: ["vale==3.22.0.0"]
+        entry: vale
+        types: [markdown]
+        exclude: ^(plans|diagrams)/
+        # Show warnings even when the hook passes.
+        verbose: true

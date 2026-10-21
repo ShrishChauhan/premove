@@ -1,0 +1,10 @@
+# STE rule 9.4: one term per thing. Terms in docs/reference/glossary.md.
+extends: substitution
+message: "Use '%s' instead of '%s'. See the glossary."
+level: warning
+ignorecase: true
+swap:
+  lesson: training session
+  drill: training session
+  puzzle session: training session
+  weakness: leak

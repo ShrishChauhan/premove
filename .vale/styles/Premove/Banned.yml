@@ -1,0 +1,12 @@
+# Marketing words. See docs/reference/documentation-style.md.
+extends: existence
+message: "Do not use '%s'. State the fact."
+level: warning
+ignorecase: true
+tokens:
+  - seamless(ly)?
+  - robust
+  - powerful
+  - blazing
+  - effortless(ly)?
+  - leverag(e|es|ed|ing)
