@@ -11,5 +11,7 @@ These versions stay fixed. Dependabot ignores major updates for them. A change n
 | ESLint | 9 | `web/package.json` | `eslint-config-next` plugins do not declare ESLint 10 support |
 | ruff | 0.17.1 | `pyproject.toml`, `.pre-commit-config.yaml` | One version for local runs and the hook |
 | Vale | 3.22.0.0 | `.pre-commit-config.yaml` | Installed from PyPI in the hook env |
+| `stockfish` | 19.0.1, exact | `web/package.json` | The engine files and ADR 0011 speed numbers depend on this build |
+| `chess.js` | 1.4.0, exact | `web/package.json` | Rules and SAN for the lab. C3 moves it to `packages/chess-core` |
 
 Ignore rules live in `.github/dependabot.yml`.

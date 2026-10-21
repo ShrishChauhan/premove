@@ -8,6 +8,8 @@ The Premove web app: Next.js with the App Router. It calls the API through `@pre
 
 - `app/layout.tsx` and `app/page.tsx`: root layout and landing page.
 - `app/status/`: the status page and its API health check.
+- `app/lab/`: the engine lab (Session C2 spike). It imports a user's games and benchmarks engine builds. A production build returns 404 for it.
+- `scripts/copy-engine.mjs`: copies the Stockfish files into `public/engine/`. Run `npm run engine:copy -w @premove/web`. `dev` and `build` run it first.
 - `e2e/`: the Playwright smoke test.
 
 ## How to run it
@@ -23,6 +25,7 @@ The app reads `API_URL` to find the API.
 - Unit tests: `npm test -w @premove/web`.
 - Lint, format and types: `npm run lint -w @premove/web`, `npm run format:check -w @premove/web`, `npm run typecheck -w @premove/web`.
 - End to end: `npm run build -w @premove/web`, then `npm run e2e -w @premove/web`.
+- Engine bench (slow, local only): in `web/`, run `LAB_BENCH=1 npx playwright test lab-bench`. It writes `test-results/lab-bench.json`.
 
 ## Where to read more
 

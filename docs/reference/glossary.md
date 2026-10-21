@@ -56,6 +56,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Broker | The Taskiq object that puts jobs on Valkey and takes them off | `broker` |
 | Engine worker | A Web Worker in the browser that runs one Stockfish instance. Phase C | |
 | Engine pool | The set of engine workers that share the analysis. Phase C | |
+| Search limit | How far the engine searches one position: a node count or a depth. ADR 0011 | `SearchLimit` |
 | Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
 | Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |
 | Drift | A difference between a generated file and its source. CI fails on drift | |
