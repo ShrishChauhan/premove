@@ -1,6 +1,6 @@
 # Plan: Session C4c, two-pass in the engine pool
 
-- Status: in progress
+- Status: done
 - Session: C4c
 - Task: Build two-pass analysis into `web/lib/engine/pool.ts`. A 10,000 node shallow pass on every engine move. The full 50,000 node searches only on moves whose shallow win-chance drop is 1 point or more. Write ADR 0012. Confirm the time with one real end-to-end phone run.
 - Branch: feat/two-pass-pool
@@ -125,6 +125,11 @@
 
 ## New dependencies, services or top-level folders (each with reason, license, why existing tools are not enough)
 - None
+
+## Build notes
+- Laptop CPU at about 82 % from a `claude` process. Laptop run: 148.7 s partial, 224.2 s total, 0 failed. A note only.
+- Phone run (Samsung F55): 43.7 s partial, 108.3 s total, 38.3 % flagged, 42.2 % in the first 20 games, 0 failed. Fetch 9.6 s.
+- `npm run typecheck --workspaces` fails on `packages/api-client`, which has no typecheck script. Checks ran per workspace.
 
 ## Accepted decisions
 - 1 A, 2 A, 3 A, 4 A.
