@@ -15,10 +15,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Cowork (scaling review) | No database connection pool size is set | open | Phase D, first session that adds a SQLAlchemy engine: set pool size and max overflow on purpose. API processes plus worker processes, times pool size, must stay under Postgres `max_connections` (100 default). Write the budget in docs/reference/
 2026-10-21 | Cowork (scaling review) | The API container runs one uvicorn process, so it uses one CPU core | open | Phase F: run one process per core on the Oracle VM and measure. Recheck the connection budget after the change
 2026-10-21 | Cowork (scaling review) | No load test or performance baseline | open | Phase F, before launch: one load test from a separate machine against the deployed API. Record p95 latency and requests per second, and which resource fills first (CPU, network, database)
-2026-10-21 | Session C1 | Vale reports 449 warnings in existing docs (277 semicolons, 116 sentence length, 22 contractions, 18 terms, 12 banned words, 4 phrasal verbs) | open | C9 fixes them and switches Vale rules to errors. `PhrasalVerbs` flags "set up" often. Cowork to confirm the list
-2026-10-21 | Session C1 | `packages/api-client` has TSDoc, but no ESLint checks it. ESLint runs only in `web/` | open | C3 sets up lint for `packages/` with `packages/chess-core`
+2026-10-21 | Session C1 | Vale reports 449 warnings in existing docs (277 semicolons, 116 sentence length, 22 contractions, 18 terms, 12 banned words, 4 phrasal verbs) | answered | C9 fixes them and switches Vale rules to errors. Cowork confirmed the list: "set up" stays flagged. Use "install" or "configure"
+2026-10-21 | Session C1 | `packages/api-client` has TSDoc, but no ESLint checks it. ESLint runs only in `web/` | open | Cowork: keep open. C3 adds lint for `packages/` with `packages/chess-core`
 2026-10-21 | Session C1 | First CI run failed: Prettier checks Markdown in `web/`, and `web/README.md` was unformatted | fixed | Ran Prettier on it. The pre-commit hooks do not run Prettier
-2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | open | getting-started already says to run `npm ci`. Cowork to decide if that is enough
+2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | closed | Cowork: the `npm ci` note in getting-started is enough
 2026-10-21 | Session C1 | ESLint PR #14 (ESLint 10) stays open | open | Shrish closes it after this PR merges. Command in HANDOFF.md
 
 ## Closed
