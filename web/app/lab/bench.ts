@@ -92,22 +92,33 @@ export async function runBench(
   limit: SearchLimit,
 ): Promise<BenchResult> {
   const startedAt = Date.now();
-  const engines = await Promise.all(
+  const started = await Promise.allSettled(
     Array.from({ length: workers }, () => startEngine(`/engine/${build}.js`)),
   );
+  const engines = started.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  const failed = started.find((result) => result.status === "rejected");
+  if (failed) {
+    engines.forEach((engine) => engine.quit());
+    throw failed.reason;
+  }
   const analyses: Analysis[] = new Array(fens.length);
   let next = 0;
   const begin = performance.now();
-  await Promise.all(
-    engines.map(async (engine) => {
-      while (next < fens.length) {
-        const index = next++;
-        analyses[index] = await engine.analyze(fens[index]!, limit);
-      }
-    }),
-  );
+  try {
+    await Promise.all(
+      engines.map(async (engine) => {
+        while (next < fens.length) {
+          const index = next++;
+          analyses[index] = await engine.analyze(fens[index]!, limit);
+        }
+      }),
+    );
+  } finally {
+    engines.forEach((engine) => engine.quit());
+  }
   const wallMs = performance.now() - begin;
-  engines.forEach((engine) => engine.quit());
   return {
     build,
     workers,

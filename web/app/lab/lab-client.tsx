@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { type Agreement, type BenchResult, agreement, runBench } from "@/app/lab/bench";
 import type { Analysis, SearchLimit } from "@/app/lab/engine";
@@ -10,6 +10,8 @@ import { type UserPosition, userPositions } from "@/app/lab/positions";
 const LITE = "stockfish-19-lite-single";
 const FULL = "stockfish-19-single";
 const WORKERS = [1, 2, 4];
+// Each full worker loads a 99 MB network. Four of them only repeat the two-worker result.
+const FULL_WORKERS = [1, 2];
 const LIMITS: SearchLimit[] = [
   { nodes: 50_000 },
   { nodes: 100_000 },
@@ -23,11 +25,13 @@ const SPEED_SAMPLE = 120;
 // Quality compares the first positions of the sample with the deep reference.
 const QUALITY_SAMPLE = 50;
 
-type Run = Omit<BenchResult, "analyses"> & {
-  agreement?: Agreement;
-  /** Projected time for all positions of the 50 games at this speed. */
-  secondsForAllPositions: number;
-};
+type Run =
+  | (Omit<BenchResult, "analyses"> & {
+      agreement?: Agreement;
+      /** Projected time for all positions of the 50 games at this speed. */
+      secondsForAllPositions: number;
+    })
+  | { build: string; workers: number; limit: SearchLimit; error: string };
 
 type Report = {
   userAgent: string;
@@ -52,6 +56,7 @@ export function LabClient() {
   const [positions, setPositions] = useState<UserPosition[]>([]);
   const [reference, setReference] = useState<Analysis[]>([]);
   const [report, setReport] = useState<Report>({ userAgent: "", cores: 0, runs: [] });
+  const jsonRef = useRef<HTMLPreElement>(null);
   const sample = evenSample(positions, SPEED_SAMPLE).map((position) => position.fen);
 
   async function onFetch() {
@@ -89,16 +94,23 @@ export function LabClient() {
     const builds = includeFull ? [LITE, FULL] : [LITE];
     const total = positions.length;
     for (const build of builds) {
-      for (const limit of LIMITS) {
-        for (const workers of WORKERS) {
+      for (const workers of build === FULL ? FULL_WORKERS : WORKERS) {
+        for (const limit of LIMITS) {
           setStatus(`running ${build} ${JSON.stringify(limit)} x${workers}`);
-          const { analyses, ...run } = await runBench(sample, build, workers, limit);
-          const quality = reference.length
-            ? agreement(analyses.slice(0, QUALITY_SAMPLE), reference)
-            : undefined;
-          const secondsForAllPositions = total / run.summary.positionsPerSecond;
-          const row: Run = { ...run, agreement: quality, secondsForAllPositions };
+          let row: Run;
+          try {
+            const { analyses, ...run } = await runBench(sample, build, workers, limit);
+            const quality = reference.length
+              ? agreement(analyses.slice(0, QUALITY_SAMPLE), reference)
+              : undefined;
+            const secondsForAllPositions = total / run.summary.positionsPerSecond;
+            row = { ...run, agreement: quality, secondsForAllPositions };
+          } catch (error) {
+            row = { build, workers, limit, error: String(error) };
+          }
           setReport((r) => ({ ...r, runs: [...r.runs, row] }));
+          // A failed worker count fails at every limit. Skip the rest.
+          if ("error" in row) break;
         }
       }
     }
@@ -147,11 +159,15 @@ export function LabClient() {
       <p data-testid="lab-status">{status}</p>
       <button
         className="self-start rounded border px-3 py-1"
-        onClick={() => navigator.clipboard.writeText(json)}
+        onClick={() => {
+          // Plain http on a LAN address has no clipboard API. Select the text for a manual copy.
+          if (navigator.clipboard) void navigator.clipboard.writeText(json);
+          else if (jsonRef.current) window.getSelection()?.selectAllChildren(jsonRef.current);
+        }}
       >
         Copy JSON
       </button>
-      <pre data-testid="lab-json" className="overflow-x-auto text-xs">
+      <pre ref={jsonRef} data-testid="lab-json" className="overflow-x-auto text-xs">
         {json}
       </pre>
     </main>

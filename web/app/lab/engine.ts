@@ -11,6 +11,9 @@ export type Analysis = {
   ms: number;
 };
 
+// A crashed worker (for example out of memory) sends no error event. A timeout ends the wait.
+const TIMEOUT_MS = 120_000;
+
 /** One running engine worker. */
 export type Engine = {
   loadMs: number;
@@ -35,14 +38,20 @@ export async function startEngine(url: string): Promise<Engine> {
   const send = (command: string) => worker.postMessage(command);
   const waitFor = (done: (line: string) => boolean) =>
     new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("engine stopped answering")), TIMEOUT_MS);
       fail = reject;
       listener = (line) => {
-        if (done(line)) resolve();
+        if (!done(line)) return;
+        clearTimeout(timer);
+        resolve();
       };
     });
 
   send("uci");
-  await waitFor((line) => line === "uciok");
+  await waitFor((line) => line === "uciok").catch((error) => {
+    worker.terminate();
+    throw error;
+  });
   send("setoption name Hash value 16");
   // MultiPV 2 matches the report: the gap to the second move marks critical positions.
   send("setoption name MultiPV value 2");

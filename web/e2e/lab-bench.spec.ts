@@ -60,26 +60,40 @@ test("benchmarks engine builds on one user's games", async ({ page }) => {
     }
   })();
 
-  await page.getByRole("button", { name: "Run quality reference" }).click();
-  await waitForStatus(page, /^done: reference/, 20);
+  let unthrottledRuns = Infinity;
+  try {
+    await page.getByRole("button", { name: "Run quality reference" }).click();
+    await waitForStatus(page, /^done: reference/, 20);
 
-  if (process.env.LAB_FULL) await page.getByLabel(/full build/).check();
-  await page.getByRole("button", { name: "Run speed grid" }).click();
-  await waitForStatus(page, /^done: grid/, 60);
-  const unthrottledRuns = JSON.parse((await page.getByTestId("lab-json").textContent()) ?? "{}")
-    .runs.length as number;
+    if (process.env.LAB_FULL) await page.getByLabel(/full build/).check();
+    await page.getByRole("button", { name: "Run speed grid" }).click();
+    await waitForStatus(page, /^done: grid/, 60);
+    unthrottledRuns = JSON.parse((await page.getByTestId("lab-json").textContent()) ?? "{}").runs
+      .length;
 
-  // The slow-phone estimate: lite build only, with the CPU slowed down.
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
-  await page.getByLabel(/full build/).uncheck();
-  await page.getByRole("button", { name: "Run speed grid" }).click();
-  await waitForStatus(page, /^running/, 1);
-  await waitForStatus(page, /^done: grid/, 60);
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    // The slow-phone estimate: lite build only, with the CPU slowed down.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: THROTTLE });
+    await page.getByLabel(/full build/).uncheck();
+    await page.getByRole("button", { name: "Run speed grid" }).click();
+    await waitForStatus(page, /^running/, 1);
+    await waitForStatus(page, /^done: grid/, 60);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  } finally {
+    sampling = false;
+    await sampler;
+    // Written even when a step fails, so a long run never loses its numbers.
+    await writeReport(page, fetches, baseline, samples, unthrottledRuns);
+  }
+});
 
-  sampling = false;
-  await sampler;
+async function writeReport(
+  page: Page,
+  fetches: unknown[],
+  baseline: number,
+  samples: { at: number; bytes: number }[],
+  unthrottledRuns: number,
+) {
   const report = JSON.parse((await page.getByTestId("lab-json").textContent()) ?? "{}");
   report.fetches = fetches;
   report.memoryBaselineMb = baseline / 2 ** 20;
@@ -94,4 +108,4 @@ test("benchmarks engine builds on one user's games", async ({ page }) => {
   });
   await mkdir("test-results", { recursive: true });
   await writeFile("test-results/lab-bench.json", JSON.stringify(report, null, 2));
-});
+}
