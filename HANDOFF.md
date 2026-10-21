@@ -12,8 +12,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `web/app/lab/`: `uci.ts` (`parseInfo`, `parseBestMove`), `positions.ts` (`userPositions`), `games.ts` (`fetchGames`), `engine.ts` (`startEngine`, 120 s timeout), `bench.ts` (`summarize`, `agreement`, `runBench`), `page.tsx` (`notFound()` in production), `lab-client.tsx`.
 - `web/e2e/lab-bench.spec.ts`: opt-in bench (`LAB_BENCH=1`). `web/playwright.config.ts` starts only `npm run dev` in that mode.
 - `web/scripts/copy-engine.mjs` and `engine:copy`, `predev`, `prebuild` scripts. `web/public/engine/` is gitignored except README.md.
-- ADR 0011 (status proposed): `stockfish` 19.0.1 lite single build, 50,000 nodes, MultiPV 2, 4 workers. CORS confirmed.
-- Phone (Galaxy F55): 13.2 pos/s at 4 workers. A full report takes 98 to 151 s. ADR recommends partial results after 20 games.
+- ADR 0011 (accepted by Shrish): `stockfish` 19.0.1 lite single build, 50,000 nodes, MultiPV 2, 4 workers. CORS confirmed.
+- Phone (Galaxy F55): 13.2 pos/s at 4 workers. A full report takes 98 to 151 s. Partial results after 20 games are required (C4, C7).
 - Review changes 1 to 6 applied. Decisions 1A, 2A, 3A, 4 yes accepted.
 - Out of plan: `require_serial: true` on the Vale hook (CI race, also broke main after C1). `web/AGENTS.md` gitignored.
 
@@ -34,5 +34,5 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Issues logged: diff size (about 600 code lines), AGENTS.md, Vale race, DevTools throttle, curl user agent, depth 18 reference.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #19. Shrish accepts ADR 0011 (partial results after 20 games) and merges with Squash and merge.
+1. Cowork reviews PR #19. Shrish merges with Squash and merge. ADR 0011 is accepted.
 2. Start C3 (feat/chess-core) with /pickup in plan mode.
