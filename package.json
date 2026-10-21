@@ -1,7 +1,7 @@
 {
   "name": "premove",
   "private": true,
-  "workspaces": ["web", "packages/api-client"],
+  "workspaces": ["web", "packages/api-client", "packages/chess-core"],
   "engines": {
     "node": ">=24"
   }

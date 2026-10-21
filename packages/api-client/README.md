@@ -20,5 +20,7 @@ npm run generate -w @premove/api-client
 ## How to test it
 The web tests cover it. CI fails when the generated files differ from the API.
 
+Lint the TSDoc comments with `npm run lint -w @premove/api-client`. The rules are in `packages/eslint.config.mjs`.
+
 ## Where to read more
 - `docs/how-to/regenerate-the-api-client.md`

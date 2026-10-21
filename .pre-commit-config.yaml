@@ -41,6 +41,14 @@ repos:
         files: ^web/.*\.(ts|tsx|mjs)$
         pass_filenames: false
 
+      # Same rules for every package in packages/ (packages/eslint.config.mjs).
+      - id: eslint-packages
+        name: eslint (packages)
+        language: system
+        entry: npm run lint -w @premove/chess-core -w @premove/api-client --silent
+        files: ^packages/.*\.(ts|mjs)$
+        pass_filenames: false
+
       # Prose lint. Rules are warnings, so Vale reports them and exits 0.
       - id: vale
         name: vale (prose)

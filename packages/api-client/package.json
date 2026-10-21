@@ -7,12 +7,17 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "generate": "openapi-typescript openapi.json -o src/schema.d.ts"
+    "generate": "openapi-typescript openapi.json -o src/schema.d.ts",
+    "lint": "eslint ."
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"
   },
   "devDependencies": {
-    "openapi-typescript": "^7.13.0"
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsdoc": "^65.4.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript-eslint": "^8.72.0"
   }
 }

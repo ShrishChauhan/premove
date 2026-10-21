@@ -30,6 +30,7 @@ flowchart LR
 |---|---|---|
 | `web/` | Next.js app (App Router). Pages, components, browser-side analysis | `web/app/layout.tsx`, `web/app/page.tsx` |
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
+| `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games | `packages/chess-core/src/index.ts` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
 | `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration | `workers/src/premove_workers/worker.py` |

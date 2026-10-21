@@ -7,6 +7,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY web/package.json web/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
+# npm ci needs every workspace in the lockfile. Web does not import chess-core yet.
+COPY packages/chess-core/package.json packages/chess-core/package.json
 RUN npm ci --no-audit --no-fund
 
 COPY packages/api-client packages/api-client
