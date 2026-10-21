@@ -39,6 +39,7 @@ Plan:
 - C4 result (ADR 0011, follow-up): 51 % of engine moves need a second search after the move, with MultiPV 1. A 50-game report needs about 1.5 searches per user move. Phone, 4 workers, `german11` (699 engine moves): partial report at 43 s, all games at 88 s, about 8 moves per second. For about 1,450 moves that gives about 90 s and 180 s, over budget. C4b (two-pass) runs before C5.
 - C4b result (ADR 0011, follow-up): shallow pass at 10,000 nodes, threshold 2 win-chance points, flags about 31 % of moves. Recall against 50,000 nodes: blunders 98 %, mistakes 97 %, inaccuracies 92 %. Busy laptop, `thibault`, 1,402 moves: projected 68 s partial, 138 s total, from 118 s and 253 s. Phone, same user: the reference took 62 s and 148 s. 10,000 nodes at threshold 1 gives recall 99 / 97 / 94 % and projects 47 s and 107 s. Cowork recommends it. Adoption is a later session.
 - C4c result (ADR 0012): two-pass in the pool, 10,000 nodes, threshold 1. Phone, `thibault`, Lichess evals ignored, 1,408 engine moves: partial report at 43.7 s, all games at 108.3 s, 38 % of moves flagged. Inside the 60 s and 150 s budget.
+- C5 result (ADR 0012, follow-up C5): criticality from shallow lines misses the 90 % bar on unflagged moves. Critical precision 88.6 %, recall 84.2 %, from 139 reference critical moves. C6 picks a fix before a report card uses criticality.
 - GPL: ship the engine as separate files in `web/public/engine/`, with its license and a source link. Our code talks to it only through UCI messages.
 
 ### Chess libraries
@@ -56,8 +57,8 @@ Plan:
 - Error size: convert evals to win chance (logistic curve on centipawns), then grade the drop as inaccuracy, mistake or blunder. Lichess uses the same method. We write our own code from the formula and copy no lila code.
 - Phase: from Lichess `division`.
 - Clock: time spent per move from `clocks`. Buckets for time left: under 30 s, 30 to 120 s, over 120 s.
-- Critical vs obvious: the gap between the best and second-best move (MultiPV 2). Big gap means one good move. Small gap means several candidates.
-- Time vs criticality: flag fast moves on critical positions and slow moves on obvious positions.
+- Critical vs flexible: the gap between the best and second-best move (MultiPV 2). Big gap means one good move (critical). Small gap means several good moves (flexible). C5b splits easy critical moves off as obvious.
+- Time vs criticality: flag fast moves on critical positions and slow moves on flexible positions.
 - Position type: open or closed center from the pawns on the d and e files.
 - Motifs v1: hanging piece and missed capture only. More motifs wait for Phase E (ML).
 - Minimum sample: a card states a claim only when it rests on at least a set number of positions. Otherwise it says "not enough data". The number goes in `packages/chess-core` as one named constant.
@@ -146,7 +147,8 @@ One task per Claude Code session, on branch `feat/<task>`. Each session ends wit
 | C4 | feat/engine-pool | Engine worker pool, UCI wrapper, analysis queue with progress and cancel, Lichess eval reuse | Tests pass with a fake engine. Lab page analyzes 50 games inside the time budget |
 | C4b | feat/engine-two-pass | Two-pass experiment in `/lab`: shallow passes at 5,000 and 10,000 nodes against the 50,000 node reference. Projected time, share flagged and error recall. Measure only | Phone and laptop tables in ADR 0011. Adoption is decided after |
 | C4c | feat/two-pass-pool | Two-pass in `pool.ts`: 10,000 node shallow pass, 50,000 nodes on moves with a shallow drop of 1 point or more. One end-to-end phone run. ADR 0012 | Pool tests pass with a fake engine. Phone time in ADR 0012 |
-| C5 | feat/move-tags | Classification, phase, clock buckets, critical vs obvious, time vs criticality, open or closed center, hanging piece, missed capture. Tests first | Each tag has fixture tests. Values match hand-checked positions |
+| C5 | feat/move-tags | Error class, phase, clock buckets, critical vs flexible, time vs criticality. Check shallow lines for criticality (ADR 0012). api-client typecheck. Tests first | Each tag has fixture tests. Values match hand-checked positions. Criticality check in ADR 0012 |
+| C5b | feat/board-tags | Open or closed center, hanging piece, missed capture. Split `critical` into `obvious` (easy to see: a recapture, a check evasion) and true `critical`. `docs/how-to/add-a-tag.md`. Tests first | Each tag has fixture tests. Values match hand-checked positions |
 | C6 | feat/report-model | Report math: five card data objects from tags, minimum sample rule, biggest-leak position choice. Tests first | Golden report for a fixture user matches the expected JSON |
 | C6b | none (Cowork and Shrish) | Design session. Cowork writes the brief, references and a draft DESIGN.md. Shrish generates 2 or 3 directions in Claude Design or Stitch and picks one. The design system and mobile screens follow: landing, analyzing, five report cards. Cowork reviews with the anti-slop checklist in `docs/product/design-approach.md` | Shrish has picked a direction. The design system and key screens exist and pass the checklist |
 | C7 | feat/landing-analyze | Landing page built to the C6b design, username input, analyzing screen with progress and the 3 self-rating taps, error states (unknown user, no games, rate limit, offline) | Playwright with a mocked Lichess response passes each state |

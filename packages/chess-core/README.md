@@ -4,7 +4,7 @@
 
 Chess logic as pure TypeScript functions, with no React and no browser APIs. Phase C runs it in the browser. Phase D ports it to Python, and the port must pass the same fixtures.
 
-Session C3 adds the parser. Session C4 adds the list of moves to analyze. Tags (C5) and report math (C6) come later.
+Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Board tags (C5b) and report math (C6) come later.
 
 ## Entry points
 
@@ -13,7 +13,13 @@ Session C3 adds the parser. Session C4 adds the list of moves to analyze. Tags (
 - `parseGame(raw)`: parses one export line that is already JSON.
 - `userColor(game, username)`: the side a user played.
 - `analysisJobs(game, color)`: one `AnalysisJob` per user move from the middlegame (ply 20 when Lichess sends no division). Each job has the positions before and after the move. `lichess` holds the Lichess evals when both exist, and then the move needs no engine search.
-- `src/types.ts`: `Game`, `Move`, `Eval`, `Player`, `SkipReason`.
+- `errorClass(fenBefore, evalBefore, evalAfter)`: good, inaccuracy, mistake or blunder, from the drop in win chance.
+- `phase(game, ply)`: opening, middlegame or endgame, from the Lichess division.
+- `timeSpentCs`, `timeLeftCs`, `clockBucket`, `moveBudgetCs` in `src/clock.ts`: clock facts for one move. Undefined for games without clocks.
+- `criticality(fenBefore, lines)`: critical, normal, flexible or forced, from the gap between the two best engine lines.
+- `timeUse(game, ply, criticality)`: `rushed-critical`, `slow-flexible` or undefined.
+- Each tag threshold is a named constant in `src/move-tags.ts` or `src/clock.ts`. `docs/reference/glossary.md` defines each tag value.
+- `src/types.ts`: `Game`, `Move`, `Eval`, `Line`, `Player`, `SkipReason`.
 
 ## Rules the parser follows
 
