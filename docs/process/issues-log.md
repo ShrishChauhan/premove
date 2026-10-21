@@ -2,6 +2,7 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-21 | Session C2 | CI lint failed on main after C1: parallel Vale runs overwrote the binary (Text file busy) | fixed | `require_serial: true` on the vale hook. Not in the C2 plan, needed for green CI
 2026-10-21 | Session C2 | Diff is about 600 hand-written code lines plus 140 test lines, over the 350 estimate | open | Review change 1 (Playwright bench) and the bench fixes after two lost runs added most of it. Spike code, replaced in C3 and C4
 2026-10-21 | Session C2 | `next dev` writes `web/AGENTS.md` on each start | open | Added to `.gitignore`, not in the plan. Cowork to confirm
 2026-10-21 | Session C2 | The first two bench runs lost their numbers: a hung full-build worker, then a failed memory sample | fixed | Engine waits time out after 120 s. The spec writes its JSON even when a step fails

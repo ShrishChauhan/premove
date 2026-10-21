@@ -51,3 +51,6 @@ repos:
         exclude: ^(plans|diagrams)/
         # Show warnings even when the hook passes.
         verbose: true
+        # The vale package downloads its binary on first run. Parallel batches overwrite it
+        # while another batch runs it ("Text file busy" in CI). One process avoids the race.
+        require_serial: true
