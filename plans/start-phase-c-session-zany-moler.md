@@ -1,6 +1,6 @@
 # Session C6: move facts, criticality rates and the noise floor
 
-- Status: in progress
+- Status: done
 - Session: C6 (split: C6 now, C6a next)
 - Task: report model, part 1. Per-move facts, the rates a card shows, the minimum sample rule, and the noise-floor measurement that decides the criticality fix
 - Branch: feat/report-model
