@@ -1,4 +1,4 @@
-import type { AnalysisJob, Eval } from "@premove/chess-core";
+import { type AnalysisJob, type Eval, moverDrop } from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 /** How far the engine searches each position. */
@@ -27,12 +27,16 @@ export type MoveAnalysis = {
   evalAfter: Eval;
   /** The top 2 lines before the move. Lichess evals have none. */
   lines?: Line[];
-  /** Engine time for this move, both searches. */
+  /** Engine time for this move, all searches of both passes. */
   ms: number;
-  /** Engine searches this move needed: 0 (Lichess), 1 or 2. */
+  /** Engine searches in the kept pass: 0 (Lichess), 1 or 2. */
   searches: number;
-  /** Time of the second search, 0 when there was none. */
+  /** Time of the search after the move in the kept pass, 0 when there was none. */
   afterMs: number;
+  /** The pass whose evals this result keeps. Engine moves only. One-pass runs keep "full". */
+  pass?: "shallow" | "full";
+  /** Engine time of the shallow pass, 0 without two-pass. */
+  shallowMs: number;
 };
 
 /** Where a run stands. Games count only games that have jobs. */
@@ -45,11 +49,22 @@ export type Progress = {
   partialReady: boolean;
 };
 
+/** A shallow search on every move, and the full search only where the shallow drop is large. */
+export type TwoPass = {
+  /** The search limit of the shallow pass. */
+  shallow: SearchLimit;
+  /** The shallow drop in the mover's win chance, in points from 0 to 100, that flags a move. */
+  threshold: number;
+};
+
 /** The settings for one run. */
 export type PoolOptions = {
   createEngine: () => Promise<Engine>;
   size: number;
+  /** The full search limit. */
   limit: SearchLimit;
+  /** Two-pass setting. Without it, every engine move gets the full search only. */
+  twoPass?: TwoPass;
   signal?: AbortSignal;
   onProgress?: (progress: Progress) => void;
 };
@@ -59,6 +74,12 @@ export type PoolResult = { analyses: MoveAnalysis[]; failed: AnalysisJob[] };
 
 /** The report shows partial results once this many games are analyzed (ADR 0011). */
 export const PARTIAL_REPORT_GAMES = 20;
+
+/**
+ * The measured two-pass setting (ADR 0012): 10,000 nodes, then the full search at a drop of
+ * 1 point or more. A new value needs a new measurement like C4b, not a code edit alone.
+ */
+export const TWO_PASS: TwoPass = { shallow: { nodes: 10_000 }, threshold: 1 };
 
 const MAX_WORKERS = 4;
 const DEFAULT_WORKERS = 2;
@@ -79,15 +100,17 @@ export function poolSize(cores: number | undefined): number {
  *
  * Moves with Lichess evals skip the engine. Every other move gets a MultiPV 2 search before
  * the move. When the played move is not one of the two lines, a MultiPV 1 search after the
- * move gives its eval. A failed move is retried once on a new engine.
+ * move gives its eval. With `twoPass`, these searches first run at the shallow limit. A move
+ * whose shallow drop reaches the threshold gets them again at the full limit, on the same
+ * worker. A failed move is retried once, from the start, on a new engine.
  *
  * @param jobs - The moves, in game order, from `analysisJobs`.
- * @param options - Engine factory, pool size, search limit, cancel signal and progress callback.
+ * @param options - Engine factory, pool size, search limits, cancel signal and progress callback.
  * @returns The analyses in job order, and the moves that failed twice.
  * @throws An `AbortError` when `signal` aborts. Every engine is stopped first.
  */
 export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): Promise<PoolResult> {
-  const { createEngine, size, limit, signal, onProgress } = options;
+  const { createEngine, size, limit, twoPass, signal, onProgress } = options;
   const results: (MoveAnalysis | undefined)[] = new Array(jobs.length);
   const failed = new Set<number>();
   const engines = new Set<Engine>();
@@ -144,12 +167,12 @@ export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): P
       const index = queue[next++]!;
       const j = jobs[index]!;
       try {
-        results[index] = await analyzeMove(engine, j, limit);
+        results[index] = await analyzeTwoPass(engine, j, limit, twoPass);
       } catch {
         if (stopped) return;
         engine = await replace(engine);
         try {
-          results[index] = await analyzeMove(engine, j, limit);
+          results[index] = await analyzeTwoPass(engine, j, limit, twoPass);
         } catch {
           if (stopped) return;
           failed.add(index);
@@ -196,14 +219,31 @@ function fromLichess(j: AnalysisJob, lichess: { before: Eval; after: Eval }): Mo
     ms: 0,
     searches: 0,
     afterMs: 0,
+    shallowMs: 0,
   };
 }
 
+async function analyzeTwoPass(
+  engine: Engine,
+  j: AnalysisJob,
+  limit: SearchLimit,
+  twoPass: TwoPass | undefined,
+): Promise<MoveAnalysis> {
+  if (!twoPass) return { ...(await analyzeMove(engine, j, limit)), pass: "full", shallowMs: 0 };
+  const shallow = await analyzeMove(engine, j, twoPass.shallow);
+  if (moverDrop(j.fenBefore, shallow.evalBefore, shallow.evalAfter) < twoPass.threshold) {
+    return { ...shallow, pass: "shallow", shallowMs: shallow.ms };
+  }
+  const full = await analyzeMove(engine, j, limit);
+  return { ...full, pass: "full", ms: shallow.ms + full.ms, shallowMs: shallow.ms };
+}
+
+// One pass for one move: the search before the move, and the search after it when needed.
 async function analyzeMove(
   engine: Engine,
   j: AnalysisJob,
   limit: SearchLimit,
-): Promise<MoveAnalysis> {
+): Promise<Omit<MoveAnalysis, "pass" | "shallowMs">> {
   const before = await engine.analyze(j.fenBefore, limit, 2);
   const best = before.lines[0];
   if (!best) throw new Error(`no engine line before ply ${j.ply} of ${j.gameId}`);

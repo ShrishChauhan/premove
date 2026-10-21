@@ -1,10 +1,11 @@
-import type { AnalysisJob, Eval } from "@premove/chess-core";
+import { type AnalysisJob, type Eval, moverDrop } from "@premove/chess-core";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   type Engine,
   type Line,
   type Progress,
+  type SearchLimit,
   analyzeGames,
   PARTIAL_REPORT_GAMES,
   poolSize,
@@ -90,6 +91,8 @@ describe("analyzeGames", () => {
       evalAfter: cp(20),
       searches: 1,
       afterMs: 0,
+      pass: "full",
+      shallowMs: 0,
     });
     expect(analyses[0]?.lines).toHaveLength(2);
   });
@@ -144,6 +147,7 @@ describe("analyzeGames", () => {
       searches: 0,
     });
     expect(analyses[0]?.lines).toBeUndefined();
+    expect(analyses[0]?.pass).toBeUndefined();
     expect(analyses[1]?.source).toBe("engine");
   });
 
@@ -257,5 +261,165 @@ describe("analyzeGames", () => {
     expect(failed.map((j) => j.ply)).toEqual([31]);
     expect(analyses.map((a) => a.ply)).toEqual([30, 32]);
     expect(progress.at(-1)).toMatchObject({ movesDone: 3, gamesDone: 1 });
+  });
+});
+
+describe("analyzeGames with two-pass", () => {
+  const SHALLOW = { nodes: 100 };
+  // Shallow lines: e2e4 at +30, d2d4 at +25. Full lines: e2e4 at +40, d2d4 at +35.
+  // After any other move: -150 shallow, -200 full.
+  const byLimit = (fen: string, limit: SearchLimit): Line[] => {
+    const full = "nodes" in limit && limit.nodes === LIMIT.nodes;
+    const base = full ? 40 : 30;
+    return fen.startsWith("before")
+      ? [
+          { uci: "e2e4", eval: cp(base) },
+          { uci: "d2d4", eval: cp(base - 5) },
+        ]
+      : [{ uci: "e7e5", eval: cp(full ? -200 : -150) }];
+  };
+  // The drop of d2d4 in the shallow lines. The fake FENs read as White to move.
+  const smallDrop = moverDrop("before g 30", cp(30), cp(25));
+
+  type LimitCall = { fen: string; multiPv: number; nodes: number };
+
+  // A fake engine that answers by search limit. `ticks` slows a search by that many awaits.
+  function limitEngines(
+    options: {
+      fail?: (fen: string, nodes: number) => boolean;
+      ticks?: (nodes: number) => number;
+    } = {},
+  ) {
+    const calls: LimitCall[] = [];
+    let started = 0;
+    const createEngine = async (): Promise<Engine> => {
+      started++;
+      return {
+        analyze: async (fen, limit, multiPv) => {
+          const nodes = "nodes" in limit ? limit.nodes : 0;
+          calls.push({ fen, multiPv, nodes });
+          for (let i = 0; i < (options.ticks?.(nodes) ?? 1); i++) await Promise.resolve();
+          if (options.fail?.(fen, nodes)) throw new Error("engine stopped answering");
+          return { lines: byLimit(fen, limit), ms: 10 };
+        },
+        quit: () => {},
+      };
+    };
+    return { createEngine, calls, started: () => started };
+  }
+
+  it("keeps the shallow result when the drop is under the threshold", async () => {
+    const { createEngine, calls } = limitEngines();
+    const { analyses } = await analyzeGames([job("g", 30, { uci: "d2d4" })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: smallDrop + 0.01 },
+    });
+    expect(calls).toEqual([{ fen: "before g 30", multiPv: 2, nodes: SHALLOW.nodes }]);
+    expect(analyses[0]).toMatchObject({
+      pass: "shallow",
+      evalBefore: cp(30),
+      evalAfter: cp(25),
+      searches: 1,
+      ms: 10,
+      shallowMs: 10,
+    });
+  });
+
+  it("runs the full searches when the drop reaches the threshold", async () => {
+    const { createEngine, calls } = limitEngines();
+    const { analyses } = await analyzeGames([job("g", 30, { uci: "d2d4" })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: smallDrop },
+    });
+    expect(calls).toEqual([
+      { fen: "before g 30", multiPv: 2, nodes: SHALLOW.nodes },
+      { fen: "before g 30", multiPv: 2, nodes: LIMIT.nodes },
+    ]);
+    expect(analyses[0]).toMatchObject({ pass: "full", evalBefore: cp(40), evalAfter: cp(35) });
+  });
+
+  it("adds the shallow time to the move time", async () => {
+    const { createEngine, calls } = limitEngines();
+    const { analyses } = await analyzeGames([job("g", 30, { uci: "g1f3" })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: 1 },
+    });
+    expect(calls.map((c) => [c.fen, c.nodes])).toEqual([
+      ["before g 30", SHALLOW.nodes],
+      ["after g 30", SHALLOW.nodes],
+      ["before g 30", LIMIT.nodes],
+      ["after g 30", LIMIT.nodes],
+    ]);
+    expect(analyses[0]).toMatchObject({
+      pass: "full",
+      evalAfter: cp(-200),
+      searches: 2,
+      afterMs: 10,
+      ms: 40,
+      shallowMs: 20,
+    });
+  });
+
+  it("skips the engine for Lichess moves", async () => {
+    const { createEngine, calls } = limitEngines();
+    const lichess = { before: cp(10), after: cp(-40) };
+    const { analyses } = await analyzeGames([job("g", 30, { lichess })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: 1 },
+    });
+    expect(calls).toEqual([]);
+    expect(analyses[0]).toMatchObject({ source: "lichess", shallowMs: 0 });
+    expect(analyses[0]?.pass).toBeUndefined();
+  });
+
+  it("retries the whole move on a new engine when the full search fails", async () => {
+    let failures = 1;
+    const { createEngine, calls, started } = limitEngines({
+      fail: (fen, nodes) => fen === "before g 30" && nodes === LIMIT.nodes && failures-- > 0,
+    });
+    const { analyses, failed } = await analyzeGames([job("g", 30, { uci: "g1f3" })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: 1 },
+    });
+    expect(failed).toEqual([]);
+    expect(started()).toBe(2);
+    expect(analyses[0]).toMatchObject({ pass: "full", evalAfter: cp(-200) });
+    // The retry starts again from the shallow search.
+    expect(calls.filter((c) => c.nodes === SHALLOW.nodes)).toHaveLength(4);
+  });
+
+  it("marks the partial report ready only after a slow flagged move in game 20", async () => {
+    // 21 games with 2 moves each. The last move of game 20 (g19) is flagged, and full searches are slow.
+    const many = Array.from({ length: 42 }, (_, i) =>
+      job(`g${Math.floor(i / 2)}`, 20 + (i % 2), i === 39 ? { uci: "g1f3" } : {}),
+    );
+    const { createEngine } = limitEngines({
+      ticks: (nodes) => (nodes === LIMIT.nodes ? 50 : 1),
+    });
+    const progress: Progress[] = [];
+    const { analyses } = await analyzeGames(many, {
+      createEngine,
+      size: 2,
+      limit: LIMIT,
+      twoPass: { shallow: SHALLOW, threshold: 1 },
+      onProgress: (p) => progress.push(p),
+    });
+    expect(analyses[39]?.pass).toBe("full");
+    // Game 21 finishes while the flagged move still runs. 20 games are done, but not the first 20.
+    expect(progress.some((p) => p.gamesDone === PARTIAL_REPORT_GAMES && !p.partialReady)).toBe(
+      true,
+    );
+    const firstReady = progress.find((p) => p.partialReady)!;
+    expect(firstReady.movesDone).toBe(42);
   });
 });
