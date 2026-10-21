@@ -1,0 +1,71 @@
+{
+  "about": "Hand-checked cases for the move tags (C5). Win chance is in points from 0 to 100. Synthetic FENs set only the side to move. Clock games list the mover's clock after each ply, in centiseconds.",
+  "errorClass": [
+    { "name": "White drop 4.954 is good", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -54 }, "expected": "good", "note": "50 - winChance(-54) = 4.954, under 5" },
+    { "name": "White drop 5.046 is an inaccuracy", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -55 }, "expected": "inaccuracy", "note": "50 - winChance(-55) = 5.046" },
+    { "name": "White drop 9.990 is an inaccuracy", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -110 }, "expected": "inaccuracy", "note": "50 - winChance(-110) = 9.990, under 10" },
+    { "name": "White drop 10.078 is a mistake", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -111 }, "expected": "mistake", "note": "50 - winChance(-111) = 10.078" },
+    { "name": "White drop 14.990 is a mistake", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -168 }, "expected": "mistake", "note": "50 - winChance(-168) = 14.990, under 15" },
+    { "name": "White drop 15.073 is a blunder", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": -169 }, "expected": "blunder", "note": "50 - winChance(-169) = 15.073" },
+    { "name": "Black drop 15.073 is a blunder", "fenBefore": "8/8/8/8/8/8/8/8 b - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": 169 }, "expected": "blunder", "note": "Evals are from White's view. Black loses winChance(169) - 50 = 15.073" },
+    { "name": "Black drop 4.954 is good", "fenBefore": "8/8/8/8/8/8/8/8 b - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": 54 }, "expected": "good", "note": "winChance(54) - 50 = 4.954" },
+    { "name": "A gain is good", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 0 }, "evalAfter": { "kind": "cp", "cp": 50 }, "expected": "good", "note": "The drop is negative" },
+    { "name": "Keeping a mate is good", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "mate", "mate": 2 }, "evalAfter": { "kind": "mate", "mate": 1 }, "expected": "good", "note": "100 - 100 = 0" },
+    { "name": "Mate in 3 to +9 is good in v1", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "mate", "mate": 3 }, "evalAfter": { "kind": "cp", "cp": 900 }, "expected": "good", "note": "100 - winChance(900) = 100 - 96.490 = 3.510. Known v1 limit, logged for C6" },
+    { "name": "+3 to getting mated is a blunder", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "evalBefore": { "kind": "cp", "cp": 300 }, "evalAfter": { "kind": "mate", "mate": -2 }, "expected": "blunder", "note": "winChance(300) - 0 = 75.113" }
+  ],
+  "phase": [
+    { "name": "Before middle is opening", "division": { "middle": 17 }, "ply": 16, "expected": "opening", "note": "KCts33SV division" },
+    { "name": "At middle is middlegame", "division": { "middle": 17 }, "ply": 17, "expected": "middlegame", "note": "No end: the game never reaches the endgame" },
+    { "name": "At end is endgame", "division": { "middle": 21, "end": 51 }, "ply": 51, "expected": "endgame", "note": "f6PSStBz division" },
+    { "name": "Just before end is middlegame", "division": { "middle": 21, "end": 51 }, "ply": 50, "expected": "middlegame", "note": "f6PSStBz division" },
+    { "name": "No middle, ply 19 is opening", "division": {}, "ply": 19, "expected": "opening", "note": "Falls back to DEFAULT_MIDDLEGAME_PLY = 20" },
+    { "name": "No middle, ply 20 is middlegame", "division": {}, "ply": 20, "expected": "middlegame", "note": "Falls back to DEFAULT_MIDDLEGAME_PLY = 20" },
+    { "name": "No middle, at end is endgame", "division": { "end": 40 }, "ply": 40, "expected": "endgame", "note": "end wins over the fallback" }
+  ],
+  "clockReal": [
+    { "name": "White's first move spends nothing", "gameId": "KCts33SV", "ply": 0, "spentCs": 0, "leftCs": 30000, "bucket": "over-120s", "note": "300+3. Lichess adds no increment on the first move. 30000 - 30003 is negative, so 0" },
+    { "name": "Black's first move spends nothing", "gameId": "KCts33SV", "ply": 1, "spentCs": 0, "leftCs": 30000, "bucket": "over-120s", "note": "300+3. 30000 - 30003 is negative, so 0" },
+    { "name": "White's second move", "gameId": "KCts33SV", "ply": 2, "spentCs": 844, "leftCs": 30003, "bucket": "over-120s", "note": "30003 + 300 - 29459 = 844. PGN: 5:00 to 4:55 with +3, about 8 s" },
+    { "name": "Black's second move", "gameId": "KCts33SV", "ply": 3, "spentCs": 124, "leftCs": 30003, "bucket": "over-120s", "note": "30003 + 300 - 30179 = 124. PGN: 5:00 to 5:02 with +3, about 1 s" },
+    { "name": "A long think without increment", "gameId": "QgBb1l8L", "ply": 7, "spentCs": 4128, "leftCs": 59443, "bucket": "over-120s", "note": "600+0. 59443 - 55315 = 4128. PGN: 9:54 to 9:13, about 41 s" },
+    { "name": "A 3+0 move", "gameId": "f6PSStBz", "ply": 4, "spentCs": 1176, "leftCs": 17875, "bucket": "over-120s", "note": "180+0. 17875 - 16699 = 1176. PGN: 2:59 to 2:47, about 12 s" }
+  ],
+  "clockSynthetic": [
+    { "name": "2999 cs left is under 30 s", "clock": { "initialCs": 18000, "incrementCs": 0 }, "clocksAfterCs": [2999, 18000, 2900], "ply": 2, "spentCs": 99, "leftCs": 2999, "bucket": "under-30s", "note": "2999 - 2900 = 99" },
+    { "name": "3000 cs left is 30 to 120 s", "clock": { "initialCs": 18000, "incrementCs": 0 }, "clocksAfterCs": [3000, 18000, 2900], "ply": 2, "spentCs": 100, "leftCs": 3000, "bucket": "30-120s", "note": "30 s is the lower edge of the middle bucket" },
+    { "name": "12000 cs left is 30 to 120 s", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [12000, 18000, 11700], "ply": 2, "spentCs": 500, "leftCs": 12000, "bucket": "30-120s", "note": "12000 + 200 - 11700 = 500. 120 s is in the middle bucket" },
+    { "name": "12001 cs left is over 120 s", "clock": { "initialCs": 18000, "incrementCs": 0 }, "clocksAfterCs": [12001, 18000, 12001], "ply": 2, "spentCs": 0, "leftCs": 12001, "bucket": "over-120s", "note": "Premove: no time spent" },
+    { "name": "A game without clocks", "clocksAfterCs": [], "ply": 2, "note": "Correspondence: every clock tag is undefined" }
+  ],
+  "moveBudget": [
+    { "name": "3+2 blitz", "clock": { "initialCs": 18000, "incrementCs": 200 }, "budgetCs": 650, "note": "(18000 + 40 x 200) / 40 = 650" },
+    { "name": "1+0 bullet", "clock": { "initialCs": 6000, "incrementCs": 0 }, "budgetCs": 150, "note": "6000 / 40 = 150" }
+  ],
+  "criticality": [
+    { "name": "White gap 9.990 is normal", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b2b3", "eval": { "kind": "cp", "cp": -110 } }], "expected": "normal", "note": "50 - winChance(-110) = 9.990" },
+    { "name": "White gap 10.078 is critical", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b2b3", "eval": { "kind": "cp", "cp": -111 } }], "expected": "critical", "note": "50 - winChance(-111) = 10.078" },
+    { "name": "White gap 1.932 is flexible", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b2b3", "eval": { "kind": "cp", "cp": -21 } }], "expected": "flexible", "note": "50 - winChance(-21) = 1.932" },
+    { "name": "White gap 2.024 is normal", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b2b3", "eval": { "kind": "cp", "cp": -22 } }], "expected": "normal", "note": "50 - winChance(-22) = 2.024" },
+    { "name": "Black gap 10.078 is critical", "fenBefore": "8/8/8/8/8/8/8/8 b - - 0 1", "lines": [{ "uci": "a7a6", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b7b6", "eval": { "kind": "cp", "cp": 111 } }], "expected": "critical", "note": "Evals are from White's view. winChance(111) - 50 = 10.078" },
+    { "name": "Black gap 1.932 is flexible", "fenBefore": "8/8/8/8/8/8/8/8 b - - 0 1", "lines": [{ "uci": "a7a6", "eval": { "kind": "cp", "cp": 0 } }, { "uci": "b7b6", "eval": { "kind": "cp", "cp": 21 } }], "expected": "flexible", "note": "winChance(21) - 50 = 1.932" },
+    { "name": "Mate against +3 is critical", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "mate", "mate": 2 } }, { "uci": "b2b3", "eval": { "kind": "cp", "cp": 300 } }], "expected": "critical", "note": "100 - winChance(300) = 24.887" },
+    { "name": "One line is forced", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [{ "uci": "a2a3", "eval": { "kind": "cp", "cp": 0 } }], "expected": "forced", "note": "MultiPV 2 returns one line when one move is legal" },
+    { "name": "No lines is undefined", "fenBefore": "8/8/8/8/8/8/8/8 w - - 0 1", "lines": [], "note": "Lichess evals carry no lines" },
+    { "name": "Real: the only recapture is critical", "fenBefore": "r1bqkbnr/pppp1ppp/8/8/3nP3/8/PPP2PPP/RNBQKB1R w KQkq - 0 5", "lines": [{ "uci": "d1d4", "eval": { "kind": "cp", "cp": 64 } }, { "uci": "c1e3", "eval": { "kind": "cp", "cp": -496 } }], "expected": "critical", "note": "1.e4 e5 2.Nf3 Nc6 3.d4 exd4 4.Nxd4 Nxd4. Only Qxd4 wins the knight back. winChance(64) - winChance(-496) = 55.864 - 13.868 = 41.996. Lines: npm stockfish 19.0.1, stockfish-19-lite-single.js in Node, ucinewgame, go nodes 50000, MultiPV 2, depth 13. Two runs gave the same lines" },
+    { "name": "Real: the start position is flexible", "fenBefore": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "lines": [{ "uci": "e2e4", "eval": { "kind": "cp", "cp": 32 } }, { "uci": "d2d4", "eval": { "kind": "cp", "cp": 24 } }], "expected": "flexible", "note": "e4 and d4 are equal. 52.942 - 52.208 = 0.734. Lines: npm stockfish 19.0.1, stockfish-19-lite-single.js in Node, ucinewgame, go nodes 50000, MultiPV 2, depth 14 and 13" },
+    { "name": "Real: one legal move is forced", "fenBefore": "7k/8/8/8/8/8/6q1/7K w - - 0 1", "lines": [{ "uci": "h1g2", "eval": { "kind": "cp", "cp": 0 } }], "expected": "forced", "note": "The king must take the queen on g2. Lines: npm stockfish 19.0.1, stockfish-19-lite-single.js in Node, ucinewgame, go nodes 50000, MultiPV 2, one line at depth 23" }
+  ],
+  "timeUse": [
+    { "name": "Fast on a critical move is rushed", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 8900], "criticality": "critical", "expected": "rushed-critical", "note": "Budget 650. Spent 9000 + 200 - 8900 = 300, under 325. Left 90 s" },
+    { "name": "Fast critical under 30 s is not flagged", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [2999, 18000, 2899], "criticality": "critical", "note": "Spent 300, but 29.99 s left. The clock forces fast moves" },
+    { "name": "Half the budget is not fast", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 8875], "criticality": "critical", "note": "Spent 9000 + 200 - 8875 = 325, not under 325" },
+    { "name": "Slow on a flexible move", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7899], "criticality": "flexible", "expected": "slow-flexible", "note": "Spent 9000 + 200 - 7899 = 1301, over 2 x 650 = 1300" },
+    { "name": "Twice the budget is not slow", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7900], "criticality": "flexible", "note": "Spent 1300, not over 1300" },
+    { "name": "Slow on a critical move is fine", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7200], "criticality": "critical", "note": "Spent 2000. Taking time on a critical move is good" },
+    { "name": "Fast on a normal move is fine", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 9100], "criticality": "normal", "note": "Spent 100" },
+    { "name": "No criticality gives no flag", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 9100], "note": "Lichess-eval moves have no lines" },
+    { "name": "No clock gives no flag", "clocksAfterCs": [], "criticality": "critical", "note": "Correspondence" },
+    { "name": "Slow flexible in 1+0", "clock": { "initialCs": 6000, "incrementCs": 0 }, "clocksAfterCs": [5000, 6000, 4699], "criticality": "flexible", "expected": "slow-flexible", "note": "Budget 150. Spent 5000 - 4699 = 301, over 300" }
+  ]
+}

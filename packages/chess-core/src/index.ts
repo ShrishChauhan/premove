@@ -1,5 +1,21 @@
 export { DEFAULT_MIDDLEGAME_PLY, analysisJobs } from "./analysis-jobs";
 export type { AnalysisJob } from "./analysis-jobs";
+export { CLOCK_BUCKET_LIMITS_S, clockBucket, moveBudgetCs, timeLeftCs, timeSpentCs } from "./clock";
+export type { ClockBucket } from "./clock";
+export {
+  BLUNDER_DROP,
+  CRITICAL_GAP,
+  FAST_SHARE,
+  FLEXIBLE_GAP,
+  INACCURACY_DROP,
+  MISTAKE_DROP,
+  SLOW_SHARE,
+  criticality,
+  errorClass,
+  phase,
+  timeUse,
+} from "./move-tags";
+export type { Criticality, ErrorClass, Phase, TimeUse } from "./move-tags";
 export { parseGame, parseGames } from "./parse";
 export { userColor } from "./players";
 export { moverDrop, winChance } from "./win-chance";
