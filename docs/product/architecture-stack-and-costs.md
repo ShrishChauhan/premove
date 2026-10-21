@@ -19,7 +19,7 @@ See diagrams 04 (architecture) and 04b (scaling, capacity, failures).
 | Frontend | TypeScript + Next.js (React, App Router), Tailwind CSS, shadcn/ui; SSG/ISR for SEO pages, client components for board and sessions |
 | Animation | CSS + Tailwind for UI motion, React `<ViewTransition>` for page transitions, Motion for the hero and rich motion |
 | Chess UI | chess.js (rules), react-chessboard (board) |
-| In-browser engines | Stockfish WASM (lichess-org/stockfish-web, size-optimized "smallnet" build) in a Web Worker; Maia-2 via ONNX Runtime Web |
+| In-browser engines | Stockfish WASM (`stockfish` 19.0.1 npm, lite single-threaded build, 1.9 MB) in a pool of Web Workers (ADR 0011); Maia-2 via ONNX Runtime Web |
 | Backend | Python + FastAPI + Pydantic; SQLAlchemy + Alembic |
 | Workers | Python + Taskiq on Valkey; python-chess + native Stockfish for batch analysis |
 | Data | PostgreSQL, Valkey and R2 (S3-compatible object storage) |
@@ -64,7 +64,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 
 ## License audit (not legal advice)
 - **Permissive:** TypeScript (Apache-2.0), Python (PSF), Next.js, React, Tailwind, shadcn/ui, FastAPI, Pydantic, SQLAlchemy, Alembic, arq, ONNX Runtime, react-chessboard, pytest, Taskiq, Motion, openapi-typescript, gitleaks (MIT); chess.js (BSD-2); Celery (BSD-3); PostgreSQL (PostgreSQL License); Playwright, Docker Engine (Apache-2.0); Lichess databases (CC0).
-- **GPL-3.0:** Stockfish (incl. stockfish-web) and python-chess. Server-side use is not distribution, so the backend stays closed if we want. Shipping Stockfish WASM to browsers is distribution: keep it a separate worker file, include the license, link the exact source. A future mobile app bundling either needs a GPL plan.
+- **GPL-3.0:** Stockfish (the `stockfish` npm package) and python-chess. Server-side use is not distribution, so the backend stays closed if we want. Shipping Stockfish WASM to browsers is distribution: keep it a separate worker file, include the license, link the exact source. A future mobile app bundling either needs a GPL plan.
 - **Check:** Maia-2 code is MIT; weights license not stated, confirm with authors. Piece-set image licenses (some Lichess sets are non-commercial).
 - **Avoid copying:** Lichess lila (AGPL), chessground (GPL).
 - **Redis 8:** tri-licensed (AGPLv3/RSALv2/SSPL); fine for our own use; Valkey (BSD) avoids the question.
@@ -75,7 +75,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 | Trap | Fix |
 |---|---|
 | Vercel Hobby is non-commercial (ads need Pro, $20/seat + usage; ~$0.15/GB overage; spend alerts don't stop billing) | Cloudflare for the frontend, or Vercel with engine files on R2 |
-| Stockfish network files are tens of MB per new user | Serve from R2/Cloudflare with long cache headers; smallnet build |
+| Stockfish network files are tens of MB per new user | The lite build is 1.9 MB (ADR 0011). Serve it with long cache headers |
 | Pay-per-command Redis + polling job queues bill even when idle | Fixed-size Valkey container or flat plan |
 | Supabase free pauses after 7 days idle; Neon bills per awake CU-hour (~$77/month for an always-on 1 CU) | Self-host on the VM now; Supabase Pro ($25, spend cap) or small fixed Neon later |
 | Railway bills past budget by default | Set usage limits |

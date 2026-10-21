@@ -1,0 +1,129 @@
+---
+status: accepted
+date: 2026-10-21
+decision-makers: Shrish
+---
+
+# Use the Stockfish lite single-threaded build with a 50,000 node limit
+
+## Context and problem statement
+
+The instant report analyzes a visitor's last 50 games in the browser (ADR 0004). Session C2 had to answer three questions with measurements. Can the browser call the Lichess games export directly? Which engine package and build? Which search limit fits the time budget of about 60 seconds?
+
+## Considered options
+
+Engine builds:
+
+1. `stockfish` 19.0.1, lite single-threaded build (`stockfish-19-lite-single`, 1.9 MB)
+2. `stockfish` 19.0.1, full single-threaded build (`stockfish-19-single`, 99 MB)
+3. `@lichess-org/stockfish-web` 0.5.0
+
+Search limits, each with MultiPV 2: 50,000, 100,000 and 200,000 nodes, depth 10 and depth 12.
+
+## Decision outcome
+
+Chosen option: the `stockfish` lite single-threaded build, with a limit of 50,000 nodes per position and 4 engine workers. The reasons:
+
+- It is 1.9 MB, loads in about 1 second or less and needs no cross-origin isolation headers.
+- 50,000 nodes gives the same eval quality as 100,000 nodes at half the time. Depth 10 is fast but its evals are often wrong.
+- A node limit takes a steady time per position. A depth limit varies a lot (see the p95 column).
+
+No search limit gives good evals for a full 50-game report inside 60 seconds on a phone. The report must show partial results after the first 20 games, not use a weaker limit.
+
+### Import: CORS confirmed
+
+- Headless Chromium on `http://127.0.0.1:3000` fetched 50 games for two users. Both requests returned 200. Lichess sends `access-control-allow-origin: *`.
+- The Samsung phone fetched 50 games in 3.0 s.
+- Import time depends on the user: 2.8 s for `thibault`, 10.1 s for `DrNykterstein`. Games with Lichess evals make the export larger. The plan assumed 2 s.
+- Lichess returns 404 to the default curl user agent. Browsers are not affected. Scripts that call the export must send a user agent.
+
+### Real position count
+
+The report analyzes the user's moves from the middlegame ply (Lichess `division`). It skips moves that have a Lichess eval.
+
+| User | Games | User moves | From the middlegame | Without a Lichess eval |
+|---|---|---|---|---|
+| `thibault` | 50 | 1,915 | 1,432 | 207 |
+| `DrNykterstein` | 50 | 2,004 | 1,451 | 10 |
+
+Both test users analyze most of their games on Lichess. A visitor with no analyzed games needs about 1,450 positions. The budget below uses 1,300 to 2,000 positions.
+
+### Speed
+
+Each run analyzed the same 120 positions, with MultiPV 2 and 16 MB hash per worker. Positions per second (pos/s) is the wall-clock rate of the whole pool.
+
+Laptop: Windows 11, 4 cores, 8 GB, Chrome 156 headless. Phone: Samsung Galaxy F55 5G (SM-E556B/DS), Android, 8 cores, Chrome 155.
+
+| Limit | Workers | Laptop pos/s | Laptop median / p95 ms | Phone pos/s | Phone median / p95 ms |
+|---|---|---|---|---|---|
+| 50,000 nodes | 1 | 7.3 | 140 / 197 | 4.6 | 228 / 300 |
+| 50,000 nodes | 2 | 10.6 | 187 / 314 | 7.4 | 285 / 369 |
+| 50,000 nodes | 4 | 15.0 | 256 / 441 | 13.2 | 305 / 382 |
+| 100,000 nodes | 4 | 6.8 | 579 / 863 | 6.7 | 641 / 789 |
+| 200,000 nodes | 4 | 3.4 | 1,205 / 1,780 | 3.3 | 1,306 / 1,584 |
+| depth 10 | 4 | 49.0 | 47 / 249 | 38.8 | 67 / 273 |
+| depth 12 | 4 | 14.1 | 183 / 766 | 16.2 | 146 / 812 |
+
+- Engine load time: 0.3 to 1.0 s on the laptop, 0.45 to 0.8 s on the phone.
+- 4 workers on the 4-core laptop are only 2 times as fast as 1 worker.
+- The 4x CPU throttle in Chrome DevTools slowed the workers by only 12 to 31 %. It does not model a slow phone. The phone numbers replace it.
+
+### Memory
+
+The bench measured the working set of the headless browser processes, minus a 240 MB baseline before any engine started.
+
+| Workers | Peak engine memory |
+|---|---|
+| 1 | 39 to 51 MB |
+| 2 | 103 to 107 MB |
+| 4 | 216 to 228 MB |
+
+Each lite worker uses about 50 to 55 MB.
+
+### Quality
+
+50 positions were analyzed at depth 18 with the lite build as the reference. Each limit was compared with it on the same positions, at 1, 2 and 4 workers.
+
+| Limit | Same best move | Top eval more than 50 cp from depth 18 |
+|---|---|---|
+| 50,000 nodes | 54 to 62 % | 28 to 30 % |
+| 100,000 nodes | 56 to 64 % | 28 to 30 % |
+| 200,000 nodes | 60 to 70 % | 18 to 26 % |
+| depth 10 | 50 to 54 % | 54 to 62 % |
+| depth 12 | 50 to 56 % | 32 to 42 % |
+
+The best-move match is low for every limit. Many positions have two or more moves of almost equal value, so the best move changes with depth. The eval gap matters more, because error size comes from the eval.
+
+### Time budget
+
+Phone, 4 workers, all positions of 50 games:
+
+| Limit | 1,300 positions | 2,000 positions |
+|---|---|---|
+| 50,000 nodes | 98 s | 151 s |
+| depth 12 | 80 s | 123 s |
+| depth 10 | 33 s | 51 s |
+
+Only depth 10 fits 60 seconds, and its evals are often wrong. With 50,000 nodes, the first 20 games (about 520 to 800 positions) take 40 to 60 s on the phone.
+
+### Rejected options
+
+- Full single-threaded build: each visitor must download 99 MB. That alone rejects it. Also, on the 8 GB laptop, 1 worker ran, but 2 workers stalled for more than 50 minutes. During a second run with the full build, the laptop ran low on memory and the run stopped.
+- `@lichess-org/stockfish-web`: not measured (Decision 2 in the plan). It is AGPL-3.0-or-later. Its threaded builds need COOP and COEP headers, which break third-party embeds. It stays the fallback if the lite build fails later.
+
+### Consequences
+
+- Good: a 1.9 MB engine, no special headers, and about 50 MB per worker.
+- Good: CORS works, so the import runs in the browser with each visitor's own rate limit.
+- Bad: a full report takes about 100 to 150 s on a mid-range phone. C4 and C7 must show partial results after 20 games and keep the analysis going.
+- Bad: the engine runs at 4 workers. A phone with fewer cores gets less speed. C4 sets the pool size from `navigator.hardwareConcurrency`, with 4 as the maximum.
+- Lichess evals have no second-best move, so the critical vs obvious tag (MultiPV 2) cannot use them. C5 decides whether to re-analyze those positions.
+- `/lab` is a spike tool. A production build returns 404 for it. C4 deletes or replaces it.
+- `web/public/engine/` is filled from the pinned npm package by `web/scripts/copy-engine.mjs`. The engine files are not in git.
+
+## More information
+
+- Plan: `plans/start-phase-c-session-lazy-locket.md`
+- Bench: `web/e2e/lab-bench.spec.ts`. Run it with `LAB_BENCH=1 npx playwright test lab-bench` in `web/`.
+- [ADR 0004](0004-engines-run-in-the-browser.md): engines run in the browser.
+- `docs/product/phase-c-decisions.md`, "Import" and "Engine"

@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// LAB_BENCH=1 runs only the engine bench. /lab returns 404 in a production build,
+// so the bench needs the dev server and no API.
+const labBench = !!process.env.LAB_BENCH;
+
 // Starts the API and the web app. The API needs Postgres and Valkey running
 // (`docker compose up -d` locally, service containers in CI).
 // Run `npm run build` first. Use 127.0.0.1, not localhost (slow IPv6 lookup on Windows).
@@ -11,18 +15,27 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:3000",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: [
-    {
-      command: "uv run uvicorn premove.main:app --host 127.0.0.1 --port 8000",
-      // The API reads .env from the repo root.
-      cwd: "..",
-      url: "http://127.0.0.1:8000/healthz",
-      reuseExistingServer: !process.env.CI,
-    },
-    {
-      command: "npm run start",
-      url: "http://127.0.0.1:3000",
-      reuseExistingServer: !process.env.CI,
-    },
-  ],
+  webServer: labBench
+    ? [
+        {
+          command: "npm run dev",
+          url: "http://127.0.0.1:3000/lab",
+          reuseExistingServer: true,
+          timeout: 180_000,
+        },
+      ]
+    : [
+        {
+          command: "uv run uvicorn premove.main:app --host 127.0.0.1 --port 8000",
+          // The API reads .env from the repo root.
+          cwd: "..",
+          url: "http://127.0.0.1:8000/healthz",
+          reuseExistingServer: !process.env.CI,
+        },
+        {
+          command: "npm run start",
+          url: "http://127.0.0.1:3000",
+          reuseExistingServer: !process.env.CI,
+        },
+      ],
 });

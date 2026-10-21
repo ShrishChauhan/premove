@@ -31,3 +31,4 @@ Chosen option: "Analyze in the browser", because analysis then costs the server 
 ## More information
 
 - `docs/product/phase-c-decisions.md`, "Engine"
+- [ADR 0011](0011-stockfish-lite-single-engine.md): the engine package, build and search limit that Session C2 chose

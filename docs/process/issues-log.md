@@ -2,6 +2,13 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-21 | Session C2 | CI lint failed on main after C1: parallel Vale runs overwrote the binary (Text file busy) | fixed | `require_serial: true` on the vale hook. Not in the C2 plan, needed for green CI
+2026-10-21 | Session C2 | Diff is about 600 hand-written code lines plus 140 test lines, over the 350 estimate | open | Review change 1 (Playwright bench) and the bench fixes after two lost runs added most of it. Spike code, replaced in C3 and C4
+2026-10-21 | Session C2 | `next dev` writes `web/AGENTS.md` on each start | open | Added to `.gitignore`, not in the plan. Cowork to confirm
+2026-10-21 | Session C2 | The first two bench runs lost their numbers: a hung full-build worker, then a failed memory sample | fixed | Engine waits time out after 120 s. The spec writes its JSON even when a step fails
+2026-10-21 | Session C2 | Chrome DevTools CPU throttle barely slows Web Workers (12 to 31 % at 4x) | answered | The phone run replaced the throttle estimate in ADR 0011
+2026-10-21 | Session C2 | Lichess returns 404 to the default curl user agent | answered | Browsers are fine. Scripts must send a user agent. Recorded in ADR 0011
+2026-10-21 | Session C2 | Quality check compares 50 positions with lite depth 18, not a stronger engine | open | Good enough to rank limits. C5 hand-checks tag values on fixtures
 2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Phase F). Add a startup check that rejects placeholder values in production (Phase F)
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Phase F deploy hardening (moved from Session 7, Oct 21). Web `/status` joins this list (Session 6b). `/healthz` also opens a new Postgres connection per request, so a flood can use up connections. Phase F: cache the Postgres check for a few seconds or rate-limit the route (Cowork scaling review, Oct 21)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
@@ -15,10 +22,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Cowork (scaling review) | No database connection pool size is set | open | Phase D, first session that adds a SQLAlchemy engine: set pool size and max overflow on purpose. API processes plus worker processes, times pool size, must stay under Postgres `max_connections` (100 default). Write the budget in docs/reference/
 2026-10-21 | Cowork (scaling review) | The API container runs one uvicorn process, so it uses one CPU core | open | Phase F: run one process per core on the Oracle VM and measure. Recheck the connection budget after the change
 2026-10-21 | Cowork (scaling review) | No load test or performance baseline | open | Phase F, before launch: one load test from a separate machine against the deployed API. Record p95 latency and requests per second, and which resource fills first (CPU, network, database)
-2026-10-21 | Session C1 | Vale reports 449 warnings in existing docs (277 semicolons, 116 sentence length, 22 contractions, 18 terms, 12 banned words, 4 phrasal verbs) | open | C9 fixes them and switches Vale rules to errors. `PhrasalVerbs` flags "set up" often. Cowork to confirm the list
-2026-10-21 | Session C1 | `packages/api-client` has TSDoc, but no ESLint checks it. ESLint runs only in `web/` | open | C3 sets up lint for `packages/` with `packages/chess-core`
+2026-10-21 | Session C1 | Vale reports 449 warnings in existing docs (277 semicolons, 116 sentence length, 22 contractions, 18 terms, 12 banned words, 4 phrasal verbs) | answered | C9 fixes them and switches Vale rules to errors. Cowork confirmed the list: "set up" stays flagged. Use "install" or "configure"
+2026-10-21 | Session C1 | `packages/api-client` has TSDoc, but no ESLint checks it. ESLint runs only in `web/` | open | Cowork: keep open. C3 adds lint for `packages/` with `packages/chess-core`
 2026-10-21 | Session C1 | First CI run failed: Prettier checks Markdown in `web/`, and `web/README.md` was unformatted | fixed | Ran Prettier on it. The pre-commit hooks do not run Prettier
-2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | open | getting-started already says to run `npm ci`. Cowork to decide if that is enough
+2026-10-21 | Session C1 | The `eslint-web` pre-commit hook needs `node_modules`. A clone without `npm ci` fails the hook on web commits | closed | Cowork: the `npm ci` note in getting-started is enough
 2026-10-21 | Session C1 | ESLint PR #14 (ESLint 10) stays open | open | Shrish closes it after this PR merges. Command in HANDOFF.md
 
 ## Closed
