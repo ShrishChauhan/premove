@@ -1,6 +1,6 @@
 # Plan: Session C1, docs lint
 
-- Status: in progress
+- Status: done
 - Session: C1
 - Task: Turn on docstring, TSDoc and prose linting. Document all existing code. Add folder READMEs and a Docs step.
 - Branch: feat/docs-lint
