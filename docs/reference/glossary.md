@@ -35,7 +35,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | EPD | A position as FEN without the move counters. The key of the eval cache | `epd` |
 | Eval | The engine's score of a position, from White's view. In centipawns, or as mate in N | `eval_cp`, `mate` |
 | Centipawn | One hundredth of a pawn. The unit of `eval_cp` | `cp` |
-| Win chance | An eval converted to the chance to win, from 0 to 100 | `winChance` |
+| Win chance | An eval converted to the chance to win, from 0 to 100. The Lichess formula | `winChance`, `moverDrop` |
 | Move classification | The size of an error: inaccuracy, mistake or blunder, from the drop in win chance | `classification` |
 | Tag | A fact about a move or position, for example phase, clock bucket or motif | `tags` |
 | Phase | Opening, middlegame or endgame. Phase C takes it from Lichess `division` | `phase` |
@@ -58,8 +58,9 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Engine pool | The set of engine workers that share the analysis. 1 to 4 workers, one per core | `analyzeGames`, `poolSize` |
 | Analysis job | One user move that needs evals before and after it. Not a worker queue job | `AnalysisJob` |
 | Partial report | The report from the first 20 analyzed games, shown while the rest runs | `partialReady`, `PARTIAL_REPORT_GAMES` |
-| Two-pass analysis | A shallow search on every move, then the full search only on flagged moves. Measured in C4b, not adopted | `simulateTwoPass` |
-| Reference pass | The 50,000 node run that the two-pass experiment compares against | |
+| Two-pass analysis | A shallow search on every move, then the full search only on flagged moves. Measured in C4b, adopted in C4c. ADR 0012 | `TWO_PASS`, `analyzeGames` |
+| Flagged move | An engine move whose shallow drop in win chance reaches the two-pass threshold. It gets the full search | `MoveAnalysis.pass` |
+| Reference pass | The one-pass 50,000 node run that C4b compared two-pass against. ADR 0011 | |
 | Search limit | How far the engine searches one position: a node count or a depth. ADR 0011 | `SearchLimit` |
 | Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
 | Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |

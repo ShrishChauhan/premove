@@ -208,6 +208,7 @@ Reference errors: 257 inaccuracies or worse, 154 mistakes or worse, 102 blunders
 - On the phone, 10,000 nodes took about twice as long as 5,000 nodes. On the busy laptop the two took about the same time.
 - The reference ran first, on a cool phone. The shallow passes ran after it and may be slightly slow from heat.
 - Adoption, with an end-to-end run of the real pool, is a later session with its own ADR.
+- C4c adopted 10,000 nodes at threshold 1. See [ADR 0012](0012-two-pass-engine-analysis.md). The 50,000 node limit stays the full search.
 
 ### Unflagged moves
 

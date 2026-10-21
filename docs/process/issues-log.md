@@ -74,3 +74,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Session C4 | The planned `git mv` of lab-bench.spec.ts shows as delete plus add, because the rewrite changed most lines | answered | No action
 2026-10-22 | Session C4b | Laptop busy again: a `claude` process used about 0.8 core and Chrome about 0.45 during the run | open | Laptop table is a note. The phone run decides
 2026-10-22 | Session C4b | Phone run not done in the build session | answered | Shrish ran it on 2026-10-22. Table in ADR 0011
+2026-10-22 | Session C4c | Laptop CPU at about 82 % from a `claude` process during the lab run (149 s partial, 224 s total) | open | Laptop numbers are a note. The phone decides
+2026-10-22 | Session C4c | `npm run typecheck --workspaces` fails because `packages/api-client` has no typecheck script | open | Checks ran per workspace. Add the script or use --if-present in a later session
+2026-10-22 | Session C4c | Phone fetch took 9.6 s (3 to 4 s before). The visitor waits about 54 s from Fetch to the partial report | open | Recorded in ADR 0012. The 60 s target counts from Analyze. Cowork decides if the fetch counts

@@ -5,40 +5,44 @@ import { useRef, useState } from "react";
 
 import { fetchGames } from "@/app/lab/games";
 import {
-  type PassResult,
-  type TwoPassRow,
-  FLAG_THRESHOLDS,
-  simulateTwoPass,
-} from "@/app/lab/two-pass";
-import { type MoveAnalysis, type SearchLimit, analyzeGames, poolSize } from "@/lib/engine/pool";
+  type MoveAnalysis,
+  type SearchLimit,
+  analyzeGames,
+  PARTIAL_REPORT_GAMES,
+  poolSize,
+  TWO_PASS,
+} from "@/lib/engine/pool";
 import { startEngine } from "@/lib/engine/worker-engine";
 
 const ENGINE_URL = "/engine/stockfish-19-lite-single.js";
-// ADR 0011: 50,000 nodes per search. This run is the reference for the two-pass experiment.
+// ADR 0011: 50,000 nodes per full search.
 const LIMIT = { nodes: 50_000 };
-// Session C4b: the shallow limits of the two-pass experiment, run in this order.
-const SHALLOW_LIMITS = [{ nodes: 5_000 }, { nodes: 10_000 }];
 
 type Run = {
   workers: number;
   limit: SearchLimit;
+  /** The two-pass setting (ADR 0012), null for a one-pass run. */
+  twoPass: { shallow: SearchLimit; threshold: number } | null;
   /** Slowest engine load, in ms. */
   loadMs: number;
   /** Seconds from the start until the first 20 games were done. */
   partialSeconds?: number;
   totalSeconds?: number;
   engineMoves: number;
-  /** Share of engine moves whose played move was not in the top 2 lines. */
+  /** Share of engine moves whose played move was not in the top 2 lines, in the kept pass. */
   secondSearchShare?: number;
   /** Engine time of all second searches, summed over workers, in seconds. */
   secondSearchSeconds?: number;
+  /** Share of engine moves that got the full search. */
+  flaggedShare?: number;
+  /** The same share for the first 20 games only. Shows whether flagged moves cluster early. */
+  partialFlaggedShare?: number;
+  /** Engine time of the shallow pass, summed over workers, in seconds. */
+  shallowSeconds?: number;
   failed?: number;
   cancelled?: boolean;
   error?: string;
 };
-
-/** One engine pass, in run order. Later passes on a warm phone run slower. */
-type Pass = { order: number; nodes: number; startSeconds: number; seconds: number };
 
 type Report = {
   userAgent: string;
@@ -49,41 +53,40 @@ type Report = {
   ignoreLichess?: boolean;
   moves?: { total: number; lichess: number; engine: number };
   run?: Run;
-  shallowRuns?: Run[];
-  passes?: Pass[];
-  twoPass?: (TwoPassRow & { shallowNodes: number })[];
 };
 
-/** The reference run that the two-pass experiment compares against. */
-type Reference = { jobs: AnalysisJob[]; result: PassResult; begin: number };
+const share = (part: number, all: number) => (all ? part / all : 0);
 
 function summarize(analyses: MoveAnalysis[]) {
   const engine = analyses.filter((a) => a.source === "engine");
   const second = engine.filter((a) => a.searches === 2);
+  const gameIds = [...new Set(analyses.map((a) => a.gameId))];
+  const partialGames = new Set(gameIds.slice(0, PARTIAL_REPORT_GAMES));
+  const partial = engine.filter((a) => partialGames.has(a.gameId));
+  const flagged = (list: MoveAnalysis[]) => list.filter((a) => a.pass === "full").length;
   return {
     engineMoves: engine.length,
-    secondSearchShare: engine.length ? second.length / engine.length : 0,
+    secondSearchShare: share(second.length, engine.length),
     secondSearchSeconds: second.reduce((sum, a) => sum + a.afterMs, 0) / 1000,
+    flaggedShare: share(flagged(engine), engine.length),
+    partialFlaggedShare: share(flagged(partial), partial.length),
+    shallowSeconds: engine.reduce((sum, a) => sum + a.shallowMs, 0) / 1000,
   };
 }
 
-/**
- * Lab controls: fetch a user's games, analyze them with the engine pool, run the two-pass
- * experiment, show JSON.
- */
+/** Lab controls: fetch a user's games, analyze them with the engine pool, show JSON. */
 export function LabClient() {
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState("idle");
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
   const [ignoreLichess, setIgnoreLichess] = useState(false);
+  const [twoPass, setTwoPass] = useState(true);
   const [report, setReport] = useState<Report>({ userAgent: "", cores: 0 });
   const abortRef = useRef<AbortController | null>(null);
-  const referenceRef = useRef<Reference | null>(null);
   const jsonRef = useRef<HTMLPreElement>(null);
 
   async function onFetch() {
     setStatus("fetching");
-    referenceRef.current = null;
     const device = { userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency };
     setReport(device);
     const result = await fetchGames(username);
@@ -108,16 +111,28 @@ export function LabClient() {
     setStatus(`fetched ${games.length} games, ${all.length} moves`);
   }
 
-  // Runs the pool once with one search limit. Rejects with an AbortError on cancel.
-  async function runPool(limit: { nodes: number }, used: AnalysisJob[], label: string) {
+  async function onAnalyze() {
+    // Without Lichess evals every move goes to the engine: the worst case for time.
+    const used: AnalysisJob[] = ignoreLichess
+      ? jobs.map((j) => ({ ...j, lichess: undefined }))
+      : jobs;
+    const lichess = used.filter((j) => j.lichess).length;
     const workers = poolSize(navigator.hardwareConcurrency);
+    const setting = twoPass ? TWO_PASS : undefined;
+    const base = { workers, limit: LIMIT, twoPass: setting ?? null };
+    setReport((r) => ({
+      ...r,
+      ignoreLichess,
+      moves: { total: used.length, lichess, engine: used.length - lichess },
+      run: undefined,
+    }));
     const controller = new AbortController();
     abortRef.current = controller;
     let loadMs = 0;
     let partialSeconds: number | undefined;
     const begin = performance.now();
     const seconds = () => (performance.now() - begin) / 1000;
-    setStatus(`${label} 0/${used.length} moves`);
+    setStatus(`analyzing 0/${used.length} moves`);
     try {
       const { analyses, failed } = await analyzeGames(used, {
         createEngine: async () => {
@@ -126,103 +141,38 @@ export function LabClient() {
           return engine;
         },
         size: workers,
-        limit,
+        limit: LIMIT,
+        twoPass: setting,
         signal: controller.signal,
         onProgress: (p) => {
           if (p.partialReady && partialSeconds === undefined) partialSeconds = seconds();
           setStatus(
-            `${label} ${p.movesDone}/${p.movesTotal} moves, ${p.gamesDone}/${p.gamesTotal} games`,
+            `analyzing ${p.movesDone}/${p.movesTotal} moves, ${p.gamesDone}/${p.gamesTotal} games`,
           );
         },
       });
-      const totalSeconds = seconds();
       const run: Run = {
-        workers,
-        limit,
+        ...base,
         loadMs,
         partialSeconds,
-        totalSeconds,
+        totalSeconds: seconds(),
         ...summarize(analyses),
         failed: failed.length,
       };
-      const result: PassResult = { analyses, partialSeconds, totalSeconds };
-      return { run, result, begin };
+      setReport((r) => ({ ...r, run }));
+      setStatus("done: analysis");
+    } catch (error) {
+      const cancelled = error instanceof DOMException && error.name === "AbortError";
+      setStatus(cancelled ? "cancelled" : `analysis failed: ${String(error)}`);
+      const run = { ...base, loadMs, engineMoves: 0, cancelled, error: String(error) };
+      setReport((r) => ({ ...r, run }));
     } finally {
       abortRef.current = null;
     }
   }
 
-  function failure(error: unknown, label: string) {
-    const cancelled = error instanceof DOMException && error.name === "AbortError";
-    setStatus(cancelled ? "cancelled" : `${label} failed: ${String(error)}`);
-    return { cancelled, error: String(error) };
-  }
-
-  async function onAnalyze() {
-    // Without Lichess evals every move goes to the engine: the worst case for time.
-    const used: AnalysisJob[] = ignoreLichess
-      ? jobs.map((j) => ({ ...j, lichess: undefined }))
-      : jobs;
-    const lichess = used.filter((j) => j.lichess).length;
-    referenceRef.current = null;
-    setReport((r) => ({
-      ...r,
-      ignoreLichess,
-      moves: { total: used.length, lichess, engine: used.length - lichess },
-      run: undefined,
-      shallowRuns: undefined,
-      passes: undefined,
-      twoPass: undefined,
-    }));
-    try {
-      const { run, result, begin } = await runPool(LIMIT, used, "analyzing");
-      referenceRef.current = { jobs: used, result, begin };
-      const pass = { order: 1, nodes: LIMIT.nodes, startSeconds: 0, seconds: result.totalSeconds };
-      setReport((r) => ({ ...r, run, passes: [pass] }));
-      setStatus("done: analysis");
-    } catch (error) {
-      const run = { workers: 0, limit: LIMIT, loadMs: 0, engineMoves: 0 };
-      setReport((r) => ({ ...r, run: { ...run, ...failure(error, "analysis") } }));
-    }
-  }
-
-  async function onExperiment() {
-    const reference = referenceRef.current;
-    if (!reference) return;
-    const shallowRuns: Run[] = [];
-    const passes: Pass[] = [];
-    const twoPass: (TwoPassRow & { shallowNodes: number })[] = [];
-    try {
-      for (const [index, limit] of SHALLOW_LIMITS.entries()) {
-        const { run, result, begin } = await runPool(limit, reference.jobs, "two-pass");
-        shallowRuns.push(run);
-        // The order and start times show how much a warm phone slows the later passes.
-        passes.push({
-          order: index + 2,
-          nodes: limit.nodes,
-          startSeconds: (begin - reference.begin) / 1000,
-          seconds: result.totalSeconds,
-        });
-        for (const threshold of FLAG_THRESHOLDS) {
-          const row = simulateTwoPass({
-            jobs: reference.jobs,
-            shallow: result,
-            reference: reference.result,
-            threshold,
-          });
-          twoPass.push({ shallowNodes: limit.nodes, ...row });
-        }
-      }
-      setStatus("done: two-pass");
-    } catch (error) {
-      failure(error, "two-pass");
-    } finally {
-      setReport((r) => ({ ...r, shallowRuns, passes: [...(r.passes ?? []), ...passes], twoPass }));
-    }
-  }
-
   const json = JSON.stringify(report, null, 2);
-  const running = status.startsWith("analyzing") || status.startsWith("two-pass");
+  const running = status.startsWith("analyzing");
   const busy = running || status === "fetching";
 
   return (
@@ -247,13 +197,6 @@ export function LabClient() {
         </button>
         <button
           className="rounded border px-3 py-1"
-          disabled={status !== "done: analysis"}
-          onClick={onExperiment}
-        >
-          Run two-pass experiment
-        </button>
-        <button
-          className="rounded border px-3 py-1"
           disabled={!running}
           onClick={() => abortRef.current?.abort()}
         >
@@ -268,6 +211,15 @@ export function LabClient() {
           onChange={(event) => setIgnoreLichess(event.target.checked)}
         />
         Ignore Lichess evals
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={twoPass}
+          disabled={busy}
+          onChange={(event) => setTwoPass(event.target.checked)}
+        />
+        Two-pass
       </label>
       <p data-testid="lab-status">{status}</p>
       <button
