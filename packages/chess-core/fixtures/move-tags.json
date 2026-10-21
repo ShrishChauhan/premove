@@ -62,6 +62,7 @@
     { "name": "Half the budget is not fast", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 8875], "criticality": "critical", "note": "Spent 9000 + 200 - 8875 = 325, not under 325" },
     { "name": "Slow on a flexible move", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7899], "criticality": "flexible", "expected": "slow-flexible", "note": "Spent 9000 + 200 - 7899 = 1301, over 2 x 650 = 1300" },
     { "name": "Twice the budget is not slow", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7900], "criticality": "flexible", "note": "Spent 1300, not over 1300" },
+    { "name": "Fast on an obvious move is fine", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 8900], "criticality": "obvious", "note": "Spent 300, under 325, 90 s left. An easy critical move needs no long think (C5b)" },
     { "name": "Slow on a critical move is fine", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 7200], "criticality": "critical", "note": "Spent 2000. Taking time on a critical move is good" },
     { "name": "Fast on a normal move is fine", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 9100], "criticality": "normal", "note": "Spent 100" },
     { "name": "No criticality gives no flag", "clock": { "initialCs": 18000, "incrementCs": 200 }, "clocksAfterCs": [9000, 18000, 9100], "note": "Lichess-eval moves have no lines" },

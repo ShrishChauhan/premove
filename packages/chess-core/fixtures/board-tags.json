@@ -1,0 +1,41 @@
+{
+  "about": "Hand-checked cases for the board tags (C5b). Every FEN is a legal position with both kings. Moves are UCI. Each note gives the hand check.",
+  "center": [
+    { "name": "Start position is mixed", "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "expected": "mixed", "note": "d2, e2, d7, e7: 4 pawns, no block" },
+    { "name": "French Advance is closed", "fen": "rnbqkbnr/ppp2ppp/4p3/3pP3/3P4/8/PPP2PPP/RNBQKBNR b KQkq - 0 3", "expected": "closed", "note": "e5 blocked by e6" },
+    { "name": "Carlsbad is closed", "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 5", "expected": "closed", "note": "QGD Exchange. d4 blocked by d5" },
+    { "name": "Scotch is open", "fen": "r1bqkbnr/pppp1ppp/2n5/8/3NP3/8/PPP2PPP/RNBQKB1R b KQkq - 0 4", "expected": "open", "note": "e4 and d7: 2 pawns, no block. Edge at OPEN_CENTER_MAX_PAWNS = 2" },
+    { "name": "Open Sicilian is mixed", "fen": "rnbqkbnr/pp2pppp/3p4/8/3NP3/8/PPP2PPP/RNBQKB1R b KQkq - 0 4", "expected": "mixed", "note": "e4, d6, e7: 3 pawns, no block" },
+    { "name": "Pawns that passed each other do not block", "fen": "8/8/8/3P4/3p4/8/8/K6k w - - 0 1", "expected": "open", "note": "White d5, black d4. The black pawn is behind, not in front" }
+  ],
+  "hangingPieces": [
+    { "name": "Knight attacked by a pawn, undefended", "fen": "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", "color": "w", "expected": ["e4"], "note": "d5 attacks e4. No white piece defends e4" },
+    { "name": "Attacked pawns never count", "fen": "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", "color": "b", "expected": [], "note": "Black has only the d5 pawn and the king" },
+    { "name": "Defended knight attacked by a knight", "fen": "4k3/8/5n2/8/4N3/3P4/8/4K3 w - - 0 1", "color": "w", "expected": [], "note": "Nf6 attacks e4, d3 defends it. Equal value" },
+    { "name": "Undefended knight", "fen": "4k3/8/5n2/8/4N3/3P4/8/4K3 w - - 0 1", "color": "b", "expected": ["f6"], "note": "Ne4 attacks f6. The e8 king does not reach f6" },
+    { "name": "Defended rook attacked by a knight", "fen": "7k/8/8/8/8/5n2/3R4/3R3K w - - 0 1", "color": "w", "expected": ["d2"], "note": "Nf3 attacks d2. Rd1 defends it, but the knight is worth 3 and the rook 5" },
+    { "name": "A king in check is not listed", "fen": "4k3/8/8/8/8/8/8/r3K3 w - - 0 1", "color": "w", "expected": [], "note": "Ra1 checks e1. Kings never count" },
+    { "name": "Pins are ignored (v1 limit)", "fen": "4k3/8/5n2/1b6/4N3/3P4/4K3/8 w - - 0 1", "color": "w", "expected": [], "note": "Nf6 attacks e4. Its only defender d3 is pinned by Bb5 and cannot move. A correct answer is e4. v1 still counts d3, like python-chess attackers()" }
+  ],
+  "hangsPiece": [
+    { "name": "White left a knight hanging", "fenAfter": "4k3/8/8/3p4/4N3/8/8/4K3 b - - 0 1", "expected": true, "note": "Black to move, so White just moved. Ne4 hangs to d5" },
+    { "name": "Black left nothing hanging", "fenAfter": "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1", "expected": false, "note": "White to move, so Black just moved. Black has no knight, bishop, rook or queen" }
+  ],
+  "missedCapture": [
+    { "name": "Best takes a hanging knight, played a king move", "fenBefore": "4k3/8/5n2/8/4N3/3P4/8/4K3 w - - 0 1", "playedUci": "e1d2", "bestUci": "e4f6", "expected": true, "note": "Nf6 hangs. The played move does not land on f6" },
+    { "name": "Played the capture", "fenBefore": "4k3/8/5n2/8/4N3/3P4/8/4K3 w - - 0 1", "playedUci": "e4f6", "bestUci": "e4f6", "expected": false, "note": "The played move lands on f6" },
+    { "name": "Best move is quiet", "fenBefore": "4k3/8/5n2/8/4N3/3P4/8/4K3 w - - 0 1", "playedUci": "e4f6", "bestUci": "e1d2", "expected": false, "note": "The best move captures nothing" },
+    { "name": "Best takes a pawn", "fenBefore": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "playedUci": "e1d2", "bestUci": "e4d5", "expected": false, "note": "Pawns never hang, so taking one is no missed capture" }
+  ],
+  "splitObvious": [
+    { "name": "Recapture is obvious", "position": "critical", "fenBefore": "r1bqkbnr/1ppp1ppp/p1B5/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4", "bestUci": "d7c6", "previous": { "uci": "b5c6", "san": "Bxc6" }, "expected": "obvious", "note": "Ruy Lopez Exchange. Bxc6 took on c6, dxc6 takes back. Two legal captures (bxc6, dxc6), so only the recapture rule applies" },
+    { "name": "Same position without the last move", "position": "critical", "fenBefore": "r1bqkbnr/1ppp1ppp/p1B5/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4", "bestUci": "d7c6", "expected": "critical", "note": "No previous move, so no recapture rule. Not in check. Two captures" },
+    { "name": "Check with 3 evasions stays critical", "position": "critical", "fenBefore": "4k3/8/8/8/8/8/8/r3K3 w - - 0 1", "bestUci": "e1e2", "expected": "critical", "note": "Ra1 checks e1. Kd2, Ke2, Kf2: 3 legal moves, over CHECK_EVASION_MAX_MOVES = 2. No captures" },
+    { "name": "Check with 2 evasions is obvious", "position": "critical", "fenBefore": "4k3/8/8/8/8/8/8/r6K w - - 0 1", "bestUci": "h1h2", "expected": "obvious", "note": "Ra1 checks h1. Kg2 and Kh2 only. g1 is on the rook's rank" },
+    { "name": "Only capture is obvious", "position": "critical", "fenBefore": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "bestUci": "e4d5", "expected": "obvious", "note": "exd5 is the only legal capture" },
+    { "name": "Quiet best move stays critical", "position": "critical", "fenBefore": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "bestUci": "e1d2", "expected": "critical", "note": "Not in check, no previous capture, best is not a capture" },
+    { "name": "C5 recapture position is obvious", "position": "critical", "fenBefore": "r1bqkbnr/pppp1ppp/8/8/3nP3/8/PPP2PPP/RNBQKB1R w KQkq - 0 5", "bestUci": "d1d4", "previous": { "uci": "c6d4", "san": "Nxd4" }, "expected": "obvious", "note": "Scotch, 4...Nxd4 5.Qxd4. Recapture, and also the only legal capture" },
+    { "name": "Flexible passes through", "position": "flexible", "fenBefore": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "bestUci": "e4d5", "expected": "flexible", "note": "Only critical positions split" },
+    { "name": "No criticality passes through", "fenBefore": "4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1", "bestUci": "e4d5", "note": "Lichess-eval moves have no lines, so no criticality" }
+  ]
+}

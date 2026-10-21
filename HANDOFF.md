@@ -4,36 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-22
-- Task: Session C5 (move tags, engine and clock), plan plans/start-phase-c-session-parallel-ladybug.md
-- Branch: feat/move-tags
-- Status: done. PR #24 open (https://github.com/ShrishChauhan/premove/pull/24). CI green.
+- Task: Session C5b (board tags), plan plans/start-phase-c-session-jazzy-dusk.md
+- Branch: feat/board-tags
+- Status: done. PR #25 open (https://github.com/ShrishChauhan/premove/pull/25). CI green.
 
 ## Done
-- `packages/chess-core/src/move-tags.ts`: `errorClass`, `phase`, `criticality` (critical, normal, flexible, forced), `timeUse` (rushed-critical, slow-flexible), threshold constants.
-- `packages/chess-core/src/clock.ts`: `timeSpentCs`, `timeLeftCs`, `clockBucket`, `moveBudgetCs`, `CLOCK_BUCKET_LIMITS_S`.
-- `fixtures/move-tags.json`: 57 hand-checked cases. `src/test-fixtures.ts` loads them for `clock.test.ts` and `move-tags.test.ts`.
-- `Line` type moved into chess-core. `web/lib/engine/pool.ts` re-exports it.
-- `/lab`: one-pass then two-pass gives `run.criticality`. `LAB_COMPARE=1` in `web/e2e/lab-run.spec.ts` writes `test-results/lab-critical.json`.
-- api-client `typecheck` script plus `typescript` devDependency. CI typechecks api-client.
-- Laptop, `thibault`, 858 shallow moves: critical precision 88.6 %, recall 84.2 % (139 critical). The 90 % bar fails. Recorded in ADR 0012, no tuning.
-- Docs: ADR 0012 follow-up, glossary, coaching-and-curriculum, phase-c-decisions (C5 row, C5b row, result), design-notes, READMEs.
+- `packages/chess-core/src/board-tags.ts`: `center` (open, closed, mixed), `hangingPieces`, `hangsPiece`, `missedCapture`, `splitObvious`. Constants `PIECE_VALUES`, `OPEN_CENTER_MAX_PAWNS = 2`, `CHECK_EVASION_MAX_MOVES = 2`.
+- `Criticality` in `move-tags.ts` gains `"obvious"`. `criticality()` and `timeUse()` unchanged.
+- `fixtures/board-tags.json`: 28 hand-checked cases, written before the code. One `timeUse` obvious case in `move-tags.json`. `test-fixtures.ts` exports `boardCases`.
+- Docs: `docs/how-to/add-a-tag.md` (new), glossary, chess-core READMEs, phase-c-decisions (C5b result), coaching-and-curriculum, design-notes.
+- Review change 1 applied (check evasion obvious only with at most 2 legal moves). Review change 2 applied (Cowork answers in issues-log).
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- 1 A (split C5 and C5b), 2 A (measure), 3 numbers accepted, 4 A (ply 20 fallback), 5 A (time left before the move).
-- Review change 1: "flexible" replaces "obvious". C5b reserves "obvious" for easy critical moves.
+- 1 A (open, closed, mixed), 2 A (only legal capture), 3 A (attacked and undefended or attacked by a cheaper piece, pins ignored), 4 A (`splitObvious` refines gap-only `criticality`).
 
 ## Files changed
-- Created: `packages/chess-core/src/{clock,move-tags}{,.test}.ts`, `src/test-fixtures.ts`, `fixtures/move-tags.json`
-- Changed: chess-core `types.ts`, `index.ts`, READMEs. `web/lib/engine/pool.ts`, `web/app/lab/lab-client.tsx`, `web/e2e/lab-run.spec.ts`. api-client `package.json`, `package-lock.json`, `.github/workflows/ci.yml`. Docs above.
+- Created: `packages/chess-core/src/board-tags{,.test}.ts`, `fixtures/board-tags.json`, `docs/how-to/add-a-tag.md`, the plan file.
+- Changed: chess-core `move-tags.ts`, `index.ts`, `test-fixtures.ts`, `fixtures/move-tags.json`, `README.md`, `fixtures/README.md`. Docs: glossary, phase-c-decisions, coaching-and-curriculum, design-notes, issues-log, session-log. CLAUDE.md lesson.
 
 ## Open problems / failing tests
-- No failing tests. chess-core Vitest 104 passed. Web Vitest 35 passed. `npm run typecheck --workspaces` exit 0. Lint, Prettier, pre-commit clean.
-- Criticality from shallow lines fails the bar. C6 must pick a fix before a card uses criticality or slow-flexible.
-- Issues logged: criticality bar, hash noise question, first-move increment, test-fixtures.ts, web Vitest under load, mate-score compression.
+- No failing tests. chess-core Vitest 133 passed. Web Vitest 35 passed. `npm run typecheck --workspaces` exit 0. Lint, Prettier, pre-commit clean.
+- Issues logged: diff 445 lines with the plan file (code about 230), docs/README.md change not needed.
+- Known v1 limits: pins ignored in `hangingPieces`. `hangsPiece` flags old hanging pieces and even trades. C6 counts motifs only on inaccuracies or worse.
+- Still open from C5: criticality bar. C6 measures a noise floor first.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #24. Shrish merges with Squash and merge.
-2. Plan C5b (feat/board-tags): center, hanging piece, missed capture, obvious vs critical, `docs/how-to/add-a-tag.md`.
+1. Cowork reviews PR #25. Shrish merges with Squash and merge.
+2. Plan C6 (report math): noise floor, criticality fix, then cards.

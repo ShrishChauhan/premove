@@ -1,5 +1,16 @@
 export { DEFAULT_MIDDLEGAME_PLY, analysisJobs } from "./analysis-jobs";
 export type { AnalysisJob } from "./analysis-jobs";
+export {
+  CHECK_EVASION_MAX_MOVES,
+  OPEN_CENTER_MAX_PAWNS,
+  PIECE_VALUES,
+  center,
+  hangingPieces,
+  hangsPiece,
+  missedCapture,
+  splitObvious,
+} from "./board-tags";
+export type { Center, PreviousMove } from "./board-tags";
 export { CLOCK_BUCKET_LIMITS_S, clockBucket, moveBudgetCs, timeLeftCs, timeSpentCs } from "./clock";
 export type { ClockBucket } from "./clock";
 export {

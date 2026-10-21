@@ -25,10 +25,11 @@ export type ErrorClass = "good" | "inaccuracy" | "mistake" | "blunder";
 export type Phase = "opening" | "middlegame" | "endgame";
 
 /**
- * How many moves keep the eval. Critical: only one good move. Flexible: several good moves.
+ * How many moves keep the eval. Critical: only one good move. Obvious: a critical position whose
+ * best move is easy to see (`splitObvious` in `board-tags.ts`). Flexible: several good moves.
  * Forced: one legal move. Normal: the rest.
  */
-export type Criticality = "critical" | "normal" | "flexible" | "forced";
+export type Criticality = "critical" | "obvious" | "normal" | "flexible" | "forced";
 
 /** A mismatch between time spent and how much the position needed it. */
 export type TimeUse = "rushed-critical" | "slow-flexible";
