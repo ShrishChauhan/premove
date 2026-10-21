@@ -52,7 +52,9 @@ npm run generate -w @premove/api-client
 
 - Add a library, service or top-level folder only when the plan lists it with a reason and its license.
 - Prefer permissive licenses (MIT, BSD, Apache-2.0). Do not copy GPL or AGPL code into the repo.
-- Dependabot opens grouped update pull requests each month. Review them like any other pull request.
+- Dependabot opens grouped update pull requests each month.
+- Every pull request, Dependabot's included, gets a Cowork review before merge. Green CI alone is not enough.
+- Pinned versions are listed in `docs/reference/versions.md`.
 
 ## Secrets and configuration
 

@@ -52,4 +52,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-20 | Session 5b | Plan listed three game CHECK tests. Built as one parametrized test with 3 cases | answered | Cowork: fine. Same coverage, less repetition
 2026-10-20 | Session 5c | Diff is about 680 lines without the plan, over the 400 guideline | answered | Decision 5 accepted it. Generated migration (199) and tests (293) make up most of it
 2026-10-20 | Session 5c | `sessions.item_ids` has no FK on array elements, so it can point at a deleted item | answered | Cowork: accept. Items die only with the user. The session builder must skip missing items
-2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | open | C1 link check needs a way to mark example paths
+2026-10-21 | Session C0 | Link check flagged `tools/web-only/` in docs/how-to/add-a-ci-path-rule.md. It is a made-up example folder, not a broken path | answered | Example paths stay in code spans. A lasting link check is decided in C9 (handover)

@@ -22,3 +22,4 @@ Cowork uses this list for every plan review and every pre-merge diff review. Eac
 5. Tests and CI pass. No skipped or deleted tests.
 6. Changed lines stay near the plan's estimate. Flag anything over about 400 lines.
 7. HANDOFF.md, docs/process/session-log.md and the plan Status are updated.
+8. A Dependabot PR keeps the pinned versions: TypeScript 5.x, Node 24, Python 3.13, ESLint 9.

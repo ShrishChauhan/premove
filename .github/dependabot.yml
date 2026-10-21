@@ -25,6 +25,14 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # Pinned majors. See docs/reference/versions.md.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: uv
     directory: /
@@ -47,3 +55,9 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    # Pinned Python 3.13 and Node 24 images. Patch updates still arrive.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

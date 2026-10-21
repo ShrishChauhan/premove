@@ -6,7 +6,7 @@ Start with `README.md` (what Premove is, how to run it), then `ARCHITECTURE.md` 
 |---|---|---|
 | [tutorials/](tutorials/) | Learn the project by doing | `getting-started.md` |
 | [how-to/](how-to/) | Do one task | The guide whose title matches your task |
-| [reference/](reference/) | Look up a fact | `glossary.md`, `environment.md`, `schema-v1.md` |
+| [reference/](reference/) | Look up a fact | `glossary.md`, `environment.md`, `schema-v1.md`, `versions.md` |
 | [explanation/](explanation/) | Understand why the code is the way it is | `decisions/README.md` |
 | [product/](product/) | Read product plans and research | `roadmap.md` |
 | [process/](process/) | See how work is planned, reviewed and logged | `review-checklist.md` |

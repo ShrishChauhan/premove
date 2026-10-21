@@ -1,0 +1,15 @@
+# Pinned versions
+
+These versions stay fixed. Dependabot ignores major updates for them. A change needs a plan and a review.
+
+| Tool | Pinned to | Set in | Why |
+|---|---|---|---|
+| Python | 3.13 | `.python-version`, `api/Dockerfile`, `workers/Dockerfile` | Docker images ignore minor and major updates |
+| Node | 24 | `.nvmrc`, `package.json` engines, `web/Dockerfile` | Docker images ignore minor and major updates |
+| TypeScript | 5.x | `web/package.json` | Major updates ignored |
+| `@types/node` | Matches Node 24 | `web/package.json` | Major updates ignored |
+| ESLint | 9 | `web/package.json` | `eslint-config-next` plugins do not declare ESLint 10 support |
+| ruff | 0.17.1 | `pyproject.toml`, `.pre-commit-config.yaml` | One version for local runs and the hook |
+| Vale | 3.22.0.0 | `.pre-commit-config.yaml` | Installed from PyPI in the hook env |
+
+Ignore rules live in `.github/dependabot.yml`.
