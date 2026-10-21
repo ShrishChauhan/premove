@@ -36,7 +36,7 @@ Plan:
 - Use a fixed search budget per position (depth or node limit). Session C2 measures the speed and picks the limit.
 - Budget: 50 games give about 1,300 to 2,000 user positions. At 4 workers and about 100 ms each, analysis takes 30 to 50 seconds.
 - C2 result (ADR 0011): the lite single-threaded build, 50,000 nodes, MultiPV 2. A mid-range phone does about 13 positions per second at 4 workers. A full report takes about 100 to 150 s, so partial results after 20 games are required.
-- C4 result (ADR 0011, follow-up): 51 % of engine moves need a second search after the move, with MultiPV 1. A 50-game report needs about 1.5 searches per user move. The phone run in the C4 PR checks the budget. The two-pass idea moved to C4b.
+- C4 result (ADR 0011, follow-up): 51 % of engine moves need a second search after the move, with MultiPV 1. A 50-game report needs about 1.5 searches per user move. Phone, 4 workers, `german11` (699 engine moves): partial report at 43 s, all games at 88 s, about 8 moves per second. For about 1,450 moves that gives about 90 s and 180 s, over budget. C4b (two-pass) runs before C5.
 - GPL: ship the engine as separate files in `web/public/engine/`, with its license and a source link. Our code talks to it only through UCI messages.
 
 ### Chess libraries

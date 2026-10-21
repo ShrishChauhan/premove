@@ -125,7 +125,18 @@ Only depth 10 fits 60 seconds, and its evals are often wrong. With 50,000 nodes,
 
 - The pool needs the eval after each user move too. When the played move is not one of the 2 lines, a second search with MultiPV 1 runs on the position after the move.
 - C4 laptop run, `german11`, 50 games: 801 user moves from the middlegame, 71 with Lichess evals, 730 for the engine. 51 % of engine moves needed the second search. So 50 games need about 1,100 searches, not 730.
-- At the C2 phone rate (13.2 searches per second), that is about 85 s for all games and about 40 s for the first 20.
+- Phone run, Samsung Galaxy F55, Chrome 155, 8 cores, 4 workers, `german11`: 44 games parsed (6 skipped). 790 user moves, 91 with Lichess evals, 699 for the engine. 52 % needed the second search. No failed moves.
+
+| Phone result | Value |
+|---|---|
+| Engine load | 0.5 s |
+| First 20 games done (partial report) | 43 s |
+| All games done | 88 s |
+| Rate | about 8 user moves per second |
+
+- `german11`'s games are short: 699 engine moves, against the 1,450 that C2 counted for a user with no Lichess analysis. The phone run passes the budget only for short games.
+- Extrapolation for about 1,450 engine moves at the measured rate (both times scaled by 1,450 / 699): about 90 s to the partial report and about 180 s for all games. That misses the 60 s target for the partial report and the 150 s budget for the full report.
+- Conclusion: C4b measures the two-pass idea (a shallow pass on every move, then 50,000 nodes only where the eval drops sharply) before C5 starts. C5 tags depend on which evals the pool produces.
 - The laptop run took 325 s, with 206 s to the first 20 games. Another process kept about 2 of the 4 cores busy, so this number is not a speed result.
 - `/lab` now runs the C4 pool. The bench moved to `web/e2e/lab-run.spec.ts`. The C2 speed grid is in commit eb4c434.
 
