@@ -29,6 +29,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Session C1 | ESLint PR #14 (ESLint 10) stays open | open | Shrish closes it after this PR merges. Command in HANDOFF.md
 2026-10-21 | Session C3 | Lichess redirects anonymous single-game PGN exports (`/game/export/{id}`) to signup after one request | answered | Use `POST /api/games/export/_ids` for several games at once. The fixtures README has the command
 
+2026-10-21 | Session C3 | Diff is about 590 hand-written lines (230 source, 206 tests), over the 400 guideline. Tests and fixture checks make up the extra | open | Cowork: accept or ask for a split
+
 ## Closed
 2026-10-21 | Session 6b | `web/public` did not exist, so the Dockerfile COPY would fail | closed | Cowork: keep. `public/` is the Next.js static folder and the Dockerfile copies it
 2026-10-21 | Session 6b | Separate deps stage in web/Dockerfile broke the build. npm installs some packages under `web/node_modules` | closed | One build stage: manifests and `npm ci` first, then sources

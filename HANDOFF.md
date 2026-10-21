@@ -4,35 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-21
-- Task: Session C2 (engine spike), plan plans/start-phase-c-session-lazy-locket.md
-- Branch: feat/engine-spike
-- Status: done. PR #19 open (https://github.com/ShrishChauhan/premove/pull/19), CI green, awaiting Cowork merge review.
+- Task: Session C3 (chess-core), plan plans/start-phase-c-session-jolly-leaf.md
+- Branch: feat/chess-core
+- Status: done. PR #20 open (https://github.com/ShrishChauhan/premove/pull/20), CI run 39626637570 green, awaiting Cowork merge review.
 
 ## Done
-- `web/app/lab/`: `uci.ts` (`parseInfo`, `parseBestMove`), `positions.ts` (`userPositions`), `games.ts` (`fetchGames`), `engine.ts` (`startEngine`, 120 s timeout), `bench.ts` (`summarize`, `agreement`, `runBench`), `page.tsx` (`notFound()` in production), `lab-client.tsx`.
-- `web/e2e/lab-bench.spec.ts`: opt-in bench (`LAB_BENCH=1`). `web/playwright.config.ts` starts only `npm run dev` in that mode.
-- `web/scripts/copy-engine.mjs` and `engine:copy`, `predev`, `prebuild` scripts. `web/public/engine/` is gitignored except README.md.
-- ADR 0011 (accepted by Shrish): `stockfish` 19.0.1 lite single build, 50,000 nodes, MultiPV 2, 4 workers. CORS confirmed.
-- Phone (Galaxy F55): 13.2 pos/s at 4 workers. A full report takes 98 to 151 s. Partial results after 20 games are required (C4, C7).
-- Review changes 1 to 6 applied. Decisions 1A, 2A, 3A, 4 yes accepted.
-- Out of plan: `require_serial: true` on the Vale hook (CI race, also broke main after C1). `web/AGENTS.md` gitignored.
+- `packages/chess-core/src/`: `parse.ts` (`parseGames`, `parseGame`), `players.ts` (`userColor`), `types.ts` (`Game`, `Move`, `Eval`, `Player`, `SkipReason`, `ParseResult`), `index.ts`.
+- Skip reasons: `not-json`, `missing-fields`, `variant`, `from-position`, `illegal-move`, `no-moves`.
+- Fixtures: `lichess-50.ndjson` (thibault, 120 KB), `lichess-50.summary.json`, `pgn/*.pgn` (5 games), `edge-cases.ndjson`. Script: `scripts/fetch-fixture.mjs`.
+- `packages/eslint.config.mjs` lints chess-core and api-client. Pre-commit hook `eslint-packages`. CI web job runs package lint, format, types, tests.
+- `web/Dockerfile` copies `packages/chess-core/package.json`. `.gitignore` allows `packages/chess-core/fixtures/pgn/*.pgn`.
+- Review changes 1 to 5 applied. Decisions 1A, 2A, 3A, 4A accepted.
 
 ## In progress (exact stopping point)
-- None. Waiting on Cowork review of `git diff main...feat/engine-spike`.
+- None. Waiting on Cowork review of `git diff main...feat/chess-core`.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- Full 99 MB build rejected for download size. `stockfish-web` not measured, stays the fallback.
-- Time budget sized for users with no Lichess evals (about 1,450 positions).
+- `clocks[i]` = clock after ply i. Non-mate games have one extra trailing entry, ignored. Proven by the PGN test.
+- No `analysis` entry after a mating move. `evalAfter` stays undefined. mate = 0 applies in Phase D.
+- `packages/README.md` not created (did not exist). Each package has its own README.
 
 ## Files changed
-- Created: `web/app/lab/*` (10 files), `web/e2e/lab-bench.spec.ts`, `web/scripts/copy-engine.mjs`, `web/public/engine/README.md`, `docs/explanation/decisions/0011-stockfish-lite-single-engine.md`
-- Changed: `web/package.json`, `package-lock.json`, `.gitignore`, `.pre-commit-config.yaml`, `web/{playwright.config.ts,eslint.config.mjs,.prettierignore,README.md}`, ADR 0004 and index, `docs/product/{architecture-stack-and-costs,phase-c-decisions,design-notes}.md`, `docs/reference/{versions,glossary}.md`, `docs/process/{issues-log,session-log}.md`, CLAUDE.md
+- Created: `packages/chess-core/*` (src, fixtures, scripts, configs, READMEs), `packages/eslint.config.mjs`
+- Changed: `package.json`, `package-lock.json`, `packages/api-client/{package.json,README.md}`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml`, `.gitignore`, `web/Dockerfile`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `docs/reference/{glossary,versions}.md`, `docs/process/{issues-log,session-log}.md`, CLAUDE.md
 
 ## Open problems / failing tests
-- No failing tests. Vitest: 22 passed. Lint, typecheck, Prettier clean. Build passes. Bench: 1 passed (14.1 min). CI run 39615828718: all jobs green.
-- `app/page.test.tsx` timed out once under low memory (712 MB free). It passes alone and in reruns.
-- Issues logged: diff size (about 600 code lines), AGENTS.md, Vale race, DevTools throttle, curl user agent, depth 18 reference.
+- No failing tests. chess-core Vitest: 28 passed. Web Vitest: 22 passed. Lint, typecheck, Prettier, pre-commit clean. CI all jobs green.
+- Issues logged: single-game PGN export redirects to signup, diff size about 590 code lines.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #19. Shrish merges with Squash and merge. ADR 0011 is accepted.
-2. Start C3 (feat/chess-core) with /pickup in plan mode.
+1. Cowork reviews PR #20. Shrish merges with Squash and merge.
+2. Start C4 (feat/engine-pool) with /pickup in plan mode.
