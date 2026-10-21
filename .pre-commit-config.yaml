@@ -30,3 +30,13 @@ repos:
       - id: check-merge-conflict
       - id: check-added-large-files
         args: [--maxkb=500]
+
+  - repo: local
+    hooks:
+      # Needs node_modules (npm ci). The CI web job runs the same lint.
+      - id: eslint-web
+        name: eslint (web)
+        language: system
+        entry: npm run lint -w @premove/web --silent
+        files: ^web/.*\.(ts|tsx|mjs)$
+        pass_filenames: false

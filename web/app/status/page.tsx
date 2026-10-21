@@ -16,6 +16,7 @@ async function ApiStatus() {
   return <p>{MESSAGES[health]}</p>;
 }
 
+/** Status page: shows whether the API and Postgres are up. */
 export default function StatusPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-2 p-6">
