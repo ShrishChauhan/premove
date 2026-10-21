@@ -6,7 +6,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Date: 2026-10-22
 - Task: Session C4b (two-pass experiment), plan plans/start-phase-c-session-memoized-locket.md
 - Branch: feat/engine-two-pass
-- Status: built. PR #22 open (https://github.com/ShrishChauhan/premove/pull/22), CI run 39659467567 green. Phone run pending.
+- Status: done. PR #22 open (https://github.com/ShrishChauhan/premove/pull/22). Phone table in ADR 0011.
 
 ## Done
 - `web/app/lab/two-pass.ts`: `winChance`, `moverDrop`, `simulateTwoPass`, `ERROR_LEVELS` (5, 10, 15), `FLAG_THRESHOLDS` (1, 2, 3, 5), `MIN_CONFIDENT_ERRORS = 20`. Tests in `two-pass.test.ts` (14).
@@ -16,7 +16,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Docs: ADR 0011 C4b follow-up, phase-c-decisions (C4b row, result line), design-notes, glossary, issues log.
 
 ## In progress (exact stopping point)
-- Plan step 6: phone run by Shrish. Steps are in the PR #22 body. Then put the phone table in ADR 0011 "### Phone" (now "Pending").
+- None. Phone: reference 62 s and 148 s. 10,000 nodes, threshold 1: recall 99 / 97 / 94 %, projected 47 s and 107 s.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
 - 1 C (`thibault`, Lichess evals ignored), 2 A (recall 98 / 95 / 90 %, 60 s and 150 s on the phone), 3 A (projection).
@@ -29,9 +29,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Open problems / failing tests
 - No failing tests. Web Vitest 43 passed. chess-core Vitest 36 passed. Lint, typecheck, Prettier, pre-commit clean. Laptop lab-run passed (7.2 min).
 - Laptop busy again (a `claude` process about 0.8 core). Laptop times are a note only.
-- Issues logged: laptop contention, phone run pending.
+- Issues logged: laptop contention, phone run (answered).
 
 ## Next step (first thing the next session does)
-1. Shrish runs the phone steps in PR #22 and pastes the JSON. Add the phone table to ADR 0011 on `feat/engine-two-pass`.
-2. Cowork reviews PR #22. Shrish merges with Squash and merge.
-3. If the phone meets Decision 2 A: plan the adoption session (two-pass in `pool.ts`, new ADR) before C5. If not, choose from the ADR options.
+1. Cowork reviews PR #22. Shrish merges with Squash and merge.
+2. Plan the adoption session before C5: two-pass in `pool.ts` at 10,000 nodes, threshold 1 (Cowork recommendation), a new ADR, an end-to-end phone run.

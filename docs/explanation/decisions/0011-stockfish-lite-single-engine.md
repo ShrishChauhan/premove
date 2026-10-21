@@ -181,7 +181,33 @@ Reference errors: 256 inaccuracies or worse, 148 mistakes or worse, 99 blunders.
 
 ### Phone
 
-Pending. Shrish runs the same steps on the Samsung F55 (PR #22 body). The table goes here before merge.
+Samsung Galaxy F55 5G, Android, 8 cores, Chrome 155, 4 workers. `thibault`, Lichess evals ignored, 1,402 engine moves, 0 failed. The passes started at 0 s, 160 s and 179 s.
+
+| Pass | Order | Partial | Total | Second search |
+|---|---|---|---|---|
+| 50,000 nodes (reference) | 1 | 61.6 s | 148.2 s | 40 % |
+| 5,000 nodes | 2 | 8.5 s | 19.4 s | 41 % |
+| 10,000 nodes | 3 | 14.6 s | 34.7 s | 40 % |
+
+Reference errors: 257 inaccuracies or worse, 154 mistakes or worse, 102 blunders. No level is low confidence.
+
+| Shallow | Threshold | Flagged | Recall inaccuracy (257) | Recall mistake (154) | Recall blunder (102) | Projected partial | Projected total |
+|---|---|---|---|---|---|---|---|
+| 5,000 | 1 | 39.7 % | 91.8 % | 94.8 % | 97.1 % | 42.2 s | 93.4 s |
+| 5,000 | 2 | 32.1 % | 89.9 % | 94.8 % | 97.1 % | 37.6 s | 81.3 s |
+| 5,000 | 3 | 26.7 % | 85.2 % | 92.9 % | 95.1 % | 33.3 s | 71.9 s |
+| 5,000 | 5 | 17.8 % | 77.0 % | 88.3 % | 93.1 % | 23.7 s | 55.2 s |
+| 10,000 | 1 | 38.4 % | 93.8 % | 96.8 % | 99.0 % | 46.5 s | 107.4 s |
+| 10,000 | 2 | 30.8 % | 91.4 % | 95.5 % | 98.0 % | 40.1 s | 94.5 s |
+| 10,000 | 3 | 25.5 % | 89.1 % | 95.5 % | 98.0 % | 36.3 s | 85.8 s |
+| 10,000 | 5 | 18.0 % | 78.6 % | 92.2 % | 97.1 % | 30.6 s | 71.2 s |
+
+- The reference pass alone took 62 s to the partial report and 148 s in total for 1,402 moves. It just misses the 60 s partial target.
+- Two-pass at 10,000 nodes meets Decision 2 A at thresholds 1 and 2. No 5,000 node row meets it.
+- Cowork recommends 10,000 nodes, threshold 1, for its margin. Recall: blunder 99.0 %, mistake 96.8 %, inaccuracy 93.8 %. Projected 47 s partial and 107 s total.
+- On the phone, 10,000 nodes took about twice as long as 5,000 nodes. On the busy laptop the two took about the same time.
+- The reference ran first, on a cool phone. The shallow passes ran after it and may be slightly slow from heat.
+- Adoption, with an end-to-end run of the real pool, is a later session with its own ADR.
 
 ### Unflagged moves
 

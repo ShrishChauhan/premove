@@ -73,4 +73,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-21 | Session C4 | Another process kept about 2 of 4 laptop cores busy, so the laptop lab-run time (325 s) is not a speed result | open | The phone run decides the budget. Rerun on a quiet laptop if needed
 2026-10-21 | Session C4 | The planned `git mv` of lab-bench.spec.ts shows as delete plus add, because the rewrite changed most lines | answered | No action
 2026-10-22 | Session C4b | Laptop busy again: a `claude` process used about 0.8 core and Chrome about 0.45 during the run | open | Laptop table is a note. The phone run decides
-2026-10-22 | Session C4b | Phone run not done in the build session | open | Shrish runs it from the PR body. Table goes into ADR 0011 before merge
+2026-10-22 | Session C4b | Phone run not done in the build session | answered | Shrish ran it on 2026-10-22. Table in ADR 0011

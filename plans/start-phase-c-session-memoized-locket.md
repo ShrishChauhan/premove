@@ -1,6 +1,6 @@
 # Plan: Session C4b, two-pass experiment
 
-- Status: in progress (steps 1 to 5 and 7 to 9 done, step 6 phone run pending)
+- Status: done
 - Session: C4b
 - Task: Measure the two-pass idea on the phone and the laptop. A shallow pass on every engine move, then 50,000 nodes only where the win chance drops. Report time, share flagged and error recall.
 - Branch: feat/engine-two-pass
@@ -127,7 +127,7 @@
 ## Build notes
 - Laptop busy again: a `claude` process used about 0.8 core and Chrome about 0.45. The laptop table is a note.
 - Laptop, `thibault`, 1,402 engine moves: reference 118 s partial, 253 s total. 10,000 nodes at threshold 2: 31 % flagged, recall 92 / 97 / 98 %, projected 68 s and 138 s.
-- Phone run not done in the build session. Shrish runs it from the PR body before merge.
+- Phone run (Samsung F55): reference 62 s and 148 s. 10,000 nodes meets Decision 2 A at thresholds 1 and 2. Cowork recommends threshold 1.
 
 ## Accepted decisions
 - 1 C (`thibault`, Lichess evals ignored), 2 A, 3 A.
