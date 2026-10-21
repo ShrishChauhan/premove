@@ -27,7 +27,7 @@ Run these from the repo root:
 
 | Area | Command |
 |---|---|
-| All hooks (gitleaks, ruff, file checks) | `uvx pre-commit run --all-files` |
+| All hooks (gitleaks, ruff, ESLint, Vale, file checks) | `uvx pre-commit run --all-files` |
 | Python tests | `uv run pytest -q --tb=short` |
 | Python types | `uv run mypy` |
 | Web lint, format, types | `npm run lint -w @premove/web`, `npm run format:check -w @premove/web`, `npm run typecheck -w @premove/web` |
