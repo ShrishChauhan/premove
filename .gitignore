@@ -33,3 +33,7 @@ data/
 .claude/settings.local.json
 Thumbs.db
 .DS_Store
+
+# Stockfish engine files, copied from node_modules by web/scripts/copy-engine.mjs
+web/public/engine/*
+!web/public/engine/README.md
