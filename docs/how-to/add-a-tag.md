@@ -26,7 +26,8 @@ This guide adds a move or board tag to `packages/chess-core`. A tag is a pure fu
    npm run format:check -w @premove/chess-core
    ```
 
-10. List the tag under "Entry points" in `packages/chess-core/README.md`. Add a result line for your session to `docs/product/phase-c-decisions.md`.
+10. Add the tag to `MoveFacts` and `moveFacts` in `src/report-facts.ts`, with a case in `fixtures/report-facts.json`. Report cards count only what `moveFacts` returns.
+11. List the tag under "Entry points" in `packages/chess-core/README.md`. Add a result line for your session to `docs/product/phase-c-decisions.md`.
 
 ## Rules
 

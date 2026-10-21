@@ -103,8 +103,50 @@ Counts, full-line label (rows) against shallow-line label (columns):
 - Options for C6: a full search on unflagged moves whose shallow gap is near a threshold, or report criticality only from moves with full lines. Each option needs a time measurement like C4b.
 - Run: `LAB_BENCH=1 LAB_COMPARE=1 LAB_USER=thibault LAB_IGNORE_LICHESS=1 npx playwright test lab-run` in `web/`. It writes `test-results/lab-critical.json`.
 
+## Follow-up (C6): noise floor and card rates
+
+C6 measured how much two runs with the same search limit disagree, then judged two-pass lines on the rates a card shows. The bar was fixed before the run (plan decision 1): for each rate with at least `MIN_SAMPLE` (20) positions, the two-pass rate must be within 3 percentage points of run A, or within the A to B gap when that gap is larger.
+
+Setup: laptop, Chrome headless through Playwright, Lichess evals ignored. Each user got three runs on the same moves.
+- Run A: one pass at 50,000 nodes, jobs in game order.
+- Run B: one pass at 50,000 nodes, jobs in reverse game order. The workers see the moves in a different order, so they build a different hash state on purpose.
+- Run C: two-pass (10,000 nodes, threshold 1), jobs in game order. Rates use the lines C kept, as the report will.
+
+Per-move labels, raw `criticality` (C5 style). Agreement is over all four labels. Precision and recall are for critical, against run A.
+
+| User | Pair | Moves | Agreement | A critical | Precision | Recall |
+|---|---|---|---|---|---|---|
+| `thibault` | A vs B, all engine moves | 1,408 | 77.9 % | 180 | 86.2 % | 90.0 % |
+| `thibault` | A vs B, moves C kept shallow | 859 | 80.4 % | 139 | 89.4 % | 90.6 % |
+| `thibault` | A vs C, moves C kept shallow | 859 | 73.9 % | 139 | 84.1 % | 83.5 % |
+| `german11` | A vs B, all engine moves | 678 | 79.4 % | 63 | 93.3 % | 88.9 % |
+| `german11` | A vs B, moves C kept shallow | 358 | 84.4 % | 46 | 97.7 % | 91.3 % |
+| `german11` | A vs C, moves C kept shallow | 358 | 81.6 % | 46 | 90.5 % | 82.6 % |
+
+- The noise floor is large. Two full runs disagree on about 1 move in 5. Critical precision between two full runs is 86 to 93 %.
+- Most of the C5 per-move gap is hash noise, not depth. Shallow lines add a few points of disagreement on top.
+
+Card rates from `criticalityRates`, as share and sample size (`total`). Criticality uses `splitObvious`, so obvious moves are not critical.
+
+| User | Rate | A | B | C | C minus A | A to B gap | Verdict |
+|---|---|---|---|---|---|---|---|
+| `thibault` | Critical share | 7.9 % of 1,408 | 8.2 % of 1,408 | 8.5 % of 1,408 | +0.6 | 0.4 | pass |
+| `thibault` | Rushed critical | 58.9 % of 95 | 59.6 % of 99 | 58.4 % of 101 | -0.5 | 0.6 | pass |
+| `thibault` | Slow flexible | 9.7 % of 770 | 9.8 % of 787 | 10.1 % of 785 | +0.3 | 0.0 | pass |
+| `german11` | Critical share | 4.1 % of 678 | 4.0 % of 678 | 3.2 % of 678 | -0.9 | 0.1 | pass |
+| `german11` | Rushed critical | 11.5 % of 26 | 16.0 % of 25 | 15.0 % of 20 | +3.5 | 4.5 | pass (within the gap) |
+| `german11` | Slow flexible | 12.5 % of 417 | 12.3 % of 414 | 11.7 % of 436 | -0.8 | 0.2 | pass |
+
+- Verdict: the bar passes for all six rates. The report uses two-pass lines as they are. No pool change.
+- Every rate had at least 20 positions, so none showed "not enough data".
+- `german11` rushed critical rests on 20 to 26 positions. One move shifts it by 4 to 5 points. Two full runs differ there by 4.5 points, more than the 3-point bar. Small samples are noisy whatever the depth.
+- Option for later: clearing the engine hash before each move makes reports repeatable for the same games. Its time cost is unknown. Measure it in a pool session before adoption.
+- The laptop is not a speed result here. Node-limited labels do not depend on load.
+- Runs: in `web/`, `LAB_BENCH=1 LAB_NOISE=1 LAB_USER=<user> LAB_IGNORE_LICHESS=1 npx playwright test lab-run`. It writes `test-results/lab-noise.json`. `thibault` took 8.6 min, `german11` 5.2 min (36 games, 678 engine moves).
+
 ## More information
 
 - Plan: `plans/start-phase-c-session-jazzy-gadget.md`
+- C6 plan: `plans/start-phase-c-session-zany-moler.md`
 - [ADR 0011](0011-stockfish-lite-single-engine.md), "Follow-up (C4b)": the experiment tables.
 - Run: `LAB_BENCH=1 LAB_USER=thibault LAB_IGNORE_LICHESS=1 npx playwright test lab-run` in `web/`.

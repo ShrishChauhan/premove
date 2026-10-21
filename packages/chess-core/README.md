@@ -21,6 +21,8 @@ Session C3 adds the parser. Session C4 adds the list of moves to analyze. Sessio
 - `center(fen)`: open, closed or mixed, from the pawns on the d and e files.
 - `hangingPieces(fen, color)`, `hangsPiece(fenAfter)`, `missedCapture(fenBefore, playedUci, bestUci)`: the v1 motifs.
 - `splitObvious(criticality, fenBefore, bestUci, previous)`: turns a critical position into `obvious` when the best move is easy to see.
+- `moveFacts(game, job, analysis)`: every tag of one `AnalyzedMove` as `MoveFacts`. A missed mate grades at least mistake. Motifs count only on inaccuracies or worse. Lichess-eval moves have no criticality.
+- `rate(count, total)` and `MIN_SAMPLE` in `src/report-rates.ts`: a share only when the sample has 20 positions or more. `criticalityRates(facts)`: the critical share, rushed critical and slow flexible rates.
 - Each tag threshold is a named constant in `src/move-tags.ts`, `src/board-tags.ts` or `src/clock.ts`. `docs/how-to/add-a-tag.md` shows how to add a tag. `docs/reference/glossary.md` defines each tag value.
 - `src/types.ts`: `Game`, `Move`, `Eval`, `Line`, `Player`, `SkipReason`.
 
