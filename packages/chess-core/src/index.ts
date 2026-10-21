@@ -7,6 +7,7 @@ export type {
   Color,
   Eval,
   Game,
+  Line,
   Move,
   ParseResult,
   Player,

@@ -7,6 +7,9 @@ export type Color = "white" | "black";
  */
 export type Eval = { kind: "cp"; cp: number } | { kind: "mate"; mate: number };
 
+/** One engine line: its first move and the eval from White's view. */
+export type Line = { uci: string; eval: Eval };
+
 /** One player of a game. Anonymous and AI players have no `userId`. */
 export type Player = {
   /** Lichess user id, lowercase. */
