@@ -32,8 +32,9 @@ How the coach teaches: session mechanics, the Socratic layer, grounded explanati
 
 ## Time management
 - Per move: time spent vs expected time (see think-time model), given clock remaining.
-- Obvious move = big gap between best and second-best; critical move = several close candidates or a single only-move.
-- Track both slow-obvious moves and rushed-critical moves; blunder rate under time pressure (68M-game Lichess analysis shows blunders climb as the clock runs down).
+- Critical position: only one good move (the second best loses 10 points of win chance or more). Flexible position: several good moves (the second best loses under 2 points). Definitions in `docs/reference/glossary.md`.
+- Obvious move: a critical move that is easy to see, for example a recapture (C5b).
+- Track both slow-flexible moves and rushed-critical moves; blunder rate under time pressure (68M-game Lichess analysis shows blunders climb as the clock runs down).
 - Training positions carry time budgets so the skill is practiced, not just measured.
 
 ## Positional ideas

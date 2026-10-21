@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 // Run: LAB_BENCH=1 LAB_USER=<lichess user> npx playwright test lab-run
 // LAB_IGNORE_LICHESS=1 drops Lichess evals, so the engine analyzes every move.
 // LAB_ONE_PASS=1 turns two-pass off.
+// LAB_COMPARE=1 runs one pass, then two-pass, and writes the criticality check (C5).
 // The C2 speed grid is in commit eb4c434. The C4b two-pass experiment is in commit 2fedbee.
 test.skip(!process.env.LAB_BENCH, "Set LAB_BENCH=1 to run the engine pool");
 
@@ -13,6 +14,7 @@ test.skip(!process.env.LAB_BENCH, "Set LAB_BENCH=1 to run the engine pool");
 const USER = process.env.LAB_USER ?? "german11";
 const IGNORE_LICHESS = !!process.env.LAB_IGNORE_LICHESS;
 const ONE_PASS = !!process.env.LAB_ONE_PASS;
+const COMPARE = !!process.env.LAB_COMPARE;
 // Lichess returns 404 to the HeadlessChrome user agent. Send a plain Chrome one.
 test.use({
   userAgent:
@@ -42,7 +44,13 @@ test("analyzes one user's games with the engine pool", async ({ page }) => {
   await waitForStatus(page, /^cancelled/, 1);
 
   if (IGNORE_LICHESS) await page.getByLabel("Ignore Lichess evals").check();
-  if (ONE_PASS) await page.getByLabel("Two-pass").uncheck();
+  if (ONE_PASS || COMPARE) await page.getByLabel("Two-pass").uncheck();
+  if (COMPARE) {
+    // The one-pass run keeps its full lines in the page for the two-pass run to compare.
+    await page.getByRole("button", { name: "Analyze" }).click();
+    await waitForStatus(page, /^(done|analysis failed)/, 25);
+    await page.getByLabel("Two-pass").check();
+  }
   await page.getByRole("button", { name: "Analyze" }).click();
   try {
     await waitForStatus(page, /^(done|analysis failed)/, 25);
@@ -56,6 +64,13 @@ test("analyzes one user's games with the engine pool", async ({ page }) => {
   // The export holds 50 games. chess-core skips variants and games from a set position.
   expect(report.fetch.games + report.skippedGames).toBe(50);
   expect(report.run.failed).toBe(0);
+  if (COMPARE) {
+    await writeFile(
+      "test-results/lab-critical.json",
+      JSON.stringify(report.run.criticality, null, 2),
+    );
+    expect(report.run.criticality.compared).toBeGreaterThan(0);
+  }
   if (ONE_PASS) {
     expect(report.run.twoPass).toBeNull();
     expect(report.run.flaggedShare).toBe(1);

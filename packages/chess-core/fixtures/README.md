@@ -8,6 +8,7 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `lichess-50.summary.json` | Per game: id, ply count, moves with a clock, moves with an eval, division. The Phase D Python port must produce the same summary |
 | `pgn/*.pgn` | 5 games from `lichess-50.ndjson` as PGN. The tests compare their `[%clk]` and `[%eval]` comments with the parsed clocks and evals |
 | `edge-cases.ndjson` | Short games written by hand: missing fields, variants, mate evals, castling, promotion, en passant |
+| `move-tags.json` | Tag cases with hand-checked expected values (C5). Each `note` shows the arithmetic. The Phase D Python port must pass the same cases |
 
 ## How `lichess-50.ndjson` was made
 The query matches the report import: `max=50`, `clocks`, `evals`, `opening`, `division`, `accuracy` and `finished`, all `true`.
@@ -30,3 +31,8 @@ curl -A "Mozilla/5.0" -H "Accept: application/x-chess-pgn" -X POST --data "id1,i
 ```
 
 Save each game as `pgn/<id>.pgn`. `.gitignore` ignores `*.pgn` except in this folder.
+
+## How the `move-tags.json` lines were made
+The real-position criticality cases use engine lines from the npm `stockfish` 19.0.1 package, file `stockfish-19-lite-single.js`, run in Node. Each search sends `ucinewgame`, `setoption name MultiPV value 2` and `go nodes 50000`, the full search of ADR 0011. Each case note gives the depth. Two runs gave the same lines.
+
+The real-game clock cases read `lichess-50.ndjson`. Their notes compare the values with the `[%clk]` comments in `pgn/`.

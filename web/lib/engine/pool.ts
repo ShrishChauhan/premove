@@ -1,11 +1,11 @@
-import { type AnalysisJob, type Eval, moverDrop } from "@premove/chess-core";
+import { type AnalysisJob, type Eval, type Line, moverDrop } from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 /** How far the engine searches each position. */
 export type SearchLimit = { nodes: number } | { depth: number };
 
-/** One engine line: its first move and the eval from White's view. */
-export type Line = { uci: string; eval: Eval };
+// Re-exported so engine code keeps one import path for its types.
+export type { Line };
 
 /** The result of one search. `lines` is empty when the position has no legal moves. */
 export type Search = { lines: Line[]; ms: number };

@@ -36,13 +36,21 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Eval | The engine's score of a position, from White's view. In centipawns, or as mate in N | `eval_cp`, `mate` |
 | Centipawn | One hundredth of a pawn. The unit of `eval_cp` | `cp` |
 | Win chance | An eval converted to the chance to win, from 0 to 100. The Lichess formula | `winChance`, `moverDrop` |
-| Move classification | The size of an error: inaccuracy, mistake or blunder, from the drop in win chance | `classification` |
+| Error class | The size of an error: good, inaccuracy, mistake or blunder, from the drop in win chance. Drops of 5, 10 and 15 points, as Lichess. Older plans say "move classification" | `errorClass` |
 | Tag | A fact about a move or position, for example phase, clock bucket or motif | `tags` |
-| Phase | Opening, middlegame or endgame. Phase C takes it from Lichess `division` | `phase` |
+| Phase | Opening, middlegame or endgame. Phase C takes it from Lichess `division`. Without a middlegame ply, the middlegame starts at ply 20 | `phase` |
 | Division | The Lichess field that gives the plies where the middlegame and endgame start | `division` |
-| Critical position | A position with several close candidate moves, or one only move | |
-| Obvious position | A position where one move is far better than all others | |
-| Clock bucket | Time left when the move was made: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
+| Criticality | How many moves keep the eval: critical, normal, flexible or forced. From the gap between the two best engine lines | `criticality` |
+| Critical position | Only one good move. The second-best move loses 10 points of win chance or more | `"critical"` |
+| Flexible position | Several good moves. The second-best move loses under 2 points | `"flexible"` |
+| Forced position | One legal move | `"forced"` |
+| Obvious move | Planned for C5b: a critical move that is easy to see, for example a recapture or a check evasion. Not in the code yet | |
+| Clock bucket | Time left before the move: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
+| Time spent | The clock time a move took. Lichess adds no increment on each side's first move | `timeSpentCs` |
+| Move budget | The time for an average move: initial time plus 40 increments, over 40 moves | `moveBudgetCs` |
+| Time use | Time spent that does not fit the position: rushed critical or slow flexible | `timeUse` |
+| Rushed critical | A move under half the move budget on a critical position, with 30 s or more left | `"rushed-critical"` |
+| Slow flexible | A move over twice the move budget on a flexible position | `"slow-flexible"` |
 | Motif | A tactical pattern, for example a hanging piece | `motif` |
 
 ## Engineering terms

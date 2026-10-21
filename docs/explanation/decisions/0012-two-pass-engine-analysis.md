@@ -69,9 +69,39 @@ The C4b laptop reference (118 s and 253 s) ran with less load. The two laptop ru
 ### Consequences
 
 - Good: the phone meets the time budget with recall from C4b above the bar.
-- Bad: unflagged moves keep 10,000 node evals and lines. C5 must check whether shallow MultiPV 2 lines are good enough for the critical vs obvious tag.
+- Bad: unflagged moves keep 10,000 node evals and lines. They are not good enough for the criticality tag. See "Follow-up (C5)".
 - Bad: error recall comes from C4b, not from this run. The pool code reuses the same win-chance math, and unit tests cover the flag logic.
 - `/lab` keeps a "Two-pass" box. Unticked, it runs one pass for a comparison on the same device. The C4b experiment is in commit 2fedbee.
+
+## Follow-up (C5): shallow lines and criticality
+
+C5 checked the criticality tag (`criticality` in `@premove/chess-core`) on unflagged moves. These moves keep their 10,000 node lines. The reference is a one-pass run at 50,000 nodes on the same moves.
+
+Laptop, Chrome headless through Playwright, `thibault`, Lichess evals ignored, 1,408 engine moves. A node-limited search on one thread gives the same lines on any device, so the busy laptop does not change the result. The two-pass run kept 858 moves at the shallow pass.
+
+| Measure | Value | Bar |
+|---|---|---|
+| Moves compared | 858 | |
+| Reference critical moves | 139 | 20 or more, so not low confidence |
+| Critical precision | 88.6 % | 90 % |
+| Critical recall | 84.2 % | 90 % |
+| All four labels agree | 76.1 % | |
+
+Counts, full-line label (rows) against shallow-line label (columns):
+
+| Full \ Shallow | critical | normal | flexible | forced |
+|---|---|---|---|---|
+| critical | 117 | 21 | 1 | 0 |
+| normal | 15 | 131 | 92 | 0 |
+| flexible | 0 | 76 | 386 | 0 |
+| forced | 0 | 0 | 0 | 19 |
+
+- The bar fails. Shallow lines miss 22 of 139 critical moves and add 15 false ones.
+- The flexible edge (gap under 2 points) is noisier still: flexible precision 80.8 %, recall 83.5 %. This affects `slow-flexible`.
+- The two runs had different engine hash states. Part of the disagreement can be hash noise, not depth. This run does not measure that noise.
+- No threshold was tuned (plan decision).
+- Options for C6: a full search on unflagged moves whose shallow gap is near a threshold, or report criticality only from moves with full lines. Each option needs a time measurement like C4b.
+- Run: `LAB_BENCH=1 LAB_COMPARE=1 LAB_USER=thibault LAB_IGNORE_LICHESS=1 npx playwright test lab-run` in `web/`. It writes `test-results/lab-critical.json`.
 
 ## More information
 
