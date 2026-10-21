@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBestMove, parseInfo } from "@/lib/engine/uci";
+import { parseBestMove, parseInfo, toWhiteEval } from "@/lib/engine/uci";
 
 describe("parseInfo", () => {
   it("reads depth, score in centipawns, nodes and the first PV move", () => {
@@ -47,5 +47,24 @@ describe("parseBestMove", () => {
 
   it("returns undefined for other lines", () => {
     expect(parseBestMove("info depth 1 score cp 0 pv e2e4")).toBeUndefined();
+  });
+});
+
+describe("toWhiteEval", () => {
+  const WHITE_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+
+  it("keeps the score when White is to move", () => {
+    expect(toWhiteEval({ cp: 34 }, WHITE_TO_MOVE)).toEqual({ kind: "cp", cp: 34 });
+    expect(toWhiteEval({ mate: 3 }, WHITE_TO_MOVE)).toEqual({ kind: "mate", mate: 3 });
+  });
+
+  it("flips centipawns and mate when Black is to move", () => {
+    expect(toWhiteEval({ cp: 34 }, BLACK_TO_MOVE)).toEqual({ kind: "cp", cp: -34 });
+    expect(toWhiteEval({ mate: -2 }, BLACK_TO_MOVE)).toEqual({ kind: "mate", mate: 2 });
+  });
+
+  it("keeps mate 0 as 0", () => {
+    expect(toWhiteEval({ mate: 0 }, BLACK_TO_MOVE)).toEqual({ kind: "mate", mate: 0 });
   });
 });

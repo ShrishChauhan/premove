@@ -4,7 +4,7 @@
 
 Chess logic as pure TypeScript functions, with no React and no browser APIs. Phase C runs it in the browser. Phase D ports it to Python, and the port must pass the same fixtures.
 
-Session C3 adds the parser. Tags (C5) and report math (C6) come later.
+Session C3 adds the parser. Session C4 adds the list of moves to analyze. Tags (C5) and report math (C6) come later.
 
 ## Entry points
 
@@ -12,6 +12,7 @@ Session C3 adds the parser. Tags (C5) and report math (C6) come later.
 - `parseGames(ndjson)`: parses a Lichess games export into `Game` objects. Lines it cannot use go into `skipped` with a reason.
 - `parseGame(raw)`: parses one export line that is already JSON.
 - `userColor(game, username)`: the side a user played.
+- `analysisJobs(game, color)`: one `AnalysisJob` per user move from the middlegame (ply 20 when Lichess sends no division). Each job has the positions before and after the move. `lichess` holds the Lichess evals when both exist, and then the move needs no engine search.
 - `src/types.ts`: `Game`, `Move`, `Eval`, `Player`, `SkipReason`.
 
 ## Rules the parser follows

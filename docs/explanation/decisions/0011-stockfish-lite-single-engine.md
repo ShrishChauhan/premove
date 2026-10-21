@@ -121,6 +121,14 @@ Only depth 10 fits 60 seconds, and its evals are often wrong. With 50,000 nodes,
 - `/lab` is a spike tool. A production build returns 404 for it. C4 deletes or replaces it.
 - `web/public/engine/` is filled from the pinned npm package by `web/scripts/copy-engine.mjs`. The engine files are not in git.
 
+## Follow-up (C4)
+
+- The pool needs the eval after each user move too. When the played move is not one of the 2 lines, a second search with MultiPV 1 runs on the position after the move.
+- C4 laptop run, `german11`, 50 games: 801 user moves from the middlegame, 71 with Lichess evals, 730 for the engine. 51 % of engine moves needed the second search. So 50 games need about 1,100 searches, not 730.
+- At the C2 phone rate (13.2 searches per second), that is about 85 s for all games and about 40 s for the first 20.
+- The laptop run took 325 s, with 206 s to the first 20 games. Another process kept about 2 of the 4 cores busy, so this number is not a speed result.
+- `/lab` now runs the C4 pool. The bench moved to `web/e2e/lab-run.spec.ts`. The C2 speed grid is in commit eb4c434.
+
 ## More information
 
 - Plan: `plans/start-phase-c-session-lazy-locket.md`

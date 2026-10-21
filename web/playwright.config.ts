@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// LAB_BENCH=1 runs only the engine bench. /lab returns 404 in a production build,
-// so the bench needs the dev server and no API.
+// LAB_BENCH=1 runs only the engine pool run. /lab returns 404 in a production build,
+// so the run needs the dev server and no API.
 const labBench = !!process.env.LAB_BENCH;
 
 // Starts the API and the web app. The API needs Postgres and Valkey running

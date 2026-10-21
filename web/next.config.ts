@@ -13,8 +13,8 @@ const nextConfig: NextConfig = {
   // The Dockerfile sets NEXT_OUTPUT=standalone. `next start` and Playwright use the normal build.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   outputFileTracingRoot: repoRoot,
-  // @premove/api-client ships TypeScript source.
-  transpilePackages: ["@premove/api-client"],
+  // The workspace packages ship TypeScript source.
+  transpilePackages: ["@premove/api-client", "@premove/chess-core"],
   turbopack: {
     root: repoRoot,
     rules: {

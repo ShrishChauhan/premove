@@ -130,6 +130,13 @@
 - `web/lib/engine/` is a new folder inside `web/`, not top-level.
 - Otherwise none.
 
+## Build notes
+- Size rule (Review change 4) triggered: about 720 added lines before step 8. Step 8 and the two-pass parts of steps 9 and 10 move to C4b, `feat/engine-two-pass`. `/lab` keeps Analyze and Cancel.
+- Decision 3 B: test user `german11` (blitz, 4 of 48 standard games analyzed by Lichess).
+- Lichess returns 404 to the HeadlessChrome user agent. `lab-run.spec.ts` sends a Chrome user agent.
+- The e2e spec takes `LAB_USER` (one user), not `LAB_USERS`.
+- Laptop run: 730 engine moves, 51 % needed a second search, 325 s. Another process kept 2 of 4 cores busy, so the time is not a speed result. The phone run decides the budget.
+
 ## Accepted decisions
 - 1 A, 2 A, 4 A. Decision 3: B (no username given). The PR names the user.
 

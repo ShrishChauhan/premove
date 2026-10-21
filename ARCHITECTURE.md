@@ -30,7 +30,8 @@ flowchart LR
 |---|---|---|
 | `web/` | Next.js app (App Router). Pages, components, browser-side analysis | `web/app/layout.tsx`, `web/app/page.tsx` |
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
-| `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games | `packages/chess-core/src/index.ts` |
+| `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
+| `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
 | `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration | `workers/src/premove_workers/worker.py` |
@@ -62,7 +63,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 ### Instant report (Phase C)
 1. The browser downloads the last 50 games from Lichess as ndjson.
 2. `packages/chess-core` parses the games into typed objects.
-3. A pool of Stockfish workers analyzes the player's moves. Positions that already have a Lichess eval are skipped.
+3. `analysisJobs` lists the player's moves from the middlegame. `analyzeGames` in `web/lib/engine/` runs them on 1 to 4 Stockfish workers. Moves with Lichess evals skip the engine. The partial report is ready after 20 games.
 4. `packages/chess-core` tags each move and builds the report data.
 5. The web app shows the report cards. The report stays in the browser.
 
