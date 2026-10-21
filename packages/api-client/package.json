@@ -8,7 +8,8 @@
   },
   "scripts": {
     "generate": "openapi-typescript openapi.json -o src/schema.d.ts",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"
@@ -18,6 +19,7 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-jsdoc": "^65.4.0",
     "openapi-typescript": "^7.13.0",
+    "typescript": "^5",
     "typescript-eslint": "^8.72.0"
   }
 }

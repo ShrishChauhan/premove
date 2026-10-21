@@ -136,7 +136,7 @@ jobs:
       - name: Format check packages
         run: npm run format:check -w @premove/chess-core
       - name: Type check packages
-        run: npm run typecheck -w @premove/chess-core
+        run: npm run typecheck -w @premove/chess-core -w @premove/api-client
       - name: Test packages
         run: npm test -w @premove/chess-core
       - name: Restore Next.js build cache
