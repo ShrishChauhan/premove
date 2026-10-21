@@ -21,10 +21,11 @@ Research run on Oct 21, 2026. Scope: Phase C only. Phase C builds the instant re
 - `clocks` gives the clock after each move. The clock card needs it.
 - Anonymous rate: about 25 games per second, so 50 games take about 2 seconds.
 - Why the browser: each visitor uses their own IP rate limit, and our server does no work per report.
-- Lichess's own browser demo app calls the API directly. Session C2 confirms CORS for the games export.
+- Lichess's own browser demo app calls the API directly. Session C2 confirmed CORS for the games export (ADR 0011).
+- C2 measured 2.8 to 10.1 s for 50 games. Games with Lichess evals make the export larger.
 - Phase D sign-in and nightly sync still import on the server, as `docs/product/architecture-stack-and-costs.md` says.
 
-### Engine: change the package (decided Oct 21, C2 confirms)
+### Engine: change the package (decided Oct 21, confirmed by C2)
 `docs/product/architecture-stack-and-costs.md` names `@lichess-org/stockfish-web`. Two facts argue for a change:
 - npm lists `@lichess-org/stockfish-web` 0.5.0 as AGPL-3.0-or-later, not GPL-3.0. Its README says it "is not straight-forward to load and use".
 - `stockfish` 19.0.1 on npm (GPL-3.0, Stockfish 19) ships single-threaded "lite" builds. They need no SharedArrayBuffer and no cross-origin isolation headers.
@@ -34,6 +35,7 @@ Plan:
 - Analyze only the user's moves after the opening. Skip positions that have a Lichess eval.
 - Use a fixed search budget per position (depth or node limit). Session C2 measures the speed and picks the limit.
 - Budget: 50 games give about 1,300 to 2,000 user positions. At 4 workers and about 100 ms each, analysis takes 30 to 50 seconds.
+- C2 result (ADR 0011): the lite single-threaded build, 50,000 nodes, MultiPV 2. A mid-range phone does about 13 positions per second at 4 workers. A full report takes about 100 to 150 s, so partial results after 20 games are required.
 - GPL: ship the engine as separate files in `web/public/engine/`, with its license and a source link. Our code talks to it only through UCI messages.
 
 ### Chess libraries

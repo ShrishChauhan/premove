@@ -2,6 +2,11 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-21 | Session C2 | `next dev` writes `web/AGENTS.md` on each start | open | Added to `.gitignore`, not in the plan. Cowork to confirm
+2026-10-21 | Session C2 | The first two bench runs lost their numbers: a hung full-build worker, then a failed memory sample | fixed | Engine waits time out after 120 s. The spec writes its JSON even when a step fails
+2026-10-21 | Session C2 | Chrome DevTools CPU throttle barely slows Web Workers (12 to 31 % at 4x) | answered | The phone run replaced the throttle estimate in ADR 0011
+2026-10-21 | Session C2 | Lichess returns 404 to the default curl user agent | answered | Browsers are fine. Scripts must send a user agent. Recorded in ADR 0011
+2026-10-21 | Session C2 | Quality check compares 50 positions with lite depth 18, not a stronger engine | open | Good enough to rank limits. C5 hand-checks tag values on fixtures
 2026-10-20 | Session 4 | Local Postgres uses the placeholder user and password from .env.example | open | Reminder for Shrish: before production, write real values for every .env.example variable into .env in one run. Unique Postgres credentials, a Valkey password (Phase F). Add a startup check that rejects placeholder values in production (Phase F)
 2026-10-20 | Session 2 | /docs, /redoc, /openapi.json are public | open | Hide or protect in Phase F deploy hardening (moved from Session 7, Oct 21). Web `/status` joins this list (Session 6b). `/healthz` also opens a new Postgres connection per request, so a flood can use up connections. Phase F: cache the Postgres check for a few seconds or rate-limit the route (Cowork scaling review, Oct 21)
 2026-10-20 | Session 2 | Starlette warns TestClient wants httpx2 instead of httpx | open | Keep httpx. Revisit when Starlette drops httpx support
