@@ -82,3 +82,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Lichess single-game PGN export redirects anonymous calls. Use POST /api/games/export/_ids.
 - Lichess returns 404 to the HeadlessChrome user agent. Playwright specs set a Chrome one.
 - Bash tool heredocs with nested quotes can fail. Write scripts to the job tmp dir.
+- api-client has no typecheck script. Run checks per workspace, not --workspaces.
