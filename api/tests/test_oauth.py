@@ -1,0 +1,323 @@
+import logging
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
+
+import httpx
+import pytest
+from conftest import APP_URL, LICHESS_URL
+from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from premove.auth import oauth
+from premove.auth.lichess import LichessAccount, get_lichess_client
+from premove.auth.oauth import OAUTH_COOKIE, link_account
+from premove.auth.pkce import challenge_s256
+from premove.auth.sessions import SESSION_COOKIE
+
+pytestmark = pytest.mark.anyio
+
+LICHESS_TOKEN = "lio_fake_lichess_token"
+CODE = "fake-auth-code"
+CALLBACK = "/auth/lichess/callback"
+FAILED = f"{APP_URL}/?signin=failed"
+
+
+@dataclass
+class FakeLichess:
+    """Answers like Lichess. Tests change the fields to make it fail."""
+
+    token_status: int = 200
+    token_network_error: bool = False
+    revoke_status: int = 204
+    account: dict[str, Any] = field(default_factory=lambda: {"id": "Magnus", "username": "Magnus"})
+    token_forms: list[dict[str, list[str]]] = field(default_factory=list)
+    account_reads: int = 0
+    revoked: int = 0
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/api/token":
+            if self.token_network_error:
+                raise httpx.ConnectError("no route", request=request)
+            self.token_forms.append(parse_qs(request.content.decode()))
+            if self.token_status != 200:
+                return httpx.Response(self.token_status, json={"error": "invalid_grant"})
+            return httpx.Response(200, json={"token_type": "Bearer", "access_token": LICHESS_TOKEN})
+        assert request.headers["authorization"] == f"Bearer {LICHESS_TOKEN}"
+        if request.method == "GET" and request.url.path == "/api/account":
+            self.account_reads += 1
+            return httpx.Response(200, json=self.account)
+        if request.method == "DELETE" and request.url.path == "/api/token":
+            self.revoked += 1
+            return httpx.Response(self.revoke_status)
+        return httpx.Response(404)
+
+
+@pytest.fixture
+def lichess(app: FastAPI) -> FakeLichess:
+    fake = FakeLichess()
+
+    async def fake_client() -> AsyncIterator[httpx.AsyncClient]:
+        transport = httpx.MockTransport(fake.handle)
+        async with httpx.AsyncClient(transport=transport, base_url=LICHESS_URL) as client:
+            yield client
+
+    app.dependency_overrides[get_lichess_client] = fake_client
+    return fake
+
+
+async def start(api: httpx.AsyncClient) -> str:
+    response = await api.get("/auth/lichess/start")
+    return parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+
+
+async def count(db: AsyncConnection, table: str) -> int:
+    return int((await db.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one())
+
+
+async def all_rows_text(db: AsyncConnection) -> str:
+    parts = []
+    for table in ("users", "linked_accounts", "auth_sessions"):
+        rows = await db.execute(text(f"SELECT row_to_json(t)::text FROM {table} t"))
+        parts += [row[0] for row in rows]
+    return "\n".join(parts)
+
+
+async def test_start_redirects_to_lichess_with_pkce(api: httpx.AsyncClient) -> None:
+    response = await api.get("/auth/lichess/start")
+
+    assert response.status_code == 302
+    url = urlsplit(response.headers["location"])
+    assert f"{url.scheme}://{url.netloc}{url.path}" == f"{LICHESS_URL}/oauth"
+    query = {key: values[0] for key, values in parse_qs(url.query).items()}
+    state, verifier = api.cookies[OAUTH_COOKIE].split(".")
+    assert query == {
+        "response_type": "code",
+        "client_id": "premove-test",
+        "redirect_uri": f"{APP_URL}/api/auth/lichess/callback",
+        "code_challenge_method": "S256",
+        "code_challenge": challenge_s256(verifier),
+        "state": state,
+    }
+    assert len(verifier) >= 43
+
+
+async def test_start_sets_oauth_cookie_flags(api: httpx.AsyncClient) -> None:
+    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"].lower()
+
+    assert cookie.startswith(f"{OAUTH_COOKIE}=")
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
+    assert "path=/" in cookie
+    assert "max-age=600" in cookie
+    assert "secure" in cookie
+
+
+async def test_callback_signs_in_new_user(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    state = await start(api)
+    verifier = api.cookies[OAUTH_COOKIE].split(".")[1]
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    assert response.status_code == 302
+    assert response.headers["location"] == APP_URL
+    form = lichess.token_forms[0]
+    assert form == {
+        "grant_type": ["authorization_code"],
+        "code": [CODE],
+        "code_verifier": [verifier],
+        "redirect_uri": [f"{APP_URL}/api/auth/lichess/callback"],
+        "client_id": ["premove-test"],
+    }
+    assert lichess.account_reads == 1
+    assert lichess.revoked == 1
+    linked = (
+        await db.execute(text("SELECT provider_user_id, username FROM linked_accounts"))
+    ).one()
+    assert tuple(linked) == ("magnus", "Magnus")
+    assert SESSION_COOKIE in api.cookies
+    assert (await api.get("/me")).json()["username"] == "Magnus"
+
+
+async def test_callback_clears_oauth_cookie_on_success(
+    api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    state = await start(api)
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    assert f'{OAUTH_COOKIE}=""' in response.headers["set-cookie"]
+    assert OAUTH_COOKIE not in api.cookies
+
+
+async def test_second_sign_in_reuses_user_and_updates_username(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+    lichess.account = {"id": "magnus", "username": "MAGNUS"}
+
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    assert await count(db, "users") == 1
+    username = (await db.execute(text("SELECT username FROM linked_accounts"))).scalar_one()
+    assert username == "MAGNUS"
+
+
+async def test_lichess_token_is_never_stored(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    stored = await all_rows_text(db)
+
+    assert stored
+    assert LICHESS_TOKEN not in stored
+    assert CODE not in stored
+
+
+async def test_failed_revoke_still_signs_in(api: httpx.AsyncClient, lichess: FakeLichess) -> None:
+    lichess.revoke_status = 500
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    assert response.headers["location"] == APP_URL
+    assert SESSION_COOKIE in api.cookies
+
+
+async def test_no_log_holds_code_verifier_or_token(
+    api: httpx.AsyncClient, lichess: FakeLichess, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    state = await start(api)
+    verifier = api.cookies[OAUTH_COOKIE].split(".")[1]
+    lichess.revoke_status = 500
+
+    await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    # Leave out the test client's own request lines. They log the URL it sent.
+    logged = "\n".join(
+        record.getMessage()
+        for record in caplog.records
+        if not record.getMessage().startswith("HTTP Request: GET https://test/")
+    )
+    for secret in (CODE, verifier, LICHESS_TOKEN):
+        assert secret not in logged
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"code": CODE, "state": "wrong-state"},
+        {"code": CODE},
+        {"error": "access_denied", "error_description": "user cancelled"},
+    ],
+)
+async def test_bad_callback_fails_without_rows(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess, params: dict[str, str]
+) -> None:
+    await start(api)
+
+    response = await api.get(CALLBACK, params=params)
+
+    assert response.headers["location"] == FAILED
+    assert f'{OAUTH_COOKIE}=""' in response.headers["set-cookie"]
+    assert lichess.token_forms == []
+    assert await count(db, "users") == 0
+
+
+async def test_callback_without_oauth_cookie_fails(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    state = await start(api)
+    api.cookies.delete(OAUTH_COOKIE)
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    assert response.headers["location"] == FAILED
+    assert await count(db, "users") == 0
+
+
+@pytest.mark.parametrize("status", [400, 500])
+async def test_lichess_token_error_fails_without_rows(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess, status: int
+) -> None:
+    lichess.token_status = status
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    assert response.headers["location"] == FAILED
+    assert f'{OAUTH_COOKIE}=""' in response.headers["set-cookie"]
+    assert await count(db, "users") == 0
+
+
+async def test_lichess_network_error_fails_without_rows(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    lichess.token_network_error = True
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    assert response.headers["location"] == FAILED
+    assert await count(db, "users") == 0
+
+
+async def test_disabled_account_fails_without_rows(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    lichess.account = {"id": "closed", "username": "Closed", "disabled": True}
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    assert response.headers["location"] == FAILED
+    assert lichess.revoked == 1
+    assert await count(db, "users") == 0
+
+
+async def test_state_works_once(api: httpx.AsyncClient, lichess: FakeLichess) -> None:
+    state = await start(api)
+    await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    assert response.headers["location"] == FAILED
+
+
+async def test_link_account_twice_gives_one_user(db: AsyncConnection) -> None:
+    account = LichessAccount(id="NewPlayer", username="NewPlayer", disabled=False)
+
+    first = await link_account(db, account)
+    second = await link_account(db, account)
+
+    assert first == second
+    assert await count(db, "users") == 1
+    assert await count(db, "linked_accounts") == 1
+
+
+async def test_link_account_race_keeps_winner(
+    db: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    account = LichessAccount(id="racer", username="Racer", disabled=False)
+    winner = await link_account(db, account)
+
+    real_lookup = oauth.find_linked_user
+    lookups = 0
+
+    # The loser's first lookup ran before the winner's insert, so it saw no row.
+    async def first_lookup_misses(db: AsyncConnection, provider_user_id: str) -> UUID | None:
+        nonlocal lookups
+        lookups += 1
+        return None if lookups == 1 else await real_lookup(db, provider_user_id)
+
+    monkeypatch.setattr(oauth, "find_linked_user", first_lookup_misses)
+
+    loser = await link_account(db, account)
+
+    assert loser == winner
+    assert lookups == 2
+    assert await count(db, "users") == 1
+    assert await count(db, "linked_accounts") == 1

@@ -9,6 +9,7 @@ from taskiq import AsyncBroker
 from taskiq_redis import RedisStreamBroker
 
 from premove.auth.dependencies import require_user
+from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
 from premove.db.engine import asyncpg_url
 from premove.health.router import router as health_router
@@ -48,6 +49,7 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
 
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)
+    app.include_router(oauth_router)
 
     # Deny by default: every module router goes under require_user.
     # include_router copies routes at call time, so fill `protected` first

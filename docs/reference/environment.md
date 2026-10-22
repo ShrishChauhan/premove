@@ -13,6 +13,10 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `VALKEY_URL` | api, worker | `redis://127.0.0.1:6379/0` | Connection to Valkey, the job queue |
 | `TEST_DATABASE_URL` | pytest | `postgresql://changeme:changeme@127.0.0.1:5432/premove_test` | Test database. Its name must end in `_test` |
 | `API_URL` | web (server side) | `http://127.0.0.1:8000` | Where the Next.js server calls the API. Compose sets `http://api:8000` |
+| `APP_URL` | api | `http://127.0.0.1:3000` | The web app's origin. Sign-in and sign-out redirect here. The Lichess callback is `APP_URL/api/auth/lichess/callback` |
+| `COOKIE_SECURE` | api | `false` | Marks the sign-in cookies Secure. Local http needs `false`. Production sets `true`. The code default is `true` |
+| `LICHESS_URL` | api | `https://lichess.org` | Lichess base URL for sign-in. The Playwright run points it at a fake Lichess |
+| `LICHESS_CLIENT_ID` | api | `premove-local` | A free string that names the app on the Lichess consent screen. No registration |
 
 Variables that only tools set:
 
@@ -25,4 +29,5 @@ Variables that only tools set:
 Before production:
 - Write a unique Postgres user and password.
 - Add a Valkey password.
+- Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
 - Phase F adds a startup check that rejects the placeholder values.
