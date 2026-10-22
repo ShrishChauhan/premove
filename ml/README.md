@@ -16,7 +16,7 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 
 Later sessions add `experiments/` (one folder per experiment) and `notebooks/` (Kaggle only).
 
-## Set up
+## Install
 
 Run every command from the repo root.
 

@@ -18,7 +18,7 @@ Phase E trains and compares models on Lichess data. The libraries are large and 
 
 ## Decision outcome
 
-Chosen option: "an `ml/` uv workspace member", because it shares the lock, ruff and CI with the rest of the repo, and the images install only their own package.
+Chosen option: "an `ml/` uv workspace member". It shares the lock, ruff and CI with the rest of the repo. The images install only their own package.
 
 - Data stays in `ml/data/`. Scripts download and rebuild it. No data file enters git.
 - DuckDB reads the zstd CSV directly and writes Parquet, so no CSV file is written.
