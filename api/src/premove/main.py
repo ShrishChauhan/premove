@@ -14,10 +14,11 @@ from premove.auth.router import router as auth_router
 from premove.db.engine import asyncpg_url
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
+from premove.profile.router import router as profile_router
 from premove.settings import get_settings
 
 # Module routers. Each one needs auth on every route. Add new modules here.
-MODULE_ROUTERS: list[APIRouter] = [auth_router, jobs_router]
+MODULE_ROUTERS: list[APIRouter] = [auth_router, jobs_router, profile_router]
 
 
 def create_app(broker: AsyncBroker | None = None) -> FastAPI:

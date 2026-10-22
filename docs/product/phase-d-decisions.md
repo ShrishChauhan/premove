@@ -101,6 +101,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 
 D0 done on Oct 22: `packages/chess-core-py` (`premove_chess`) passes every chess-core fixture. CI job `chess-core-py`.
 
+D1 done on Oct 22: Lichess sign-in with PKCE, `auth_sessions`, `GET /me`, sign-out and `POST /guest-upload`. The web app reaches the API through an `/api` rewrite. Playwright signs in against a fake Lichess.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish

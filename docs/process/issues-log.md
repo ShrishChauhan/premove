@@ -2,6 +2,14 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-22 | Session D1 | PR sizes 860, 688, 572 lines without the generated client. Part 1 includes the plan file (about 150) | open | Tests and docs are about half. Cowork: accept or ask for a split
+2026-10-22 | Session D1 | Uvicorn's access log writes the callback URL with the OAuth code | open | The code works once and needs the verifier (PKCE). Phase F: drop query strings from access logs
+2026-10-22 | Session D1 | The log hygiene test skips the test client's own request line, which logs the URL it sent | answered | That line is the test harness, not the API. Noted in PR #39
+2026-10-22 | Session D1 | Guest upload answers 411 or 413 before the auth check | answered | A large unauthenticated body gets 413, not 401. It reveals nothing
+2026-10-22 | Session D1 | Playwright reuses a running local API, which points at real Lichess, so sign-in.spec fails | answered | web/README.md says to stop the local API first. CI starts fresh servers
+2026-10-22 | Session D1 | The e2e run leaves a fakeuser row in the dev database | open | Same as other specs that use the dev database. A separate e2e database could come later
+2026-10-22 | Session D1 | Added a cancelled-consent e2e spec and a 500-from-API case in getMe tests | answered | Not in the plan. Small, covers the ?signin=failed screen
+2026-10-22 | Session D1 | Real Lichess sign-in check (review note, plan step 29) | answered | Shrish signed in and out on lichess.org. No app registration needed
 2026-10-22 | Session C7a | Phone run for line searches on Lichess moves not done (Cowork review change 3) | open | Steps in PR #30 body. Fill the phone table in ADR 0012, follow-up C7a
 2026-10-22 | Session C7a | The partial report shows Lichess moves without lines, because line searches run last | open | By design (review change 1). Partial criticality rates can say not enough data where the full report has them
 2026-10-22 | Session C7a | Laptop partial report took 9.9 s with lines against 5.1 s without | open | 2.5 s is the cold engine load of the first run. The rest looks like laptop noise. The phone run checks it

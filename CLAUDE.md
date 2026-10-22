@@ -91,3 +91,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - DuckDB CSV writer quotes lines with #. Pass COMMENT '' for raw fixtures.
 - DuckDB guesses file type from suffix. Use read_parquet for .part files.
 - Python list[-1] wraps around. Guard ply >= 1 when porting TypeScript index reads.
+- FastAPI reads the body before dependencies. Check Content-Length in a route class.
+- API DB tests use httpx ASGITransport, not TestClient, to share the rollback connection.

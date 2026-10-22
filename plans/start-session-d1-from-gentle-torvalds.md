@@ -1,6 +1,6 @@
 # Session D1: Lichess sign-in
 
-- Status: in progress
+- Status: done (all steps. Step 29: Shrish signed in on lichess.org, no registration needed)
 - Session: D1
 - Task: Lichess OAuth with PKCE, our own cookie session, `GET /me`, sign-out, guest upload endpoint, plain sign-in screen
 - Branch: `feat/lichess-oauth` (part 1), `feat/lichess-oauth-flow` on it (part 2), `feat/lichess-oauth-web` on that (part 3)

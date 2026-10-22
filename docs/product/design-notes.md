@@ -229,6 +229,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Oct 22) Cowork wrote the Phase D and Phase E session plans: `docs/product/phase-d-decisions.md` (D0 to D8) and `docs/product/phase-e-decisions.md` (E0 to E8). Each lists decisions for Shrish. E0 and E1 run first, because D4 needs the E1 puzzle table. Then about one E session per two D sessions.
 - (Oct 22) Session E0: `ml/` workspace member, puzzle Parquet with split rule v1 (md5 of PuzzleId, 80/10/10), MLflow on SQLite. The puzzle file has an 11th column, DailyDate. The python CI job also installs the ML libraries, because uv syncs every member. ADR 0013.
 - (Oct 22) Phase E decision 2 accepted: python-chess (GPL-3.0) in `ml/` and the D0 port, server and laptop only. Session E1 tuned the theme rules v1 on a fixed 20,000 puzzle validation sample before the first full run.
+- (Oct 22) Session D1: the web app reaches the API through a Next.js `/api` rewrite, one origin, no CORS. The callback revokes the Lichess token. The browser call to `POST /guest-upload` moves to D5. Plan decisions 1 to 4 accepted.
 
 - (Oct 20) Config rule: new variables go into `.env.example` with safe local placeholders. Until production, `.env` is a plain copy of it. Real values are written into `.env` in one run before production.
 

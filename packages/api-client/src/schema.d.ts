@@ -66,6 +66,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guest-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Guest Upload
+         * @description Store the guest's report and attempts once per client id.
+         *
+         *     Raises:
+         *         HTTPException: 422 when the report is for another Lichess player.
+         */
+        post: operations["guest_upload_guest_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -130,6 +153,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * GuestAttempt
+         * @description One try at one item of the guest's first session. Built in the browser.
+         */
+        GuestAttempt: {
+            /** Correct */
+            correct: boolean;
+            /** Epd */
+            epd: string;
+            /** Hints Used */
+            hints_used: number;
+            /** Solution Uci */
+            solution_uci: string[];
+            /** Time Ms */
+            time_ms: number;
+        };
+        /**
+         * GuestReport
+         * @description The instant report. Only `username` is checked. The rest is stored as sent.
+         */
+        GuestReport: {
+            /** Username */
+            username: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * GuestUploadIn
+         * @description Body of `POST /guest-upload`.
+         */
+        GuestUploadIn: {
+            /** Attempts */
+            attempts: components["schemas"]["GuestAttempt"][];
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            report: components["schemas"]["GuestReport"];
+        };
+        /**
+         * GuestUploadSaved
+         * @description Answer to a guest upload. `stored` is False when the client id was seen before.
+         */
+        GuestUploadSaved: {
+            /**
+             * Client Id
+             * Format: uuid
+             */
+            client_id: string;
+            /** Stored */
+            stored: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -263,6 +339,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    guest_upload_guest_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestUploadIn"];
+            };
+        };
+        responses: {
+            /** @description Uploaded before */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestUploadSaved"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestUploadSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
