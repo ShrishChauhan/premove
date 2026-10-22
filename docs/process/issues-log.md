@@ -2,6 +2,10 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-22 | Session C6a | Source and unit tests are about 780 lines, over the 550 line limit of decision 5 A | open | Split by 5 A: PR #27 (cards, leak, buildReport) and stacked PR #28 (golden). Much of the size is TSDoc and Prettier wrapping
+2026-10-22 | Session C6a | Golden user `thibault` has 1,222 Lichess-eval moves and 180 engine moves. Only engine moves get a criticality | open | Sharp area (10) and rushed critical (10) say "not enough data" in the golden. Real reports with Lichess evals will often lack these rates. Cowork: decide if C7 should ignore Lichess evals for criticality
+2026-10-22 | Session C6a | PR #28 is stacked on #27. Squash merge of #27 leaves #28 with old commits | open | After #27 merges, merge main into `feat/report-golden` (no force-push). The diff then shows only the golden files
+2026-10-22 | Session C6a | The biggest-leak card and candidates[0] repeat the same leak, with its position, in the JSON | open | Kept for a simple UI read. C8 can drop one copy
 2026-10-22 | Session C6 | Diff is 626 added lines, about 516 without the plan file, over the 400 guideline | open | Code about 175, tests 105, lab 140, docs and ADR about 95. The lab mode is in its own commit. Cowork: accept or ask for a split
 2026-10-22 | Session C6 | Two full runs differ by 4.5 points on `german11` rushed critical (20 to 26 positions) | open | Hash noise makes reports differ between runs. C6a cards should treat small samples with care. Clearing the hash per move is an option with an unknown time cost
 2026-10-22 | Session C5b | Diff is 445 added lines, over the 400 guideline | open | The plan file is 140 of them. Code, tests and fixtures are about 230. Cowork: accept or ask for a split
