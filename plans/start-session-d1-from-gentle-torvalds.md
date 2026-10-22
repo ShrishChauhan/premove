@@ -1,6 +1,6 @@
 # Session D1: Lichess sign-in
 
-- Status: in progress
+- Status: done (steps 1 to 28 and 30. Step 29 is Shrish's manual check)
 - Session: D1
 - Task: Lichess OAuth with PKCE, our own cookie session, `GET /me`, sign-out, guest upload endpoint, plain sign-in screen
 - Branch: `feat/lichess-oauth` (part 1), `feat/lichess-oauth-flow` on it (part 2), `feat/lichess-oauth-web` on that (part 3)
