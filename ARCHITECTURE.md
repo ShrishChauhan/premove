@@ -51,7 +51,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 |---|---|---|
 | `health` | `GET /healthz`: is the API up, can it reach Postgres | Done |
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
-| `auth` | `require_user` reads the session cookie. `GET /me`, `POST /auth/sign-out`. Lichess sign-in comes in D1 part 2 | Cookie sessions done |
+| `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `importer` | Import games from Lichess on the server | Phase D |
 | `profile`, `planner`, `sessions`, `coach` | Player profile, weekly plan, daily training session, explanations | Phase D |
@@ -77,7 +77,7 @@ Details: `docs/product/phase-c-decisions.md`.
 
 These rules hold everywhere. A change that breaks one needs a new decision record first.
 
-- **Deny by default.** Every route in a module router needs a signed-in user. Add module routers to `MODULE_ROUTERS` in `api/src/premove/main.py`. Only `health` routes are public. `api/tests/test_auth.py` checks this.
+- **Deny by default.** Every route in a module router needs a signed-in user. Add module routers to `MODULE_ROUTERS` in `api/src/premove/main.py`. Only `/healthz` and the two Lichess sign-in routes (`/auth/lichess/start`, `/auth/lichess/callback`) are public. `api/tests/test_auth.py` checks this.
 - **No database access from the browser.** All reads and writes go through the API.
 - **The API never imports worker code.** It sends jobs by task name (`api/src/premove/jobs/names.py`). The worker imports from `premove`, not the reverse.
 - **The engine is the source of truth.** Text that explains a move states only facts from the engine and the tags.

@@ -13,7 +13,7 @@ from premove.auth.dependencies import require_user
 from premove.db.session import get_db
 from premove.main import create_app
 
-PUBLIC_PATHS = {"/healthz"}
+PUBLIC_PATHS = {"/healthz", "/auth/lichess/start", "/auth/lichess/callback"}
 
 
 def _add_protected_route(app: FastAPI) -> None:

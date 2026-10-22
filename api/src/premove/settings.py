@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     app_url: str = "http://127.0.0.1:3000"
     # Secure cookies need https. Local dev on http sets this to false in `.env`.
     cookie_secure: bool = True
+    lichess_url: str = "https://lichess.org"
+    # A free string that names the app on the Lichess consent screen. No registration.
+    lichess_client_id: str = "premove"
 
 
 @lru_cache

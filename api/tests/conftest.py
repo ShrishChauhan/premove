@@ -31,6 +31,8 @@ ROOT_PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 
 APP_URL = "http://127.0.0.1:3000"
+# Not a real host. Tests mock every Lichess call.
+LICHESS_URL = "https://lichess.test"
 
 
 def make_test_settings() -> Settings:
@@ -40,6 +42,8 @@ def make_test_settings() -> Settings:
         valkey_url=DEAD_VALKEY_URL,
         app_url=APP_URL,
         cookie_secure=True,
+        lichess_url=LICHESS_URL,
+        lichess_client_id="premove-test",
     )
 
 

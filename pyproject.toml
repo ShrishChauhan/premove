@@ -28,7 +28,6 @@ convention = "google"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "mypy>=2.4.0",
     "premove-api",
     "premove-workers",

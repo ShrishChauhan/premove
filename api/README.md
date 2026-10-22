@@ -17,6 +17,14 @@ uv run alembic upgrade head
 uv run uvicorn premove.main:app --reload --host 127.0.0.1
 ```
 
+## Sign-in
+Lichess OAuth with PKCE, in `src/premove/auth/`. No scopes and no client secret. The API reads the account, links it and revokes the Lichess token. Our own session is a random token in the `premove_session` cookie. Its SHA-256 sits in `auth_sessions`.
+
+- `GET /auth/lichess/start` and `GET /auth/lichess/callback` are the only public routes besides `/healthz`.
+- The browser reaches them through the web app's `/api` rewrite, so the cookie lives on the web origin.
+- Settings: `APP_URL`, `COOKIE_SECURE`, `LICHESS_URL`, `LICHESS_CLIENT_ID` (see `docs/reference/environment.md`).
+- Manual check: run the API and web app, open `http://127.0.0.1:3000`, choose "Sign in with Lichess" and approve. The page shows your username.
+
 ## How to test it
 - `uv run pytest -q --tb=short` from the repo root. Database tests need `TEST_DATABASE_URL`.
 - `uv run mypy` for types.
