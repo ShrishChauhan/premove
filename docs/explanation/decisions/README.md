@@ -16,5 +16,6 @@ Each file records one lasting technical choice: the problem, the options, the ch
 | 0010 | [Use Diátaxis, STE-lite and Vale for documentation](0010-documentation-system.md) | Accepted |
 | 0011 | [Use the Stockfish lite single-threaded build with a 50,000 node limit](0011-stockfish-lite-single-engine.md) | Accepted |
 | 0012 | [Analyze in two passes: 10,000 nodes, then 50,000 on flagged moves](0012-two-pass-engine-analysis.md) | Accepted |
+| 0013 | [Keep ML work in an `ml/` uv workspace member, with data outside git](0013-ml-workspace-member.md) | Accepted |
 
 To add a record, copy `0000-template.md` to the next number.

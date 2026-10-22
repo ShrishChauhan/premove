@@ -19,7 +19,7 @@ Add a rule when you add a top-level code folder or a config file that a job read
    printf 'tools/web-only/x.ts\n' | bash .github/scripts/ci-changes.sh
    ```
 
-   Expected output: `python=false`, `web=true`, `docker=true`.
+   Expected output: `python=false`, `ml=false`, `web=true`, `docker=true`.
 
 4. Update the "CI" section of `README.md` if the rule changes which jobs run.
 
@@ -27,5 +27,7 @@ Add a rule when you add a top-level code folder or a config file that a job read
 
 - Python changes also run the web jobs, because the client drift check reads the API schema.
 - Web changes also run the docker job.
+- `pyproject.toml`, `uv.lock` and `.python-version` run both the python and the ml job.
+- `ml/pyproject.toml` also runs the docker job, because both images copy it.
 - A change to `ci.yml` or to the script runs every job.
 - Main runs every job on every push.

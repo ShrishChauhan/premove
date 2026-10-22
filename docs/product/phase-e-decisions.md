@@ -62,6 +62,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 | E7 | feat/coach-eval | ACT-Eval: raw LLM vs engine-grounded pipeline (engine facts, small LLM, claim check). Share of incorrect claims | Evaluation card with both arms and the cost spent |
 | E8 | feat/ml-serving | ONNX export of the theme model. Size and speed check in the browser (onnxruntime-web) and on the server. Rules stay the fallback. Pick where it runs | ADR records the choice. Model loads in under 1 s on the phone, or runs on the server. All model cards complete |
 
+E0 done on Oct 22: `ml/` member, puzzle Parquet with split rule v1, MLflow on SQLite, ADR 0013.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
