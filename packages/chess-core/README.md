@@ -4,7 +4,7 @@
 
 Chess logic as pure TypeScript functions, with no React and no browser APIs. Phase C runs it in the browser. Phase D ports it to Python, and the port must pass the same fixtures.
 
-Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Session C5b adds the board tags. Report math (C6) comes later.
+Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Session C5b adds the board tags. Sessions C6 and C6a add the report math.
 
 ## Entry points
 
@@ -23,6 +23,9 @@ Session C3 adds the parser. Session C4 adds the list of moves to analyze. Sessio
 - `splitObvious(criticality, fenBefore, bestUci, previous)`: turns a critical position into `obvious` when the best move is easy to see.
 - `moveFacts(game, job, analysis)`: every tag of one `AnalyzedMove` as `MoveFacts`. A missed mate grades at least mistake. Motifs count only on inaccuracies or worse. Lichess-eval moves have no criticality.
 - `rate(count, total)` and `MIN_SAMPLE` in `src/report-rates.ts`: a share only when the sample has 20 positions or more. `criticalityRates(facts)`: the critical share, rushed critical and slow flexible rates.
+- `buildReport({ username, games, analyses, selfRating })` in `src/report.ts`: the instant report. It joins each analysis to its job and builds the five cards. Pass fewer analyses for a partial report.
+- `styleCard`, `clockCard`, `perceptionCard`, `playFrequency` in `src/report-cards.ts`: cards 1 to 3 from `MoveFacts[]`.
+- `leakCard`, `leakPosition` in `src/report-leak.ts`: card 4. Leaks can share moves, so never add leak costs together. `shareCard` in `src/report.ts`: card 5.
 - Each tag threshold is a named constant in `src/move-tags.ts`, `src/board-tags.ts` or `src/clock.ts`. `docs/how-to/add-a-tag.md` shows how to add a tag. `docs/reference/glossary.md` defines each tag value.
 - `src/types.ts`: `Game`, `Move`, `Eval`, `Line`, `Player`, `SkipReason`.
 

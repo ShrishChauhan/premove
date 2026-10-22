@@ -82,6 +82,36 @@ export const boardCases: BoardCases = readFixture("board-tags.json");
 export const factCases: FactCase[] = readFixture("report-facts.json").cases;
 
 /**
+ * Builds move facts for card tests: a good middlegame move on an open center, with no clock.
+ *
+ * @param extra - The fields to change.
+ * @returns The facts.
+ */
+export function fact(extra: Partial<MoveFacts> = {}): MoveFacts {
+  return {
+    gameId: "g1",
+    ply: 20,
+    drop: 0,
+    errorClass: "good",
+    missedMate: false,
+    phase: "middlegame",
+    center: "open",
+    motifs: [],
+    ...extra,
+  };
+}
+
+/**
+ * Repeats `fact(extra)`.
+ *
+ * @param count - How many facts.
+ * @param extra - The fields to change.
+ * @returns The facts.
+ */
+export const facts = (count: number, extra: Partial<MoveFacts> = {}): MoveFacts[] =>
+  Array.from({ length: count }, () => fact(extra));
+
+/**
  * Builds a game with only the fields the clock and phase tags read.
  *
  * @param input - The clock setting, the clocks after each ply and the division.

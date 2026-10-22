@@ -85,3 +85,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Lichess clocks: no increment on first moves. Initial clock stored a few cs over.
 - chess.js rejects FENs without both kings. Synthetic test FENs need kings.
 - Two equal engine runs disagree on 1 label in 5. Judge tags on rates.
+- Stockfish npm in Node exits on stdin EOF. Keep stdin open while it loads.
