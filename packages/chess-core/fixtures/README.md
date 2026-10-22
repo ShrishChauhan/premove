@@ -9,7 +9,7 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `pgn/*.pgn` | 5 games from `lichess-50.ndjson` as PGN. The tests compare their `[%clk]` and `[%eval]` comments with the parsed clocks and evals |
 | `edge-cases.ndjson` | Short games written by hand: missing fields, variants, mate evals, castling, promotion, en passant |
 | `move-tags.json` | Tag cases with hand-checked expected values (C5). Each `note` shows the arithmetic. The Phase D Python port must pass the same cases |
-| `report-facts.json` | `moveFacts` cases (C6): missed mate, motifs only on errors, Lichess-eval moves without criticality, clocks. Each `note` gives the hand check. The Phase D Python port must pass the same cases |
+| `report-facts.json` | `moveFacts` cases (C6): missed mate, motifs only on errors, Lichess-eval moves without criticality, a Lichess-eval move with lines (C7a), clocks. Each `note` gives the hand check. The Phase D Python port must pass the same cases |
 | `golden-analyses.json` | Analyses of every `thibault` move in `lichess-50.ndjson` for the golden report (C6a). Lichess evals where the export has them, engine lines for the rest |
 | `golden-report.json` | The expected `buildReport` output for `thibault` with a fixed self-rating. Checked by hand (see below) |
 | `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. The Phase D Python port must pass the same cases |

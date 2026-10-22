@@ -144,9 +144,37 @@ Card rates from `criticalityRates`, as share and sample size (`total`). Critical
 - The laptop is not a speed result here. Node-limited labels do not depend on load.
 - Runs: in `web/`, `LAB_BENCH=1 LAB_NOISE=1 LAB_USER=<user> LAB_IGNORE_LICHESS=1 npx playwright test lab-run`. It writes `test-results/lab-noise.json`. `thibault` took 8.6 min, `german11` 5.2 min (36 games, 678 engine moves).
 
+## Follow-up (C7a): lines on Lichess-eval moves
+
+Users who analyze their games on Lichess have few engine moves. Their criticality rates then say "not enough data" (issues log, C6a). C7a adds a line search on each Lichess-eval move.
+
+- The search: 10,000 nodes (`TWO_PASS.shallow`), MultiPV 2, before the move. The move keeps its Lichess evals and gains the lines. `moveFacts` then gives it a criticality.
+- Order: line searches run after every engine move. A Lichess move counts as done at once, so the partial report never waits for line searches (Cowork review, change 1).
+- A line search that fails twice leaves the move without lines. It is not a failed move.
+- The setting: `lichessLines` in `analyzeGames`. `runReport` passes `TWO_PASS.shallow`. `/lab` has a "Lines on Lichess moves" box.
+
+Laptop, 4 cores, Chrome headless through Playwright, 4 workers. `thibault` with Lichess evals kept: 50 games, 1,408 user moves, 1,228 Lichess moves, 180 engine moves. 0 failed. One run each, lines on first. Times start at Analyze.
+
+| Run | Engine load | Partial | Total |
+|---|---|---|---|
+| Lines on | 4.5 s | 9.9 s | 53.5 s |
+| Lines off | 2.0 s | 5.1 s | 19.5 s |
+
+- 1,228 line searches add about 34 s to the total on the laptop.
+- The partial gap is mostly the cold engine load of the first run (2.5 s). The rest is laptop noise, because line searches start only after the engine moves.
+- Phone: pending. Shrish runs `/lab` on the Samsung phone with `thibault`, two-pass on, lines on, then lines off. The merge does not wait for it (Cowork review, change 3).
+- Budget check: a line search is one shallow search. An engine move needs that search and often more. So a Lichess move costs less than an engine move. The phone worst case stays the C4c run with no Lichess moves: 108 s for 1,408 engine moves. The phone run confirms it.
+- Run: in `web/`, `LAB_BENCH=1 LAB_USER=thibault npx playwright test lab-run`, then the same with `LAB_NO_LINES=1`.
+
+| Phone run | Partial | Total |
+|---|---|---|
+| Lines on | pending | pending |
+| Lines off | pending | pending |
+
 ## More information
 
 - Plan: `plans/start-phase-c-session-jazzy-gadget.md`
 - C6 plan: `plans/start-phase-c-session-zany-moler.md`
+- C7a plan: `plans/start-phase-c-session-dynamic-mccarthy.md`
 - [ADR 0011](0011-stockfish-lite-single-engine.md), "Follow-up (C4b)": the experiment tables.
 - Run: `LAB_BENCH=1 LAB_USER=thibault LAB_IGNORE_LICHESS=1 npx playwright test lab-run` in `web/`.

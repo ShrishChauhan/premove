@@ -13,20 +13,17 @@ import {
 } from "@premove/chess-core";
 import { useRef, useState } from "react";
 
-import { fetchGames } from "@/app/lab/games";
+import { fetchGames } from "@/lib/lichess/games";
 import {
   type MoveAnalysis,
   type SearchLimit,
   analyzeGames,
+  FULL_LIMIT,
   PARTIAL_REPORT_GAMES,
   poolSize,
   TWO_PASS,
 } from "@/lib/engine/pool";
-import { startEngine } from "@/lib/engine/worker-engine";
-
-const ENGINE_URL = "/engine/stockfish-19-lite-single.js";
-// ADR 0011: 50,000 nodes per full search.
-const LIMIT = { nodes: 50_000 };
+import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 
 type Run = {
   workers: number;
@@ -55,6 +52,8 @@ type Run = {
   noise?: NoiseCheck;
   /** The order the jobs went to the pool. */
   order: Order;
+  /** True when Lichess moves got a shallow line search (C7a). */
+  lichessLines: boolean;
   failed?: number;
   cancelled?: boolean;
   error?: string;
@@ -109,8 +108,13 @@ type NoiseCheck = {
 
 const share = (part: number, all: number) => (all ? part / all : 0);
 const moveKey = (gameId: string, ply: number) => `${gameId}:${ply}`;
+// Engine moves only: the C5 and C6 checks compare engine lines, not lines on Lichess moves.
 const linesByKey = (analyses: MoveAnalysis[]) =>
-  new Map(analyses.flatMap((a) => (a.lines ? [[moveKey(a.gameId, a.ply), a.lines]] : [])));
+  new Map(
+    analyses.flatMap((a) =>
+      a.source === "engine" && a.lines ? [[moveKey(a.gameId, a.ply), a.lines]] : [],
+    ),
+  );
 
 // Sends the jobs game by game, last game first. Plies stay in order inside a game.
 function reverseGames(jobs: AnalysisJob[]): AnalysisJob[] {
@@ -225,6 +229,7 @@ export function LabClient() {
   const [reverse, setReverse] = useState(false);
   const [ignoreLichess, setIgnoreLichess] = useState(false);
   const [twoPass, setTwoPass] = useState(true);
+  const [lichessLines, setLichessLines] = useState(true);
   const [report, setReport] = useState<Report>({ userAgent: "", cores: 0 });
   const abortRef = useRef<AbortController | null>(null);
   const jsonRef = useRef<HTMLPreElement>(null);
@@ -271,7 +276,7 @@ export function LabClient() {
     const lichess = used.filter((j) => j.lichess).length;
     const workers = poolSize(navigator.hardwareConcurrency);
     const setting = twoPass ? TWO_PASS : undefined;
-    const base = { workers, limit: LIMIT, twoPass: setting ?? null, order };
+    const base = { workers, limit: FULL_LIMIT, twoPass: setting ?? null, order, lichessLines };
     setReport((r) => ({
       ...r,
       ignoreLichess,
@@ -293,8 +298,9 @@ export function LabClient() {
           return engine;
         },
         size: workers,
-        limit: LIMIT,
+        limit: FULL_LIMIT,
         twoPass: setting,
+        lichessLines: lichessLines ? TWO_PASS.shallow : undefined,
         signal: controller.signal,
         onProgress: (p) => {
           if (p.partialReady && partialSeconds === undefined) partialSeconds = seconds();
@@ -380,6 +386,15 @@ export function LabClient() {
           onChange={(event) => setTwoPass(event.target.checked)}
         />
         Two-pass
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={lichessLines}
+          disabled={busy}
+          onChange={(event) => setLichessLines(event.target.checked)}
+        />
+        Lines on Lichess moves
       </label>
       <label className="flex items-center gap-2">
         <input

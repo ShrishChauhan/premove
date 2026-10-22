@@ -1,6 +1,9 @@
 import type { Engine, Line, Search, SearchLimit } from "@/lib/engine/pool";
 import { type InfoLine, parseBestMove, parseInfo, toWhiteEval } from "@/lib/engine/uci";
 
+/** The Stockfish lite single-threaded build (ADR 0011), copied by `scripts/copy-engine.mjs`. */
+export const ENGINE_URL = "/engine/stockfish-19-lite-single.js";
+
 // A crashed worker (for example out of memory) sends no error event. A timeout ends the wait.
 const TIMEOUT_MS = 120_000;
 

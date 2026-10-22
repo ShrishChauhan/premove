@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type Engine,
   type Line,
+  type MoveAnalysis,
   type Progress,
   type SearchLimit,
   analyzeGames,
@@ -167,6 +168,8 @@ describe("analyzeGames", () => {
       gamesDone: 3,
       gamesTotal: 3,
       partialReady: true,
+      linesDone: 0,
+      linesTotal: 0,
     });
     const done = progress.map((p) => p.movesDone);
     expect(done).toEqual([...done].sort((a, b) => a - b));
@@ -421,5 +424,103 @@ describe("analyzeGames with two-pass", () => {
     );
     const firstReady = progress.find((p) => p.partialReady)!;
     expect(firstReady.movesDone).toBe(42);
+  });
+});
+
+describe("analyzeGames with lines on Lichess moves", () => {
+  const LINES = { nodes: 200 };
+  const lichess = { before: cp(10), after: cp(-40) };
+
+  type LimitCall = { fen: string; multiPv: number; nodes: number };
+
+  // A fake engine that records the limit of each search. `fail` throws for a FEN.
+  function lineEngines(fail: (fen: string) => boolean = () => false) {
+    const calls: LimitCall[] = [];
+    const createEngine = async (): Promise<Engine> => ({
+      analyze: async (fen, limit, multiPv) => {
+        calls.push({ fen, multiPv, nodes: "nodes" in limit ? limit.nodes : 0 });
+        await Promise.resolve();
+        if (fail(fen)) throw new Error("engine stopped answering");
+        return { lines: twoLines(fen), ms: 10 };
+      },
+      quit: () => {},
+    });
+    return { createEngine, calls };
+  }
+
+  it("adds MultiPV 2 lines at the lines limit and keeps the Lichess evals", async () => {
+    const { createEngine, calls } = lineEngines();
+    const { analyses } = await analyzeGames([job("g", 30, { lichess })], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      lichessLines: LINES,
+    });
+    expect(calls).toEqual([{ fen: "before g 30", multiPv: 2, nodes: LINES.nodes }]);
+    expect(analyses[0]).toMatchObject({
+      source: "lichess",
+      evalBefore: cp(10),
+      evalAfter: cp(-40),
+      lines: twoLines("before"),
+      searches: 1,
+      ms: 10,
+    });
+    expect(analyses[0]?.pass).toBeUndefined();
+  });
+
+  it("searches Lichess moves after every engine move", async () => {
+    const { createEngine, calls } = lineEngines();
+    await analyzeGames([job("g", 30, { lichess }), job("g", 32), job("h", 30)], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      lichessLines: LINES,
+    });
+    expect(calls.map((c) => c.fen)).toEqual(["before g 32", "before h 30", "before g 30"]);
+  });
+
+  it("does not wait for Lichess lines to mark the partial report ready", async () => {
+    const { createEngine } = lineEngines();
+    const progress: Progress[] = [];
+    const many = Array.from({ length: 20 }, (_, i) => job(`g${i}`, 30, { lichess }));
+    await analyzeGames(many, {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      lichessLines: LINES,
+      onProgress: (p) => progress.push(p),
+    });
+    expect(progress[0]).toMatchObject({ partialReady: true, linesDone: 0, linesTotal: 20 });
+    expect(progress.at(-1)).toMatchObject({ movesDone: 20, linesDone: 20 });
+  });
+
+  it("keeps the Lichess evals without lines when the search fails twice", async () => {
+    const { createEngine } = lineEngines((fen) => fen === "before g 30");
+    const { analyses, failed } = await analyzeGames([job("g", 30, { lichess }), job("g", 32)], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      lichessLines: LINES,
+    });
+    expect(failed).toEqual([]);
+    expect(analyses[0]).toMatchObject({ source: "lichess", evalBefore: cp(10), searches: 0 });
+    expect(analyses[0]?.lines).toBeUndefined();
+  });
+
+  it("sends each analysis, and a Lichess move again with its lines", async () => {
+    const { createEngine } = lineEngines();
+    const seen: MoveAnalysis[] = [];
+    await analyzeGames([job("g", 30, { lichess }), job("g", 32)], {
+      createEngine,
+      size: 1,
+      limit: LIMIT,
+      lichessLines: LINES,
+      onAnalysis: (a) => seen.push(a),
+    });
+    expect(seen.map((a) => [a.ply, a.lines !== undefined])).toEqual([
+      [30, false],
+      [32, true],
+      [30, true],
+    ]);
   });
 });

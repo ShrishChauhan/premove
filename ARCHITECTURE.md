@@ -31,6 +31,8 @@ flowchart LR
 | `web/` | Next.js app (App Router). Pages, components, browser-side analysis | `web/app/layout.tsx`, `web/app/page.tsx` |
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
 | `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
+| `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`) |
+| `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
 | `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
@@ -63,7 +65,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 ### Instant report (Phase C)
 1. The browser downloads the last 50 games from Lichess as ndjson.
 2. `packages/chess-core` parses the games into typed objects.
-3. `analysisJobs` lists the player's moves from the middlegame. `analyzeGames` in `web/lib/engine/` runs them on 1 to 4 Stockfish workers. Moves with Lichess evals skip the engine. The partial report is ready after 20 games.
+3. `analysisJobs` lists the player's moves from the middlegame. `analyzeGames` in `web/lib/engine/` runs them on 1 to 4 Stockfish workers. Moves with Lichess evals keep those evals. They get a line search after all engine moves, for their criticality. The partial report is ready after 20 games and never waits for line searches.
 4. `packages/chess-core` tags each move and builds the report data.
 5. The web app shows the report cards. The report stays in the browser.
 
