@@ -1,6 +1,115 @@
 {
   "components": {
     "schemas": {
+      "GuestAttempt": {
+        "additionalProperties": false,
+        "description": "One try at one item of the guest's first session. Built in the browser.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "epd": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Epd",
+            "type": "string"
+          },
+          "hints_used": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Hints Used",
+            "type": "integer"
+          },
+          "solution_uci": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Solution Uci",
+            "type": "array"
+          },
+          "time_ms": {
+            "minimum": 0.0,
+            "title": "Time Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "epd",
+          "solution_uci",
+          "correct",
+          "hints_used",
+          "time_ms"
+        ],
+        "title": "GuestAttempt",
+        "type": "object"
+      },
+      "GuestReport": {
+        "additionalProperties": true,
+        "description": "The instant report. Only `username` is checked. The rest is stored as sent.",
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "GuestReport",
+        "type": "object"
+      },
+      "GuestUploadIn": {
+        "description": "Body of `POST /guest-upload`.",
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/GuestAttempt"
+            },
+            "maxItems": 30,
+            "title": "Attempts",
+            "type": "array"
+          },
+          "client_id": {
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/GuestReport"
+          }
+        },
+        "required": [
+          "client_id",
+          "report",
+          "attempts"
+        ],
+        "title": "GuestUploadIn",
+        "type": "object"
+      },
+      "GuestUploadSaved": {
+        "description": "Answer to a guest upload. `stored` is False when the client id was seen before.",
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "client_id",
+          "stored"
+        ],
+        "title": "GuestUploadSaved",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -239,6 +348,55 @@
           }
         },
         "summary": "Sign Out"
+      }
+    },
+    "/guest-upload": {
+      "post": {
+        "description": "Store the guest's report and attempts once per client id.\n\nRaises:\n    HTTPException: 422 when the report is for another Lichess player.",
+        "operationId": "guest_upload_guest_upload_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestUploadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestUploadSaved"
+                }
+              }
+            },
+            "description": "Uploaded before"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestUploadSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Upload"
       }
     },
     "/healthz": {

@@ -54,7 +54,8 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `importer` | Import games from Lichess on the server | Phase D |
-| `profile`, `planner`, `sessions`, `coach` | Player profile, weekly plan, daily training session, explanations | Phase D |
+| `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id | Upload done (D1). Profile in Phase D |
+| `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
 
 ## Data flow
 
@@ -73,6 +74,15 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 
 Details: `docs/product/phase-c-decisions.md`.
 
+### Sign-in (Phase D)
+1. The landing page links to `/api/auth/lichess/start`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
+2. The API stores a state and a PKCE verifier in the `premove_oauth` cookie and redirects to Lichess.
+3. Lichess sends the browser back to `/api/auth/lichess/callback`. The API trades the code for a token, reads the account and revokes the token.
+4. The API links the account to a user, stores a session hash in `auth_sessions` and sets the `premove_session` cookie.
+5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username.
+
+Details: `docs/product/phase-d-decisions.md` and `api/README.md`.
+
 ## Invariants
 
 These rules hold everywhere. A change that breaks one needs a new decision record first.
@@ -88,7 +98,7 @@ These rules hold everywhere. A change that breaks one needs a new decision recor
 
 ## Cross-cutting concerns
 
-- **Configuration:** `api/src/premove/settings.py` reads `.env` from the working directory. Run the API and worker from the repo root. The web app reads `API_URL`.
+- **Configuration:** `api/src/premove/settings.py` reads `.env` from the working directory. Run the API and worker from the repo root. The web app reads `API_URL`. The `/api` rewrite reads it at build time.
 - **Database:** Postgres 18. Keys are `uuid DEFAULT uuidv7()`. Statuses are `text` with `CHECK` constraints. Schema reference: `docs/reference/schema-v1.md`.
 - **Tests:** pytest for Python, Vitest for TypeScript, one Playwright test for the full path. Database tests use a database whose name ends in `_test`.
 - **CI:** GitHub Actions. On branches, only the jobs whose files changed run. Main runs every job. Rules: `.github/scripts/ci-changes.sh`.

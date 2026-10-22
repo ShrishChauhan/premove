@@ -14,8 +14,10 @@ COPY packages/api-client packages/api-client
 # Web imports chess-core source through transpilePackages.
 COPY packages/chess-core packages/chess-core
 COPY web web
+# The /api rewrite is fixed at build time. Compose reaches the API at http://api:8000.
+ARG API_URL=http://api:8000
 # Standalone output bundles only the files the server needs.
-RUN NEXT_OUTPUT=standalone npm run build -w @premove/web
+RUN NEXT_OUTPUT=standalone API_URL=$API_URL npm run build -w @premove/web
 
 FROM node:24-slim
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
