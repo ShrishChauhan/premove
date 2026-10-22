@@ -1,16 +1,17 @@
 # Virtual uv workspace root. Members hold the real projects.
 [tool.uv.workspace]
-members = ["api", "workers", "ml"]
+members = ["api", "workers", "ml", "packages/chess-core-py"]
 
 [tool.uv.sources]
 premove-api = { workspace = true }
 premove-workers = { workspace = true }
 premove-ml = { workspace = true }
+premove-chess = { workspace = true }
 
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-src = ["api/src", "workers/src", "ml/src"]
+src = ["api/src", "workers/src", "ml/src", "packages/chess-core-py/src"]
 
 [tool.ruff.lint]
 # D: docstrings. Rules in docs/reference/documentation-style.md.

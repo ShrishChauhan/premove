@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reads changed file paths on stdin, one per line.
-# Prints which CI job groups must run: python=, ml=, web=, docker= with true or false.
+# Prints which CI job groups must run: python=, ml=, web=, docker=, chess_py= with true or false.
 # A new top-level code folder needs a pattern here, or no code job runs for it.
 set -euo pipefail
 
@@ -13,19 +13,21 @@ matches() {
 all=$(matches '^\.github/(workflows/ci\.yml|scripts/ci-changes\.sh)$')
 python=$(matches '^(api/|workers/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 ml=$(matches '^(ml/|pyproject\.toml$|uv\.lock$|\.python-version$)')
+# The Python chess-core port reads the TypeScript package's fixtures.
+chess_py=$(matches '^(packages/chess-core-py/|packages/chess-core/fixtures/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 web=$(matches '^(web/|packages/|package\.json$|package-lock\.json$|\.nvmrc$)')
 compose=$(matches '^(compose\.yaml|\.dockerignore|\.env\.example)$')
 
 if [ "$all" = true ]; then
-  python=true ml=true web=true compose=true
+  python=true ml=true web=true compose=true chess_py=true
 fi
 # The web job checks the API client against the API schema, so API changes run it too.
 if [ "$python" = true ]; then
   web=true
 fi
 docker=$compose
-# Both images copy ml/pyproject.toml for the uv lock check.
-if grep -qE '^ml/pyproject\.toml$' <<<"$files"; then
+# Both images copy ml/ and chess-core-py/ pyproject.toml for the uv lock check.
+if grep -qE '^(ml|packages/chess-core-py)/pyproject\.toml$' <<<"$files"; then
   docker=true
 fi
 if [ "$web" = true ]; then
@@ -36,3 +38,4 @@ echo "python=$python"
 echo "ml=$ml"
 echo "web=$web"
 echo "docker=$docker"
+echo "chess_py=$chess_py"

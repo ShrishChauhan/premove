@@ -26,6 +26,7 @@ jobs:
       ml: ${{ steps.filter.outputs.ml }}
       web: ${{ steps.filter.outputs.web }}
       docker: ${{ steps.filter.outputs.docker }}
+      chess_py: ${{ steps.filter.outputs.chess_py }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,6 +127,23 @@ jobs:
         run: uv run mypy ml/src ml/tests
       - name: Test
         run: uv run pytest ml/tests -q --tb=short
+
+  chess-core-py:
+    # The Python port of packages/chess-core. Its tests read the TypeScript package's fixtures.
+    needs: changes
+    if: needs.changes.outputs.chess_py == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+      - name: Install workspace and dev tools
+        run: uv sync --locked
+      - name: Type check
+        run: uv run mypy packages/chess-core-py/src packages/chess-core-py/tests
+      - name: Test
+        run: uv run pytest packages/chess-core-py/tests -q --tb=short
 
   web:
     needs: changes

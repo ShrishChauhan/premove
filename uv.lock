@@ -16,6 +16,7 @@ resolution-markers = [
 [manifest]
 members = [
     "premove-api",
+    "premove-chess",
     "premove-ml",
     "premove-workers",
 ]
@@ -2084,6 +2085,17 @@ requires-dist = [
     { name = "taskiq-redis", specifier = ">=1.2.4" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
+
+[[package]]
+name = "premove-chess"
+version = "0.0.0"
+source = { editable = "packages/chess-core-py" }
+dependencies = [
+    { name = "chess" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "chess", specifier = ">=1.11.2" }]
 
 [[package]]
 name = "premove-ml"
