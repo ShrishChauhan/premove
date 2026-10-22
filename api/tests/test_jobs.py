@@ -6,11 +6,10 @@ from premove.jobs.names import PING
 from premove.main import create_app
 
 
-def test_ping_route_401_without_token(client: TestClient) -> None:
+def test_ping_route_401_without_cookie(client: TestClient) -> None:
     response = client.post("/jobs/ping")
 
     assert response.status_code == 401
-    assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
 def test_ping_route_queues_job() -> None:

@@ -1,7 +1,10 @@
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlsplit
+from uuid import UUID
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -9,11 +12,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlalchemy.pool import NullPool
 from taskiq import InMemoryBroker
 
+from premove.auth.sessions import SESSION_COOKIE, create_session
 from premove.db.engine import asyncpg_url
+from premove.db.session import get_db
 from premove.main import create_app
 from premove.settings import Settings, get_settings
 
@@ -24,14 +30,31 @@ DEAD_VALKEY_URL = "redis://127.0.0.1:1/0"
 ROOT_PYPROJECT = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 
+APP_URL = "http://127.0.0.1:3000"
+
+
+def make_test_settings() -> Settings:
+    # Explicit values beat a local .env, so tests see the production cookie flags.
+    return Settings(
+        database_url=DEAD_DATABASE_URL,
+        valkey_url=DEAD_VALKEY_URL,
+        app_url=APP_URL,
+        cookie_secure=True,
+    )
+
+
 @pytest.fixture
 def app() -> FastAPI:
     # The in-memory broker keeps tests off Valkey.
     app = create_app(broker=InMemoryBroker())
-    app.dependency_overrides[get_settings] = lambda: Settings(
-        database_url=DEAD_DATABASE_URL, valkey_url=DEAD_VALKEY_URL
-    )
+    app.dependency_overrides[get_settings] = make_test_settings
+    app.dependency_overrides[get_db] = no_db
     return app
+
+
+async def no_db() -> AsyncIterator[AsyncConnection]:
+    # A stand-in for tests that never reach the database. Tests that do use `api`.
+    yield cast(AsyncConnection, object())
 
 
 @pytest.fixture
@@ -87,3 +110,34 @@ async def db(migrated_db: str) -> AsyncIterator[AsyncConnection]:
         finally:
             await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def api(app: FastAPI, db: AsyncConnection) -> AsyncIterator[httpx.AsyncClient]:
+    # Same event loop as `db`, so requests share its rolled-back transaction.
+    async def use_test_db() -> AsyncIterator[AsyncConnection]:
+        yield db
+
+    app.dependency_overrides[get_db] = use_test_db
+    # https, so the client sends Secure cookies back.
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="https://test") as client:
+        yield client
+
+
+async def sign_in(db: AsyncConnection, client: httpx.AsyncClient, username: str = "Magnus") -> UUID:
+    """Create a user with a Lichess account and a session, and give the client its cookie."""
+    result = await db.execute(
+        text("INSERT INTO users (display_name) VALUES (:name) RETURNING id"), {"name": username}
+    )
+    user_id: UUID = result.scalar_one()
+    await db.execute(
+        text(
+            "INSERT INTO linked_accounts (user_id, provider, provider_user_id, username)"
+            " VALUES (:user_id, 'lichess', :id, :username)"
+        ),
+        {"user_id": user_id, "id": username.lower(), "username": username},
+    )
+    token = await create_session(db, user_id)
+    client.cookies.set(SESSION_COOKIE, token)
+    return user_id

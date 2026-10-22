@@ -1,28 +1,41 @@
 """Auth dependencies that protect module routers."""
 
-from typing import Annotated, NoReturn
+from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request, Response, status
 
-# auto_error=False lets require_user build every 401 itself.
-bearer = HTTPBearer(auto_error=False)
+from premove.auth.sessions import (
+    SESSION_COOKIE,
+    SessionUser,
+    load_session,
+    renew_session,
+    set_session_cookie,
+)
+from premove.db.session import Db
+from premove.settings import Settings, get_settings
 
 
 async def require_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-) -> NoReturn:
-    """Reject the request until sign-in exists.
+    request: Request,
+    response: Response,
+    db: Db,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> SessionUser:
+    """Return the signed-in user from the session cookie.
 
-    Sign-in does not exist yet, so no token can be valid. The sign-in session
-    replaces this body and returns the user.
+    A session at least a day old is renewed, and the cookie is sent again with a
+    fresh Max-Age.
 
     Raises:
-        HTTPException: Always, with status 401.
+        HTTPException: 401 when the cookie is missing, unknown or expired.
     """
-    detail = "Not authenticated" if credentials is None else "Invalid token"
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    token = request.cookies.get(SESSION_COOKIE)
+    session = None if token is None else await load_session(db, token)
+    if token is None or session is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not signed in")
+    if await renew_session(db, session):
+        set_session_cookie(response, token, settings)
+    return session
+
+
+CurrentUser = Annotated[SessionUser, Depends(require_user)]

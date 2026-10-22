@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     database_url: PostgresDsn
     valkey_url: RedisDsn
     healthz_timeout_s: float = 2.0
+    # The web app's origin. Sign-in and sign-out redirect here.
+    app_url: str = "http://127.0.0.1:3000"
+    # Secure cookies need https. Local dev on http sets this to false in `.env`.
+    cookie_secure: bool = True
 
 
 @lru_cache

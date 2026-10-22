@@ -1,6 +1,6 @@
 # Schema v1
 
-The Postgres schema, built in three sessions (5a, 5b, 5c in docs/product/phase-b-decisions.md). Schema v1 is complete with 12 tables. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
+The Postgres schema, built in three sessions (5a, 5b, 5c in docs/product/phase-b-decisions.md). Schema v1 is complete with 12 tables. Session D1 adds `auth_sessions` and `guest_uploads`. Models live in `api/src/premove/db/models.py`. Migrations live in `api/migrations/versions/`.
 
 ## Rules
 - Primary keys: `uuid DEFAULT uuidv7()`. Postgres 18 has it built in. Ids are time-ordered and not guessable.
@@ -33,6 +33,27 @@ Magic sign-in links. No foreign key to `users`, because the email may not have a
 | purpose | text | `sign_in` only |
 | expires_at | timestamptz | Must be later than `created_at` |
 | used_at | timestamptz, nullable | Set when the link is used |
+| created_at | timestamptz | Default `now()` |
+
+### auth_sessions
+Signed-in browsers (D1). The cookie holds the raw token. Named so it does not clash with `sessions`.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | References `users`, cascade on delete. Indexed |
+| token_hash | bytea | SHA-256 of the token, exactly 32 bytes. Unique. The raw token is never stored |
+| expires_at | timestamptz | Must be later than `created_at`. Moves to now + 30 days on use, at most once a day |
+| created_at | timestamptz | Default `now()` |
+
+### guest_uploads
+What a guest made before sign-in (D1). The browser uploads it once. Session D5 turns the attempts into `items` and `attempts` rows.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key |
+| user_id | uuid | References `users`, cascade on delete |
+| client_id | uuid | Made in the browser. Unique together with `user_id`, so a repeat upload stores nothing |
+| report | jsonb | The instant report. Must be a JSON object |
+| attempts | jsonb | The first session's attempts. Must be a JSON array. Default `[]` |
 | created_at | timestamptz | Default `now()` |
 
 ### linked_accounts

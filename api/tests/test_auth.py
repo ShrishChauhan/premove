@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from conftest import no_db
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from premove import main
 from premove.auth.dependencies import require_user
+from premove.db.session import get_db
 from premove.main import create_app
 
 PUBLIC_PATHS = {"/healthz"}
@@ -24,25 +26,16 @@ def _add_protected_route(app: FastAPI) -> None:
     app.include_router(router)
 
 
-def test_protected_route_401_without_token(app: FastAPI) -> None:
+def test_protected_route_401_without_cookie(app: FastAPI) -> None:
     _add_protected_route(app)
 
     response = TestClient(app).get("/test-protected")
 
     assert response.status_code == 401
-    assert response.headers["WWW-Authenticate"] == "Bearer"
+    assert response.json() == {"detail": "Not signed in"}
 
 
-def test_protected_route_401_with_any_token(app: FastAPI) -> None:
-    _add_protected_route(app)
-
-    response = TestClient(app).get("/test-protected", headers={"Authorization": "Bearer abc"})
-
-    assert response.status_code == 401
-    assert response.headers["WWW-Authenticate"] == "Bearer"
-
-
-def test_module_router_route_401_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_module_router_route_401_without_cookie(monkeypatch: pytest.MonkeyPatch) -> None:
     sample = APIRouter()
 
     @sample.get("/sample")
@@ -50,11 +43,12 @@ def test_module_router_route_401_without_token(monkeypatch: pytest.MonkeyPatch) 
         return {"ok": "yes"}
 
     monkeypatch.setattr(main, "MODULE_ROUTERS", [sample])
+    app = create_app()
+    app.dependency_overrides[get_db] = no_db
 
-    response = TestClient(create_app()).get("/sample")
+    response = TestClient(app).get("/sample")
 
     assert response.status_code == 401
-    assert response.headers["WWW-Authenticate"] == "Bearer"
 
 
 def _dependency_calls(dependant: Dependant) -> set[Callable[..., Any]]:
