@@ -1,6 +1,6 @@
 # Plan: Session D0, Python port of chess-core
 
-- Status: in progress (review changes 1 to 5 applied, decisions 1 to 3 as recommended)
+- Status: done (review changes 1 to 5 applied, decisions 1 to 3 as recommended, PRs #35, #36, #37)
 - Session: D0 (docs/product/phase-d-decisions.md, session plan table)
 - Task: `packages/chess-core-py/` with parsing, win chance, tags and move facts in Python. It reads the same fixtures as the TypeScript package. CI runs both ports. Tests first
 - Branch: `feat/py-chess-core` (part 1), `feat/py-chess-core-tags` stacked on part 1 (part 2), `feat/py-chess-core-facts` stacked on part 2 (part 3). See Decision 1

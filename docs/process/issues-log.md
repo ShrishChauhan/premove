@@ -110,3 +110,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session E1 | PR #34 has 674 changed lines (theme_eval 260, tests 180, card and docs), over the 400 line guide | open | Kept as one PR, already split from #33. Cowork decides
 2026-10-22 | Session E1 | Rules v1 stay weak on pin (F1 0.44, king pins only) and hangingPiece (F1 0.58, precision 0.41) | open | Baseline only. E2 LightGBM should beat them. Misses file lists ids for Shrish to inspect
 2026-10-22 | Session E1 | DuckDB cannot detect Parquet from a .part suffix | fixed | Use read_parquet() explicitly
+2026-10-22 | Session D0 | PR sizes over the 400 line guide: #35 810 (plan 140, lock 12), #36 722, #37 575. Tests are about half | open | Split in three by Decision 1. Cowork: accept or ask for a further split
+2026-10-22 | Session D0 | Test helpers live in tests/fixture_data.py, not conftest.py as the plan said | answered | Tests import plain functions. Not in the plan
+2026-10-22 | Session D0 | test_fixture_coverage reads case names from a set that names() fills, keyed by name only. Two files with a shared case name would mask a miss | open | No shared names today. Key by file if it happens
+2026-10-22 | Session D0 | Added side_to_move(fen) in win_chance.py. TypeScript splits the FEN inline | answered | Small helper, exported. Not in the plan
