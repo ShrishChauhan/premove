@@ -23,7 +23,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 - The CI path rules gain an `ml` filter. CI runs lint and unit tests on small fixtures only, never training.
 
 ### Data handling
-- The puzzle database is CC0 (6,157,341 puzzles on Oct 22). Fields: PuzzleId, FEN, Moves, Rating, RatingDeviation, Popularity, NbPlays, Themes, GameUrl, OpeningTags.
+- The puzzle database is CC0 (6,157,341 puzzles on Oct 22). Fields: PuzzleId, FEN, Moves, Rating, RatingDeviation, Popularity, NbPlays, Themes, GameUrl, OpeningTags. The file also has DailyDate (Unix milliseconds, set on 1,787 rows), found in E0.
 - Download once, stream-decompress the `.zst` file and write Parquet. Never keep the CSV.
 - Game dumps are tens of GB. Stream-filter on Kaggle or the Oracle VM. Keep only filtered rows as Parquet.
 - Split by a hash of PuzzleId (or game id): 80 train, 10 validation, 10 test. The test split is frozen in E1 and read only for the final number in each model card.

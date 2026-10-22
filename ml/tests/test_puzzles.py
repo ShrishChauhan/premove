@@ -38,10 +38,19 @@ def test_build_keeps_column_types(puzzle_zst: Callable[..., Path], tmp_path: Pat
     )
     assert types["Rating"] == "INTEGER"
     assert types["Themes"] == "VARCHAR"
+    assert types["DailyDate"] == "BIGINT"
+
+
+def test_game_url_keeps_its_hash(puzzle_zst: Callable[..., Path], tmp_path: Path) -> None:
+    out = tmp_path / "puzzles.parquet"
+    build(puzzle_zst(n=3), out)
+    sql = f"SELECT count(*) FROM '{out.as_posix()}' WHERE GameUrl LIKE '%#20'"
+    assert duckdb.connect().execute(sql).fetchone() == (3,)
 
 
 def test_wrong_header_fails(puzzle_zst: Callable[..., Path], tmp_path: Path) -> None:
-    bad = "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,OpeningTags,GameUrl"
+    # The real file has 11 columns. The old 10 column header must fail.
+    bad = "PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags"
     with pytest.raises(PuzzleDataError, match="header"):
         build(puzzle_zst(header=bad), tmp_path / "p.parquet")
 

@@ -46,6 +46,9 @@ COLUMNS: dict[str, str] = {
     "Themes": "VARCHAR",
     "GameUrl": "VARCHAR",
     "OpeningTags": "VARCHAR",
+    # Day the puzzle was the Lichess daily puzzle, in Unix milliseconds. Empty for most rows.
+    # Not in the field list on database.lichess.org. Found by the header check on Oct 22.
+    "DailyDate": "BIGINT",
 }
 
 
@@ -196,6 +199,8 @@ def build(src: Path, out: Path, *, memory_limit: str = "2GB", threads: int = 2) 
         PuzzleDataError: The header differs from `COLUMNS` or a row is malformed.
     """
     con = duckdb.connect(config={"memory_limit": memory_limit, "threads": threads})
+    # The bar floods logs on long reads. Counts are printed at the end.
+    con.execute("SET enable_progress_bar = false")
     try:
         header = _read_header(con, src)
     except duckdb.Error as exc:
@@ -206,7 +211,7 @@ def build(src: Path, out: Path, *, memory_limit: str = "2GB", threads: int = 2) 
     columns = "{" + ", ".join(f"'{name}': '{kind}'" for name, kind in COLUMNS.items()) + "}"
     source = (
         f"read_csv({_sql_path(src)}, header=true, auto_detect=false,"
-        f" columns={columns}, strict_mode=true)"
+        f" columns={columns}, strict_mode=true, comment='')"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     part = out.with_name(out.name + ".part")
