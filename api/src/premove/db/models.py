@@ -92,6 +92,49 @@ class AuthToken(Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class AuthSession(Base):
+    """A signed-in browser. The cookie holds the raw token.
+
+    Named to avoid a clash with `sessions`, the training sessions table.
+    """
+
+    __tablename__ = "auth_sessions"
+    __table_args__ = (
+        CheckConstraint("octet_length(token_hash) = 32", name="token_hash_sha256"),
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # SHA-256 of the token. The raw token is never stored.
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    # Pushed forward on use, at most once a day.
+    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = created_at()
+
+
+class GuestUpload(Base):
+    """What a guest made before sign-in: the report and the first session's attempts.
+
+    Stored once per `client_id`, the id the browser made. Session D5 turns the
+    attempts into `items` and `attempts` rows.
+    """
+
+    __tablename__ = "guest_uploads"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_id"),
+        CheckConstraint("jsonb_typeof(report) = 'object'", name="report_object"),
+        CheckConstraint("jsonb_typeof(attempts) = 'array'", name="attempts_array"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    client_id: Mapped[UUID]
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    attempts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    created_at: Mapped[datetime] = created_at()
+
+
 class LinkedAccount(Base):
     """A user's account on a provider, for example Lichess."""
 

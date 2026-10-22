@@ -4,16 +4,19 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
+from sqlalchemy.ext.asyncio import create_async_engine
 from taskiq import AsyncBroker
 from taskiq_redis import RedisStreamBroker
 
 from premove.auth.dependencies import require_user
+from premove.auth.router import router as auth_router
+from premove.db.engine import asyncpg_url
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
 from premove.settings import get_settings
 
 # Module routers. Each one needs auth on every route. Add new modules here.
-MODULE_ROUTERS: list[APIRouter] = [jobs_router]
+MODULE_ROUTERS: list[APIRouter] = [auth_router, jobs_router]
 
 
 def create_app(broker: AsyncBroker | None = None) -> FastAPI:
@@ -32,11 +35,14 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         # Build the Valkey broker here, not at import, so tests can pass their own.
         # A stream broker redelivers jobs that a crashed worker never acknowledged.
         app.state.broker = broker or RedisStreamBroker(str(get_settings().valkey_url))
+        # The engine opens no connection until the first request needs one.
+        app.state.db_engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
         await app.state.broker.startup()
         try:
             yield
         finally:
             await app.state.broker.shutdown()
+            await app.state.db_engine.dispose()
 
     app = FastAPI(title="Premove API", lifespan=lifespan)
 

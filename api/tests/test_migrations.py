@@ -26,6 +26,8 @@ TABLES = {
     "attempts",
     "skill_mastery",
     "events",
+    "auth_sessions",
+    "guest_uploads",
 }
 
 

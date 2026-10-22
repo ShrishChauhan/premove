@@ -41,12 +41,33 @@
         ],
         "title": "JobQueued",
         "type": "object"
-      }
-    },
-    "securitySchemes": {
-      "HTTPBearer": {
-        "scheme": "bearer",
-        "type": "http"
+      },
+      "Me": {
+        "description": "Body of `GET /me`.",
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "user_id",
+          "username"
+        ],
+        "title": "Me",
+        "type": "object"
       }
     }
   },
@@ -56,6 +77,23 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/auth/sign-out": {
+      "post": {
+        "description": "End the session, drop the cookie and send the browser to the web app.",
+        "operationId": "sign_out_auth_sign_out_post",
+        "responses": {
+          "303": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sign Out"
+      }
+    },
     "/healthz": {
       "get": {
         "description": "Report API and Postgres status. Answer 503 when Postgres is down.",
@@ -101,12 +139,26 @@
             "description": "Successful Response"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
         "summary": "Queue Ping"
+      }
+    },
+    "/me": {
+      "get": {
+        "description": "Return the signed-in user.",
+        "operationId": "me_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me"
       }
     }
   }

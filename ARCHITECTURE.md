@@ -51,7 +51,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 |---|---|---|
 | `health` | `GET /healthz`: is the API up, can it reach Postgres | Done |
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
-| `auth` | `require_user` dependency. Sign-in comes in Phase D | Rejects every request |
+| `auth` | `require_user` reads the session cookie. `GET /me`, `POST /auth/sign-out`. Lichess sign-in comes in D1 part 2 | Cookie sessions done |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `importer` | Import games from Lichess on the server | Phase D |
 | `profile`, `planner`, `sessions`, `coach` | Player profile, weekly plan, daily training session, explanations | Phase D |
