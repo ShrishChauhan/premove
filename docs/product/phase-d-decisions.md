@@ -1,0 +1,125 @@
+# Phase D Decisions: Daily Coaching
+
+Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns the instant report into a daily 10-minute habit. It adds sign-in, setup, reminders, a rule-based session generator, nightly sync and the first proof of transfer.
+
+## What Phase D delivers
+- A visitor gets the report and plays the first session without sign-in. Lichess sign-in saves both.
+- Setup asks three things: the cue (when to train), the session length and the weekly target.
+- A web push reminder arrives at the cue time.
+- Each day a session waits, built by rules from the user's own games: warm-up, core items, close.
+- Wrong answers get the hint ladder and "why not my move". Each session ends on a win and gives one focus for the next real game.
+- A nightly job imports new games. A weekly transfer check and a Monday recap show if training shows up in real games.
+- Capacity governor and waitlist tables exist, switched off.
+- Exit test 1: a signed-in test user gets a fresh session each day for 3 days from their own games, with a reminder at the cue.
+- Exit test 2: the Monday recap for a fixture user matches a golden JSON.
+
+## UI rule while C6b is paused
+- Logic first, plain unstyled screens, as in C7a. Playwright tests check behavior, not looks.
+- C7b and C8 restyle the report. A later session restyles the Phase D screens to the C6b design.
+
+## Technical decisions
+
+### Sign-in: Lichess OAuth with PKCE (recommended)
+- Lichess uses the authorization code flow with PKCE (S256). The token request has no client secret. The `client_id` is a free string that names the app. D1 confirms in code that no app registration is needed.
+- Lichess tokens last about one year and have no refresh token.
+- We need only the identity. `GET /api/account` works with no scope. Request no scopes. Do not ask for `email:read`.
+- Do not store the Lichess token. The API reads the account, links it, then drops the token. Games are public, so sync needs no token.
+- Our own session: a random token in an httpOnly, Secure, SameSite=Lax cookie. Postgres stores its SHA-256 hash in a new `auth_sessions` table (the name `sessions` is the training sessions table). Expiry 30 days, renewed on use.
+- The magic-link `auth_tokens` table stays unused in Phase 1. No email sending is needed.
+- The OAuth callback runs in the API (FastAPI). The web app only links to `/auth/lichess/start`.
+
+### Guest mode and upload on sign-in
+- Shrish's direction (Oct 22): no sign-in for the report and the first session.
+- The first session is built in the browser from the IndexedDB report. No server call.
+- On sign-in the browser uploads the report summary and the first session's attempts once. The API is idempotent on a client-made id.
+- If sign-in never happens, nothing leaves the browser.
+
+### Where analysis runs (recommended)
+- Settled: engines run in the browser. The server never runs Stockfish.
+- The nightly job imports new games and stores the moves, clocks and any Lichess evals.
+- Games without Lichess evals are analyzed in the browser when the user next opens the app. A day has few new games, so this takes seconds. The browser uploads move facts in bulk.
+- The session for tomorrow uses the facts that exist at precompute time. A new game joins the plan the day after it is analyzed.
+
+### Game storage
+- Schema v1 points `pgn_key` at R2. Local dev needs an S3-compatible store. Option: MinIO in Docker Compose. Option: store PGN in Postgres until Phase F and move to R2 at deploy.
+- Cowork recommends Postgres `text` for now, behind one storage interface. It removes a container and R2 setup work until deploy. The interface keeps the move to R2 one class.
+
+### Python tags: port chess-core to Python (D0)
+- The server needs the tags for the planner, the transfer check and the recap.
+- New uv workspace member `packages/chess-core-py/` (import name `premove_chess`). The API, workers and `ml/` use it.
+- It reads the same JSON fixtures in `packages/chess-core/fixtures/`. A CI job fails if either port disagrees with a fixture.
+- Library: python-chess (GPL-3.0), server side only. See `phase-e-decisions.md`.
+
+### Session generator: rules first
+- Inputs: the user's move facts, the five report cards, skill mastery and the Lichess puzzle table from E1.
+- Item sources: (1) the user's own mistakes, re-asked as "find the better move", (2) "which move is the blunder" from the user's games, (3) Lichess puzzles matched by theme and rating, (4) "anything here?" positions where the right answer is a quiet move.
+- Mix rule for 10 minutes: 1 warm-up item from the last game, 4 to 6 core items, 1 close item the user solved before. Length setting scales the core count.
+- Difficulty: aim at about 85 % success. Use the puzzle rating against an estimated user rating, adjusted by the last 20 attempts.
+- Precompute: a Taskiq cron job builds tomorrow's session for each active user after the nightly sync. The session is a row in `sessions` with its items.
+- Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
+
+### Hint ladder and "why not my move"
+- Hint 1 and 2 are templates from engine facts (threat, key square). Hint 3 shows the engine line.
+- "Why not my move" plays the engine refutation in the browser, step by step.
+- No LLM in Phase D. Explanations are templates from engine facts. The grounded LLM coach waits for the E7 result.
+
+### Web push
+- Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
+- iOS delivers web push only when the PWA is on the home screen, and the permission prompt needs a tap. Setup asks for push after the first session, never on first load.
+- VAPID keys go in `.env.example` as placeholders. Real keys go in before production.
+- Scheduling: a Taskiq cron job every 15 minutes sends pushes whose cue time falls in that window, in each user's timezone. taskiq-redis `ListRedisScheduleSource` supports cron.
+- Fallback: no push permission means no reminder. The app shows the streak on open. No email in Phase 1.
+
+### Nightly sync
+- One Taskiq cron job per night. For each linked account, call the games export with `since=last_synced_at`.
+- Lichess asks for one request at a time. The job runs accounts one by one with a short pause, and backs off on 429 for a full minute.
+- Bulk inserts with `INSERT ... ON CONFLICT DO NOTHING` (issues log scaling item). Imports stay idempotent on `provider_game_id`.
+
+### Transfer check v1 and Monday recap
+- Transfer check: for each focus the user trained, compare the matching move-fact rate in real games after training with the rate before. Use the same `rate` and `MIN_SAMPLE` rules as the report.
+- Show a change only if it beats the noise floor (C6) and the sample has at least 5 games (design notes).
+- Monday recap: one process metric and one performance metric for the week, built by a Monday morning job. Push plus an in-app card.
+
+### Capacity governor and waitlist
+- Tables and config only: `capacity_config` (seat limit, mode) and `waitlist` (user, joined_at, released_at).
+- Mode is `open` and stays there. The signup path reads the mode, so the switch exists before it is needed.
+- Scaling items from the issues log land here: database pool size, query rules (no N+1, indexed filters).
+
+## Session plan (Phase D)
+
+| # | Branch | Task | Done means |
+|---|---|---|---|
+| D0 | feat/py-chess-core | `packages/chess-core-py/`: parsing, win chance, tags and move facts in Python. Same fixtures as the TypeScript package. CI job for both. Tests first | Python passes every chess-core fixture. CI runs both ports |
+| D1 | feat/lichess-oauth | OAuth PKCE start and callback in the API, `auth_sessions` table and migration, session cookie, sign-out, `GET /me`. Guest upload endpoint for the report and first-session attempts. Tests first | API tests cover the flow with a mocked Lichess. Playwright: sign in, see the username, sign out |
+| D2 | feat/setup-flow | Setup screens (unstyled): cue time, length, weekly target, timezone. `plans` rows. Edit later from settings | API and Playwright tests pass. Values survive a reload |
+| D3 | feat/nightly-sync | Taskiq scheduler, nightly import with `since`, rate-limit back-off, bulk inserts, game storage interface (Postgres first). Browser analysis of new games on open, bulk upload of move facts | Worker tests with a mocked Lichess. A second run imports nothing new |
+| D4 | feat/session-generator | Rule-based planner and generator in Python. Item sources, mix rule, difficulty target, nightly precompute job. Needs the E1 puzzle table. Tests first | Golden session for a fixture user matches the expected JSON. Precompute job test passes |
+| D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Guest first session built in the browser | Playwright plays a full session with a mocked API. Attempts rows match |
+| D6 | feat/web-push | VAPID keys, service worker, push permission after the first session, pywebpush sender, 15-minute cue job | Worker test sends to a mocked push service. Manual check on Android Chrome and an installed iOS PWA |
+| D7 | feat/transfer-recap | Transfer check v1, Monday recap job, recap card and push | Golden recap for a fixture user. Noise and sample rules have tests |
+| D8 | feat/capacity-governor | `capacity_config` and `waitlist` tables, mode read on signup, pool size and query rules from the issues log | Migration and tests pass. Mode switch test covers open and waitlist |
+
+Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
+
+## Decisions for Shrish
+1. Sign-in: Lichess OAuth with PKCE, no scopes, no stored Lichess token, our own cookie session (recommended).
+2. Analysis of new games: in the browser on next open, as the settled rule says (recommended). The other path, Stockfish on the Oracle VM, breaks a settled choice.
+3. Game storage until deploy: PGN in Postgres behind a storage interface (recommended), or MinIO now.
+4. No LLM in Phase D. Template explanations from engine facts. The LLM coach waits for E7 (recommended).
+5. Reminders: web push only. No email in Phase 1 (recommended).
+6. Story beat and micro-lessons move to a later phase (recommended).
+7. The Python port lives in `packages/chess-core-py/` and shares fixtures with the TypeScript package (recommended).
+
+## Risks
+- iOS users who do not install the PWA get no reminder. Setup must explain the install step in one line.
+- The rule-based difficulty target is a guess until attempt data exists. Log every attempt so the player model (later) can train on it.
+- A nightly job over many accounts can hit Lichess rate limits. The governor's batched mode is the answer at scale.
+- Two ports of the tags can drift. The shared fixtures and the CI job are the guard.
+
+## Sources
+- Lichess API, OAuth (PKCE, no client secret): https://lichess.org/api#tag/OAuth
+- Arctic Lichess provider (PKCE, client id only): https://arcticjs.dev/providers/lichess
+- Web push on iOS (home screen only): https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
+- taskiq-redis schedule sources: https://github.com/taskiq-python/taskiq-redis
+- pywebpush: https://github.com/web-push-libs/pywebpush
+- Design notes: capacity governor (Oct 18), progress display rules
