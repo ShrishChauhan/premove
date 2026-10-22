@@ -97,3 +97,4 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Model card | One page per model: data, baseline, metric, test result, limits | `ml/model-cards/` |
 | Theme tagger | Rules that name the tactic themes of a line, for example fork or pin. The baseline for the theme classifier | `tag_line`, `tag_puzzle` |
 | Solver | The side to move after the first puzzle move. The rest of the line is the solution | `by_solver` |
+| Puzzle table | All Lichess puzzles with rating, popularity, themes and opening tags. The session generator picks puzzles from it | `puzzle_table.parquet` |

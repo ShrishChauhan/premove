@@ -8,10 +8,10 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 
 | Path | What it holds | In git |
 |---|---|---|
-| `src/premove_ml/` | Code: data builds, split rule, MLflow helpers | Yes |
+| `src/premove_ml/` | Code: data builds, split rule, MLflow helpers, theme rules and their scoring | Yes |
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
-| `data/` | Downloads and built Parquet files | No |
+| `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports | No |
 | `mlruns/` | MLflow store: `mlflow.db` and `artifacts/` | No |
 
 Later sessions add `experiments/` (one folder per experiment) and `notebooks/` (Kaggle only).
@@ -56,6 +56,35 @@ Each puzzle gets a fixed split from its PuzzleId: the first 8 hex digits of md5(
 - The rule is in `src/premove_ml/split.py`, in Python (`split_of`) and SQL (`SPLIT_SQL`). A test checks that both agree.
 - A puzzle never changes split. New puzzles in a later download get a split by the same rule.
 - Read the test split only for the final number in a model card.
+
+## Puzzle format
+
+`FEN` is the position before the opponent's last move. The first move in `Moves` is that move. The rest is the solution. The solver is the side to move after the first move. The theme rules run on the position after the first move.
+
+## Export the puzzle table
+
+```
+uv run --package premove-ml python -m premove_ml.puzzle_table
+```
+
+Writes `ml/data/puzzles/puzzle_table.parquet` for the session generator (D4). It holds all puzzles of all splits. Columns: `puzzle_id`, `fen`, `moves`, `rating`, `rating_deviation`, `popularity`, `nb_plays`, `themes` (list), `opening_tags` (list). FEN and moves keep the Lichess form. The script checks that the row count equals the source.
+
+## Score the theme rules
+
+```
+uv run --package premove-ml python -m premove_ml.theme_eval --limit 20000
+uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
+```
+
+1. The rules in `src/premove_ml/themes.py` tag every puzzle of the validation split. `--split` picks another split.
+2. Each of the 10 themes gets precision, recall and F1 against the Lichess themes. Every puzzle counts, also those with none of the 10 themes.
+3. `--limit N` scores a fixed sample: the first N puzzles by md5 of PuzzleId. Use it while you change a rule. A full validation run takes about 20 minutes.
+4. The script prints a progress line every 50,000 puzzles, then the F1 table.
+5. It writes `ml/data/eval/theme-rules-<split>.json`: counts, scores, the rules version, the git commit and overlap counts (predicted theme against true theme).
+6. `--misses N` writes up to N puzzle ids per theme for false positives and false negatives to `ml/data/eval/theme-rules-misses.json`. Open an id at `https://lichess.org/training/<id>`. Never print those puzzles into a Claude Code session.
+7. It logs one MLflow run in the `theme-rules` experiment.
+
+Change a rule after a full run, and bump `RULES_VERSION` in `themes.py`. Read the test split only for the final number in a model card.
 
 ## Look at runs
 

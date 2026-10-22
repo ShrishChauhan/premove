@@ -1,0 +1,74 @@
+# Model card: theme classifier
+
+- Session: E1 (rules baseline). E2 adds LightGBM and the test split numbers
+- Date: 2026-10-22
+- Status: draft
+
+## Task
+
+Name the tactic themes in a position and its best line, for 10 Lichess themes. The product labels the position before a user's mistake with the engine's best line. The rules stay as the fallback.
+
+Themes: mateIn1, mateIn2, backRankMate, doubleCheck, discoveredAttack, fork, pin, skewer, hangingPiece, trappedPiece. The task is multi-label. One puzzle can have several themes or none.
+
+## Data
+
+- Source and license: Lichess puzzle database, CC0. https://database.lichess.org/
+- Data version: sha256 `76335bfa7d7c4a7f93c1366d81549e53951ebb79dd43d34904cab8f22d962f8d`, Last-Modified Fri, 02 Oct 2026 08:51:45 GMT
+- Split: puzzle split v1 (md5 of PuzzleId). Train 4,925,976, validation 616,750, test 614,615
+- Filters: none. Every validation puzzle counts, also those with none of the 10 themes
+- Labels: the Lichess `Themes` field, kept to the 10 themes
+
+## Baseline
+
+Rule-based tagger `premove_ml.themes`, rules version v1. One small rule per theme, written from the theme descriptions on lichess.org/training/themes. Rules run on the position after the first puzzle move, with the solver to move. The rules were tuned on a fixed 20,000 puzzle validation sample before this run.
+
+## Metric
+
+Per-theme precision, recall and F1. Macro F1 weighs every theme the same. Micro F1 sums the counts, so common themes weigh more. F1 fits because the themes are rare: a tagger that says "no" everywhere gets high accuracy and F1 of 0.
+
+## Results on the validation split (rules v1)
+
+| Theme | Support | Precision | Recall | F1 |
+|---|---|---|---|---|
+| mateIn1 | 90,676 | 0.99 | 1.00 | 1.00 |
+| mateIn2 | 81,881 | 1.00 | 1.00 | 1.00 |
+| backRankMate | 21,010 | 0.65 | 1.00 | 0.79 |
+| doubleCheck | 3,217 | 1.00 | 1.00 | 1.00 |
+| discoveredAttack | 31,176 | 0.65 | 0.96 | 0.78 |
+| fork | 78,919 | 0.63 | 0.87 | 0.73 |
+| pin | 36,726 | 0.51 | 0.39 | 0.44 |
+| skewer | 13,500 | 0.74 | 0.97 | 0.84 |
+| hangingPiece | 22,502 | 0.41 | 1.00 | 0.58 |
+| trappedPiece | 6,687 | 0.86 | 0.88 | 0.87 |
+| macro F1 | | | | 0.80 |
+| micro F1 | | | | 0.82 |
+
+616,750 puzzles, 0 skipped, 779 s on the 2-core laptop.
+
+## Results on the test split
+
+| Method | Macro F1 | Micro F1 |
+|---|---|---|
+| Rules v1 | E2 | E2 |
+| LightGBM | E2 | E2 |
+
+The test split stays unread until E2 reports both rows.
+
+## Reproduce
+
+```
+uv run --package premove-ml python -m premove_ml.puzzles
+uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
+```
+
+- Git commit: d814d1a6540a53dbdd8c7fdb7b11b4325b5d57ee
+- MLflow run id: 3b408239b6774f5aa2decafce323d992 (experiment `theme-rules`)
+
+## Limits
+
+- Lichess themes come from the Lichess puzzle generator. They describe the whole solution as that generator saw it. Some false positives are label noise, not rule errors.
+- `pin` covers only pins to the king. Pins to the queen or rook count as misses, so recall is low.
+- `hangingPiece` fires on any first capture of a hanging piece. Lichess uses the tag more narrowly, so precision is low.
+- Mates longer than 2 moves are out of scope.
+- The rules were tuned while looking at validation scores. The test split number in E2 is the honest one.
+- Puzzles start after the opponent's mistake. The product labels the position before the user's mistake. E2 checks that gap on 100 hand-labeled positions.
