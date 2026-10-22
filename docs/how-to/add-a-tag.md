@@ -27,12 +27,13 @@ This guide adds a move or board tag to `packages/chess-core`. A tag is a pure fu
    ```
 
 10. Add the tag to `MoveFacts` and `moveFacts` in `src/report-facts.ts`, with a case in `fixtures/report-facts.json`. Report cards count only what `moveFacts` returns.
-11. List the tag under "Entry points" in `packages/chess-core/README.md`. Add a result line for your session to `docs/product/phase-c-decisions.md`.
+11. Port the tag to `packages/chess-core-py` in the same PR. Follow the port rules in its README. Run `uv run pytest packages/chess-core-py/tests -q`. `test_fixture_coverage.py` fails until the Python tests run your new cases.
+12. List the tag under "Entry points" in `packages/chess-core/README.md`. Add a result line for your session to `docs/product/phase-c-decisions.md`.
 
 ## Rules
 
 - Inputs are plain data: FEN strings, UCI moves, evals and clocks. A tag never calls the engine or the network.
 - The engine is the source of truth. A board fact (a motif) explains an error. It never grades a move by itself.
 - Use chess.js for chess rules. Never copy code from Lichess lila, chessground or chessops.
-- Phase D ports the tags to Python. The port must pass the same fixture files, so keep rules simple enough to port line by line.
+- `packages/chess-core-py` ports the tags to Python and passes the same fixture files. Keep rules simple enough to port line by line.
 - Write a known limit as its own fixture case, with the correct answer in the note.

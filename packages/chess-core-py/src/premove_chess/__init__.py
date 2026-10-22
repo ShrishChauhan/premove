@@ -6,6 +6,18 @@ from premove_chess.analysis_jobs import (
     LichessEvals,
     analysis_jobs,
 )
+from premove_chess.board_tags import (
+    CHECK_EVASION_MAX_MOVES,
+    OPEN_CENTER_MAX_PAWNS,
+    PIECE_VALUES,
+    Center,
+    PreviousMove,
+    center,
+    hanging_pieces,
+    hangs_piece,
+    missed_capture,
+    split_obvious,
+)
 from premove_chess.clock import (
     CLOCK_BUCKET_LIMITS_S,
     ClockBucket,
@@ -33,6 +45,7 @@ from premove_chess.move_tags import (
 )
 from premove_chess.parse import parse_game, parse_games
 from premove_chess.players import user_color
+from premove_chess.report_facts import AnalyzedMove, Motif, MoveFacts, move_facts
 from premove_chess.types import (
     Color,
     Cp,
@@ -54,6 +67,7 @@ from premove_chess.win_chance import mover_drop, side_to_move, win_chance
 
 __all__ = [
     "BLUNDER_DROP",
+    "CHECK_EVASION_MAX_MOVES",
     "CLOCK_BUCKET_LIMITS_S",
     "CRITICAL_GAP",
     "DEFAULT_MIDDLEGAME_PLY",
@@ -61,8 +75,12 @@ __all__ = [
     "FLEXIBLE_GAP",
     "INACCURACY_DROP",
     "MISTAKE_DROP",
+    "OPEN_CENTER_MAX_PAWNS",
+    "PIECE_VALUES",
     "SLOW_SHARE",
     "AnalysisJob",
+    "AnalyzedMove",
+    "Center",
     "ClockBucket",
     "Color",
     "Cp",
@@ -75,25 +93,34 @@ __all__ = [
     "LichessEvals",
     "Line",
     "Mate",
+    "Motif",
     "Move",
+    "MoveFacts",
     "Opening",
     "ParseResult",
     "Phase",
     "Player",
     "Players",
+    "PreviousMove",
     "SkipReason",
     "SkippedGame",
     "TimeUse",
     "analysis_jobs",
+    "center",
     "clock_bucket",
     "criticality",
     "error_class",
+    "hanging_pieces",
+    "hangs_piece",
+    "missed_capture",
     "move_budget_cs",
+    "move_facts",
     "mover_drop",
     "parse_game",
     "parse_games",
     "phase",
     "side_to_move",
+    "split_obvious",
     "time_left_cs",
     "time_spent_cs",
     "time_use",

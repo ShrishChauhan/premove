@@ -36,9 +36,15 @@ def read_cases(name: str, key: str) -> list[dict[str, Any]]:
     return cases
 
 
+# Every case name that a parametrized test ran. test_fixture_coverage.py checks it.
+TOUCHED: set[str] = set()
+
+
 def names(cases: list[dict[str, Any]]) -> list[str]:
-    """Test ids, the Python form of `it.each(...)("$name")`."""
-    return [case["name"] for case in cases]
+    """Test ids, the Python form of `it.each(...)("$name")`. Marks each case as touched."""
+    ids = [case["name"] for case in cases]
+    TOUCHED.update(ids)
+    return ids
 
 
 def fixture_game(case: dict[str, Any]) -> Game:
