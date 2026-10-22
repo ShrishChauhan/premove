@@ -2,6 +2,14 @@
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
 Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
 ## Open
+2026-10-22 | Session C7a | Phone run for line searches on Lichess moves not done (Cowork review change 3) | open | Steps in PR #30 body. Fill the phone table in ADR 0012, follow-up C7a
+2026-10-22 | Session C7a | The partial report shows Lichess moves without lines, because line searches run last | open | By design (review change 1). Partial criticality rates can say not enough data where the full report has them
+2026-10-22 | Session C7a | Laptop partial report took 9.9 s with lines against 5.1 s without | open | 2.5 s is the cold engine load of the first run. The rest looks like laptop noise. The phone run checks it
+2026-10-22 | Session C7a | Size: part 1 about 530 added lines (docs and ADR about 110), part 2 408 | open | Split by Decision 2 A. Tests and TSDoc make up much of it. Cowork: accept or ask for a split
+2026-10-22 | Session C7a | The eslint-web pre-commit hook lints all of web/, untracked files too. Untracked part 2 files blocked the part 1 commit | answered | Fixed the TSDoc in those files first. The first run of the hook takes about 3 minutes
+2026-10-22 | Session C7a | Next.js adds a route announcer with role alert. getByRole("alert") matched 2 elements | answered | The error paragraph has data-testid report-error. Not in the plan
+2026-10-22 | Session C7a | Cache Components failed the build: /report read searchParams outside Suspense | answered | The page reads searchParams in a child inside Suspense, as /status does
+2026-10-22 | Session C7a | The lab's criticality and noise checks now compare engine-move lines only | answered | Lichess moves gain lines in C7a. The C5 and C6 checks keep their meaning. Not in the plan
 2026-10-22 | Session C6a | Source and unit tests are about 780 lines, over the 550 line limit of decision 5 A | open | Split by 5 A: PR #27 (cards, leak, buildReport) and stacked PR #28 (golden). Much of the size is TSDoc and Prettier wrapping
 2026-10-22 | Session C6a | PR #28 is stacked on #27. Squash merge of #27 leaves #28 with old commits | open | After #27 merges, merge main into `feat/report-golden` (no force-push). The diff then shows only the golden files
 2026-10-22 | Session C6a | The biggest-leak card and candidates[0] repeat the same leak, with its position, in the JSON | open | Kept for a simple UI read. C8 can drop one copy
