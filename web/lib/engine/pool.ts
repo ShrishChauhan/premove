@@ -1,4 +1,10 @@
-import { type AnalysisJob, type Eval, type Line, moverDrop } from "@premove/chess-core";
+import {
+  type AnalysisJob,
+  type AnalyzedMove,
+  type Eval,
+  type Line,
+  moverDrop,
+} from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 /** How far the engine searches each position. */
@@ -16,25 +22,14 @@ export type Engine = {
   quit: () => void;
 };
 
-/** The evals for one user move. */
-export type MoveAnalysis = {
-  gameId: string;
-  ply: number;
-  source: "engine" | "lichess";
-  /** Best eval before the move, from White's view. */
-  evalBefore: Eval;
-  /** Eval after the move the user played, from White's view. */
-  evalAfter: Eval;
-  /** The top 2 lines before the move. Lichess evals have none. */
-  lines?: Line[];
+/** The evals for one user move, with the engine time it took. */
+export type MoveAnalysis = AnalyzedMove & {
   /** Engine time for this move, all searches of both passes. */
   ms: number;
   /** Engine searches in the kept pass: 0 (Lichess), 1 or 2. */
   searches: number;
   /** Time of the search after the move in the kept pass, 0 when there was none. */
   afterMs: number;
-  /** The pass whose evals this result keeps. Engine moves only. One-pass runs keep "full". */
-  pass?: "shallow" | "full";
   /** Engine time of the shallow pass, 0 without two-pass. */
   shallowMs: number;
 };

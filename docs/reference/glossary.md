@@ -55,6 +55,12 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Center type | The pawns on the d and e files. Closed: a white and a black pawn block each other. Open: no block and at most 2 pawns. Mixed: the rest | `center` |
 | Hanging piece | A knight, bishop, rook or queen that is attacked, and undefended or attacked by a cheaper piece. Pawns and kings never hang. Pins are ignored in v1 | `hangingPieces`, `hangsPiece` |
 | Missed capture | The engine's best move takes a hanging piece, and the played move does not | `missedCapture` |
+| Missed mate | The mover had a forced mate before the move and none after it. The move grades at least mistake | `missedMate` |
+| Analyzed move | One user move with its evals and engine lines, from the engine or from Lichess | `AnalyzedMove` |
+| Move facts | Every tag of one analyzed move that the report cards count. Motifs only on inaccuracies or worse | `MoveFacts`, `moveFacts` |
+| Rate | A share of positions with a trait, with its sample size | `Rate`, `rate` |
+| Minimum sample | A card states a rate only when it rests on at least 20 positions. Otherwise it says "not enough data" | `MIN_SAMPLE` |
+| Noise floor | How much two runs with the same search limit disagree. Only the engine hash state differs between them | |
 
 ## Engineering terms
 

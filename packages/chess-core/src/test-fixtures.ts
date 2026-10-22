@@ -1,9 +1,10 @@
-// Test helpers for `fixtures/move-tags.json` and `fixtures/board-tags.json`. Only test files import this module.
+// Test helpers for `fixtures/move-tags.json`, `fixtures/board-tags.json` and `fixtures/report-facts.json`. Only test files import this module.
 import { readFileSync } from "node:fs";
 
 import type { Center, PreviousMove } from "./board-tags";
 import type { ClockBucket } from "./clock";
 import type { Criticality, ErrorClass, Phase, TimeUse } from "./move-tags";
+import type { AnalyzedMove, MoveFacts } from "./report-facts";
 import type { Eval, Game, Line } from "./types";
 
 type Named = { name: string; note: string };
@@ -57,6 +58,17 @@ type BoardCases = {
   })[];
 };
 
+/** A moveFacts case at ply 2. `analysis` leaves out the game id and the ply. */
+export type FactCase = Named &
+  GameInput & {
+    fenBefore: string;
+    uci: string;
+    fenAfter: string;
+    previous?: PreviousMove;
+    analysis: Omit<AnalyzedMove, "gameId" | "ply">;
+    expected: Omit<MoveFacts, "gameId" | "ply">;
+  };
+
 const readFixture = (file: string) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${file}`, import.meta.url), "utf8"));
 
@@ -65,6 +77,9 @@ export const tagCases: TagCases = readFixture("move-tags.json");
 
 /** The parsed board tag fixtures. */
 export const boardCases: BoardCases = readFixture("board-tags.json");
+
+/** The parsed moveFacts fixtures. */
+export const factCases: FactCase[] = readFixture("report-facts.json").cases;
 
 /**
  * Builds a game with only the fields the clock and phase tags read.

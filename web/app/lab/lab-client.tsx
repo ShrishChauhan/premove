@@ -4,7 +4,11 @@ import {
   type AnalysisJob,
   analysisJobs,
   criticality,
+  type CriticalityRates,
+  criticalityRates,
+  type Game,
   type Line,
+  moveFacts,
   userColor,
 } from "@premove/chess-core";
 import { useRef, useState } from "react";
@@ -47,6 +51,10 @@ type Run = {
   shallowSeconds?: number;
   /** Shallow against full lines on unflagged moves. Set on a two-pass run after a one-pass run. */
   criticality?: CriticalityCheck;
+  /** Two one-pass runs and this two-pass run on the same moves (C6). */
+  noise?: NoiseCheck;
+  /** The order the jobs went to the pool. */
+  order: Order;
   failed?: number;
   cancelled?: boolean;
   error?: string;
@@ -63,9 +71,9 @@ type Report = {
   run?: Run;
 };
 
-/** How well criticality from shallow lines matches criticality from full lines (ADR 0012). */
+/** How well criticality from one set of lines matches criticality from reference lines. */
 type CriticalityCheck = {
-  /** Moves the two-pass run kept at the shallow pass, with lines in both runs. */
+  /** Moves with lines in both runs. */
   compared: number;
   agreement: number;
   /** Moves that are critical with the full lines. Under 20 makes the result low confidence. */
@@ -77,13 +85,87 @@ type CriticalityCheck = {
   counts: Record<string, Record<string, number>>;
 };
 
+/** Normal sends the jobs in game order. Reverse sends the last game first. */
+type Order = "normal" | "reverse";
+
+/** One finished one-pass run, kept for the noise check. */
+type OnePass = { order: Order; analyses: MoveAnalysis[] };
+
+/**
+ * The noise floor (C6). Runs A and B are one-pass runs in different job orders, so their
+ * engines build different hash states. Run C is the two-pass run.
+ */
+type NoiseCheck = {
+  orders: { a: Order; b: Order; c: Order };
+  /** A against B on every engine move: the noise floor. */
+  floorAll: CriticalityCheck;
+  /** A against B on the moves C kept at the shallow pass. */
+  floorShallow: CriticalityCheck;
+  /** A against C on the same moves: the C5 check with a known noise floor. */
+  depthShallow: CriticalityCheck;
+  /** The card rates from each run's facts. C uses its kept lines, as the report will. */
+  rates: { a: CriticalityRates; b: CriticalityRates; c: CriticalityRates };
+};
+
 const share = (part: number, all: number) => (all ? part / all : 0);
 const moveKey = (gameId: string, ply: number) => `${gameId}:${ply}`;
+const linesByKey = (analyses: MoveAnalysis[]) =>
+  new Map(analyses.flatMap((a) => (a.lines ? [[moveKey(a.gameId, a.ply), a.lines]] : [])));
 
+// Sends the jobs game by game, last game first. Plies stay in order inside a game.
+function reverseGames(jobs: AnalysisJob[]): AnalysisJob[] {
+  const ids = [...new Set(jobs.map((j) => j.gameId))].reverse();
+  return ids.flatMap((id) => jobs.filter((j) => j.gameId === id));
+}
+
+function checkNoise(
+  a: OnePass,
+  b: OnePass,
+  c: MoveAnalysis[],
+  order: Order,
+  jobs: AnalysisJob[],
+  games: Game[],
+): NoiseCheck {
+  const shallowKeys = new Set(
+    c.filter((m) => m.pass === "shallow").map((m) => moveKey(m.gameId, m.ply)),
+  );
+  const onShallow = (lines: Map<string, Line[]>) =>
+    new Map([...lines].filter(([key]) => shallowKeys.has(key)));
+  const aLines = linesByKey(a.analyses);
+  const bLines = linesByKey(b.analyses);
+  const gameById = new Map(games.map((g) => [g.id, g]));
+  const jobByKey = new Map(jobs.map((j) => [moveKey(j.gameId, j.ply), j]));
+  const rates = (analyses: MoveAnalysis[]) =>
+    criticalityRates(
+      analyses.flatMap((m) => {
+        const game = gameById.get(m.gameId);
+        const job = jobByKey.get(moveKey(m.gameId, m.ply));
+        return game && job ? [moveFacts(game, job, m)] : [];
+      }),
+    );
+  return {
+    orders: { a: a.order, b: b.order, c: order },
+    floorAll: compareLines(jobs, aLines, bLines),
+    floorShallow: compareLines(jobs, aLines, onShallow(bLines)),
+    depthShallow: compareLines(jobs, aLines, onShallow(linesByKey(c))),
+    rates: { a: rates(a.analyses), b: rates(b.analyses), c: rates(c) },
+  };
+}
+
+// The C5 check: shallow lines the two-pass run kept, against the last one-pass run.
 function checkCriticality(
   analyses: MoveAnalysis[],
   jobs: AnalysisJob[],
   fullLines: Map<string, Line[]>,
+): CriticalityCheck {
+  return compareLines(jobs, fullLines, linesByKey(analyses.filter((a) => a.pass === "shallow")));
+}
+
+// Compares raw criticality labels on the moves that have lines in both maps.
+function compareLines(
+  jobs: AnalysisJob[],
+  referenceLines: Map<string, Line[]>,
+  otherLines: Map<string, Line[]>,
 ): CriticalityCheck {
   const fens = new Map(jobs.map((j) => [moveKey(j.gameId, j.ply), j.fenBefore]));
   const counts: Record<string, Record<string, number>> = {};
@@ -92,13 +174,12 @@ function checkCriticality(
   let shallowCritical = 0;
   let referenceCritical = 0;
   let bothCritical = 0;
-  for (const a of analyses) {
-    const key = moveKey(a.gameId, a.ply);
+  for (const [key, lines] of otherLines) {
     const fen = fens.get(key);
-    const full = fullLines.get(key);
-    if (a.pass !== "shallow" || !fen || !full || !a.lines) continue;
+    const full = referenceLines.get(key);
+    if (!fen || !full) continue;
     const reference = criticality(fen, full) ?? "none";
-    const shallow = criticality(fen, a.lines) ?? "none";
+    const shallow = criticality(fen, lines) ?? "none";
     compared++;
     if (reference === shallow) agree++;
     if (shallow === "critical") shallowCritical++;
@@ -140,6 +221,8 @@ export function LabClient() {
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState("idle");
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const [games, setGames] = useState<Game[]>([]);
+  const [reverse, setReverse] = useState(false);
   const [ignoreLichess, setIgnoreLichess] = useState(false);
   const [twoPass, setTwoPass] = useState(true);
   const [report, setReport] = useState<Report>({ userAgent: "", cores: 0 });
@@ -147,6 +230,8 @@ export function LabClient() {
   const jsonRef = useRef<HTMLPreElement>(null);
   // The full lines of the last one-pass run, for the criticality check.
   const fullLinesRef = useRef(new Map<string, Line[]>());
+  // The last two one-pass runs, for the noise check.
+  const onePassRef = useRef<OnePass[]>([]);
 
   async function onFetch() {
     setStatus("fetching");
@@ -164,6 +249,8 @@ export function LabClient() {
     });
     const lichess = all.filter((j) => j.lichess).length;
     setJobs(all);
+    setGames(result.games);
+    onePassRef.current = [];
     const { games, skipped, ...rest } = result;
     setReport({
       ...device,
@@ -176,13 +263,15 @@ export function LabClient() {
 
   async function onAnalyze() {
     // Without Lichess evals every move goes to the engine: the worst case for time.
-    const used: AnalysisJob[] = ignoreLichess
+    const kept: AnalysisJob[] = ignoreLichess
       ? jobs.map((j) => ({ ...j, lichess: undefined }))
       : jobs;
+    const order: Order = reverse ? "reverse" : "normal";
+    const used = reverse ? reverseGames(kept) : kept;
     const lichess = used.filter((j) => j.lichess).length;
     const workers = poolSize(navigator.hardwareConcurrency);
     const setting = twoPass ? TWO_PASS : undefined;
-    const base = { workers, limit: LIMIT, twoPass: setting ?? null };
+    const base = { workers, limit: LIMIT, twoPass: setting ?? null, order };
     setReport((r) => ({
       ...r,
       ignoreLichess,
@@ -215,11 +304,11 @@ export function LabClient() {
         },
       });
       if (!setting) {
-        fullLinesRef.current = new Map(
-          analyses.flatMap((a) => (a.lines ? [[moveKey(a.gameId, a.ply), a.lines]] : [])),
-        );
+        fullLinesRef.current = linesByKey(analyses);
+        onePassRef.current = [...onePassRef.current, { order, analyses }].slice(-2);
       }
       const compare = setting && fullLinesRef.current.size > 0;
+      const [a, b] = onePassRef.current;
       const run: Run = {
         ...base,
         loadMs,
@@ -227,6 +316,7 @@ export function LabClient() {
         totalSeconds: seconds(),
         ...summarize(analyses),
         criticality: compare ? checkCriticality(analyses, used, fullLinesRef.current) : undefined,
+        noise: setting && a && b ? checkNoise(a, b, analyses, order, used, games) : undefined,
         failed: failed.length,
       };
       setReport((r) => ({ ...r, run }));
@@ -290,6 +380,15 @@ export function LabClient() {
           onChange={(event) => setTwoPass(event.target.checked)}
         />
         Two-pass
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={reverse}
+          disabled={busy}
+          onChange={(event) => setReverse(event.target.checked)}
+        />
+        Reverse game order
       </label>
       <p data-testid="lab-status">{status}</p>
       <button
