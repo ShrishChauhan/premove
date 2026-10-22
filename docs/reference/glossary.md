@@ -95,3 +95,5 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Frozen split | The fixed train, validation and test split of a data set. Rule v1 uses md5 of the id. ADR 0013 | `split_of`, `SPLIT_SQL` |
 | Data version | The sha256, size and Last-Modified of a source file, kept in its `manifest.json` | `Download` |
 | Model card | One page per model: data, baseline, metric, test result, limits | `ml/model-cards/` |
+| Theme tagger | Rules that name the tactic themes of a line, for example fork or pin. The baseline for the theme classifier | `tag_line`, `tag_puzzle` |
+| Solver | The side to move after the first puzzle move. The rest of the line is the solution | `by_solver` |
