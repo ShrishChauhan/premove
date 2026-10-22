@@ -1,0 +1,15 @@
+[project]
+name = "premove-ml"
+version = "0.0.0"
+requires-python = ">=3.13"
+dependencies = [
+    "duckdb>=2.0.0",
+    "mlflow>=3.17.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "premove_ml"

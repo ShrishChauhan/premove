@@ -10,6 +10,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/pyproject.toml
 COPY workers/pyproject.toml workers/pyproject.toml
+# uv checks the lock against every workspace member. The image never installs ml.
+COPY ml/pyproject.toml ml/pyproject.toml
 RUN uv sync --locked --no-dev --package premove-workers --no-install-workspace
 
 # The worker imports premove.settings and premove.jobs.names from api/.
