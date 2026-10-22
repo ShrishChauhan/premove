@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 // Run: LAB_BENCH=1 LAB_USER=<lichess user> npx playwright test lab-run
 // LAB_IGNORE_LICHESS=1 drops Lichess evals, so the engine analyzes every move.
 // LAB_ONE_PASS=1 turns two-pass off.
+// LAB_NO_LINES=1 turns off the line search on Lichess moves (C7a).
 // LAB_COMPARE=1 runs one pass, then two-pass, and writes the criticality check (C5).
 // LAB_NOISE=1 runs one pass, one pass in reverse game order, then two-pass. It writes the
 // noise floor and the card rates of each run (C6).
@@ -16,6 +17,7 @@ test.skip(!process.env.LAB_BENCH, "Set LAB_BENCH=1 to run the engine pool");
 const USER = process.env.LAB_USER ?? "german11";
 const IGNORE_LICHESS = !!process.env.LAB_IGNORE_LICHESS;
 const ONE_PASS = !!process.env.LAB_ONE_PASS;
+const NO_LINES = !!process.env.LAB_NO_LINES;
 const NOISE = !!process.env.LAB_NOISE;
 const COMPARE = !!process.env.LAB_COMPARE || NOISE;
 // Lichess returns 404 to the HeadlessChrome user agent. Send a plain Chrome one.
@@ -48,6 +50,7 @@ test("analyzes one user's games with the engine pool", async ({ page }) => {
   await waitForStatus(page, /^cancelled/, 1);
 
   if (IGNORE_LICHESS) await page.getByLabel("Ignore Lichess evals").check();
+  if (NO_LINES) await page.getByLabel("Lines on Lichess moves").uncheck();
   if (ONE_PASS || COMPARE) await page.getByLabel("Two-pass").uncheck();
   if (COMPARE) {
     // The one-pass run keeps its full lines in the page for the two-pass run to compare.

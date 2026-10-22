@@ -40,6 +40,7 @@ Plan:
 - C4b result (ADR 0011, follow-up): shallow pass at 10,000 nodes, threshold 2 win-chance points, flags about 31 % of moves. Recall against 50,000 nodes: blunders 98 %, mistakes 97 %, inaccuracies 92 %. Busy laptop, `thibault`, 1,402 moves: projected 68 s partial, 138 s total, from 118 s and 253 s. Phone, same user: the reference took 62 s and 148 s. 10,000 nodes at threshold 1 gives recall 99 / 97 / 94 % and projects 47 s and 107 s. Cowork recommends it. Adoption is a later session.
 - C4c result (ADR 0012): two-pass in the pool, 10,000 nodes, threshold 1. Phone, `thibault`, Lichess evals ignored, 1,408 engine moves: partial report at 43.7 s, all games at 108.3 s, 38 % of moves flagged. Inside the 60 s and 150 s budget.
 - C5 result (ADR 0012, follow-up C5): criticality from shallow lines misses the 90 % bar on unflagged moves. Critical precision 88.6 %, recall 84.2 %, from 139 reference critical moves. C6 picks a fix before a report card uses criticality.
+- C7a result (ADR 0012, follow-up C7a): Lichess-eval moves get a line search (10,000 nodes, MultiPV 2) after all engine moves. They keep their Lichess evals and gain a criticality. The partial report does not wait for line searches. `runReport` in `web/lib/report/` runs the flow.
 - GPL: ship the engine as separate files in `web/public/engine/`, with its license and a source link. Our code talks to it only through UCI messages.
 
 ### Chess libraries

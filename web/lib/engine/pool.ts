@@ -26,7 +26,7 @@ export type Engine = {
 export type MoveAnalysis = AnalyzedMove & {
   /** Engine time for this move, all searches of both passes. */
   ms: number;
-  /** Engine searches in the kept pass: 0 (Lichess), 1 or 2. */
+  /** Engine searches in the kept pass: 0 (Lichess evals alone), 1 or 2. A Lichess move with lines has 1. */
   searches: number;
   /** Time of the search after the move in the kept pass, 0 when there was none. */
   afterMs: number;
@@ -42,6 +42,10 @@ export type Progress = {
   gamesTotal: number;
   /** True once the first `PARTIAL_REPORT_GAMES` games, in job order, are done. */
   partialReady: boolean;
+  /** Lichess moves whose line search is done, failed searches included. */
+  linesDone: number;
+  /** Lichess moves that get a line search: 0 without `lichessLines`. */
+  linesTotal: number;
 };
 
 /** A shallow search on every move, and the full search only where the shallow drop is large. */
@@ -60,8 +64,15 @@ export type PoolOptions = {
   limit: SearchLimit;
   /** Two-pass setting. Without it, every engine move gets the full search only. */
   twoPass?: TwoPass;
+  /**
+   * The limit of a MultiPV 2 search before each Lichess-eval move. The move keeps its Lichess
+   * evals and gains the lines, for its criticality. Without it, Lichess moves skip the engine.
+   */
+  lichessLines?: SearchLimit;
   signal?: AbortSignal;
   onProgress?: (progress: Progress) => void;
+  /** Gets each analysis when it is ready. A Lichess move comes again when its lines arrive. */
+  onAnalysis?: (analysis: MoveAnalysis) => void;
 };
 
 /** The result of a run. Failed moves are left out of `analyses`. */
@@ -69,6 +80,9 @@ export type PoolResult = { analyses: MoveAnalysis[]; failed: AnalysisJob[] };
 
 /** The report shows partial results once this many games are analyzed (ADR 0011). */
 export const PARTIAL_REPORT_GAMES = 20;
+
+/** The full search limit (ADR 0011). */
+export const FULL_LIMIT: SearchLimit = { nodes: 50_000 };
 
 /**
  * The measured two-pass setting (ADR 0012): 10,000 nodes, then the full search at a drop of
@@ -99,13 +113,18 @@ export function poolSize(cores: number | undefined): number {
  * whose shallow drop reaches the threshold gets them again at the full limit, on the same
  * worker. A failed move is retried once, from the start, on a new engine.
  *
+ * With `lichessLines`, Lichess moves get a line search after every engine move. Their evals
+ * exist from the start, so they count as done at once and the partial report never waits
+ * for lines. A line search that fails twice leaves the move without lines.
+ *
  * @param jobs - The moves, in game order, from `analysisJobs`.
  * @param options - Engine factory, pool size, search limits, cancel signal and progress callback.
  * @returns The analyses in job order, and the moves that failed twice.
  * @throws An `AbortError` when `signal` aborts. Every engine is stopped first.
  */
 export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): Promise<PoolResult> {
-  const { createEngine, size, limit, twoPass, signal, onProgress } = options;
+  const { createEngine, size, limit, twoPass, lichessLines, signal, onProgress, onAnalysis } =
+    options;
   const results: (MoveAnalysis | undefined)[] = new Array(jobs.length);
   const failed = new Set<number>();
   const engines = new Set<Engine>();
@@ -116,6 +135,8 @@ export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): P
   for (const j of jobs) left.set(j.gameId, left.get(j.gameId)! + 1);
   const partialGames = gameIds.slice(0, PARTIAL_REPORT_GAMES);
   let movesDone = 0;
+  let linesDone = 0;
+  let linesTotal = 0;
 
   const report = () => {
     if (stopped) return;
@@ -125,6 +146,8 @@ export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): P
       gamesDone: gameIds.filter((id) => left.get(id) === 0).length,
       gamesTotal: gameIds.length,
       partialReady: partialGames.every((id) => left.get(id) === 0),
+      linesDone,
+      linesTotal,
     });
   };
   const finish = (index: number) => {
@@ -133,13 +156,23 @@ export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): P
     left.set(id, left.get(id)! - 1);
   };
 
+  const keep = (index: number, analysis: MoveAnalysis) => {
+    results[index] = analysis;
+    onAnalysis?.(analysis);
+  };
+
   const queue: number[] = [];
+  const lineQueue: number[] = [];
   jobs.forEach((j, index) => {
     if (j.lichess) {
-      results[index] = fromLichess(j, j.lichess);
+      keep(index, fromLichess(j, j.lichess));
       finish(index);
+      if (lichessLines) lineQueue.push(index);
     } else queue.push(index);
   });
+  // Lines come last, so the engine moves keep the partial report timing of ADR 0012.
+  linesTotal = lineQueue.length;
+  queue.push(...lineQueue);
   report();
 
   const start = async () => {
@@ -161,21 +194,29 @@ export async function analyzeGames(jobs: AnalysisJob[], options: PoolOptions): P
     while (!stopped && next < queue.length) {
       const index = queue[next++]!;
       const j = jobs[index]!;
+      const run = (e: Engine) =>
+        j.lichess
+          ? addLines(e, j, results[index]!, lichessLines!)
+          : analyzeTwoPass(e, j, limit, twoPass);
+      let analysis: MoveAnalysis | undefined;
       try {
-        results[index] = await analyzeTwoPass(engine, j, limit, twoPass);
+        analysis = await run(engine);
       } catch {
         if (stopped) return;
         engine = await replace(engine);
         try {
-          results[index] = await analyzeTwoPass(engine, j, limit, twoPass);
+          analysis = await run(engine);
         } catch {
           if (stopped) return;
-          failed.add(index);
+          // A Lichess move keeps its evals. Only engine moves fail.
+          if (!j.lichess) failed.add(index);
           engine = await replace(engine);
         }
       }
       if (stopped) return;
-      finish(index);
+      if (analysis) keep(index, analysis);
+      if (j.lichess) linesDone++;
+      else finish(index);
       report();
     }
   };
@@ -216,6 +257,17 @@ function fromLichess(j: AnalysisJob, lichess: { before: Eval; after: Eval }): Mo
     afterMs: 0,
     shallowMs: 0,
   };
+}
+
+async function addLines(
+  engine: Engine,
+  j: AnalysisJob,
+  analysis: MoveAnalysis,
+  limit: SearchLimit,
+): Promise<MoveAnalysis> {
+  const search = await engine.analyze(j.fenBefore, limit, 2);
+  if (!search.lines.length) throw new Error(`no engine line before ply ${j.ply} of ${j.gameId}`);
+  return { ...analysis, lines: search.lines, ms: search.ms, searches: 1 };
 }
 
 async function analyzeTwoPass(

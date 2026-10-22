@@ -80,6 +80,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Engine pool | The set of engine workers that share the analysis. 1 to 4 workers, one per core | `analyzeGames`, `poolSize` |
 | Analysis job | One user move that needs evals before and after it. Not a worker queue job | `AnalysisJob` |
 | Partial report | The report from the first 20 analyzed games, shown while the rest runs | `partialReady`, `PARTIAL_REPORT_GAMES` |
+| Line search | A 10,000 node MultiPV 2 search before a Lichess-eval move. The move keeps its Lichess evals and gains lines for its criticality | `lichessLines` |
+| Report flow | Fetch, analysis and report building for one username, from the first request to the full report or an error | `runReport`, `ReportState` |
 | Two-pass analysis | A shallow search on every move, then the full search only on flagged moves. Measured in C4b, adopted in C4c. ADR 0012 | `TWO_PASS`, `analyzeGames` |
 | Flagged move | An engine move whose shallow drop in win chance reaches the two-pass threshold. It gets the full search | `MoveAnalysis.pass` |
 | Reference pass | The one-pass 50,000 node run that C4b compared two-pass against. ADR 0011 | |
