@@ -14,7 +14,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - #40: `profile/router.py` (`POST /guest-upload`, `LimitedBodyRoute`), `web/next.config.ts` `/api` rewrite, `web/lib/auth/me.ts` (`getMe`), `web/app/page.tsx`, `web/e2e/fake-lichess.mjs`, `sign-in.spec.ts`.
 
 ## In progress (exact stopping point)
-- None. Waiting for Shrish's real sign-in check and Cowork review of #38, #39, #40.
+- None. Real Lichess sign-in checked by Shrish: works, no app registration. Waiting for Cowork review of #38, #39, #40.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
 - Review changes 1 to 6 applied. Decisions 1 to 4 as recommended. Design note added.
@@ -30,7 +30,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Re-copy `.env.example` to `.env` (new: APP_URL, COOKIE_SECURE, LICHESS_URL, LICHESS_CLIENT_ID).
 
 ## Next step (first thing the next session does)
-1. Shrish: stop any local API, re-copy `.env`, run `api/README.md` "Sign-in" with a real Lichess account.
+1. Shrish: re-copy `.env.example` to `.env` (the copy was not done this session).
 2. Cowork reviews #38, #39, #40 in order. Merge #38: `gh pr merge 38 --squash` (no `--delete-branch`).
 3. `gh pr edit 39 --base main`. On feat/lichess-oauth-flow: `git merge origin/main`, push, green CI, `gh pr merge 39 --squash`.
 4. Same for #40 with `--delete-branch`. Then `git push origin --delete feat/lichess-oauth feat/lichess-oauth-flow`.
