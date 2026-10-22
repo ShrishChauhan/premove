@@ -89,6 +89,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Eval cache | The `eval_cache` table. Evals stored by EPD and depth | `eval_cache` |
 | Generated client | The TypeScript API client built from `openapi.json` | `@premove/api-client` |
 | Fixture | A committed test input file. The chess-core fixtures are real Lichess exports | `packages/chess-core/fixtures/` |
+| Python port | `packages/chess-core-py`, the Python copy of chess-core for the server. It passes the same fixtures | `premove_chess` |
 | Drift | A difference between a generated file and its source. CI fails on drift | |
 | Decision record | A file in `docs/explanation/decisions/` that records one lasting choice. Also called ADR | |
 | Build session | One Claude Code work session for one task. Not a training session | |

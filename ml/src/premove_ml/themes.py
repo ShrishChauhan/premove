@@ -73,7 +73,8 @@ def _is_hanging(board: chess.Board, square: chess.Square) -> bool:
     return not defended or min(_value(board, s) for s in attackers) < _value(board, square)
 
 
-# A copy of `hangingPieces` in chess-core. D0 builds the Python port and replaces this.
+# A copy of `hangingPieces` in chess-core. E2 replaces this with `premove_chess.board_tags`,
+# with a rules version bump.
 def _hanging_pieces(board: chess.Board, color: chess.Color) -> set[chess.Square]:
     """Squares of the knights, bishops, rooks and queens of `color` that the other side can win."""
     return {

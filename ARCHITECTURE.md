@@ -34,6 +34,7 @@ flowchart LR
 | `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`) |
 | `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
 | `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
+| `packages/chess-core-py/` | Python port of `packages/chess-core` for the server: parser, win chance, tags and move facts. Reads the same fixtures | `packages/chess-core-py/src/premove_chess/__init__.py` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
 | `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration | `workers/src/premove_workers/worker.py` |

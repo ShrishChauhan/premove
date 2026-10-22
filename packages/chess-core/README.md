@@ -4,6 +4,8 @@
 
 Chess logic as pure TypeScript functions, with no React and no browser APIs. Phase C runs it in the browser. Phase D ports it to Python, and the port must pass the same fixtures.
 
+`packages/chess-core-py` is the Python port for the server. A tag change edits both ports in the same PR.
+
 Session C3 adds the parser. Session C4 adds the list of moves to analyze. Session C5 adds the engine and clock tags. Session C5b adds the board tags. Sessions C6 and C6a add the report math.
 
 ## Entry points

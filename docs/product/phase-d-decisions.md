@@ -99,6 +99,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 | D7 | feat/transfer-recap | Transfer check v1, Monday recap job, recap card and push | Golden recap for a fixture user. Noise and sample rules have tests |
 | D8 | feat/capacity-governor | `capacity_config` and `waitlist` tables, mode read on signup, pool size and query rules from the issues log | Migration and tests pass. Mode switch test covers open and waitlist |
 
+D0 done on Oct 22: `packages/chess-core-py` (`premove_chess`) passes every chess-core fixture. CI job `chess-core-py`.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
