@@ -1,6 +1,6 @@
 # Plan: Session E1, rule-based theme tagger, evaluation harness and puzzle table
 
-- Status: in progress (review changes 1 to 7 applied, decisions 1 to 3 as recommended)
+- Status: done (review changes 1 to 7 applied, decisions 1 to 3 as recommended, PRs #33 and #34)
 - Session: E1 (docs/product/phase-e-decisions.md, session plan table)
 - Task: rule-based theme tagger with python-chess for 10 themes. Evaluation harness with per-theme precision, recall and F1 on the validation split. Puzzle table export for D4. Tests first
 - Branch: `feat/theme-rules` (part 1), `feat/theme-rules-eval` stacked on it (part 2, see Decision 1)
