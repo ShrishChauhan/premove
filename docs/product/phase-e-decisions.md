@@ -68,7 +68,7 @@ Each session follows the usual loop: plan, Cowork review, tests first, docs step
 
 ## Decisions for Shrish
 1. Folder: a new `ml/` uv workspace member with gitignored data (recommended).
-2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended).
+2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended). Accepted on Oct 22.
 3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start.
 4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
 5. Order: E0 and E1 first, then alternate with Phase D (recommended).
