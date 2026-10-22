@@ -43,6 +43,10 @@ Real content is the strongest guard against generic design. Every report card sh
 | Vercel Web Interface Guidelines | `/web-interface-guidelines` review of UI code: accessibility, keyboard, forms, motion | Use before each UI PR |
 | `@google/design.md` CLI | Lint a DESIGN.md, including WCAG contrast | Alpha |
 
+## Research
+- References, the Claude Design and Stitch split, and engagement psychology: `docs/product/design-research.md`.
+- Brief, storyboard and starting directions: `docs/product/design-brief.md`.
+
 ## Where it fits
 - Session C6b (design, before C7): see the session plan in `docs/product/phase-c-decisions.md`.
 - C7 and C8 build to the chosen design. Each UI PR runs an anti-slop and guidelines review.
