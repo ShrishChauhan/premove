@@ -107,3 +107,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session E0 | DuckDB CSV writer quoted every fixture line holding a #, so early tests passed on quoted fields | fixed | Writer uses COMMENT ''. Build reader sets comment=''. Test checks GameUrl keeps its #
 2026-10-22 | Session E0 | uv 0.13 installs every workspace member on a plain uv sync, so the python CI job installs duckdb and mlflow | open | Cowork: accept (uv cache keeps it fast), or limit the python job with --package
 2026-10-22 | Session E0 | PR #32 has about 1,000 changed lines without uv.lock (675 in ml/src and ml/tests), over the 400 line guide | open | Kept as one PR for one approved task. Cowork decides
+2026-10-22 | Session E1 | PR #34 has 674 changed lines (theme_eval 260, tests 180, card and docs), over the 400 line guide | open | Kept as one PR, already split from #33. Cowork decides
+2026-10-22 | Session E1 | Rules v1 stay weak on pin (F1 0.44, king pins only) and hangingPiece (F1 0.58, precision 0.41) | open | Baseline only. E2 LightGBM should beat them. Misses file lists ids for Shrish to inspect
+2026-10-22 | Session E1 | DuckDB cannot detect Parquet from a .part suffix | fixed | Use read_parquet() explicitly

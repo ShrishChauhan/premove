@@ -89,3 +89,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Cache Components: read searchParams inside Suspense, or next build fails.
 - Next adds a role=alert route announcer. Find error text by test id.
 - DuckDB CSV writer quotes lines with #. Pass COMMENT '' for raw fixtures.
+- DuckDB guesses file type from suffix. Use read_parquet for .part files.

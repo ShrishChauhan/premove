@@ -64,6 +64,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 
 E0 done on Oct 22: `ml/` member, puzzle Parquet with split rule v1, MLflow on SQLite, ADR 0013.
 
+E1 done on Oct 22: theme rules v1 with python-chess, macro F1 0.80 on validation. Puzzle table for D4. Model card draft in `ml/model-cards/theme-classifier.md`.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
