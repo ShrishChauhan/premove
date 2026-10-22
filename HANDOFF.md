@@ -27,11 +27,10 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Open problems / failing tests
 - No failing tests. pytest 129 passed. Web vitest 61 passed. Playwright 11 passed, 1 skipped (lab bench).
 - Issues logged: PR sizes 860, 688, 572. Uvicorn access log holds the OAuth code. Dev DB keeps a fakeuser row.
-- Re-copy `.env.example` to `.env` (new: APP_URL, COOKIE_SECURE, LICHESS_URL, LICHESS_CLIENT_ID).
+- `.env` re-copied from `.env.example` (has APP_URL, COOKIE_SECURE, LICHESS_URL, LICHESS_CLIENT_ID).
 
 ## Next step (first thing the next session does)
-1. Shrish: re-copy `.env.example` to `.env` (the copy was not done this session).
-2. Cowork reviews #38, #39, #40 in order. Merge #38: `gh pr merge 38 --squash` (no `--delete-branch`).
-3. `gh pr edit 39 --base main`. On feat/lichess-oauth-flow: `git merge origin/main`, push, green CI, `gh pr merge 39 --squash`.
-4. Same for #40 with `--delete-branch`. Then `git push origin --delete feat/lichess-oauth feat/lichess-oauth-flow`.
-5. Then plan D2 (feat/setup-flow). Still open: the C7a phone run for ADR 0012.
+1. Cowork reviews #38, #39, #40 in order. Merge #38: `gh pr merge 38 --squash` (no `--delete-branch`).
+2. `gh pr edit 39 --base main`. On feat/lichess-oauth-flow: `git merge origin/main`, push, green CI, `gh pr merge 39 --squash`.
+3. Same for #40 with `--delete-branch`. Then `git push origin --delete feat/lichess-oauth feat/lichess-oauth-flow`.
+4. Then plan D2 (feat/setup-flow). Still open: the C7a phone run for ADR 0012.
