@@ -64,6 +64,7 @@ Plan:
 - C5b result: board tags in `packages/chess-core/src/board-tags.ts`. Center is open, closed or mixed. Obvious moves: a check evasion with at most 2 legal moves, a recapture, or the only legal capture. `criticality()` stays gap-only, so ADR 0012 numbers keep their meaning. Motifs are board facts. C6 counts them only on inaccuracies or worse.
 - Minimum sample: a card states a claim only when it rests on at least a set number of positions. Otherwise it says "not enough data". The number goes in `packages/chess-core` as one named constant.
 - C6 result: `moveFacts` in `packages/chess-core/src/report-facts.ts` collects every tag of a move. `MIN_SAMPLE = 20` positions per rate. A missed mate (mate before, none after) grades at least mistake, so no card shows it as a small error. Motifs count only on inaccuracies or worse. Lichess-eval moves have no criticality and leave its denominators. Noise floor (ADR 0012, follow-up C6): two full runs disagree on about 1 move label in 5. All six card rates pass the bar, so the report keeps two-pass lines.
+- C6a result: `buildReport` in `packages/chess-core/src/report.ts` builds the five cards from move facts. Each claim is a `Rate` or a count with its games. The biggest leak costs the most win-chance points and carries a position to solve, critical positions first. Leaks can share moves. Self-rating: strongest area, weakest area, how often you play.
 
 ### Report storage: the browser only (decided Oct 21)
 - The report lives in memory and in IndexedDB on the visitor's device. No database write in Phase C.

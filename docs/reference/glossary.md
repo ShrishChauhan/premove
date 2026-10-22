@@ -12,10 +12,15 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | User | A person with an account. A row in `users` | `User` |
 | Linked account | A user's account on a chess site, for example Lichess | `LinkedAccount`, `linked_accounts` |
 | Provider | The chess site that holds the games. Only `lichess` in phase 1 | `provider` |
-| Instant report | The analysis of a visitor's last 50 games, shown as report cards. Phase C | `Report` |
-| Report card | One screen of the instant report: style, clock, you think vs your data, biggest leak, share card | `ReportCard` |
-| Leak | A habit that loses points again and again, found from tags | `Leak` |
-| Biggest leak | The leak that costs the most points. Its report card has a position to solve | |
+| Instant report | The analysis of a visitor's last 50 games, shown as report cards. Phase C | `Report`, `buildReport` |
+| Report card | One screen of the instant report: style, clock, you think vs your data, biggest leak, share card | `StyleCard`, `ClockCard`, `PerceptionCard`, `LeakCard`, `ShareCard` |
+| Leak | A habit that loses points again and again, found from tags on error moves. It needs at least 3 moves in at least 2 games. v1 leaks: hangs piece, missed capture, rushed critical, time trouble, missed mate | `Leak`, `LeakId`, `MIN_LEAK_MOVES`, `MIN_LEAK_GAMES` |
+| Leak cost | The win-chance points lost on a leak's moves. A missed mate counts at least 10. One move can belong to two leaks, so never add leak costs together | `Leak.cost` |
+| Biggest leak | The leak that costs the most points. Its report card has a position to solve | `LeakCard.leak` |
+| Leak position | A real position from the user's games to solve on the biggest-leak card. Critical positions first, then the largest drop | `LeakPosition`, `leakPosition` |
+| Self-rating | The 3 answers a visitor gives while the games analyze: strongest area, weakest area, how often they play | `SelfRating` |
+| Area | A part of play the self-rating names and the report measures by error rate: middlegame, endgame, sharp (critical positions), time pressure (under 30 s) | `Area` |
+| Play frequency | Distinct play days per week from the game dates. It needs games over at least 14 days | `PlayFrequency`, `MIN_FREQUENCY_DAYS` |
 | Share card | A PNG image of the report that a visitor can share. Made in the browser | |
 | Training session | One daily practice of about 10 minutes. Not a login session | `TrainingSession`, `sessions` |
 | Item | One position to solve in a training session | `Item`, `items` |
