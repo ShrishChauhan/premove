@@ -88,3 +88,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Stockfish npm in Node exits on stdin EOF. Keep stdin open while it loads.
 - Cache Components: read searchParams inside Suspense, or next build fails.
 - Next adds a role=alert route announcer. Find error text by test id.
+- DuckDB CSV writer quotes lines with #. Pass COMMENT '' for raw fixtures.

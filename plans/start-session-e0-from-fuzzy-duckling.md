@@ -1,6 +1,6 @@
 # Plan: Session E0, ML workspace and puzzle data
 
-- Status: in progress (review changes 1 to 7 applied)
+- Status: done (review changes 1 to 7 applied, PR #32)
 - Session: E0 (docs/product/phase-e-decisions.md, session plan table)
 - Task: `ml/` uv workspace member, gitignored data, MLflow, model card template, `ml/README.md`, puzzle DB build script, frozen split, CI `ml` path rule
 - Branch: feat/ml-setup
