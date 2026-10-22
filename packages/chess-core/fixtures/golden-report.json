@@ -1,0 +1,171 @@
+{
+  "username": "thibault",
+  "sample": {
+    "games": 46,
+    "positions": 1402,
+    "engineMoves": 180,
+    "lichessMoves": 1222
+  },
+  "style": {
+    "centers": {
+      "open": {
+        "enough": true,
+        "count": 186,
+        "total": 990,
+        "share": 0.18787878787878787
+      },
+      "closed": {
+        "enough": true,
+        "count": 43,
+        "total": 231,
+        "share": 0.18614718614718614
+      },
+      "mixed": {
+        "enough": true,
+        "count": 50,
+        "total": 181,
+        "share": 0.27624309392265195
+      }
+    },
+    "criticalShare": {
+      "enough": true,
+      "count": 10,
+      "total": 180,
+      "share": 0.05555555555555555
+    }
+  },
+  "clock": {
+    "rushedCritical": {
+      "enough": false,
+      "count": 6,
+      "total": 10
+    },
+    "slowFlexible": {
+      "enough": true,
+      "count": 6,
+      "total": 125,
+      "share": 0.048
+    },
+    "blundersLowClock": {
+      "enough": true,
+      "count": 9,
+      "total": 139,
+      "share": 0.06474820143884892
+    },
+    "blundersWithTime": {
+      "enough": true,
+      "count": 97,
+      "total": 1263,
+      "share": 0.0768012668250198
+    }
+  },
+  "perception": {
+    "areas": {
+      "middlegame": {
+        "enough": true,
+        "count": 168,
+        "total": 696,
+        "share": 0.2413793103448276
+      },
+      "endgame": {
+        "enough": true,
+        "count": 111,
+        "total": 706,
+        "share": 0.15722379603399433
+      },
+      "sharp": {
+        "enough": false,
+        "count": 2,
+        "total": 10
+      },
+      "time-pressure": {
+        "enough": true,
+        "count": 20,
+        "total": 139,
+        "share": 0.14388489208633093
+      }
+    },
+    "strongest": "time-pressure",
+    "weakest": "middlegame",
+    "frequency": {
+      "enough": true,
+      "games": 50,
+      "spanDays": 22.894319178240742,
+      "playDays": 15,
+      "daysPerWeek": 4.586290563284986,
+      "bucket": "most-days"
+    },
+    "answers": {
+      "strongest": "endgame",
+      "weakest": "time-pressure",
+      "frequency": "few-days"
+    },
+    "match": {
+      "strongest": false,
+      "weakest": false,
+      "frequency": false
+    }
+  },
+  "leak": {
+    "leak": {
+      "id": "hangs-piece",
+      "cost": 597.2162505316078,
+      "moves": 27,
+      "games": 21,
+      "positions": 1402,
+      "position": {
+        "gameId": "auSVts6o",
+        "ply": 39,
+        "fen": "2k4r/pp3ppp/2p1p3/2Pr4/1R3q2/P7/2P1QPPP/5RK1 b - - 1 20",
+        "color": "black",
+        "solution": "f4d2",
+        "played": "d5c5",
+        "drop": 62.81133343740407,
+        "criticality": "normal"
+      }
+    },
+    "candidates": [
+      {
+        "id": "hangs-piece",
+        "cost": 597.2162505316078,
+        "moves": 27,
+        "games": 21,
+        "positions": 1402,
+        "position": {
+          "gameId": "auSVts6o",
+          "ply": 39,
+          "fen": "2k4r/pp3ppp/2p1p3/2Pr4/1R3q2/P7/2P1QPPP/5RK1 b - - 1 20",
+          "color": "black",
+          "solution": "f4d2",
+          "played": "d5c5",
+          "drop": 62.81133343740407,
+          "criticality": "normal"
+        }
+      },
+      {
+        "id": "time-trouble",
+        "cost": 423.10476731696116,
+        "moves": 20,
+        "games": 4,
+        "positions": 1402
+      },
+      {
+        "id": "missed-mate",
+        "cost": 30,
+        "moves": 3,
+        "games": 2,
+        "positions": 1402
+      }
+    ]
+  },
+  "share": {
+    "username": "thibault",
+    "games": 46,
+    "positions": 1402,
+    "leak": {
+      "id": "hangs-piece",
+      "cost": 597.2162505316078,
+      "moves": 27
+    }
+  }
+}

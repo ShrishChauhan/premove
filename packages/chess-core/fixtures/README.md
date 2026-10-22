@@ -10,6 +10,8 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `edge-cases.ndjson` | Short games written by hand: missing fields, variants, mate evals, castling, promotion, en passant |
 | `move-tags.json` | Tag cases with hand-checked expected values (C5). Each `note` shows the arithmetic. The Phase D Python port must pass the same cases |
 | `report-facts.json` | `moveFacts` cases (C6): missed mate, motifs only on errors, Lichess-eval moves without criticality, clocks. Each `note` gives the hand check. The Phase D Python port must pass the same cases |
+| `golden-analyses.json` | Analyses of every `thibault` move in `lichess-50.ndjson` for the golden report (C6a). Lichess evals where the export has them, engine lines for the rest |
+| `golden-report.json` | The expected `buildReport` output for `thibault` with a fixed self-rating. Checked by hand (see below) |
 | `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. The Phase D Python port must pass the same cases |
 
 ## How `lichess-50.ndjson` was made
@@ -38,3 +40,22 @@ Save each game as `pgn/<id>.pgn`. `.gitignore` ignores `*.pgn` except in this fo
 The real-position criticality cases use engine lines from the npm `stockfish` 19.0.1 package, file `stockfish-19-lite-single.js`, run in Node. Each search sends `ucinewgame`, `setoption name MultiPV value 2` and `go nodes 50000`, the full search of ADR 0011. Each case note gives the depth. Two runs gave the same lines.
 
 The real-game clock cases read `lichess-50.ndjson`. Their notes compare the values with the `[%clk]` comments in `pgn/`.
+
+## How the golden report was made
+`src/golden-analyses.test.ts` writes `golden-analyses.json`. It follows `analyzeMove` in `web/lib/engine/pool.ts` at one pass of 50,000 nodes, with `stockfish` 19.0.1 lite single in Node. It sends `ucinewgame` before each search, so two runs give the same file. Run from `packages/chess-core/`:
+
+```
+GOLDEN_ANALYZE=1 npx vitest run golden-analyses
+```
+
+The golden tests the report math, not engine noise. Its lines come from a fresh hash per search. The pool's lines come from a warm hash (ADR 0012), so a browser run can differ by a few moves.
+
+To rewrite `golden-report.json`, run `GOLDEN_WRITE=1 npx vitest run report-golden`. Check the new file by hand before you commit it.
+
+Hand checks on the C6a file (1,402 positions in 46 games, 180 engine and 1,222 Lichess-eval moves):
+- The 4 games with no positions end before ply 20.
+- Center totals 990 + 231 + 181 and phase totals 696 + 706 both give 1,402. Errors by center (279) equal errors by phase (168 + 111).
+- Clock totals 139 + 1,263 give 1,402. Errors under 30 s (20) equal the time-trouble leak moves.
+- Play frequency: 15 play days over 22.9 days give 4.59 days per week, so "most days".
+- The missed-mate leak has 3 moves with drops under 10, so its cost is 3 times 10.
+- Only engine moves have a criticality, so the sharp area (10 positions) and rushed critical say "not enough data".
