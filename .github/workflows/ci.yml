@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       python: ${{ steps.filter.outputs.python }}
+      ml: ${{ steps.filter.outputs.ml }}
       web: ${{ steps.filter.outputs.web }}
       docker: ${{ steps.filter.outputs.docker }}
     steps:
@@ -108,6 +109,23 @@ jobs:
         run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head
       - name: Test
         run: uv run pytest -q --tb=short
+
+  ml:
+    # Lint runs in the lint job. Tests use small synthetic files and never download data.
+    needs: changes
+    if: needs.changes.outputs.ml == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+      - name: Install workspace and dev tools
+        run: uv sync --locked
+      - name: Type check
+        run: uv run mypy ml/src ml/tests
+      - name: Test
+        run: uv run pytest ml/tests -q --tb=short
 
   web:
     needs: changes
