@@ -1,6 +1,6 @@
 # Plan: Session C6a, report cards
 
-- Status: approved
+- Status: done
 - Session: C6a
 - Task: Report math. Five card data objects from move facts, biggest-leak choice and its solvable position, `buildReport`, golden report for a fixture user
 - Branch: feat/report-cards

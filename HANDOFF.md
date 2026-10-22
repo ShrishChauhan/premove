@@ -4,34 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-22
-- Task: Session C6 (move facts, rates, noise floor), plan plans/start-phase-c-session-zany-moler.md
-- Branch: feat/report-model
-- Status: done. PR #26 open (https://github.com/ShrishChauhan/premove/pull/26). CI green (docker rerun after a Docker Hub 502).
+- Task: Session C6a (report cards), plan plans/start-phase-c-session-declarative-cosmos.md
+- Branch: feat/report-cards (PR #27), feat/report-golden stacked on it (PR #28)
+- Status: done. CI green on both PRs.
 
 ## Done
-- `packages/chess-core/src/report-facts.ts`: `AnalyzedMove`, `MoveFacts`, `Motif`, `moveFacts(game, job, analysis)`. Missed mate grades at least mistake. Motifs only on inaccuracies or worse.
-- `packages/chess-core/src/report-rates.ts`: `MIN_SAMPLE = 20`, `rate`, `criticalityRates` (critical share, rushed critical, slow flexible).
-- `fixtures/report-facts.json`: 13 hand-checked cases. `report-rates.test.ts`: 7 tests.
-- `web/lib/engine/pool.ts`: `MoveAnalysis = AnalyzedMove & timing fields`. `web/app/lab/lab-client.tsx` and `e2e/lab-run.spec.ts`: `LAB_NOISE=1`, "Reverse game order" box.
-- ADR 0012 "Follow-up (C6)": two full runs agree on about 79 % of labels. All six card rates pass. Two-pass lines stay.
-- Review changes 1 to 3 applied (reverse order for run B, `total` in the rate table, hash-clearing option line).
+- `packages/chess-core/src/report.ts`: `buildReport(input)`, `ReportInput`, `Report`, `ReportSample`, `shareCard`.
+- `src/report-cards.ts`: `styleCard`, `clockCard`, `perceptionCard`, `playFrequency`, `AREAS`, `MIN_FREQUENCY_DAYS = 14`, `SelfRating`.
+- `src/report-leak.ts`: `leakCard`, `leakPosition`, `LEAK_IDS`, `MIN_LEAK_MOVES = 3`, `MIN_LEAK_GAMES = 2`. Missed mate costs at least 10.
+- PR #28: `src/golden-analyses.test.ts` (runs only with `GOLDEN_ANALYZE=1`), `src/report-golden.test.ts`, `fixtures/golden-{analyses,report}.json`, fixtures README hand checks.
+- Review changes 1 to 3 applied. Glossary, phase-c-decisions, design-notes, chess-core README updated.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- 1 A (3 points or the A to B gap), 2 A (no pool change on fail), 3 A (`MIN_SAMPLE` 20), 4 A (missed mate at least mistake), 5 A (`thibault`, `german11`).
-- C6 row split into C6 and C6a in phase-c-decisions.
+- 1: strongest area, weakest area (middlegame, endgame, sharp, time pressure), how often you play (most days, few days, weekly or less).
+- 2 A (5 leaks), 3 A (`thibault` golden), 4 A (3 moves in 2 games), 5 A (split golden to `feat/report-golden`).
 
 ## Files changed
-- Created: chess-core `src/report-facts{,.test}.ts`, `src/report-rates{,.test}.ts`, `fixtures/report-facts.json`, the plan file.
-- Changed: chess-core `index.ts`, `test-fixtures.ts`, `README.md`, `fixtures/README.md`. Web `pool.ts`, `lab-client.tsx`, `lab-run.spec.ts`. Docs: ADR 0012, phase-c-decisions, glossary, add-a-tag, issues-log, session-log, design-notes.
+- PR #27: chess-core `src/report{,-cards,-leak}{,.test}.ts`, `index.ts`, `test-fixtures.ts` (`fact`, `facts`), `README.md`. Docs: glossary, phase-c-decisions, design-notes, issues-log, session-log, CLAUDE.md lesson, the plan.
+- PR #28: the golden files above, `fixtures/README.md`.
 
 ## Open problems / failing tests
-- No failing tests. chess-core Vitest 153 passed. Web Vitest 35 passed. Typecheck, lint, Prettier exit 0 in all workspaces. Lab noise runs passed for both users.
-- Issues logged: diff 626 lines (about 516 without the plan). `german11` rushed critical differs 4.5 points between two full runs (20 to 26 positions).
-- `german11` export parsed 36 of 50 games. The spec counts skipped games, so it passes.
+- No failing tests. feat/report-cards: chess-core Vitest 181 passed. feat/report-golden: 185 passed, 1 skipped (generator). Typecheck, lint, Prettier exit 0. Web Vitest 35 passed.
+- Issues logged: size over 550 lines, Lichess-eval moves leave criticality rates thin, stacked PR merge order, duplicate leak in JSON.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #26. Shrish merges with Squash and merge.
-2. Plan C6a (feat/report-cards): five card data objects from `moveFacts`, biggest-leak position choice, golden report. Settle the 3 self-rating questions.
+1. Cowork reviews #27 (`git diff main...feat/report-cards`). Shrish squash-merges it.
+2. Merge main into `feat/report-golden` (no force-push). Cowork reviews #28. Shrish merges it.
+3. C6b design session (Cowork and Shrish).
