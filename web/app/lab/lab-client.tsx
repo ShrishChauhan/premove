@@ -13,7 +13,7 @@ import {
 } from "@premove/chess-core";
 import { useRef, useState } from "react";
 
-import { fetchGames } from "@/app/lab/games";
+import { fetchGames } from "@/lib/lichess/games";
 import {
   type MoveAnalysis,
   type SearchLimit,
