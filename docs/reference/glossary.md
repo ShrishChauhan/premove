@@ -92,3 +92,6 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Drift | A difference between a generated file and its source. CI fails on drift | |
 | Decision record | A file in `docs/explanation/decisions/` that records one lasting choice. Also called ADR | |
 | Build session | One Claude Code work session for one task. Not a training session | |
+| Frozen split | The fixed train, validation and test split of a data set. Rule v1 uses md5 of the id. ADR 0013 | `split_of`, `SPLIT_SQL` |
+| Data version | The sha256, size and Last-Modified of a source file, kept in its `manifest.json` | `Download` |
+| Model card | One page per model: data, baseline, metric, test result, limits | `ml/model-cards/` |

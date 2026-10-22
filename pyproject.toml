@@ -1,15 +1,16 @@
 # Virtual uv workspace root. Members hold the real projects.
 [tool.uv.workspace]
-members = ["api", "workers"]
+members = ["api", "workers", "ml"]
 
 [tool.uv.sources]
 premove-api = { workspace = true }
 premove-workers = { workspace = true }
+premove-ml = { workspace = true }
 
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-src = ["api/src", "workers/src"]
+src = ["api/src", "workers/src", "ml/src"]
 
 [tool.ruff.lint]
 # D: docstrings. Rules in docs/reference/documentation-style.md.

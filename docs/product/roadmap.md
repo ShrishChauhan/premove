@@ -29,7 +29,7 @@ Order of work from design to launch. Time estimates assume part-time work alongs
 ## Phase E: ML track (7-8 weeks part-time, can overlap C/D)
 See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded coach evaluation.
 - Starts right after Phase C and alternates with Phase D: about one ML session for every two product sessions. The ML results are the main portfolio piece for ML roles.
-- Session plans for Phases D and E are written before Phase C ends (C9).
+- Session plans: docs/product/phase-d-decisions.md and docs/product/phase-e-decisions.md (written Oct 22).
 
 ## Phase F: Launch (1-2 weeks)
 - Design polish pass before the first deploy: hero animation, page transitions, final visuals (docs/product/design-approach.md).

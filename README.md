@@ -35,7 +35,7 @@ Status (Oct 2026): Phase C (instant report and documentation) is in progress. Ph
 
 ## CI
 
-CI runs only the jobs whose files changed. Main runs every job. The path rules are in `docs/how-to/add-a-ci-path-rule.md`.
+CI runs only the jobs whose files changed. Main runs every job. The `ml` job type checks and tests `ml/` on small synthetic files. The path rules are in `docs/how-to/add-a-ci-path-rule.md`.
 
 ## Diagrams
 

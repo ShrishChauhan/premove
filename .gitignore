@@ -30,6 +30,8 @@ data/
 # Small PGN fixtures for the chess-core tests.
 !packages/chess-core/fixtures/pgn/*.pgn
 *.zst
+# MLflow store (ml/README.md). ml/data/ is covered by data/ above.
+ml/mlruns/
 
 # Local tools and OS
 .claude/settings.local.json

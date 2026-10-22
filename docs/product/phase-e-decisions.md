@@ -1,0 +1,85 @@
+# Phase E Decisions: ML Track
+
+Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, metrics and order come from `docs/product/ml-plan.md`. This file turns that plan into sessions and lists the decisions each session needs.
+
+## What Phase E delivers
+- Four models or evaluations, each compared with a simple baseline on held-out data: mistake themes, expected think time, blunder risk and coach grounding.
+- A model card for each one: data, baseline, metric, result, limits.
+- One model in the product path: the theme classifier labels the position before a user's mistake. Rules stay as the fallback.
+- Exit test 1: each model card shows the model and the baseline on the same frozen test split, with the command that reproduces the numbers.
+- Exit test 2: a new developer reruns one experiment from `ml/README.md` alone.
+
+## How Phase E runs with Phase D
+- About one Phase E session for every two Phase D sessions (roadmap).
+- Phase E needs no design decisions, so it can run while C6b is paused.
+- E1 gives Phase D its puzzle table (D4 needs it). Run E0 and E1 before D4.
+
+## Technical decisions
+
+### Folder: a new `ml/` workspace member (recommended)
+- `ml/` is a uv workspace member, like `api/` and `workers/`. Its own `pyproject.toml` holds the heavy libraries (polars, duckdb, lightgbm, scikit-learn, mlflow, onnx). The API image never installs them.
+- Layout: `ml/src/premove_ml/` (code), `ml/experiments/` (one folder per experiment with a `run.py` and a short `README.md`), `ml/model-cards/`, `ml/notebooks/` (Kaggle only).
+- `ml/data/` and `ml/mlruns/` are gitignored. Scripts download and rebuild all data. No data file enters git.
+- The CI path rules gain an `ml` filter. CI runs lint and unit tests on small fixtures only, never training.
+
+### Data handling
+- The puzzle database is CC0 (6,157,341 puzzles on Oct 22). Fields: PuzzleId, FEN, Moves, Rating, RatingDeviation, Popularity, NbPlays, Themes, GameUrl, OpeningTags. The file also has DailyDate (Unix milliseconds, set on 1,787 rows), found in E0.
+- Download once, stream-decompress the `.zst` file and write Parquet. Never keep the CSV.
+- Game dumps are tens of GB. Stream-filter on Kaggle or the Oracle VM. Keep only filtered rows as Parquet.
+- Split by a hash of PuzzleId (or game id): 80 train, 10 validation, 10 test. The test split is frozen in E1 and read only for the final number in each model card.
+- Claude Code never prints or reads raw data rows into the session. It uses counts, schemas and summaries (project rule).
+
+### Chess library for Python: python-chess (decision for Shrish)
+- python-chess is GPL-3.0. chess-core uses chess.js to keep the web bundle free of GPL. Here the code runs on our laptop, Kaggle and our server. Nothing is shipped to users, so GPL has no effect on the web app.
+- ADR 0002 already names python-chess. D0 (the Python tag port) uses the same library.
+- The repo has no LICENSE file yet. Pick one before the repo goes public (Phase F).
+
+### Tracking: MLflow on the laptop
+- Local file store in `ml/mlruns/`. No server. Each run logs parameters, metrics, the data version and the git commit.
+- The model card copies the final numbers. MLflow is the working log, the card is the record.
+
+### Theme classifier scope
+- Start with about 10 themes that the coach uses: fork, pin, skewer, hanging piece, discovered attack, double check, back-rank mate, mate in 1, mate in 2, trapped piece. Use Lichess theme names.
+- Risk: a puzzle starts after the opponent's mistake, while the product labels the position before the user's mistake. The theme of the best line is the label in both cases. E2 checks this on 100 hand-labeled positions from the fixture users.
+
+### Coach evaluation cost (decision for Shrish)
+- ACT-Eval needs LLM API calls. `ml-plan.md` estimates a few dollars. The project rule is free tiers only.
+- Option A: use a free API tier (Gemini or another free model) for both arms. Free, slower, weaker models.
+- Option B: spend about $5 once. Needs the spend gate. Better numbers for the portfolio.
+- Cowork recommends A first, then B only if A results look too noisy to report.
+
+## Session plan (Phase E)
+
+| # | Branch | Task | Done means |
+|---|---|---|---|
+| E0 | feat/ml-setup | `ml/` workspace member, gitignored data, MLflow, model card template, `ml/README.md`. Script that downloads the puzzle DB, checks it and writes Parquet. Frozen split by PuzzleId hash. CI `ml` path rule | `uv run` rebuilds the Parquet. Row count matches the source. Split sizes logged. CI passes |
+| E1 | feat/theme-rules | Rule-based theme tagger with python-chess for the 10 themes. Evaluation harness: per-theme precision, recall, F1 on the validation split. Puzzle table export (id, FEN, moves, rating, themes) for D4. Tests first | Each rule has fixture tests. Baseline F1 table in the model card draft |
+| E2 | feat/theme-lgbm | Hand-built features (material, attacked and defended pieces, king safety, checks, mobility, move type). LightGBM, one model per theme. Check on 100 hand-labeled user positions | LightGBM vs rules on the test split in the model card. Hand-labeled check recorded |
+| E3 | feat/theme-cnn | Kaggle notebook: board planes, small CNN, same split and metric. Optional (decision) | CNN vs LightGBM vs rules in the model card, or a dated note that E3 was skipped |
+| E4 | feat/dump-extract | Streaming filter of one monthly dump: rapid and classical, both players rated 1600 or more, games with clocks and `%eval`. Parquet of positions with clock, eval, rating, phase | Parquet built on Kaggle or the VM. Data card with counts and filters |
+| E5 | feat/think-time | Baseline: eval-gap heuristic (C5 criticality). Model: LightGBM on the features in `ml-plan.md`. Metric: MAE on log seconds, calibration by phase | Model card: model vs heuristic on the test split |
+| E6 | feat/blunder-risk | Baselines: rating only, rating plus clock (logistic). Model: LightGBM. Metric: AUC and log loss | Model card: model vs both baselines |
+| E7 | feat/coach-eval | ACT-Eval: raw LLM vs engine-grounded pipeline (engine facts, small LLM, claim check). Share of incorrect claims | Evaluation card with both arms and the cost spent |
+| E8 | feat/ml-serving | ONNX export of the theme model. Size and speed check in the browser (onnxruntime-web) and on the server. Rules stay the fallback. Pick where it runs | ADR records the choice. Model loads in under 1 s on the phone, or runs on the server. All model cards complete |
+
+E0 done on Oct 22: `ml/` member, puzzle Parquet with split rule v1, MLflow on SQLite, ADR 0013.
+
+Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
+
+## Decisions for Shrish
+1. Folder: a new `ml/` uv workspace member with gitignored data (recommended).
+2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended).
+3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start.
+4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
+5. Order: E0 and E1 first, then alternate with Phase D (recommended).
+
+## Risks
+- Kaggle GPU quota and the Oracle VM limits can change. Keep every step runnable on a small sample on the laptop.
+- The laptop has 2 cores and probably 8 GB RAM. Use Polars lazy scans and DuckDB, never load the full puzzle file into pandas.
+- Puzzle themes describe the solution, not the mistake. The hand-labeled check in E2 measures the gap.
+
+## Sources
+- Lichess open database (puzzles, evaluations, game dumps): https://database.lichess.org/
+- python-chess license (GPL-3.0): https://github.com/niklasf/python-chess
+- ACT-Eval: https://www.alphaxiv.org/abs/2608.04240
+- Model plan and compute plan: `docs/product/ml-plan.md`

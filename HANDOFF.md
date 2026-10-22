@@ -4,35 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-10-22
-- Task: Session C7a (report flow, plain screens), plan plans/start-phase-c-session-dynamic-mccarthy.md
-- Branch: feat/report-flow (PR #30), feat/report-flow-ui stacked on it (PR #31)
-- Status: done. CI green on both PRs. Phone check pending (review change 3).
+- Task: Session E0 (ML workspace and puzzle data), plan plans/start-session-e0-from-fuzzy-duckling.md
+- Branch: feat/ml-setup (PR #32)
+- Status: done. CI green on all 8 jobs.
 
 ## Done
-- `web/lib/engine/pool.ts`: `lichessLines`, `onAnalysis`, `FULL_LIMIT`, `Progress.linesDone/linesTotal`. Line searches run after all engine moves.
-- `web/lib/lichess/games.ts` (moved from `app/lab/`): `fetchGames(username, { max, signal })`.
-- `web/lib/report/run-report.ts`: `runReport`, `ReportState`, `ReportError`. `store.ts`: `saveReport`, `loadReport`, `reportKey`, `isCurrent`.
-- `web/app/report/`: plain `/report` page. `web/e2e/report-flow.spec.ts`: full flow, reload, cancel, 6 error states.
-- ADR 0012 follow-up C7a (laptop table, phone table pending). Lab box "Lines on Lichess moves", `LAB_NO_LINES=1`.
+- `ml/` uv workspace member `premove-ml` (duckdb, mlflow). ADR 0013. Dockerfiles copy `ml/pyproject.toml` only.
+- `premove_ml.puzzles`: `download` (`.part` then rename), `build` (DuckDB 2 GB, 2 threads), `check`, `main` (manifest, MLflow run).
+- `premove_ml.split`: `split_of`, `SPLIT_SQL`, rule v1. `premove_ml.tracking`: `start_run`, SQLite store in `ml/mlruns/`.
+- CI `ml` path rule and job. `ml/README.md`, `ml/model-cards/TEMPLATE.md`, glossary, ARCHITECTURE, how-to.
+- Real build: 6,157,341 rows (matches the site). Train 4,925,976, validation 616,750, test 614,615. 60.5 s.
 
 ## In progress (exact stopping point)
-- None. Only the phone run of ADR 0012 follow-up C7a is open (steps in the PR #30 body).
+- None. Waiting for Cowork review of PR #32.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- Decisions 1 to 5 all A. Review changes 1 to 3 applied.
-- Laptop, `thibault`: lines on 9.9 s partial, 53.5 s total. Lines off 5.1 s and 19.5 s.
+- Review changes 1 to 7 applied. Decisions 1 to 4 as recommended.
+- `DailyDate` (11th source column, Unix ms) read as BIGINT.
+- Python CI job now installs duckdb and mlflow too (uv 0.13 syncs every member).
 
 ## Files changed
-- PR #30: docs commit (design brief, research, C7a row), lab rename, pool, run-report, lab, fixtures `report-facts.json` and README, ADR 0012, ARCHITECTURE.md, glossary, phase-c-decisions, web README, issues log, plan.
-- PR #31: `app/report/*`, `lib/report/store{,.test}.ts`, `e2e/report-flow.spec.ts`, ARCHITECTURE.md, web README. Handoff files.
+- `ml/**`, `pyproject.toml`, `uv.lock`, `.gitignore`, `api/Dockerfile`, `workers/Dockerfile`, `.github/scripts/ci-changes.sh`, `.github/workflows/ci.yml`.
+- Docs: ADR 0013 and index, ARCHITECTURE.md, README.md, add-a-ci-path-rule.md, glossary, phase-d and phase-e decisions, roadmap, design-notes, logs.
 
 ## Open problems / failing tests
-- No failing tests. Web Vitest 55 passed. chess-core 186 passed, 1 skipped. Playwright 9 passed, 1 skipped. Typecheck, lint, Prettier exit 0.
-- Issues logged: phone run pending, partial report without Lichess lines, laptop partial gap, size, eslint hook on untracked files, route announcer alert, Suspense for searchParams, lab checks on engine lines only.
+- No failing tests. ml 17 passed, mypy clean. api and workers 79 passed, mypy clean. Pre-commit all hooks pass.
+- Issues logged: DailyDate column, fixture `#` quoting, python job installs ML libs, PR over 400 lines.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews #30 (`git diff main...feat/report-flow`). Shrish runs `gh pr merge 30 --squash` (no `--delete-branch`).
-2. `gh pr edit 31 --base main`. Merge main into `feat/report-flow-ui` (no force-push). Wait for green CI.
-3. Cowork reviews #31. Shrish merges it, then deletes both branches.
-4. Shrish runs the phone check and fills the ADR 0012 phone table.
-5. Then Phase D and E session plans (Cowork), or C6b when design resumes.
+1. Cowork reviews `git diff main...feat/ml-setup`. Shrish merges PR #32 with Squash and merge.
+2. Plan E1 (feat/theme-rules). Ask Shrish Phase E decision 2 (python-chess) first.
+3. Still open from C7a: the phone run for ADR 0012 follow-up C7a.

@@ -103,3 +103,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session C4c | Laptop CPU at about 82 % from a `claude` process during the lab run (149 s partial, 224 s total) | open | Laptop numbers are a note. The phone decides
 2026-10-22 | Session C4c | `npm run typecheck --workspaces` fails because `packages/api-client` has no typecheck script | fixed | Session C5 adds the script, and CI typechecks api-client
 2026-10-22 | Session C4c | Phone fetch took 9.6 s (3 to 4 s before). The visitor waits about 54 s from Fetch to the partial report | open | Recorded in ADR 0012. The 60 s target counts from Analyze. Cowork decides if the fetch counts
+2026-10-22 | Session E0 | The puzzle file has an 11th column, DailyDate (Unix ms, 1,787 rows), missing from the published field list. The header check stopped the first build | fixed | Read as BIGINT. Noted in phase-e-decisions.md
+2026-10-22 | Session E0 | DuckDB CSV writer quoted every fixture line holding a #, so early tests passed on quoted fields | fixed | Writer uses COMMENT ''. Build reader sets comment=''. Test checks GameUrl keeps its #
+2026-10-22 | Session E0 | uv 0.13 installs every workspace member on a plain uv sync, so the python CI job installs duckdb and mlflow | open | Cowork: accept (uv cache keeps it fast), or limit the python job with --package
+2026-10-22 | Session E0 | PR #32 has about 1,000 changed lines without uv.lock (675 in ml/src and ml/tests), over the 400 line guide | open | Kept as one PR for one approved task. Cowork decides
