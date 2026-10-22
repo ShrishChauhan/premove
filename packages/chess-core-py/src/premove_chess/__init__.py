@@ -1,5 +1,36 @@
 """Chess logic for the server. A Python port of `packages/chess-core`, checked by its fixtures."""
 
+from premove_chess.analysis_jobs import (
+    DEFAULT_MIDDLEGAME_PLY,
+    AnalysisJob,
+    LichessEvals,
+    analysis_jobs,
+)
+from premove_chess.clock import (
+    CLOCK_BUCKET_LIMITS_S,
+    ClockBucket,
+    clock_bucket,
+    move_budget_cs,
+    time_left_cs,
+    time_spent_cs,
+)
+from premove_chess.move_tags import (
+    BLUNDER_DROP,
+    CRITICAL_GAP,
+    FAST_SHARE,
+    FLEXIBLE_GAP,
+    INACCURACY_DROP,
+    MISTAKE_DROP,
+    SLOW_SHARE,
+    Criticality,
+    ErrorClass,
+    Phase,
+    TimeUse,
+    criticality,
+    error_class,
+    phase,
+    time_use,
+)
 from premove_chess.parse import parse_game, parse_games
 from premove_chess.players import user_color
 from premove_chess.types import (
@@ -19,24 +50,53 @@ from premove_chess.types import (
     SkippedGame,
     SkipReason,
 )
+from premove_chess.win_chance import mover_drop, side_to_move, win_chance
 
 __all__ = [
+    "BLUNDER_DROP",
+    "CLOCK_BUCKET_LIMITS_S",
+    "CRITICAL_GAP",
+    "DEFAULT_MIDDLEGAME_PLY",
+    "FAST_SHARE",
+    "FLEXIBLE_GAP",
+    "INACCURACY_DROP",
+    "MISTAKE_DROP",
+    "SLOW_SHARE",
+    "AnalysisJob",
+    "ClockBucket",
     "Color",
     "Cp",
+    "Criticality",
     "Division",
+    "ErrorClass",
     "Eval",
     "Game",
     "GameClock",
+    "LichessEvals",
     "Line",
     "Mate",
     "Move",
     "Opening",
     "ParseResult",
+    "Phase",
     "Player",
     "Players",
     "SkipReason",
     "SkippedGame",
+    "TimeUse",
+    "analysis_jobs",
+    "clock_bucket",
+    "criticality",
+    "error_class",
+    "move_budget_cs",
+    "mover_drop",
     "parse_game",
     "parse_games",
+    "phase",
+    "side_to_move",
+    "time_left_cs",
+    "time_spent_cs",
+    "time_use",
     "user_color",
+    "win_chance",
 ]
