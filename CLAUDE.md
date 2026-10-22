@@ -86,3 +86,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - chess.js rejects FENs without both kings. Synthetic test FENs need kings.
 - Two equal engine runs disagree on 1 label in 5. Judge tags on rates.
 - Stockfish npm in Node exits on stdin EOF. Keep stdin open while it loads.
+- Cache Components: read searchParams inside Suspense, or next build fails.
+- Next adds a role=alert route announcer. Find error text by test id.

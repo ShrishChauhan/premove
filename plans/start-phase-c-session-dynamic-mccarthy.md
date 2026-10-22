@@ -1,6 +1,6 @@
 # Plan: Session C7a, the report flow without visual design
 
-- Status: draft
+- Status: done (phone run in step 9 pending, by review change 3)
 - Session: C7a
 - Task: The report flow on plain screens: fetch, analyze (pool, two-pass), partial report, full report, cancel, IndexedDB, error states. Shallow lines on Lichess-eval moves.
 - Branch: `feat/report-flow` (part 1), `feat/report-flow-ui` stacked on it (part 2, see Decision 2)

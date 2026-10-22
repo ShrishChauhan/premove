@@ -8,12 +8,13 @@ The Premove web app: Next.js with the App Router. It calls the API through `@pre
 
 - `app/layout.tsx` and `app/page.tsx`: root layout and landing page.
 - `app/status/`: the status page and its API health check.
+- `app/report/`: the report flow on a plain screen (C7a). `?user=` shows the saved report after a reload.
 - `app/lab/`: the engine lab (Session C2 spike). It imports a user's games and benchmarks engine builds. A production build returns 404 for it.
 - `lib/engine/`: the engine pool and the Stockfish worker wrapper.
 - `lib/lichess/`: the Lichess games export.
-- `lib/report/`: the report flow (`runReport`). It connects the export, the pool and `buildReport`.
+- `lib/report/`: the report flow (`runReport`). It connects the export, the pool and `buildReport`. `store.ts` saves reports in IndexedDB.
 - `scripts/copy-engine.mjs`: copies the Stockfish files into `public/engine/`. Run `npm run engine:copy -w @premove/web`. `dev` and `build` run it first.
-- `e2e/`: the Playwright smoke test.
+- `e2e/`: Playwright specs. `report-flow.spec.ts` mocks the Lichess export and runs the real engine.
 
 ## How to run it
 
