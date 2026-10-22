@@ -67,7 +67,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 2. `packages/chess-core` parses the games into typed objects.
 3. `analysisJobs` lists the player's moves from the middlegame. `analyzeGames` in `web/lib/engine/` runs them on 1 to 4 Stockfish workers. Moves with Lichess evals keep those evals. They get a line search after all engine moves, for their criticality. The partial report is ready after 20 games and never waits for line searches.
 4. `packages/chess-core` tags each move and builds the report data.
-5. The web app shows the report cards. The report stays in the browser.
+5. The web app shows the report. Now: `/report` shows it as JSON on a plain screen (C7a). C8 adds the report cards. The report stays in the browser, in IndexedDB (`web/lib/report/store.ts`).
 
 Details: `docs/product/phase-c-decisions.md`.
 
