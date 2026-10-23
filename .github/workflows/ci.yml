@@ -199,6 +199,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -244,6 +245,7 @@ jobs:
       - name: Migrate
         run: uv run alembic upgrade head
       - name: Install Chromium
+        timeout-minutes: 5
         run: npx playwright install --with-deps --only-shell chromium
       - name: Restore Next.js build cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
