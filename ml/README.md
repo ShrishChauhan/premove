@@ -11,6 +11,7 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 | `src/premove_ml/` | Code: data builds, split rule, MLflow helpers, theme rules and their scoring | Yes |
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
+| `kaggle/` | `kernel.py`, the script the Kaggle kernel runs | Yes |
 | `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports | No |
 | `mlruns/` | MLflow store: `mlflow.db` and `artifacts/` | No |
 
@@ -127,6 +128,35 @@ Safety rules in the code:
 - A resume stops when `progress.json` has another features version or limit.
 
 The full run is about 6.2 million puzzles. Features cost 0.70 ms and rules 0.29 ms per puzzle on the laptop. It runs on Kaggle, never on the laptop (CLAUDE.md, dev machine limits). The test split shards are read only by E2b's final score.
+
+## Run the feature job on Kaggle
+
+Long jobs run on Kaggle CPU, not the laptop. `premove_ml.kaggle_run` drives the `kaggle` CLI. It never reads the token.
+
+Setup, once:
+
+1. Install the CLI: `uv tool install "kaggle>=1.8.0"`. Check it with `kaggle --version`.
+2. Create a new-style API token on kaggle.com. Save it as `.kaggle/access_token.txt` in your user folder.
+3. Set `KAGGLE_USERNAME` to your Kaggle user name, or pass `--user` to every command.
+
+Commands, from the repo root:
+
+```
+uv run --package premove-ml python -m premove_ml.kaggle_run data
+uv run --package premove-ml python -m premove_ml.kaggle_run push
+uv run --package premove-ml python -m premove_ml.kaggle_run status
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch
+```
+
+1. `data` uploads `ml/data/puzzles/puzzles.parquet` and its manifest once, as the private dataset `premove-puzzles-v1`. E2b then scores the same data as E1.
+2. `push` stops if `ml/src` has uncommitted changes. It builds the `premove-ml` wheel and writes `job.json` with the commit, the source sha256 and the arguments. Then it uploads both as a new version of the private dataset `premove-ml-code` and starts the kernel `premove-theme-features`.
+3. The kernel installs the wheel without mlflow, then runs `theme_features --workers 4 --no-mlflow` with `--commit` and `--expect-sha256`. Shards go to `/kaggle/working/features/`.
+4. `status` prints the kernel status. The kernel log on kaggle.com shows the progress lines.
+5. `fetch` downloads the output and moves new shards under `ml/data/features/`. Shards on the laptop stay. When the manifest arrived, it logs the MLflow run on the laptop.
+
+`push --limit 200` runs a Kaggle sample first. It writes to `theme-v1-sample/`.
+
+A Kaggle session ends after 12 hours. To continue a cut run: `fetch` keeps the finished shards. Attach them as input to a second push, and the job skips them. This step is not built, because the full run needs well under 12 hours.
 
 ## Look at runs
 
