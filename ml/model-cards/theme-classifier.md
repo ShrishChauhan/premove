@@ -35,6 +35,8 @@ Per-theme precision, recall and F1. Macro F1 weighs every theme the same. Micro 
 - First solver move: piece, captured value, check, number of checkers, promotion, castling, mate, enemy pieces it attacks, the valuable ones among them, targets of a discovered slider, whether the moved piece hangs, and the opp pins, hanging pieces and king escapes after the move.
 - Line: solver moves, captures, checks, promotions, mate at the end and material gained.
 
+Full run, Kaggle CPU, 4 workers, features v1, rules v1, commit d98e8633928165e0ec9e19e444f5b9d9f828d724: 6,157,341 puzzles (train 4,925,976, validation 616,750, test 614,615), 0 skipped, 4,677 s. Manifest `ml/data/features/theme-v1/manifest.json`. MLflow run 134ad985e47946e585f4bc216f3914bd (experiment `theme-features`).
+
 Sample run, laptop, 2 workers, `--limit 500`: 60 shards, 30,000 puzzles, 0 skipped, 117 s. DuckDB scans of the puzzle file take most of it. Features alone cost 0.70 ms per puzzle, rules 0.29 ms.
 
 E2b trains only on these 53 columns, optionally plus the 10 rule flags. Puzzle id, split, rating and labels are metadata. The product never knows a puzzle rating.

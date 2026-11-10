@@ -4,37 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-10
-- Task: Session E2a (theme features job), plan plans/start-session-e2a-from-modular-quill.md
-- Branch: feat/theme-features (PR #48), feat/theme-features-job on it (PR #49), feat/kaggle-runner on that (PR #50)
-- Status: built and tested. Kaggle launch not done: the kaggle CLI is not installed.
+- Task: Session E2a (theme features job) and its Kaggle launch, plan plans/start-session-e2a-from-modular-quill.md
+- Branch: feat/theme-features-run (docs only, PR #51). #48, #49, #50 are merged to main (d98e863).
+- Status: done. Full feature run finished on Kaggle and is fetched.
 
 ## Done
-- #48: first commit holds the Oct 27 and Oct 28 doc changes from main. `ml/src/premove_ml/features.py` (`puzzle_features`, `line_features`, `FEATURE_COLUMNS`, 53 columns, `FEATURES_VERSION` v1).
-- #49: `ml/src/premove_ml/theme_features.py` (`run`, `main`, `shard_of`, `SHARD_SQL`, `log_manifest`). Shards, `progress.json`, `manifest.json`, `job.lock`, commit check on resume. `pyarrow` direct dependency, mypy override.
-- #50: `ml/src/premove_ml/kaggle_run.py` (`data`, `push`, `status`, `fetch`), `ml/kaggle/kernel.py`.
-- Sample run on the laptop: `--limit 500`, 2 workers, 60 shards, 30,000 rows, 0 skipped, 117 s. Rerun skipped 60. One deleted shard redone alone.
-- Timing on 20,000 validation puzzles: features 0.70 ms, rules 0.29 ms per puzzle.
+- Code on main: `ml/src/premove_ml/features.py`, `theme_features.py`, `kaggle_run.py`, `ml/kaggle/kernel.py`.
+- Kaggle: CLI 2.2.5 installed (needs six). Private datasets `shrishchauhan/premove-puzzles-v1` and `shrishchauhan/premove-ml-code`. Kernel `shrishchauhan/premove-theme-features`.
+- Kaggle sample (version 1, `--limit 200`): 60 shards, 12,000 rows, 0 skipped, 109 s. Python 3.13.18.
+- Full run (version 2): 6,157,341 rows (train 4,925,976, validation 616,750, test 614,615), 0 skipped, 4,677 s, 4 workers, commit d98e863.
+- `kaggle_run fetch`: 60 shards in `ml/data/features/theme-v1/` (186 MB). DuckDB counts match the manifest. MLflow run 134ad985e47946e585f4bc216f3914bd.
 
 ## In progress (exact stopping point)
-- Stopped before plan steps 15 and 16 (Kaggle upload and launch). Steps 1 to 14 done.
+- None. PR #51 records the run in docs and waits for Cowork review.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- Review changes 2 to 6 and the Oct 28 addendum applied. Decisions as recommended.
-- Kaggle token is the new-style `~/.kaggle/access_token.txt`. Needs CLI 1.8.0 or later. Phase E doc updated.
+- None new. Kaggle token is `~/.kaggle/access_token.txt` (logged Nov 10).
 
 ## Files changed
-- ml: `features.py`, `theme_features.py`, `kaggle_run.py`, `kaggle/kernel.py`, 3 test files, `pyproject.toml`, README, model card.
-- Root: `pyproject.toml` (mypy pyarrow override), `uv.lock`, ARCHITECTURE, glossary, CLAUDE.md, phase-e decisions, design notes, issues log.
+- PR #51: phase-e decisions (E2a done line), model card (full run line), issues log (2 answered), session log, plan status, CLAUDE.md lesson, HANDOFF.
 
 ## Open problems / failing tests
-- No failing tests. ml suite 99 passed. CI green on #48 and #49. #50 CI was running at handoff.
-- Issues logged: Kaggle CLI missing, Kaggle Python version vs `requires-python`, PR 3 size 433 lines.
+- No failing tests. Docs only on this branch.
+- Test split shards exist. Only E2b's final score may read them.
 
 ## Tests
-- `uv run pytest ml/tests -q`: 99 passed in 210 s (61 earlier, 18 features, 12 job, 8 runner). mypy, ruff check, ruff format: clean.
+- Last code run: `uv run pytest ml/tests -q`, 99 passed. CI green on #48, #49, #50.
 
 ## Next step (first thing the next session does)
-1. Shrish: `uv tool install "kaggle>=1.8.0"`, then `kaggle --version`. Set `KAGGLE_USERNAME`.
-2. `uv run --package premove-ml python -m premove_ml.kaggle_run data`, then `push --limit 200` as a Kaggle sample.
-3. If the sample passes: `push`, then `status`. Report counts only. Later `fetch`.
-4. Cowork reviews #48, #49, #50 in order. Then E4 (feat/dump-extract), which reuses the runner.
+1. Cowork reviews PR #51. Shrish merges it.
+2. E4 (feat/dump-extract): streaming dump filter as a Kaggle job. Reuse `kaggle_run` and the shard, progress and manifest rules.
+3. Then D2 and D3 while E4 runs. E2b (LightGBM on `theme-v1` shards) after.

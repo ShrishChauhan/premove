@@ -124,7 +124,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session D0 | test_fixture_coverage reads case names from a set that names() fills, keyed by name only. Two files with a shared case name would mask a miss | open | No shared names today. Key by file if it happens
 2026-10-22 | Session D0 | Added side_to_move(fen) in win_chance.py. TypeScript splits the FEN inline | answered | Small helper, exported. Not in the plan
 2026-10-28 | Cowork | compose.yaml services have no memory limits. CLAUDE.md now requires them (dev machine limits) | open | Next session that touches Docker (D2) adds mem_limit: postgres 512m, valkey 128m, api 512m, worker 512m, web 1g
-2026-11-10 | Session E2a | kaggle CLI not installed on the laptop. Upload and launch not run | open | Shrish runs uv tool install "kaggle>=1.8.0", then kaggle_run data and push
-2026-11-10 | Session E2a | ml requires Python 3.13. The Kaggle image may run an older Python. kernel.py installs the wheel with --ignore-requires-python | open | push --limit 200 first. The kernel log prints the Python version
+2026-11-10 | Session E2a | kaggle CLI not installed on the laptop. Upload and launch not run | answered | Shrish installed kaggle 2.2.5. It needs six added: uv tool install --with six. Full run done
+2026-11-10 | Session E2a | ml requires Python 3.13. The Kaggle image may run an older Python. kernel.py installs the wheel with --ignore-requires-python | answered | The Kaggle kernel ran Python 3.13.18
 2026-11-10 | Session E2a | PR #50 (Kaggle runner) is 433 lines of code and tests. The addendum aimed near 300, stop at 500 | answered | Under the stop line. Reported in the PR
 2026-11-10 | Session E2a | Laptop sample time is mostly DuckDB scans: 60 scans of the 330 MB Parquet, about 3 s each | answered | Small next to the full run. Features cost about 1 ms per puzzle with rules
