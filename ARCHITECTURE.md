@@ -38,7 +38,7 @@ flowchart LR
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
 | `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration | `workers/src/premove_workers/worker.py` |
-| `ml/` | ML workspace: data builds, frozen split, MLflow helpers, theme tagger rules and their scoring, the puzzle table, model cards. Never in the images. ADR 0013 | `ml/src/premove_ml/puzzles.py` (`main`), `ml/src/premove_ml/themes.py` (`tag_puzzle`), `ml/src/premove_ml/theme_eval.py` (`main`), `ml/src/premove_ml/puzzle_table.py` (`main`) |
+| `ml/` | ML workspace: data builds, frozen split, MLflow helpers, theme tagger rules and their scoring, the puzzle table, theme features and their sharded job, model cards. Never in the images. ADR 0013 | `ml/src/premove_ml/puzzles.py` (`main`), `ml/src/premove_ml/themes.py` (`tag_puzzle`), `ml/src/premove_ml/theme_eval.py` (`main`), `ml/src/premove_ml/puzzle_table.py` (`main`), `ml/src/premove_ml/features.py` (`puzzle_features`), `ml/src/premove_ml/theme_features.py` (`main`) |
 | `compose.yaml` | Postgres and Valkey for local work. The `full` profile adds api, worker and web | |
 | `.github/` | CI workflow, the CI path rules and Dependabot | `.github/workflows/ci.yml` |
 | `docs/` | Documentation, sorted by reader need (see `docs/README.md`) | |
