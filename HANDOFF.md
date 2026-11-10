@@ -31,7 +31,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Issues logged: Kaggle CLI missing, Kaggle Python version vs `requires-python`, PR 3 size 433 lines.
 
 ## Tests
-- `uv run pytest ml/tests -q`: 99 passed in 210 s (79 old, 12 job, 8 runner). mypy, ruff check, ruff format: clean.
+- `uv run pytest ml/tests -q`: 99 passed in 210 s (61 earlier, 18 features, 12 job, 8 runner). mypy, ruff check, ruff format: clean.
 
 ## Next step (first thing the next session does)
 1. Shrish: `uv tool install "kaggle>=1.8.0"`, then `kaggle --version`. Set `KAGGLE_USERNAME`.
