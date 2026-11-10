@@ -41,6 +41,8 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 ## Later
 - Concept library + SEO pages; AdSense on SEO pages only.
 - Opening trials; positional micro-lessons; tablebase endgame drills.
+- Essential endgames as a finite "until" series: about 20 positions (Lucena, Philidor, opposition, rule of the square) with a visible finish line.
+- Play it out: after a mistake, play the position on against a human-like opponent (Maia-2), not only see the answer. Noctie's main feature.
 - Player model (knowledge tracing) once attempt data exists.
 - Domain purchase and branding once the product works.
 - Chess.com support; freemium when the switch gate is met; mobile app.

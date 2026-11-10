@@ -52,9 +52,9 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 
 ### Session generator: rules first
 - Inputs: the user's move facts, the five report cards, skill mastery and the Lichess puzzle table from E1.
-- Item sources: (1) the user's own mistakes, re-asked as "find the better move", (2) "which move is the blunder" from the user's games, (3) Lichess puzzles matched by theme and rating, (4) "anything here?" positions where the right answer is a quiet move.
+- Item sources: (1) the user's own mistakes, re-asked as "find the better move", (2) "which move is the blunder" from the user's games, (3) Lichess puzzles matched by theme and rating, (4) "anything here?" positions where the right answer is a quiet move, (5) conversion misses: positions where the user's move turned a winning evaluation into a draw or a loss, or a draw into a loss. Move facts already hold the evaluation before and after each move. Coaches keep such positions as a review set (input from coach videos, Oct 27).
 - Mix rule for 10 minutes: 1 warm-up item from the last game, 4 to 6 core items, 1 close item the user solved before. Length setting scales the core count.
-- Difficulty: aim at about 85 % success. Use the puzzle rating against an estimated user rating, adjusted by the last 20 attempts.
+- Difficulty: aim at about 85 % success. Use the puzzle rating against an estimated user rating, adjusted by the last 20 attempts. Open question for the D4 review: one stretch item per session at about 50 % success. Calculation coaches (Aagaard) train at 110 to 120 % of current level. The 85 % rule keeps the session a win, the stretch item keeps it hard enough to grow.
 - Precompute: a Taskiq cron job builds tomorrow's session for each active user after the nightly sync. The session is a row in `sessions` with its items.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 

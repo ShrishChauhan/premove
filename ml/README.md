@@ -86,6 +86,17 @@ uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 
 Change a rule after a full run, and bump `RULES_VERSION` in `themes.py`. Read the test split only for the final number in a model card.
 
+## Features v1
+
+`src/premove_ml/features.py` turns one puzzle into 53 integer features for the theme classifier.
+
+- `puzzle_features(fen, moves)` plays `Moves[0]` first, like `tag_puzzle`.
+- `line_features(board, line)` takes a position with the solver to move and a UCI line.
+- `FEATURE_COLUMNS` names the columns in order. The model card lists what they measure.
+- Change a feature and bump `FEATURES_VERSION`. Shards of different versions never mix.
+
+E2b trains only on `FEATURE_COLUMNS`, optionally plus the rule flags. Puzzle id, split, rating and labels are metadata, never features.
+
 ## Look at runs
 
 ```

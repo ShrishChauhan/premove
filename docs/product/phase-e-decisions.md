@@ -10,9 +10,28 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 - Exit test 2: a new developer reruns one experiment from `ml/README.md` alone.
 
 ## How Phase E runs with Phase D
-- About one Phase E session for every two Phase D sessions (roadmap).
 - Phase E needs no design decisions, so it can run while C6b is paused.
-- E1 gives Phase D its puzzle table (D4 needs it). Run E0 and E1 before D4.
+- E1 gives Phase D its puzzle table (D4 needs it).
+- Long jobs first (decided Oct 27). Some ML steps run for hours with no one watching: feature extraction, the dump extraction, CNN training. The sessions that build and launch those jobs come first. Phase D sessions run while the jobs work. The sessions that read the results come after.
+
+### Order from Oct 27
+1. E2a: build the theme feature job, test it on a sample, launch the full run.
+2. E4: build the dump extraction job, test it on a small slice, launch it on Kaggle.
+3. Phase D sessions (D2, D3) while both jobs run.
+4. E2b: train and score LightGBM on the finished features. Fast.
+5. E3 only if decision 4 calls for it. Then E5 and E6 on the E4 output, then E7 and E8.
+
+### Rules for every long job
+- Sharded output: the job writes numbered Parquet shards. A rerun skips shards that exist, so a crash or a Kaggle time limit loses one shard, not the run.
+- Progress file: counts, elapsed time and time left, no data rows. Shrish or Claude Code can check it at any time.
+- Manifest at the end: input sha256, code commit, row counts, run time. The model card cites it.
+- A sample mode (`--limit`) runs the same code in minutes. CI and the session test use it. The full run is launched once, by hand.
+- The test split is never read for tuning. Features for it are computed, but only E2b's final score reads them.
+
+### Kaggle setup (Shrish, once, before E2a's launch)
+- Create a Kaggle account and verify a phone number. Kaggle needs it for internet access and GPUs in notebooks.
+- Create a new-style API token. Save it in `.kaggle/access_token.txt` in your user folder, outside the repo. It needs Kaggle CLI 1.8.0 or later. Claude Code never reads it, the same rule as `.env`.
+- The `kaggle` CLI pushes a job (`kaggle kernels push`), checks it (`kaggle kernels status`) and downloads its output (`kaggle kernels output`). So a job runs on Kaggle without a browser open.
 
 ## Technical decisions
 
@@ -54,9 +73,10 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 |---|---|---|---|
 | E0 | feat/ml-setup | `ml/` workspace member, gitignored data, MLflow, model card template, `ml/README.md`. Script that downloads the puzzle DB, checks it and writes Parquet. Frozen split by PuzzleId hash. CI `ml` path rule | `uv run` rebuilds the Parquet. Row count matches the source. Split sizes logged. CI passes |
 | E1 | feat/theme-rules | Rule-based theme tagger with python-chess for the 10 themes. Evaluation harness: per-theme precision, recall, F1 on the validation split. Puzzle table export (id, FEN, moves, rating, themes) for D4. Tests first | Each rule has fixture tests. Baseline F1 table in the model card draft |
-| E2 | feat/theme-lgbm | Hand-built features (material, attacked and defended pieces, king safety, checks, mobility, move type). LightGBM, one model per theme. Check on 100 hand-labeled user positions | LightGBM vs rules on the test split in the model card. Hand-labeled check recorded |
+| E2a | feat/theme-features | Hand-built features (material, attacked and defended pieces, king safety, checks, mobility, move type) as a sharded, resumable job over all three splits. Tests first on hand-built positions. Sample run, then launch the full run (decision 6) | Feature tests pass. Sample run time recorded. Full run launched, progress file updating |
+| E2b | feat/theme-lgbm | LightGBM, one model per theme, on the E2a features. Report macro F1 on the 7 pattern themes as the headline (mateIn1, mateIn2 and doubleCheck are true by definition, rules already score 1.00). Switch `themes.py` to `premove_chess.board_tags` with a rules version bump. Check on 100 hand-labeled user positions | LightGBM vs rules on the test split in the model card. Hand-labeled check recorded |
 | E3 | feat/theme-cnn | Kaggle notebook: board planes, small CNN, same split and metric. Optional (decision) | CNN vs LightGBM vs rules in the model card, or a dated note that E3 was skipped |
-| E4 | feat/dump-extract | Streaming filter of one monthly dump: rapid and classical, both players rated 1600 or more, games with clocks and `%eval`. Parquet of positions with clock, eval, rating, phase | Parquet built on Kaggle or the VM. Data card with counts and filters |
+| E4 | feat/dump-extract | Streaming filter of one monthly dump: rapid and classical, both players rated 1600 or more, games with clocks and `%eval`. Parquet of positions with clock, eval, rating, phase. A sharded Kaggle job (decision 7). Session runs it on a small slice, then launches the full month | Slice run passes on the laptop. Kaggle job launched. Data card with counts and filters when it finishes |
 | E5 | feat/think-time | Baseline: eval-gap heuristic (C5 criticality). Model: LightGBM on the features in `ml-plan.md`. Metric: MAE on log seconds, calibration by phase | Model card: model vs heuristic on the test split |
 | E6 | feat/blunder-risk | Baselines: rating only, rating plus clock (logistic). Model: LightGBM. Metric: AUC and log loss | Model card: model vs both baselines |
 | E7 | feat/coach-eval | ACT-Eval: raw LLM vs engine-grounded pipeline (engine facts, small LLM, claim check). Share of incorrect claims | Evaluation card with both arms and the cost spent |
@@ -66,6 +86,8 @@ E0 done on Oct 22: `ml/` member, puzzle Parquet with split rule v1, MLflow on SQ
 
 E1 done on Oct 22: theme rules v1 with python-chess, macro F1 0.80 on validation. Puzzle table for D4. Model card draft in `ml/model-cards/theme-classifier.md`.
 
+Table rows keep their numbers. The run order is in "Order from Oct 27" above.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
@@ -73,9 +95,13 @@ Each session follows the usual loop: plan, Cowork review, tests first, docs step
 2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended). Accepted on Oct 22.
 3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start.
 4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
-5. Order: E0 and E1 first, then alternate with Phase D (recommended).
+5. Order: E0 and E1 first, then alternate with Phase D (recommended). Replaced on Oct 27 by "Order from Oct 27".
+6. Where E2a's full run happens. Changed on Oct 28 to B: the laptop has a faulty system SSD and 8 GB RAM, and crashes under memory pressure. Long jobs run on Kaggle. Old option A: the laptop, overnight. The puzzle data is already there, and the run is a few hours (E1 scored 616,750 puzzles in 13 minutes; features cost more per puzzle). Keep the laptop plugged in with sleep off. B: Kaggle CPU (now chosen). Upload the exact laptop puzzle Parquet once as a private Kaggle dataset, so E2b scores the same data as E1. The code goes up as a wheel. E2a builds this runner, and E4 reuses it.
+7. Where E4 runs. A: Kaggle CPU (recommended). A monthly dump is tens of GB, too slow over a home connection, and Kaggle runs for up to 12 hours a session. Shards make the limit safe. B: the Oracle VM, once Phase F sets it up. Accepted on Oct 27.
+8. E3 timing. A: decide after E2b, by decision 4 (recommended). The GPU quota is weekly and E3 may not be needed. B: launch E3 right after E2a, in parallel. Accepted on Oct 27.
 
 ## Risks
+- A job left alone can fail at 2 a.m. Shards and the progress file make the loss small and visible.
 - Kaggle GPU quota and the Oracle VM limits can change. Keep every step runnable on a small sample on the laptop.
 - The laptop has 2 cores and probably 8 GB RAM. Use Polars lazy scans and DuckDB, never load the full puzzle file into pandas.
 - Puzzle themes describe the solution, not the mistake. The hand-labeled check in E2 measures the gap.

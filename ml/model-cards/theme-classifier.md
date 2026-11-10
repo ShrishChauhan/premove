@@ -26,6 +26,17 @@ Rule-based tagger `premove_ml.themes`, rules version v1. One small rule per them
 
 Per-theme precision, recall and F1. Macro F1 weighs every theme the same. Micro F1 sums the counts, so common themes weigh more. F1 fits because the themes are rare: a tagger that says "no" everywhere gets high accuracy and F1 of 0.
 
+## Features v1 (E2a)
+
+`premove_ml.features`, features version v1. 53 integer columns for one position and its line. The position is the one after the first puzzle move, with the solver to move. "own" is the solver, "opp" the other side.
+
+- Position, per side (`own_` and `opp_`): piece counts, attacked pieces, attacked pieces with no defender, hanging pieces, pinned pieces, attacked squares in the king zone, pawn shield, king escape squares, a weak back rank and pseudo-legal moves.
+- Position, shared: material difference, non-pawn material of both sides, in check, legal checks and legal captures.
+- First solver move: piece, captured value, check, number of checkers, promotion, castling, mate, enemy pieces it attacks, the valuable ones among them, targets of a discovered slider, whether the moved piece hangs, and the opp pins, hanging pieces and king escapes after the move.
+- Line: solver moves, captures, checks, promotions, mate at the end and material gained.
+
+E2b trains only on these 53 columns, optionally plus the 10 rule flags. Puzzle id, split, rating and labels are metadata. The product never knows a puzzle rating.
+
 ## Results on the validation split (rules v1)
 
 | Theme | Support | Precision | Recall | F1 |
@@ -72,3 +83,4 @@ uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 - Mates longer than 2 moves are out of scope.
 - The rules were tuned while looking at validation scores. The test split number in E2 is the honest one.
 - Puzzles start after the opponent's mistake. The product labels the position before the user's mistake. E2 checks that gap on 100 hand-labeled positions.
+- The features read short, forcing puzzle lines. The product passes an engine line, which can be long. Cut it to the same shape before calling `line_features`, for example solver moves until the line stops forcing, at most 4. E2b or E8 picks the rule.

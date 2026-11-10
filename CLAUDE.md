@@ -57,6 +57,14 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Tests first for chess logic.
 - Shrish must be able to explain every merged change; explain non-obvious code briefly.
 
+## Dev machine limits (Oct 28)
+The laptop has 8 GB RAM and a faulty system SSD that stalls. Crashes come from memory pressure.
+- Docker gets at most 3 GB. Every compose service has a memory limit. Stop containers when done.
+- Never run Docker together with the Claude desktop app. Shrish quits the app during Claude Code sessions that use Docker.
+- Run unit tests and the checks the change touches. Leave full `next build` and Playwright runs to CI unless the change needs them.
+- Long jobs (hours) run on Kaggle, not the laptop. Laptop runs use `--limit` samples and at most 2 workers.
+- A freeze or reboot is most likely the hardware. Check free RAM before debugging code.
+
 ## Writing rules (docs, PRs, commits, error messages)
 - One name per thing. Active voice. Verbs for actions.
 - Max ~20 words per instruction, ~25 per sentence. No semicolons. No em dashes.
