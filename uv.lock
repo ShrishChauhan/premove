@@ -2106,6 +2106,7 @@ dependencies = [
     { name = "chess" },
     { name = "duckdb" },
     { name = "mlflow" },
+    { name = "pyarrow" },
 ]
 
 [package.metadata]
@@ -2113,6 +2114,7 @@ requires-dist = [
     { name = "chess", specifier = ">=1.11.2" },
     { name = "duckdb", specifier = ">=2.0.0" },
     { name = "mlflow", specifier = ">=3.17.2" },
+    { name = "pyarrow", specifier = ">=25.0.1" },
 ]
 
 [[package]]
