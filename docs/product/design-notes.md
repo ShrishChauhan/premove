@@ -235,6 +235,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Oct 27) Phase E order: long jobs first. E2 splits into E2a (feature job, launched to run unattended) and E2b (LightGBM on the results). E4 (dump extraction on Kaggle) moves before Phase D's D2 and D3, which run while the jobs work. Shared job rules: sharded, resumable, progress file, manifest. Details: `docs/product/phase-e-decisions.md`.
 - (Oct 27) Inputs from coach videos (Shrish's upload). Added: Noctie to the competitor map (closest overlap: training from your own games), conversion misses as a D4 item source, a stretch item question for the D4 review, essential endgames and "play it out" in the roadmap Later list. Skipped: claims already covered (retrieval practice, chunking, themed then mixed practice) and tournament-player advice.
 - (Oct 28) Dev machine limits: the laptop's system SSD stalls and it has 8 GB RAM. Crashes follow memory pressure. Long ML jobs move to Kaggle (Phase E decision 6 changed to B). Compose services get memory limits. Docker never runs with the Claude desktop app. Rules in CLAUDE.md.
+- (Nov 10) E2a: the Kaggle token is the new-style `access_token.txt` (CLI 1.8.0 or later), not `kaggle.json`. Phase E Kaggle setup updated.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

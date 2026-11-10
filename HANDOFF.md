@@ -3,34 +3,38 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-10-22
-- Task: Session D1 (Lichess sign-in), plan plans/start-session-d1-from-gentle-torvalds.md
-- Branch: feat/lichess-oauth (PR #38), feat/lichess-oauth-flow on it (PR #39), feat/lichess-oauth-web on that (PR #40)
-- Status: done. CI green on all 9 jobs of all three PRs.
+- Date: 2026-11-10
+- Task: Session E2a (theme features job), plan plans/start-session-e2a-from-modular-quill.md
+- Branch: feat/theme-features (PR #48), feat/theme-features-job on it (PR #49), feat/kaggle-runner on that (PR #50)
+- Status: built and tested. Kaggle launch not done: the kaggle CLI is not installed.
 
 ## Done
-- #38: `auth_sessions`, `guest_uploads` + migration `3167c7a6d828`. `db/session.py` (`get_db`, `Db`). `auth/sessions.py`, `require_user` reads `premove_session`, `GET /me`, `POST /auth/sign-out`.
-- #39: `auth/pkce.py`, `auth/lichess.py` (`exchange_code`, `read_account`, `revoke_token`), `auth/oauth.py` (`start`, `callback`, `link_account`). httpx in API deps.
-- #40: `profile/router.py` (`POST /guest-upload`, `LimitedBodyRoute`), `web/next.config.ts` `/api` rewrite, `web/lib/auth/me.ts` (`getMe`), `web/app/page.tsx`, `web/e2e/fake-lichess.mjs`, `sign-in.spec.ts`.
+- #48: first commit holds the Oct 27 and Oct 28 doc changes from main. `ml/src/premove_ml/features.py` (`puzzle_features`, `line_features`, `FEATURE_COLUMNS`, 53 columns, `FEATURES_VERSION` v1).
+- #49: `ml/src/premove_ml/theme_features.py` (`run`, `main`, `shard_of`, `SHARD_SQL`, `log_manifest`). Shards, `progress.json`, `manifest.json`, `job.lock`, commit check on resume. `pyarrow` direct dependency, mypy override.
+- #50: `ml/src/premove_ml/kaggle_run.py` (`data`, `push`, `status`, `fetch`), `ml/kaggle/kernel.py`.
+- Sample run on the laptop: `--limit 500`, 2 workers, 60 shards, 30,000 rows, 0 skipped, 117 s. Rerun skipped 60. One deleted shard redone alone.
+- Timing on 20,000 validation puzzles: features 0.70 ms, rules 0.29 ms per puzzle.
 
 ## In progress (exact stopping point)
-- None. Real Lichess sign-in checked by Shrish: works, no app registration. Waiting for Cowork review of #38, #39, #40.
+- Stopped before plan steps 15 and 16 (Kaggle upload and launch). Steps 1 to 14 done.
 
 ## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- Review changes 1 to 6 applied. Decisions 1 to 4 as recommended. Design note added.
+- Review changes 2 to 6 and the Oct 28 addendum applied. Decisions as recommended.
+- Kaggle token is the new-style `~/.kaggle/access_token.txt`. Needs CLI 1.8.0 or later. Phase E doc updated.
 
 ## Files changed
-- API: `main.py`, `settings.py`, `db/models.py`, `auth/*`, `profile/router.py`, `api/pyproject.toml`, `uv.lock`, 4 new test files, `conftest.py`.
-- Web: `next.config.ts`, `app/page.tsx`, `playwright.config.ts`, `Dockerfile`, `lib/auth/`, `e2e/`. Client regenerated.
-- Docs: ARCHITECTURE, schema-v1, environment, glossary, api and web READMEs, phase-d decisions, issues log, CLAUDE.md lessons.
+- ml: `features.py`, `theme_features.py`, `kaggle_run.py`, `kaggle/kernel.py`, 3 test files, `pyproject.toml`, README, model card.
+- Root: `pyproject.toml` (mypy pyarrow override), `uv.lock`, ARCHITECTURE, glossary, CLAUDE.md, phase-e decisions, design notes, issues log.
 
 ## Open problems / failing tests
-- No failing tests. pytest 129 passed. Web vitest 61 passed. Playwright 11 passed, 1 skipped (lab bench).
-- Issues logged: PR sizes 860, 688, 572. Uvicorn access log holds the OAuth code. Dev DB keeps a fakeuser row.
-- `.env` re-copied from `.env.example` (has APP_URL, COOKIE_SECURE, LICHESS_URL, LICHESS_CLIENT_ID).
+- No failing tests. ml suite 99 passed. CI green on #48 and #49. #50 CI was running at handoff.
+- Issues logged: Kaggle CLI missing, Kaggle Python version vs `requires-python`, PR 3 size 433 lines.
+
+## Tests
+- `uv run pytest ml/tests -q`: 99 passed in 210 s (61 earlier, 18 features, 12 job, 8 runner). mypy, ruff check, ruff format: clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews #38, #39, #40 in order. Merge #38: `gh pr merge 38 --squash` (no `--delete-branch`).
-2. `gh pr edit 39 --base main`. On feat/lichess-oauth-flow: `git merge origin/main`, push, green CI, `gh pr merge 39 --squash`.
-3. Same for #40 with `--delete-branch`. Then `git push origin --delete feat/lichess-oauth feat/lichess-oauth-flow`.
-4. Then plan D2 (feat/setup-flow). Still open: the C7a phone run for ADR 0012.
+1. Shrish: `uv tool install "kaggle>=1.8.0"`, then `kaggle --version`. Set `KAGGLE_USERNAME`.
+2. `uv run --package premove-ml python -m premove_ml.kaggle_run data`, then `push --limit 200` as a Kaggle sample.
+3. If the sample passes: `push`, then `status`. Report counts only. Later `fetch`.
+4. Cowork reviews #48, #49, #50 in order. Then E4 (feat/dump-extract), which reuses the runner.

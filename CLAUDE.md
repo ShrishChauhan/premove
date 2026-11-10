@@ -101,3 +101,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Python list[-1] wraps around. Guard ply >= 1 when porting TypeScript index reads.
 - FastAPI reads the body before dependencies. Check Content-Length in a route class.
 - API DB tests use httpx ASGITransport, not TestClient, to share the rollback connection.
+- Windows os.kill(pid, 0) ends the process. Probe a PID with OpenProcess instead.

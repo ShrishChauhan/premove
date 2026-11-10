@@ -1,6 +1,6 @@
 # Plan: Session E2a, theme features as a sharded, resumable job
 
-- Status: in progress (review changes 2 to 6 and the Oct 28 addendum applied, decisions as recommended)
+- Status: in progress, steps 1 to 14 done. Steps 15 and 16 (Kaggle upload and launch) wait for the kaggle CLI. PRs #48, #49, #50
 - Session: E2a (docs/product/phase-e-decisions.md, session plan table and "Order from Oct 27")
 - Task: hand-built features for the theme classifier, computed by a sharded, resumable job over all three splits. Tests first. Sample run, then the full run on the laptop overnight
 - Branch: `feat/theme-features` (part 1), `feat/theme-features-job` on it (part 2), `feat/kaggle-runner` on that (part 3, addendum)
