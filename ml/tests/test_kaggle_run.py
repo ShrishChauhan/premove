@@ -165,3 +165,122 @@ def test_fetch_places_new_shards_and_keeps_existing_ones(
     assert main(["fetch", "--user", USER]) == 0
     assert (target / "shard-0000.parquet").read_bytes() == b"local"
     assert (target / "shard-0001.parquet").read_bytes() == b"remote"
+
+
+# The dump job
+
+
+def test_dump_kernel_metadata_attaches_only_the_code_dataset() -> None:
+    meta = kernel_metadata(USER, "dump")
+    assert meta["id"] == f"{USER}/premove-dump-extract"
+    assert meta["is_private"] is True
+    assert meta["enable_gpu"] is False
+    assert meta["enable_internet"] is True
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}"]
+
+
+def test_theme_job_json_names_its_module_and_input(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--user", USER]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.theme_features"
+    assert job["inputs"] == {"--puzzles": "puzzles.parquet"}
+    assert job["out"] == "features"
+
+
+def test_push_dump_writes_its_job_json(data: Path, setup: Callable[..., FakeShell]) -> None:
+    shell = setup()
+    argv = ["push", "--job", "dump", "--user", USER, "--limit", "200000", "--shard-games", "50000"]
+    assert main(argv) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.dump_extract"
+    assert job["inputs"] == {}
+    assert job["out"] == "dumps"
+    assert job["workers"] == 3
+    assert "sha256" not in job
+    assert job["args"] == [
+        "--month",
+        "2026-10",
+        "--stop-after-s",
+        "39600",
+        "--limit-games",
+        "200000",
+        "--shard-games",
+        "50000",
+    ]
+    meta = json.loads((data / "kaggle" / "kernel" / "kernel-metadata.json").read_text("utf-8"))
+    assert meta == kernel_metadata(USER, "dump")
+    assert shell.calls[-1][:3] == ["kaggle", "kernels", "push"]
+
+
+def test_shard_games_is_for_the_dump_job_only(setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--user", USER, "--shard-games", "5"]) == 1
+
+
+EARLY = {"stopped_early": True, "shards_done": 1, "shards_estimate": 31}
+
+
+def test_fetch_dump_places_shards_and_reports_an_early_stop(
+    data: Path,
+    setup: Callable[..., FakeShell],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shell = setup()
+    target = data / "dumps" / "positions-v1" / "2026-10"
+    target.mkdir(parents=True)
+    (target / "shard-0000.parquet").write_bytes(b"local")
+
+    def output(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        if cmd[:3] == ["kaggle", "kernels", "output"]:
+            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / "positions-v1" / "2026-10"
+            got.mkdir(parents=True)
+            (got / "shard-0000.parquet").write_bytes(b"remote")
+            (got / "shard-0001.parquet").write_bytes(b"remote")
+            (got / "progress.json").write_text(json.dumps(EARLY), "utf-8")
+        return shell(cmd, **kw)
+
+    monkeypatch.setattr(kaggle_run, "_shell", output)
+    assert main(["fetch", "--job", "dump", "--user", USER]) == 0
+    assert (target / "shard-0000.parquet").read_bytes() == b"local"
+    assert (target / "shard-0001.parquet").read_bytes() == b"remote"
+    assert "stopped early, 1 of about 31 shards" in capsys.readouterr().out
+    assert any(
+        c[:3] == ["kaggle", "kernels", "output"] and c[3].endswith("dump-extract")
+        for c in shell.calls
+    )
+
+
+def test_status_of_a_finished_dump_reports_an_early_stop(
+    setup: Callable[..., FakeShell],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    shell = setup()
+
+    def answer(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        if cmd[:3] == ["kaggle", "kernels", "status"]:
+            shell.calls.append(cmd)
+            out = f'{USER}/premove-dump-extract has status "KernelWorkerStatus.COMPLETE"'
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        if cmd[:3] == ["kaggle", "kernels", "output"]:
+            assert "--file-pattern" in cmd
+            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / "positions-v1" / "2026-10"
+            got.mkdir(parents=True)
+            (got / "progress.json").write_text(json.dumps(EARLY), "utf-8")
+        return shell(cmd, **kw)
+
+    monkeypatch.setattr(kaggle_run, "_shell", answer)
+    assert main(["status", "--job", "dump", "--user", USER]) == 0
+    assert "stopped early, 1 of about 31 shards" in capsys.readouterr().out
+
+
+def test_status_of_a_running_job_downloads_nothing(
+    setup: Callable[..., FakeShell], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shell = setup()
+    assert main(["status", "--job", "dump", "--user", USER]) == 0
+    assert not any(c[:3] == ["kaggle", "kernels", "output"] for c in shell.calls)
