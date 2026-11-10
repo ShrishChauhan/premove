@@ -7,6 +7,7 @@
 | Aimchess (now part of Chess.com via Play Magnus Group) | Weakness analysis across openings, tactics, endgames, time | Not habit-first; no transfer proof |
 | Chessiro (Coach, Smart Shuffle, Replay Mistakes) | Explains mistakes, Q&A, puzzles from your own mistakes, skill profile | Competes on explanations; no style-based opening advice found |
 | D4 Chess Club (launched 2026) | Stockfish analysis, threat overlay, Socratic AI coach (premium) | Socratic coaching already exists; we differentiate on habit + transfer |
+| Noctie | Human-like AI opponent at your level. Imports your Lichess games, turns your mistakes into flash cards, lets you play out any position (repertoire, endgames, your own errors) | Closest overlap: training from your own games. Not habit-first, no real-game transfer proof. Found Oct 27 in coach videos it sponsors |
 | Sensei Chess | Chat with a coach about your games, coaching cycles, audio summaries | Not habit-first |
 | Lichess Insights | Free stats | No coaching |
 | Stockfish MCP servers, chessagine-mcp | Engine access for LLMs | MCP alone is not a differentiator |
@@ -38,6 +39,7 @@
 - D4 Chess Club: https://www.producthunt.com/products/d4-chess-club
 - Sensei Chess: https://www.senseichess.com/features
 - Aimchess: https://www.stork.ai/en/aimchess
+- Noctie: https://noctie.ai and https://chessiverse.com/compare/chessiverse-vs-noctie
 - Stockfish MCP: https://glama.ai/mcp/servers/byg87wymjm
 - Lichess puzzle vs game rating thread: https://lichess.org/forum/general-chess-discussion/low-correlation-between-puzzle-proficiency--rating-implications-for-chess-improvement
 - Marcus Buffett: https://buttondown.com/mbuffett/archive/thoughts-on-chess-improvement-after-gaining-600/

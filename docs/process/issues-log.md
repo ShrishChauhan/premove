@@ -123,3 +123,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session D0 | Test helpers live in tests/fixture_data.py, not conftest.py as the plan said | answered | Tests import plain functions. Not in the plan
 2026-10-22 | Session D0 | test_fixture_coverage reads case names from a set that names() fills, keyed by name only. Two files with a shared case name would mask a miss | open | No shared names today. Key by file if it happens
 2026-10-22 | Session D0 | Added side_to_move(fen) in win_chance.py. TypeScript splits the FEN inline | answered | Small helper, exported. Not in the plan
+2026-10-28 | Cowork | compose.yaml services have no memory limits. CLAUDE.md now requires them (dev machine limits) | open | Next session that touches Docker (D2) adds mem_limit: postgres 512m, valkey 128m, api 512m, worker 512m, web 1g
