@@ -1,6 +1,6 @@
 # Plan: Session E4, dump extraction job on Kaggle
 
-- Status: approved, in progress
+- Status: in progress (step 17 done, full run launched)
 - Session: E4
 - Task: Streaming filter of one Lichess monthly dump into a sharded Parquet of positions. Slice run on the laptop, then launch the full month on Kaggle with the E2a runner.
 - Branch: `feat/dump-extract` (part 1), `feat/dump-extract-kaggle` (part 2), `feat/dump-extract-run` (part 3, launch record)

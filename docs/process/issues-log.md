@@ -128,3 +128,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-10 | Session E2a | ml requires Python 3.13. The Kaggle image may run an older Python. kernel.py installs the wheel with --ignore-requires-python | answered | The Kaggle kernel ran Python 3.13.18
 2026-11-10 | Session E2a | PR #50 (Kaggle runner) is 433 lines of code and tests. The addendum aimed near 300, stop at 500 | answered | Under the stop line. Reported in the PR
 2026-11-10 | Session E2a | Laptop sample time is mostly DuckDB scans: 60 scans of the 330 MB Parquet, about 3 s each | answered | Small next to the full run. Features cost about 1 ms per puzzle with rules
+- 2026-11-10 (E4): puzzles.py imports mlflow at top. Jobs for Kaggle must not import it. USER_AGENT moved to premove_ml/__init__.py.
