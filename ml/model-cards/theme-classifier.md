@@ -35,6 +35,8 @@ Per-theme precision, recall and F1. Macro F1 weighs every theme the same. Micro 
 - First solver move: piece, captured value, check, number of checkers, promotion, castling, mate, enemy pieces it attacks, the valuable ones among them, targets of a discovered slider, whether the moved piece hangs, and the opp pins, hanging pieces and king escapes after the move.
 - Line: solver moves, captures, checks, promotions, mate at the end and material gained.
 
+Sample run, laptop, 2 workers, `--limit 500`: 60 shards, 30,000 puzzles, 0 skipped, 117 s. DuckDB scans of the puzzle file take most of it. Features alone cost 0.70 ms per puzzle, rules 0.29 ms.
+
 E2b trains only on these 53 columns, optionally plus the 10 rule flags. Puzzle id, split, rating and labels are metadata. The product never knows a puzzle rating.
 
 ## Results on the validation split (rules v1)

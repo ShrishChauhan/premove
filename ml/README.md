@@ -97,6 +97,37 @@ Change a rule after a full run, and bump `RULES_VERSION` in `themes.py`. Read th
 
 E2b trains only on `FEATURE_COLUMNS`, optionally plus the rule flags. Puzzle id, split, rating and labels are metadata, never features.
 
+## Build the theme features
+
+```
+uv run --package premove-ml python -m premove_ml.theme_features --limit 500
+```
+
+The job computes `puzzle_features` and `tag_puzzle` for every puzzle of all three splits.
+
+1. Each split is cut into shards by md5 of PuzzleId: train 48, validation 6, test 6. A shard holds about 100,000 puzzles.
+2. Each shard becomes `ml/data/features/theme-v1/<split>/shard-0007.parquet`. A worker writes a `.part` file and renames it when done.
+3. Columns: `puzzle_id`, `split`, `rating`, the 53 features, 10 `rule_<theme>` flags and 10 `label_<theme>` flags from the Lichess themes.
+4. A rerun skips shards that exist. A crash loses one shard per worker.
+5. `progress.json` holds counts, times and time left after each shard. It never holds a puzzle row.
+6. `manifest.json` follows when every shard exists: input sha256, commits, rows per split and run time. One MLflow run logs in the `theme-features` experiment.
+
+E2b trains only on `FEATURE_COLUMNS`, optionally plus the `rule_` flags. Puzzle id, split, rating and labels are metadata. The product never knows a puzzle rating.
+
+Options:
+
+- `--limit N` keeps the first N puzzles of each shard and writes to `theme-v1-sample/`. Laptop runs always use it.
+- `--workers N` sets the worker processes. Use at most 2 on the laptop.
+- `--puzzles`, `--out-dir`, `--commit`, `--expect-sha256` and `--no-mlflow` serve the Kaggle run.
+
+Safety rules in the code:
+
+- `job.lock` holds the PID of the running job. A second run stops while that process lives.
+- A resume stops when finished shards come from another commit, or `ml/src` has uncommitted changes. `--allow-commit-change` overrides it, and the manifest lists both commits.
+- A resume stops when `progress.json` has another features version or limit.
+
+The full run is about 6.2 million puzzles. Features cost 0.70 ms and rules 0.29 ms per puzzle on the laptop. It runs on Kaggle, never on the laptop (CLAUDE.md, dev machine limits). The test split shards are read only by E2b's final score.
+
 ## Look at runs
 
 ```

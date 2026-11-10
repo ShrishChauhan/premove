@@ -6,6 +6,7 @@ dependencies = [
     "chess>=1.11.2",
     "duckdb>=2.0.0",
     "mlflow>=3.17.2",
+    "pyarrow>=25.0.1",
 ]
 
 [build-system]
