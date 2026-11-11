@@ -3,35 +3,34 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-10
-- Task: Session E2a (theme features job) and its Kaggle launch, plan plans/start-session-e2a-from-modular-quill.md
-- Branch: feat/theme-features-run (docs only, PR #51). #48, #49, #50 are merged to main (d98e863).
-- Status: done. Full feature run finished on Kaggle and is fetched.
+- Date: 2026-11-11
+- Task: Session E4 (dump extraction job), plan plans/start-session-e4-from-woolly-harbor.md
+- Branches: feat/dump-extract (PR #52), feat/dump-extract-kaggle (PR #53, base #52), feat/dump-extract-run (PR #54, base #53)
+- Status: done. Full run finished on Kaggle and is fetched.
 
 ## Done
-- Code on main: `ml/src/premove_ml/features.py`, `theme_features.py`, `kaggle_run.py`, `ml/kaggle/kernel.py`.
-- Kaggle: CLI 2.2.5 installed (needs six). Private datasets `shrishchauhan/premove-puzzles-v1` and `shrishchauhan/premove-ml-code`. Kernel `shrishchauhan/premove-theme-features`.
-- Kaggle sample (version 1, `--limit 200`): 60 shards, 12,000 rows, 0 skipped, 109 s. Python 3.13.18.
-- Full run (version 2): 6,157,341 rows (train 4,925,976, validation 616,750, test 614,615), 0 skipped, 4,677 s, 4 workers, commit d98e863.
-- `kaggle_run fetch`: 60 shards in `ml/data/features/theme-v1/` (186 MB). DuckDB counts match the manifest. MLflow run 134ad985e47946e585f4bc216f3914bd.
+- `ml/src/premove_ml/dump_extract.py`: streaming filter, shard rule v1, no_eval count, same-file check, early stop, Range resume (also after a clean early close), sha256 check.
+- `kaggle_run.py` job table (`--job theme|dump`, `--shard-games`). `ml/kaggle/kernel.py` reads module and inputs from job.json.
+- Full run (kernel version 3, commit 38b8f46): 95,395,628 games, 1,184,986 kept, 84,843,646 rows, 100 parse skips, 7.3 h. sha256 matches Lichess.
+- `fetch`: 96 shards in `ml/data/dumps/positions-v1/2026-10/` (2.51 GB). DuckDB counts match the manifest. MLflow run 6789f7057b7f42579bd85bc9e12f803b.
+- Data card final: `ml/model-cards/dump-positions.md`.
 
 ## In progress (exact stopping point)
-- None. PR #51 records the run in docs and waits for Cowork review.
+- None. PRs #52, #53, #54 wait for Cowork review.
 
-## Decisions made (also logged in docs/product/design-notes.md if they change a plan)
-- None new. Kaggle token is `~/.kaggle/access_token.txt` (logged Nov 10).
-
-## Files changed
-- PR #51: phase-e decisions (E2a done line), model card (full run line), issues log (2 answered), session log, plan status, CLAUDE.md lesson, HANDOFF.
+## Decisions made
+- All 5 plan decisions accepted as recommended (Cowork review).
 
 ## Open problems / failing tests
-- No failing tests. Docs only on this branch.
-- Test split shards exist. Only E2b's final score may read them.
+- No failing tests.
+- Kernel version 2 stopped at 1.34 GB on an early stream close. Fixed in a27123d.
+- Lichess caps downloads near 1.2 MB/s per connection. A faster month needs parallel Range downloads (future plan).
+- Test split rows exist. Only the final score of E5 and E6 may read them.
 
 ## Tests
-- Last code run: `uv run pytest ml/tests -q`, 99 passed. CI green on #48, #49, #50.
+- `uv run pytest ml/tests -q`: 137 passed on part 1. `test_dump_extract.py`: 40 passed after the fix. `test_kaggle_run.py`: 15 passed. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PR #51. Shrish merges it.
-2. E4 (feat/dump-extract): streaming dump filter as a Kaggle job. Reuse `kaggle_run` and the shard, progress and manifest rules.
-3. Then D2 and D3 while E4 runs. E2b (LightGBM on `theme-v1` shards) after.
+1. Cowork reviews #52, then #53, then #54. Shrish merges in that order.
+2. D2 and D3. Then E2b (LightGBM on `theme-v1` shards).
+3. E5 and E6 read the dump shards with DuckDB or Polars lazy scans, never pandas.
