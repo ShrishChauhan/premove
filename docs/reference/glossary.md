@@ -104,3 +104,5 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Puzzle table | All Lichess puzzles with rating, popularity, themes and opening tags. The session generator picks puzzles from it | `puzzle_table.parquet` |
 | Feature shard | One Parquet file of features for part of one split. A rerun skips shards that exist | `shard-0007.parquet`, `shard_of` |
 | Progress file | `progress.json` of a long job: counts, times and time left. Never a data row | `progress.json` |
+| Shard rule | How a long job cuts its input into shards. The dump job uses raw game order: shard k holds games k*G to (k+1)*G-1 | `SHARD_RULE` |
+| Positions shard | One Parquet file of dump positions with clock, eval, ratings and phase, from one shard of raw games | `positions-v1/<month>/shard-0007.parquet` |

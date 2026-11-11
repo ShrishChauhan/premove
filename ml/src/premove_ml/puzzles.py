@@ -21,16 +21,12 @@ from urllib.parse import urlparse
 import duckdb
 import mlflow
 
+from premove_ml import USER_AGENT
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, SPLIT_SQL
 from premove_ml.tracking import start_run
 
 PUZZLE_URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
-
-# Lichess answers some default client user agents with 404. Send a browser one.
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0 Safari/537.36"
-)
 
 CHUNK_BYTES = 1 << 20
 

@@ -158,6 +158,51 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch
 
 A Kaggle session ends after 12 hours. To continue a cut run: `fetch` keeps the finished shards. Attach them as input to a second push, and the job skips them. This step is not built, because the full run needs well under 12 hours.
 
+## Extract positions from a game dump
+
+```
+uv run --package premove-ml python -m premove_ml.dump_extract --month 2026-10 --limit-games 200000 --shard-games 50000 --workers 1
+```
+
+The job streams one Lichess monthly dump over HTTP and never stores it. E5 (think time) and E6 (blunder risk) read its output.
+
+1. The reader downloads and decompresses the `.pgn.zst` in chunks and splits it into games.
+2. Shard rule v1: shard k holds raw games k\*G to (k+1)\*G-1 of the file, in file order. G is `--shard-games`, 1,000,000 by default.
+3. The reader checks the header lines of each game. Kept games of one shard go to a worker. The worker parses them with python-chess and writes `ml/data/dumps/positions-v1/<month>/shard-0007.parquet`.
+4. A rerun reads the file again from the start. It only counts the games of finished shards and parses nothing there.
+5. `progress.json` holds counts, bytes read and time left. It never holds a game. `manifest.json` follows when the whole file is read: sha256, counts by filter, rows per split, commits and run time.
+
+Filters, in order. The manifest counts each one:
+
+- `speed`: rapid or classical only. Lichess estimates base + 40 x increment seconds. Rapid is 480 to 1499 s, classical 1500 s or more.
+- `rating`: both players rated 1600 or more.
+- `bot`: no BOT player.
+- `no_eval`: the game has no `%eval`. These games pass the first three filters but nobody had them analysed. The count measures a selection bias: analysed games lean toward games players wanted to review.
+- `no_clock`: the game has no `%clk`.
+- Parse skips: a move without `%clk`, a move without `%eval` (the last move of a mate or stalemate may lack it), illegal moves.
+
+Columns, one row per ply, for the position before the move:
+
+- `game_id`, `split` (split rule v1 on the game id), `ply` (1 based), `speed`, `base_s`, `inc_s`.
+- `fen_before`, `uci`, `mover` (`w` or `b`), `mover_elo`, `opp_elo`.
+- `clock_before_s`, `clock_after_s`, `opp_clock_s`, `think_s`. Think time is clock before minus clock after plus the increment. Each side's first move gets no increment. Negative values become 0, and the manifest counts them.
+- `eval_before_cp`, `eval_before_mate`, `eval_after_cp`, `eval_after_mate`, from White's view. Ply 1 has no eval before.
+- `pieces` (non-pawn, non-king pieces) and `phase`.
+- `result`, `termination`. All terminations are kept.
+
+Phase rule v1: endgame with 6 or fewer pieces, middlegame from ply 20 or with 10 or fewer pieces, else opening. The product takes phase from the Lichess game division. Dumps have no division, so this rule is our approximation.
+
+Options:
+
+- `--limit-games N` reads only the first N raw games and writes to `<month>-sample/`.
+- `--stop-after-s S` starts no new shard after S seconds. `progress.json` then shows `stopped_early: true`, and no manifest is written. A rerun continues.
+- `--source` reads another URL or a local `.pgn.zst`. Tests use it.
+- `--commit`, `--expect-sha256` and `--no-mlflow` serve the Kaggle run. A full run from Lichess checks the sha256 against Lichess `sha256sums.txt`.
+
+Safety rules in the code: the same `job.lock` and commit checks as the theme job. A resume also stops when the source size or `Last-Modified` differs, because shards follow the file's game order. A dropped download reopens at the byte it reached with an HTTP `Range` request.
+
+The laptop slice above (October 2026, 200,000 raw games) kept 2,394 games and wrote 170,481 rows in 63 s. The full month is about 95 million games. It runs on Kaggle.
+
 ## Look at runs
 
 ```
