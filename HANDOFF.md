@@ -3,30 +3,34 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-10
+- Date: 2026-11-11
 - Task: Session E4 (dump extraction job), plan plans/start-session-e4-from-woolly-harbor.md
-- Branches: feat/dump-extract (PR #52), feat/dump-extract-kaggle (PR #53, base #52), feat/dump-extract-run (PR part 3, base #53)
-- Status: full Kaggle run relaunched (kernel shrishchauhan/premove-dump-extract version 3, commit 38b8f46, RUNNING).
+- Branches: feat/dump-extract (PR #52), feat/dump-extract-kaggle (PR #53, base #52), feat/dump-extract-run (PR #54, base #53)
+- Status: done. Full run finished on Kaggle and is fetched.
 
 ## Done
-- `ml/src/premove_ml/dump_extract.py`: streaming filter, shard rule v1, no_eval count, same-file check, early stop, Range resume, sha256 check.
+- `ml/src/premove_ml/dump_extract.py`: streaming filter, shard rule v1, no_eval count, same-file check, early stop, Range resume (also after a clean early close), sha256 check.
 - `kaggle_run.py` job table (`--job theme|dump`, `--shard-games`). `ml/kaggle/kernel.py` reads module and inputs from job.json.
-- Laptop slice and Kaggle sample (200,000 games, shard 50,000) match on every shard: 2,394 kept, 8,910 no-eval, 170,481 rows.
-- Data card draft `ml/model-cards/dump-positions.md`.
+- Full run (kernel version 3, commit 38b8f46): 95,395,628 games, 1,184,986 kept, 84,843,646 rows, 100 parse skips, 7.3 h. sha256 matches Lichess.
+- `fetch`: 96 shards in `ml/data/dumps/positions-v1/2026-10/` (2.51 GB). DuckDB counts match the manifest. MLflow run 6789f7057b7f42579bd85bc9e12f803b.
+- Data card final: `ml/model-cards/dump-positions.md`.
 
 ## In progress (exact stopping point)
-- Version 2 failed: read 1.34 GB of 31 GB, then http.client returned b"" and the sha256 check stopped it. Fixed in a27123d (Range resume on early close). Version 3 runs, estimate about 1.7 h.
+- None. PRs #52, #53, #54 wait for Cowork review.
 
 ## Decisions made
 - All 5 plan decisions accepted as recommended (Cowork review).
 
 ## Open problems / failing tests
-- No failing tests. Issues: puzzles.py imports mlflow (USER_AGENT moved to premove_ml/__init__.py). Early stream close (fixed).
+- No failing tests.
+- Kernel version 2 stopped at 1.34 GB on an early stream close. Fixed in a27123d.
+- Lichess caps downloads near 1.2 MB/s per connection. A faster month needs parallel Range downloads (future plan).
+- Test split rows exist. Only the final score of E5 and E6 may read them.
 
 ## Tests
-- `uv run pytest ml/tests -q`: 137 passed on part 1. `test_dump_extract.py`: 40 passed after the fix. `test_kaggle_run.py`: 15 passed on part 2. ruff and mypy clean.
+- `uv run pytest ml/tests -q`: 137 passed on part 1. `test_dump_extract.py`: 40 passed after the fix. `test_kaggle_run.py`: 15 passed. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews PRs #52, #53, part 3. Shrish merges in order.
-2. `kaggle_run status --job dump --user shrishchauhan`. If ERROR, read the kernel log first. When complete: `kaggle_run fetch --job dump --user shrishchauhan`.
-3. Fill full counts, sha256, commit and MLflow id in `ml/model-cards/dump-positions.md`. Then D2 and D3, then E2b.
+1. Cowork reviews #52, then #53, then #54. Shrish merges in that order.
+2. D2 and D3. Then E2b (LightGBM on `theme-v1` shards).
+3. E5 and E6 read the dump shards with DuckDB or Polars lazy scans, never pandas.
