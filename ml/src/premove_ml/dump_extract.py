@@ -339,10 +339,17 @@ class _Source:
         for attempt in range(RETRIES + 1):
             try:
                 data: bytes = self._resp.read(n)
+                # http.client returns b"" when the server closes early. Below Content-Length
+                # that is a dropped connection, not the end of the dump.
+                if self.http and not data and n and self.pos < self.length:
+                    raise ConnectionResetError("the server closed the stream early")
                 break
-            except (OSError, http.client.HTTPException):
-                if not self.http or attempt == RETRIES:
+            except (OSError, http.client.HTTPException) as err:
+                if not self.http:
                     raise
+                if attempt == RETRIES:
+                    msg = f"the download failed at byte {self.pos:,} after {RETRIES} retries."
+                    raise DumpError(msg) from err
                 _sleep(2**attempt)
                 self._resp.close()
                 self._resp = self._open(self.pos)
@@ -641,6 +648,12 @@ def _run_locked(
     if not reached_end:
         print(f"{early_stop_note(progress)}. Rerun to continue.", flush=True)
         return 0
+    if limit_games is None and stream.pos < stream.length:
+        print(
+            f"error: the stream ended at byte {stream.pos:,} of {stream.length:,}. Rerun to resume.",
+            file=sys.stderr,
+        )
+        return 1
     if limit_games is None and expect_sha256 and stream.sha.hexdigest() != expect_sha256:
         print("error: the dump sha256 differs from the expected one.", file=sys.stderr)
         return 1

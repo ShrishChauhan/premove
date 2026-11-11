@@ -329,15 +329,22 @@ def test_lock_refuses_a_second_run(tmp_path: Path, fixture_games: list[str]) -> 
 
 
 class FakeResponse(io.BytesIO):
-    def __init__(self, data: bytes, headers: dict[str, str], fail_at: int | None) -> None:
+    def __init__(
+        self, data: bytes, headers: dict[str, str], fail_at: int | None, close_at: int | None = None
+    ) -> None:
         super().__init__(data)
         self.headers = email.message.Message()
         for k, v in headers.items():
             self.headers[k] = v
         self.status = 206 if "Content-Range" in headers else 200
         self.fail_at = fail_at
+        self.close_at = close_at
 
     def read(self, n: int | None = -1) -> bytes:
+        if self.close_at is not None and self.tell() >= self.close_at:
+            return b""  # a clean early close, like http.client after the server hangs up
+        if self.close_at is not None and n is not None and n > 0:
+            n = min(n, self.close_at - self.tell())
         if self.fail_at is not None and self.tell() >= self.fail_at:
             raise ConnectionResetError("dropped")
         if self.fail_at is not None and n is not None and n > 0:
@@ -351,6 +358,8 @@ class FakeServer:
     def __init__(self, data: bytes, modified: str = "Sat, 01 Nov 2026 00:00:00 GMT") -> None:
         self.data, self.modified = data, modified
         self.fail_at: int | None = None
+        self.close_at: int | None = None
+        self.close_every_time = False
         self.ranges: list[str | None] = []
 
     def __call__(self, request: Any, timeout: float = 0) -> FakeResponse:
@@ -361,7 +370,12 @@ class FakeServer:
         if rng:
             headers["Content-Range"] = f"bytes {start}-{len(self.data) - 1}/{len(self.data)}"
         fail, self.fail_at = self.fail_at, None
-        return FakeResponse(self.data[start:], headers, fail)
+        close = self.close_at
+        if not self.close_every_time:
+            self.close_at = None
+        return FakeResponse(
+            self.data[start:], headers, fail, None if close is None else close - start
+        )
 
 
 @pytest.fixture
@@ -423,3 +437,22 @@ def test_import_does_not_load_mlflow() -> None:
     # The Kaggle kernel installs the wheel without mlflow.
     code = "import sys, premove_ml.dump_extract; sys.exit('mlflow' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_a_clean_early_close_resumes_with_range(tmp_path: Path, server: FakeServer) -> None:
+    assert job(URL, tmp_path / "clean") == 0
+    server.close_at = len(server.data) // 3
+    assert job(URL, tmp_path / "closed") == 0
+    assert server.ranges[-1] == f"bytes={len(server.data) // 3}-"
+    a = json.loads((tmp_path / "clean/positions-v1/2026-10/manifest.json").read_text("utf-8"))
+    b = json.loads((tmp_path / "closed/positions-v1/2026-10/manifest.json").read_text("utf-8"))
+    assert a["rows"] == b["rows"] and a["games_raw"] == b["games_raw"] == 10
+
+
+def test_a_stream_that_keeps_closing_fails_without_manifest(
+    tmp_path: Path, server: FakeServer, capsys: pytest.CaptureFixture[str]
+) -> None:
+    server.close_at, server.close_every_time = len(server.data) // 3, True
+    assert job(URL, tmp_path / "out") == 1
+    assert "failed at byte" in capsys.readouterr().err
+    assert not (tmp_path / "out/positions-v1/2026-10/manifest.json").exists()
