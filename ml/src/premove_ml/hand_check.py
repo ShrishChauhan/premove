@@ -312,6 +312,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     sheet = sub.add_parser("sheet")
     sheet.add_argument("--limit", type=int, default=POSITIONS)
     sheet.add_argument("--sheet", type=Path, default=SHEET)
+    sheet.add_argument("--force", action="store_true", help="overwrite a sheet with labels")
     score = sub.add_parser("score")
     score.add_argument("--sheet", type=Path, default=SHEET)
     score.add_argument("--model-dir", type=Path, default=MODEL_DIR)
@@ -323,10 +324,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run `sheet` or `score`.
 
     Returns:
-        0 on success, 1 when the sheet has an unlabeled row or an unknown theme.
+        0 on success. 1 when `sheet` would overwrite a sheet, or the sheet has an unlabeled row
+        or an unknown theme.
     """
     args = _parse_args(argv)
     if args.command == "sheet":
+        if args.sheet.exists() and not args.force:
+            print(f"error: {args.sheet} exists and may hold labels. Pass --force.", file=sys.stderr)
+            return 1
         ids = [g["id"] for g in json.loads(SUMMARY.read_text("utf-8"))]
         fetch_games(ids, GAMES)
         games = [json.loads(line) for line in GAMES.read_text("utf-8").splitlines() if line]

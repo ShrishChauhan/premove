@@ -12,10 +12,11 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
 | `kaggle/` | `kernel.py`, the script the Kaggle kernel runs | Yes |
-| `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports | No |
+| `experiments/` | One folder per experiment: a `README.md` with its commands and small hand-made inputs | Yes |
+| `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports, `data/models/` trained models | No |
 | `mlruns/` | MLflow store: `mlflow.db` and `artifacts/` | No |
 
-Later sessions add `experiments/` (one folder per experiment) and `notebooks/` (Kaggle only).
+Later sessions add `notebooks/` (Kaggle only).
 
 ## Install
 
@@ -174,6 +175,17 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job dump
 3. `--limit` becomes `--limit-games`. A sample uses the same `--limit` and `--shard-games` as the laptop slice, so the shard counts compare one to one.
 4. When the kernel is complete, `status` downloads only `progress.json`. `status` and `fetch` print "stopped early, N of about M shards" when the job stopped on its time limit. Such a run is not complete.
 5. `fetch` moves new shards under `ml/data/dumps/` and logs each manifest in the `dump-extract` MLflow experiment.
+
+## Train the theme models
+
+```
+uv run --package premove-ml python -m premove_ml.theme_lgbm train
+uv run --package premove-ml python -m premove_ml.theme_lgbm score --split validation
+```
+
+`train` reads the feature shards in `ml/data/features/theme-v1/`. It fits one LightGBM model per pattern theme on a fixed 2,000,000-row train sample. It picks a threshold per theme on validation and writes `ml/data/models/theme-lgbm-v1/`. It then scores validation and logs one run in the `theme-lgbm` MLflow experiment. About 7 minutes on the laptop.
+
+`score --split test` refuses to run without `--final`. Read the test split once, for the model card. The steps and the hand-labeled check are in `experiments/theme-lgbm/README.md`.
 
 ## Extract positions from a game dump
 

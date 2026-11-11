@@ -90,6 +90,8 @@ E2a done on Nov 10: features v1 (53 columns), the sharded job and the Kaggle run
 
 E4 done on Nov 11: October 2026 dump on Kaggle (kernel version 3, commit 38b8f46). 95,395,628 games, 1,184,986 kept, 84,843,646 positions, 7.3 h. Data card in `ml/model-cards/dump-positions.md`.
 
+E2b done on Nov 12: rules v2 and LightGBM for the 7 pattern themes. Rules v2 use the shared `hanging_pieces`, with the same output as v1. On the test split, the macro F1 on those 7 is 0.872 for LightGBM and 0.719 for the rules. On 100 hand-labeled user positions the two tie. E3 call: E3 does not run, because LightGBM reaches F1 0.80 on 6 of the 7 themes. Card in `ml/model-cards/theme-classifier.md`.
+
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.

@@ -15,6 +15,7 @@ from premove_ml.hand_check import (
     candidates,
     cut_line,
     features_row,
+    main,
     read_labels,
     score_rows,
     uci_line,
@@ -189,3 +190,14 @@ def test_score_rows_counts_both_methods_none_rows_and_changes() -> None:
         # support stay out of this mean instead of counting as 0.
         assert result[method]["supported_themes"] == ["hangingPiece"]
         assert result[method]["macro_f1_supported"] == pytest.approx(2 / 3)
+
+
+def test_sheet_never_overwrites_a_labeled_sheet(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "hand-labels.csv"
+    labeled = "labels\nfork\n"
+    path.write_text(labeled, "utf-8")
+    assert main(["sheet", "--sheet", str(path)]) == 1
+    assert "--force" in capsys.readouterr().err
+    assert path.read_text("utf-8") == labeled
