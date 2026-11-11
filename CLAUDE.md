@@ -105,3 +105,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - kaggle CLI 2.2.5 lacks six. Install with uv tool install --with six.
 - http.client read(n) returns empty bytes on early close. Compare with Content-Length.
 - Lichess dump downloads cap near 1.2 MB/s per connection. Plan hours, not minutes.
+- Vale misses sentence ends after decimals. Do not end sentences on numbers.
