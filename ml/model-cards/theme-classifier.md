@@ -1,7 +1,7 @@
 # Model card: theme classifier
 
-- Session: E1 (rules baseline). E2 adds LightGBM and the test split numbers
-- Date: 2026-10-22
+- Session: E1 (rules baseline), E2b (rules v2, LightGBM, test split numbers)
+- Date: 2026-10-22, updated 2026-11-12
 - Status: draft
 
 ## Task
@@ -21,6 +21,8 @@ Themes: mateIn1, mateIn2, backRankMate, doubleCheck, discoveredAttack, fork, pin
 ## Baseline
 
 Rule-based tagger `premove_ml.themes`, rules version v1. One small rule per theme, written from the theme descriptions on lichess.org/training/themes. Rules run on the position after the first puzzle move, with the solver to move. The rules were tuned on a fixed 20,000 puzzle validation sample before this run.
+
+Rules v2 (E2b) take the hanging list from `premove_chess.hanging_pieces` instead of a local copy. The output equals v1: a full validation run gives the same tp, fp and fn for every theme (616,750 puzzles, 0 skipped, 331 s). MLflow run ab049a607f0b4590a6750b8b90bcb773. It logged commit ea97c34, the HEAD at log time. `themes.py` is the same there as in the rules v2 commit 10f1507.
 
 ## Metric
 
@@ -60,6 +62,52 @@ E2b trains only on these 53 columns, optionally plus the 10 rule flags. Puzzle i
 
 616,750 puzzles, 0 skipped, 779 s on the 2-core laptop.
 
+## LightGBM (E2b)
+
+`premove_ml.theme_lgbm`, model version v1, LightGBM 4.7.0. One binary model per pattern theme: backRankMate, discoveredAttack, fork, pin, skewer, hangingPiece, trappedPiece. mateIn1, mateIn2 and doubleCheck get no model. They are true by definition and both methods take them from the rule flags.
+
+- Inputs: the 53 features plus the 10 rule flags (63 columns). Puzzle id, split, rating and labels never enter. `move_piece` is categorical.
+- Train data: a fixed sample of 2,000,000 train puzzles, the first by md5 of the puzzle id. The 8 GB laptop sets the size.
+- Parameters: 63 leaves, learning rate 0.1, at least 100 rows per leaf, 2 threads, seed 0, deterministic.
+- Rounds: at most 500. Training stops after 30 rounds without a better validation log loss.
+- Threshold: per theme, the cut from 0.05 to 0.95 with the best validation F1.
+- Rounds used and cuts:
+
+  | Theme | Rounds | Cut |
+  |---|---|---|
+  | backRankMate | 96 | 0.51 |
+  | discoveredAttack | 109 | 0.44 |
+  | fork | 189 | 0.49 |
+  | pin | 500 | 0.37 |
+  | skewer | 84 | 0.51 |
+  | hangingPiece | 81 | 0.45 |
+  | trappedPiece | 73 | 0.37 |
+
+  pin used every round, so more rounds may still help it.
+- Run: laptop, 438 s for loading, 7 models and scoring. Commit 73a928c. MLflow run 5d3dd245215448d2a4865a98e2e4d326 (experiment `theme-lgbm`).
+
+### Validation split
+
+Validation picked the stopping round and the cut, so these numbers run slightly high. The test split numbers below are the honest ones.
+
+| Theme | Support | Rules v2 F1 | LightGBM precision | LightGBM recall | LightGBM F1 |
+|---|---|---|---|---|---|
+| mateIn1 | 90,676 | 1.00 | 0.99 | 1.00 | 1.00 |
+| mateIn2 | 81,881 | 1.00 | 1.00 | 1.00 | 1.00 |
+| backRankMate | 21,010 | 0.79 | 0.94 | 0.93 | 0.93 |
+| doubleCheck | 3,217 | 1.00 | 1.00 | 1.00 | 1.00 |
+| discoveredAttack | 31,176 | 0.78 | 0.87 | 0.91 | 0.89 |
+| fork | 78,919 | 0.73 | 0.93 | 0.92 | 0.93 |
+| pin | 36,726 | 0.44 | 0.76 | 0.66 | 0.71 |
+| skewer | 13,500 | 0.84 | 0.88 | 0.94 | 0.91 |
+| hangingPiece | 22,502 | 0.58 | 0.81 | 0.88 | 0.84 |
+| trappedPiece | 6,687 | 0.87 | 0.92 | 0.89 | 0.90 |
+| macro F1, 7 pattern themes | | 0.719 | | | 0.873 |
+| macro F1, 10 themes | | 0.803 | | | 0.910 |
+| micro F1, 10 themes | | 0.820 | | | 0.931 |
+
+The three definitional rows are the rule flags in both columns. The LightGBM column there shows the same counts.
+
 ## Results on the test split
 
 | Method | Macro F1 | Micro F1 |
@@ -74,7 +122,10 @@ The test split stays unread until E2 reports both rows.
 ```
 uv run --package premove-ml python -m premove_ml.puzzles
 uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
+uv run --package premove-ml python -m premove_ml.theme_lgbm train
 ```
+
+`theme_lgbm` reads the E2a shards in `ml/data/features/theme-v1/`. See `ml/README.md` to rebuild them.
 
 - Git commit: d814d1a6540a53dbdd8c7fdb7b11b4325b5d57ee
 - MLflow run id: 3b408239b6774f5aa2decafce323d992 (experiment `theme-rules`)
