@@ -31,7 +31,8 @@ class FakeShell:
             self.dataset_exists = True
         elif cmd[:2] == ["uv", "build"]:
             folder = Path(cmd[cmd.index("--out-dir") + 1])
-            (folder / "premove_ml-0.0.0-py3-none-any.whl").write_bytes(b"wheel")
+            package = cmd[cmd.index("--package") + 1].replace("-", "_")
+            (folder / f"{package}-0.0.0-py3-none-any.whl").write_bytes(b"wheel")
         return subprocess.CompletedProcess(cmd, code, out, "")
 
 
@@ -81,11 +82,15 @@ def test_push_builds_the_wheel_uploads_it_and_pushes_the_kernel(
     job = json.loads((stage / "code" / "job.json").read_text("utf-8"))
     assert job["commit"] == "c0ffee"
     assert job["sha256"] == "abc123"
-    assert job["wheel"] == "premove_ml-0.0.0-py3-none-any.whl"
+    assert job["wheels"] == [
+        "premove_chess-0.0.0-py3-none-any.whl",
+        "premove_ml-0.0.0-py3-none-any.whl",
+    ]
     assert job["workers"] == 4
     assert job["args"] == []
     assert not any("mlflow" in r for r in job["requirements"])
     assert any(r.startswith("chess") for r in job["requirements"])
+    assert not any(r.startswith("premove") for r in job["requirements"])
     meta = json.loads((stage / "kernel" / "kernel-metadata.json").read_text("utf-8"))
     assert meta == kernel_metadata(USER)
     assert (stage / "kernel" / "kernel.py").exists()
@@ -96,7 +101,7 @@ def test_push_creates_the_code_dataset_the_first_time(
 ) -> None:
     shell = setup(dataset_exists=False)
     main(["push", "--user", USER, "--limit", "200"])
-    assert ["kaggle", "datasets", "create"] == shell.calls[3][:3]
+    assert ["kaggle", "datasets", "create"] in [c[:3] for c in shell.calls]
     job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
     assert job["args"] == ["--limit", "200"]
 

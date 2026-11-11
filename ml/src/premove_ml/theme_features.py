@@ -33,6 +33,9 @@ from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, Split
 from premove_ml.themes import RULES_VERSION, THEMES, tag_puzzle
 
+CHESS_CORE_SRC = ML_ROOT.parent / "packages" / "chess-core-py" / "src"
+"""Source of premove-chess. The rules import it, so the job's code includes it."""
+
 SHARDS: dict[Split, int] = {"validation": 6, "test": 6, "train": 48}
 """Shards per split, in run order. Each holds about 100,000 puzzles."""
 
@@ -134,14 +137,17 @@ def _results(todo: list[_Shard], workers: int) -> Iterator[dict[str, Any]]:
 
 
 def _code_state() -> tuple[str, bool]:
-    """Return the git commit and whether `ml/src` has uncommitted changes."""
+    """Return the git commit and whether the code the job runs has uncommitted changes.
+
+    The code is `ml/src` and `packages/chess-core-py/src`, which the rules import.
+    """
     # tracking imports mlflow, which the Kaggle kernel does not install. The kernel passes
     # --commit, so it never gets here.
     from premove_ml.tracking import git_commit
 
     try:
         out = subprocess.run(
-            ["git", "status", "--porcelain", "--", str(ML_ROOT / "src")],
+            ["git", "status", "--porcelain", "--", str(ML_ROOT / "src"), str(CHESS_CORE_SRC)],
             capture_output=True,
             text=True,
             check=True,

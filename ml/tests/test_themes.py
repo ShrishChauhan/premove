@@ -3,7 +3,16 @@
 import chess
 import pytest
 
-from premove_ml.themes import THEMES, Theme, tag_line, tag_puzzle
+from premove_ml.themes import (
+    PIECES_THAT_HANG,
+    RULES_VERSION,
+    THEMES,
+    Theme,
+    _hanging_pieces,
+    _is_hanging,
+    tag_line,
+    tag_puzzle,
+)
 
 
 def tags(fen: str, line: str) -> frozenset[Theme]:
@@ -137,3 +146,23 @@ def test_bad_uci_and_bad_fen_hold_no_position() -> None:
     with pytest.raises(ValueError) as info:
         tag_puzzle("not a fen/8/8", "e2e4")
     assert "not a fen" not in str(info.value)
+
+
+def test_rules_version_is_v2() -> None:
+    assert RULES_VERSION == "v2"
+
+
+@pytest.mark.parametrize("fen", sorted({fen for _, fen, _, _, _ in CASES}))
+def test_shared_hanging_pieces_match_the_single_square_check(fen: str) -> None:
+    # Rules v2 take the hanging list from premove_chess. It must agree with the
+    # single-square check that trappedPiece still uses for escape squares.
+    board = chess.Board(fen)
+    for move in [None, *board.legal_moves]:
+        after = board.copy(stack=False)
+        if move is not None:
+            after.push(move)
+        for color in chess.COLORS:
+            expected = {
+                s for t in PIECES_THAT_HANG for s in after.pieces(t, color) if _is_hanging(after, s)
+            }
+            assert _hanging_pieces(after, color) == expected
