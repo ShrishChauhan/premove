@@ -103,3 +103,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - API DB tests use httpx ASGITransport, not TestClient, to share the rollback connection.
 - Windows os.kill(pid, 0) ends the process. Probe a PID with OpenProcess instead.
 - kaggle CLI 2.2.5 lacks six. Install with uv tool install --with six.
+- http.client read(n) returns empty bytes on early close. Compare with Content-Length.
