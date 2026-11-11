@@ -185,3 +185,7 @@ def test_score_rows_counts_both_methods_none_rows_and_changes() -> None:
         assert result[method]["themes"]["hangingPiece"]["tp"] == 1
         assert result[method]["themes"]["hangingPiece"]["fp"] == 1
         assert result[method]["none_false_positive_rate"] == pytest.approx(0.5)
+        # Only hangingPiece has a positive row: tp 1, fp 1, so F1 2/3. Themes with no
+        # support stay out of this mean instead of counting as 0.
+        assert result[method]["supported_themes"] == ["hangingPiece"]
+        assert result[method]["macro_f1_supported"] == pytest.approx(2 / 3)

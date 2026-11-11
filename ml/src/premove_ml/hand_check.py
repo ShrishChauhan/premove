@@ -31,7 +31,7 @@ import numpy.typing as npt
 
 from premove_ml.features import line_features
 from premove_ml.paths import DATA_DIR, ML_ROOT
-from premove_ml.theme_eval import Counts, macro_f1
+from premove_ml.theme_eval import Counts, macro_f1, micro_f1
 from premove_ml.theme_lgbm import INPUT_COLUMNS, MODEL_DIR, PATTERN_THEMES, ThemeModels
 from premove_ml.themes import THEMES, Theme, tag_line
 
@@ -245,8 +245,12 @@ def _method(preds: Sequence[frozenset[Theme]], truth: Sequence[frozenset[Theme]]
         if not true:
             none_rows += 1
             none_fired += bool(pred)
+    supported = {t: c for t, c in counts.items() if c.support}
     return {
         "macro_f1_7": macro_f1({t: counts[t] for t in PATTERN_THEMES}),
+        "macro_f1_supported": macro_f1(supported) if supported else 0.0,
+        "supported_themes": sorted(supported),
+        "micro_f1": micro_f1(counts),
         "none_false_positive_rate": none_fired / none_rows if none_rows else 0.0,
         "themes": {
             t: {"tp": c.tp, "fp": c.fp, "fn": c.fn, "support": c.support, "f1": c.f1}
@@ -292,7 +296,12 @@ def _table(result: Mapping[str, Any]) -> str:
         lines.append(
             f"| {t} | {r['support']} | {r['tp']}/{r['fp']}/{r['fn']} | {m['tp']}/{m['fp']}/{m['fn']} |"
         )
-    for key, name in (("macro_f1_7", "macro F1, 7"), ("none_false_positive_rate", "fires on none")):
+    keys = (
+        ("macro_f1_supported", "macro F1, themes with support"),
+        ("micro_f1", "micro F1"),
+        ("none_false_positive_rate", "fires on none"),
+    )
+    for key, name in keys:
         lines.append(f"| {name} | | {result['rules'][key]:.2f} | {result['lightgbm'][key]:.2f} |")
     return "\n".join(lines)
 
