@@ -17,8 +17,9 @@ F1 tables only, never a puzzle row.
 import argparse
 import json
 import sys
+import tempfile
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ import duckdb
 import lightgbm as lgb
 import numpy as np
 import numpy.typing as npt
+import pyarrow as pa
 
 from premove_ml.features import FEATURE_COLUMNS, FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
@@ -66,6 +68,8 @@ TRAIN_ROWS = 2_000_000
 """Default train sample. It fits the 8 GB laptop (decision 1 of the E2b plan)."""
 
 BATCH_ROWS = 100_000
+DUCKDB_MEMORY = "512MB"
+"""DuckDB spills to disk past this, so loading stays inside the laptop's RAM."""
 THRESHOLDS = np.round(np.arange(0.05, 0.951, 0.01), 2)
 """Candidate cuts for the per-theme threshold."""
 
@@ -112,17 +116,37 @@ def load_split(features_dir: Path, split: Split, limit: int | None = None) -> Sp
     source = "'" + (features_dir / split / "*.parquet").as_posix().replace("'", "''") + "'"
     inputs = ", ".join(f'CAST("{c}" AS FLOAT)' for c in INPUT_COLUMNS)
     flags = ", ".join(f'"label_{t}"' for t in THEMES)
-    query = f"SELECT {inputs}, {flags} FROM read_parquet({source}) ORDER BY md5(puzzle_id)"
-    if limit is not None:
-        query += f" LIMIT {int(limit)}"
-    con = duckdb.connect()
-    con.execute("SET enable_progress_bar = false")
-    total_row = con.execute(f"SELECT count(*) FROM ({query})").fetchall()
-    total = int(total_row[0][0])
+    with tempfile.TemporaryDirectory() as spill:
+        con = duckdb.connect()
+        for setting in (
+            "SET enable_progress_bar = false",
+            f"SET memory_limit = '{DUCKDB_MEMORY}'",
+            "SET threads = 2",
+            f"SET temp_directory = '{Path(spill).as_posix()}'",
+        ):
+            con.execute(setting)
+        where, params = "", []
+        if limit is not None:
+            # The md5 of the Nth row by md5 order. Sorting the hashes alone stays small.
+            cutoff = con.execute(
+                f"SELECT max(h) FROM (SELECT md5(puzzle_id) AS h FROM read_parquet({source}) "
+                f"ORDER BY h LIMIT {int(limit)})"
+            ).fetchall()[0][0]
+            if cutoff is not None:
+                where, params = "WHERE md5(puzzle_id) <= ?", [cutoff]
+        source_rows = f"FROM read_parquet({source}) {where}"
+        total = int(con.execute(f"SELECT count(*) {source_rows}", params).fetchall()[0][0])
+        query = f"SELECT {inputs}, {flags} {source_rows} ORDER BY md5(puzzle_id)"
+        try:
+            return _read(con.sql(query, params=params).to_arrow_reader(BATCH_ROWS), total)
+        finally:
+            con.close()  # before the spill folder goes
+
+
+def _read(reader: Iterable[pa.RecordBatch], total: int) -> SplitData:
     width = len(INPUT_COLUMNS)
     x = np.empty((total, width), dtype=np.float32)
     labels = {t: np.empty(total, dtype=np.bool_) for t in THEMES}
-    reader = con.sql(query).to_arrow_reader(BATCH_ROWS)
     start = 0
     for batch in reader:
         end = start + batch.num_rows
