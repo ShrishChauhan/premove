@@ -1,7 +1,8 @@
-"""Kaggle kernel for the theme feature job. `premove_ml.kaggle_run push` uploads and starts it.
+"""Kaggle kernel for one premove-ml job. `premove_ml.kaggle_run push` uploads and starts it.
 
-It runs on Kaggle only. The code dataset holds the premove-ml wheel and `job.json`. The puzzle
-dataset holds `puzzles.parquet` and its manifest. Shards go to /kaggle/working/features/.
+It runs on Kaggle only. The code dataset holds the premove-ml wheel and `job.json`. `job.json`
+names the module, the input files to find under /kaggle/input, the output folder and the
+arguments. Output goes to /kaggle/working/<out>/.
 """
 
 import json
@@ -10,7 +11,7 @@ import sys
 from pathlib import Path
 
 INPUT = Path("/kaggle/input")
-OUTPUT = Path("/kaggle/working/features")
+WORKING = Path("/kaggle/working")
 
 
 def find(name: str) -> Path:
@@ -22,7 +23,7 @@ def find(name: str) -> Path:
 
 
 job = json.loads(find("job.json").read_text("utf-8"))
-print(f"Python {sys.version.split()[0]}, code commit {job['commit']}", flush=True)
+print(f"Python {sys.version.split()[0]}, {job['module']}, code commit {job['commit']}", flush=True)
 pip = [sys.executable, "-m", "pip", "install", "--quiet"]
 # --no-deps skips mlflow. The job runs with --no-mlflow, and MLflow logs on the laptop.
 subprocess.run([*pip, "--no-deps", "--ignore-requires-python", str(find(job["wheel"]))], check=True)
@@ -30,18 +31,18 @@ subprocess.run([*pip, *job["requirements"]], check=True)
 command = [
     sys.executable,
     "-m",
-    "premove_ml.theme_features",
-    "--puzzles",
-    str(find("puzzles.parquet")),
+    job["module"],
     "--out-dir",
-    str(OUTPUT),
+    str(WORKING / job["out"]),
     "--workers",
     str(job["workers"]),
     "--commit",
     job["commit"],
-    "--expect-sha256",
-    job["sha256"],
     "--no-mlflow",
-    *job["args"],
 ]
+for flag, name in job["inputs"].items():
+    command += [flag, str(find(name))]
+if "sha256" in job:
+    command += ["--expect-sha256", job["sha256"]]
+command += job["args"]
 sys.exit(subprocess.run(command, check=False).returncode)

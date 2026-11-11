@@ -1,11 +1,13 @@
-"""Run the theme feature job on Kaggle CPU through the kaggle CLI.
+"""Run a long ML job on Kaggle CPU through the kaggle CLI.
 
-Run from the repo root:
+Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
+runs the dump extraction.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run status --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run fetch --user <name>
+    uv run --package premove-ml python -m premove_ml.kaggle_run push --job dump --user <name>
 
 The kaggle CLI 1.8.0 or later reads its token from `~/.kaggle/access_token.txt`. This module
 never reads the token. Every Kaggle call goes through the CLI.
@@ -19,12 +21,15 @@ import subprocess
 import sys
 import time
 import tomllib
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from premove_ml import dump_extract, theme_features
 from premove_ml.features import FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
-from premove_ml.theme_features import _code_state, log_manifest
+from premove_ml.theme_features import _code_state
 
 CODE_DATASET = "premove-ml-code"
 """Private dataset with the premove-ml wheel and `job.json`. Each push adds a version."""
@@ -33,9 +38,59 @@ PUZZLE_DATASET = "premove-puzzles-v1"
 """Private dataset with the laptop's `puzzles.parquet` and its manifest. Uploaded once."""
 
 KERNEL = "premove-theme-features"
+DUMP_KERNEL = "premove-dump-extract"
+DUMP_MONTH = "2026-10"
+DUMP_STOP_AFTER_S = 39_600
+"""11 hours. The job stops cleanly before Kaggle's 12 hour limit, so Kaggle keeps the output."""
+
 MIN_CLI = (1, 8, 0)
 KAGGLE_WORKERS = 4
 """Kaggle CPU kernels have 4 cores."""
+
+
+@dataclass(frozen=True)
+class Job:
+    """One Kaggle job: its kernel, module, inputs and output folder."""
+
+    kernel: str
+    module: str
+    out: str
+    """Folder under `ml/data/` on the laptop and under `/kaggle/working/` on Kaggle."""
+    fetch_glob: str
+    """Folders under `out` that `fetch` places on the laptop."""
+    workers: int
+    limit_flag: str
+    log_manifest: Callable[[Mapping[str, Any], Path], None]
+    datasets: tuple[str, ...] = ()
+    """Datasets attached besides the code dataset."""
+    inputs: dict[str, str] = field(default_factory=dict)
+    """Job flag to file name. The kernel finds each file under /kaggle/input."""
+    args: tuple[str, ...] = ()
+
+
+JOBS = {
+    "theme": Job(
+        kernel=KERNEL,
+        module="premove_ml.theme_features",
+        out="features",
+        fetch_glob=f"theme-{FEATURES_VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=theme_features.log_manifest,
+        datasets=(PUZZLE_DATASET,),
+        inputs={"--puzzles": "puzzles.parquet"},
+    ),
+    "dump": Job(
+        kernel=DUMP_KERNEL,
+        module="premove_ml.dump_extract",
+        out="dumps",
+        fetch_glob=f"positions-{dump_extract.POSITIONS_VERSION}",
+        workers=3,  # The reader process needs the fourth core.
+        limit_flag="--limit-games",
+        log_manifest=dump_extract.log_manifest,
+        args=("--month", DUMP_MONTH, "--stop-after-s", str(DUMP_STOP_AFTER_S)),
+    ),
+}
 
 _shell = subprocess.run
 """Runs one command. Tests replace it, so no test touches the network."""
@@ -63,11 +118,12 @@ def _check_cli() -> None:
         raise KaggleError(f"kaggle CLI 1.8.0 or later needed, found {out.strip() or 'none'}.")
 
 
-def kernel_metadata(user: str) -> dict[str, Any]:
-    """Return `kernel-metadata.json` for the feature kernel: private CPU script, internet on."""
+def kernel_metadata(user: str, job: str = "theme") -> dict[str, Any]:
+    """Return `kernel-metadata.json` for a job's kernel: private CPU script, internet on."""
+    spec = JOBS[job]
     return {
-        "id": f"{user}/{KERNEL}",
-        "title": KERNEL,
+        "id": f"{user}/{spec.kernel}",
+        "title": spec.kernel,
         "code_file": "kernel.py",
         "language": "python",
         "kernel_type": "script",
@@ -75,7 +131,7 @@ def kernel_metadata(user: str) -> dict[str, Any]:
         "enable_gpu": False,
         "enable_tpu": False,
         "enable_internet": True,
-        "dataset_sources": [f"{user}/{CODE_DATASET}", f"{user}/{PUZZLE_DATASET}"],
+        "dataset_sources": [f"{user}/{d}" for d in (CODE_DATASET, *spec.datasets)],
         "competition_sources": [],
         "kernel_sources": [],
         "model_sources": [],
@@ -123,8 +179,13 @@ def data(user: str) -> None:
     print(f"Uploaded {PUZZLE_DATASET}.")
 
 
-def push(user: str, workers: int, limit: int | None) -> None:
-    """Upload the code as a wheel with `job.json`, then start the kernel."""
+def push(
+    user: str, job: str, workers: int | None, limit: int | None, shard_games: int | None
+) -> None:
+    """Upload the code as a wheel with `job.json`, then start the job's kernel."""
+    spec = JOBS[job]
+    if shard_games is not None and job != "dump":
+        raise KaggleError("--shard-games works with --job dump only.")
     _check_cli()
     commit, dirty = _code_state()
     if dirty or commit == "unknown":
@@ -133,55 +194,82 @@ def push(user: str, workers: int, limit: int | None) -> None:
     code = _fresh(stage / "code")
     _run(["uv", "build", "--package", "premove-ml", "--wheel", "--out-dir", str(code)])
     wheel = next(code.glob("premove_ml-*.whl")).name
-    manifest = json.loads((DATA_DIR / "puzzles" / "manifest.json").read_text("utf-8"))
     deps = tomllib.loads((ML_ROOT / "pyproject.toml").read_text("utf-8"))["project"]["dependencies"]
-    _write_json(
-        code / "job.json",
-        {
-            "wheel": wheel,
-            "commit": commit,
-            "sha256": manifest["sha256"],
-            "workers": workers,
-            "requirements": [d for d in deps if not d.startswith("mlflow")],
-            "args": [] if limit is None else ["--limit", str(limit)],
-        },
-    )
+    args = list(spec.args)
+    args += [] if limit is None else [spec.limit_flag, str(limit)]
+    args += [] if shard_games is None else ["--shard-games", str(shard_games)]
+    job_json: dict[str, Any] = {
+        "wheel": wheel,
+        "commit": commit,
+        "module": spec.module,
+        "inputs": spec.inputs,
+        "out": spec.out,
+        "workers": workers or spec.workers,
+        "requirements": [d for d in deps if not d.startswith("mlflow")],
+        "args": args,
+    }
+    if job == "theme":
+        manifest = json.loads((DATA_DIR / "puzzles" / "manifest.json").read_text("utf-8"))
+        job_json["sha256"] = manifest["sha256"]
+    _write_json(code / "job.json", job_json)
     _upload(user, CODE_DATASET, code, f"commit {commit}")
     kernel = _fresh(stage / "kernel")
     shutil.copy2(ML_ROOT / "kaggle" / "kernel.py", kernel / "kernel.py")
-    _write_json(kernel / "kernel-metadata.json", kernel_metadata(user))
+    _write_json(kernel / "kernel-metadata.json", kernel_metadata(user, job))
     print(_run(["kaggle", "kernels", "push", "-p", str(kernel)]).stdout.strip())
 
 
-def status(user: str) -> None:
-    """Print the kernel status from the kaggle CLI."""
+def _early_stops(paths: list[Path]) -> None:
+    """Print "stopped early, N of about M shards" for each progress file that says so."""
+    for path in paths:
+        note = dump_extract.early_stop_note(json.loads(path.read_text("utf-8")))
+        if note:
+            print(f"{path.parent.name}: {note}. The run is not complete.")
+
+
+def status(user: str, job: str) -> None:
+    """Print the kernel status. For a finished kernel, also report an early stop."""
     _check_cli()
-    print(_run(["kaggle", "kernels", "status", f"{user}/{KERNEL}"]).stdout.strip())
+    slug = f"{user}/{JOBS[job].kernel}"
+    out = _run(["kaggle", "kernels", "status", slug]).stdout.strip()
+    print(out)
+    if "COMPLETE" in out.upper():
+        folder = _fresh(DATA_DIR / "kaggle" / "status")
+        pattern = ["--file-pattern", r"progress\.json$"]
+        _run(["kaggle", "kernels", "output", slug, "-p", str(folder), *pattern])
+        _early_stops(sorted(folder.rglob("progress.json")))
 
 
-def fetch(user: str, mlruns_dir: Path) -> None:
-    """Download the kernel output and place new shards under `ml/data/features/`.
+def fetch(user: str, job: str, mlruns_dir: Path) -> None:
+    """Download the kernel output and place new shards under `ml/data/<out>/`.
 
-    Shards that exist on the laptop stay. When the manifest arrived, log one MLflow run.
+    Shards that exist on the laptop stay. Each manifest that arrived logs one MLflow run.
     """
     _check_cli()
+    spec = JOBS[job]
     download = _fresh(DATA_DIR / "kaggle" / "output")
-    _run(["kaggle", "kernels", "output", f"{user}/{KERNEL}", "-p", str(download)])
+    _run(["kaggle", "kernels", "output", f"{user}/{spec.kernel}", "-p", str(download)])
     placed = 0
-    for got in sorted((download / "features").glob(f"theme-{FEATURES_VERSION}*/**/*")):
+    manifests: list[Path] = []
+    progress: list[Path] = []
+    for got in sorted((download / spec.out).glob(f"{spec.fetch_glob}/**/*")):
         if got.is_dir() or got.suffix in (".part", ".lock"):
             continue
-        target = DATA_DIR / "features" / got.relative_to(download / "features")
+        target = DATA_DIR / spec.out / got.relative_to(download / spec.out)
         if target.suffix == ".parquet" and target.exists():
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         os.replace(got, target)
         placed += target.suffix == ".parquet"
-    print(f"Placed {placed} new shards under {DATA_DIR / 'features'}.")
-    manifest = DATA_DIR / "features" / f"theme-{FEATURES_VERSION}" / "manifest.json"
-    if manifest.exists():
-        log_manifest(json.loads(manifest.read_text("utf-8")), mlruns_dir)
-        print("Logged the manifest to MLflow.")
+        if target.name == "manifest.json":
+            manifests.append(target)
+        if target.name == "progress.json":
+            progress.append(target)
+    print(f"Placed {placed} new shards under {DATA_DIR / spec.out}.")
+    _early_stops(progress)
+    for manifest in manifests:
+        spec.log_manifest(json.loads(manifest.read_text("utf-8")), mlruns_dir)
+        print(f"Logged {manifest.parent.name} to MLflow.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,9 +280,11 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["data", "push", "status", "fetch"])
+    parser.add_argument("--job", choices=sorted(JOBS), default="theme", help="default: theme")
     parser.add_argument("--user", default=os.environ.get("KAGGLE_USERNAME"), help="Kaggle user")
-    parser.add_argument("--workers", type=int, default=KAGGLE_WORKERS)
+    parser.add_argument("--workers", type=int, help="default: 4 for theme, 3 for dump")
     parser.add_argument("--limit", type=int, help="run a sample on Kaggle")
+    parser.add_argument("--shard-games", type=int, help="raw games per shard (dump job)")
     parser.add_argument("--mlruns-dir", type=Path, default=MLRUNS_DIR, help="MLflow store")
     args = parser.parse_args(argv)
     if not args.user:
@@ -204,11 +294,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "data":
             data(args.user)
         elif args.command == "push":
-            push(args.user, args.workers, args.limit)
+            push(args.user, args.job, args.workers, args.limit, args.shard_games)
         elif args.command == "status":
-            status(args.user)
+            status(args.user, args.job)
         else:
-            fetch(args.user, args.mlruns_dir)
+            fetch(args.user, args.job, args.mlruns_dir)
     except KaggleError as err:
         print(f"error: {err}", file=sys.stderr)
         return 1

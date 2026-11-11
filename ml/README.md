@@ -129,7 +129,7 @@ Safety rules in the code:
 
 The full run is about 6.2 million puzzles. Features cost 0.70 ms and rules 0.29 ms per puzzle on the laptop. It runs on Kaggle, never on the laptop (CLAUDE.md, dev machine limits). The test split shards are read only by E2b's final score.
 
-## Run the feature job on Kaggle
+## Run a job on Kaggle
 
 Long jobs run on Kaggle CPU, not the laptop. `premove_ml.kaggle_run` drives the `kaggle` CLI. It never reads the token.
 
@@ -157,6 +157,23 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch
 `push --limit 200` runs a Kaggle sample first. It writes to `theme-v1-sample/`.
 
 A Kaggle session ends after 12 hours. To continue a cut run: `fetch` keeps the finished shards. Attach them as input to a second push, and the job skips them. This step is not built, because the full run needs well under 12 hours.
+
+### The dump job
+
+`--job dump` runs `premove_ml.dump_extract` in the private kernel `premove-dump-extract`. The default `--job theme` runs the feature job as above.
+
+```
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job dump --limit 200000 --shard-games 50000
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job dump
+uv run --package premove-ml python -m premove_ml.kaggle_run status --job dump
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job dump
+```
+
+1. The kernel attaches only the code dataset. It streams the dump from Lichess with internet on.
+2. It runs with 3 workers, because the reader needs the fourth core. It passes `--month 2026-10` and `--stop-after-s 39600`, so the job stops cleanly after 11 hours and Kaggle keeps the output.
+3. `--limit` becomes `--limit-games`. A sample uses the same `--limit` and `--shard-games` as the laptop slice, so the shard counts compare one to one.
+4. When the kernel is complete, `status` downloads only `progress.json`. `status` and `fetch` print "stopped early, N of about M shards" when the job stopped on its time limit. Such a run is not complete.
+5. `fetch` moves new shards under `ml/data/dumps/` and logs each manifest in the `dump-extract` MLflow experiment.
 
 ## Extract positions from a game dump
 
