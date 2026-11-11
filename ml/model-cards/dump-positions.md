@@ -1,8 +1,8 @@
 # Data card: dump positions v1
 
 - Session: E4
-- Date: 2026-11-10
-- Status: draft. Full counts pending until the Kaggle run ends.
+- Date: 2026-11-11
+- Status: final for October 2026.
 
 ## Task
 
@@ -10,11 +10,12 @@ Positions from rated Lichess rapid and classical games, with clock, eval, rating
 
 ## Data
 
-- Source and license: Lichess open database, standard rated games, October 2026 (`lichess_db_standard_rated_2026-10.pgn.zst`, 30,982,323,881 bytes). CC0.
-- Data version: sha256 checked against Lichess `sha256sums.txt`. Pending in `ml/data/dumps/positions-v1/2026-10/manifest.json`.
+- Source and license: Lichess open database, standard rated games, October 2026 (`lichess_db_standard_rated_2026-10.pgn.zst`). CC0.
+- Data version: 30,982,323,881 bytes, Last-Modified Mon, 02 Nov 2026 01:23:06 GMT.
+- sha256 `043906ebfade1bfeb7c00087590fac505370936c028525e4722e2dbd4986ae86`. It matches Lichess `sha256sums.txt`.
 - Split: split rule v1 on the game id (md5, 80 train, 10 validation, 10 test). A separate split from the puzzle split.
-- Shard rule v1: shard k holds raw games k*G to (k+1)*G-1 in file order. G is 1,000,000.
-- Code: `premove_ml.dump_extract`, positions version v1.
+- Shard rule v1: shard k holds raw games k*G to (k+1)*G-1 in file order. G is 1,000,000. The month has 96 shards.
+- Code: `premove_ml.dump_extract`, positions version v1. Output: `ml/data/dumps/positions-v1/2026-10/`, 2.51 GB.
 
 ## Filters
 
@@ -37,31 +38,50 @@ One row per ply, for the position before the move. Evals are from White's view.
 
 ## Counts
 
-Laptop slice, first 200,000 raw games, `--shard-games 50000`:
+Full month, from the manifest. DuckDB counts of the shards match it.
 
 | Count | Value |
 |---|---|
-| Raw games | 200,000 |
-| Failed speed | 165,602 |
-| Failed rating | 22,880 |
-| BOT | 214 |
-| No eval (passed speed, rating, BOT) | 8,910 |
-| Kept by the header pass | 2,394 |
-| Parse skips | 1 (missing eval) |
-| Rows (train, validation, test) | 170,481 (137,482, 17,760, 15,239) |
-| Think times clamped to 0 | 23 |
-| Phases (opening, middlegame, endgame) | 45,010, 73,349, 52,122 |
-| Speeds (rapid, classical) | 160,231, 10,250 |
+| Raw games | 95,395,628 |
+| Failed speed | 78,175,855 |
+| Failed rating | 11,337,706 |
+| BOT | 77,014 |
+| No eval (passed speed, rating, BOT) | 4,620,067 |
+| No clock | 0 |
+| Kept by the header pass | 1,184,986 (1.24% of raw games) |
+| Parse skips | 100 (96 missing eval, 4 missing clock) |
+| Games with rows | 1,184,886 |
+| Rows | 84,843,646 |
+| Rows per split (train, validation, test) | 67,933,057, 8,435,111, 8,475,478 |
+| Phases (opening, middlegame, endgame) | 22,320,256, 36,184,912, 26,338,478 |
+| Speeds (rapid, classical) | 78,652,627, 6,191,019 |
+| Think times clamped to 0 | 18,393 |
+| Rows without an eval before (ply 1) | 1,184,886 |
+| Rows without an eval after (final move of a mate or stalemate) | 141,931 |
 
-Full month: pending.
+Summaries:
+
+- Think time per move: mean 11.7 s, median 5 s, 90th percentile 28 s (approximate quantiles).
+- Mover rating: 1600 to 3063, median 1856.
+- Terminations (games): Normal 1,071,967. Time forfeit 112,266. Insufficient material 437. Rules infraction 133. Abandoned 83.
+
+The laptop slice and the Kaggle sample (first 200,000 raw games, `--shard-games 50000`) matched on every shard: 2,394 kept, 8,910 no eval, 170,481 rows.
+
+## Run
+
+- Kaggle CPU, 3 workers, kernel version 3: 26,316 s (7.3 h) wall time, 10,990 s of shard parsing.
+- The download is the limit, not the CPU. The month streamed at about 1.2 MB/s, close to the laptop's 2 MB/s. Lichess appears to cap each connection. A faster month needs parallel Range downloads, not more workers.
+- Kernel version 2 stopped at 1.34 GB on an early stream close. The sha256 check caught it. The fix (commit a27123d) resumes with Range.
 
 ## Limits
 
-- Selection bias. Only games someone asked Lichess to analyse carry `%eval`. In the slice, 8,910 games passed speed, rating and BOT but had no eval, against 2,394 kept. So about 21% of eligible games are kept. Analysed games lean toward games players wanted to review, often losses and sharp games. E6's blunder-risk calibration inherits this bias.
+- Selection bias. Only games someone asked Lichess to analyse carry `%eval`. 4,620,067 eligible games had no eval, against 1,184,986 kept. So about 20% of eligible games are kept (21% in the slice). Analysed games lean toward games players wanted to review, often losses and sharp games. E6's blunder-risk calibration inherits this bias.
 - Phase is our approximation. The product takes phase from the Lichess game division. Dumps have no division, so phase rule v1 uses piece counts and ply 20. E5 compares calibration by phase with this caveat.
 - Clocks have whole-second resolution. Each side's first move has no increment, and its think time is not a real measure.
+- 93% of rows are rapid. Classical results rest on 6.2 million rows.
 - Players can appear in both train and test, because the split is by game. A per-player model needs a player split.
 - One month only.
+- 85 million rows do not fit in laptop RAM. Read the shards with DuckDB or Polars lazy scans. Exact medians over all rows fail under a 1 GB DuckDB limit. Use approximate quantiles.
 
 ## Reproduce
 
@@ -70,6 +90,6 @@ uv run --package premove-ml python -m premove_ml.kaggle_run push --job dump --us
 uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job dump --user <name>
 ```
 
-- Git commit: pending
-- Kaggle kernel version: pending
-- MLflow run id: pending
+- Git commit: 38b8f468d987410e72563b9b86cadfabc3a75271
+- Kaggle kernel: `shrishchauhan/premove-dump-extract`, version 3
+- MLflow run id: 6789f7057b7f42579bd85bc9e12f803b (experiment `dump-extract`)

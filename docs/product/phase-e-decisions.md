@@ -88,7 +88,7 @@ E1 done on Oct 22: theme rules v1 with python-chess, macro F1 0.80 on validation
 
 E2a done on Nov 10: features v1 (53 columns), the sharded job and the Kaggle runner. Full run on Kaggle CPU with 4 workers: 6,157,341 puzzles, 0 skipped, 78 minutes, commit d98e863. Shards in `ml/data/features/theme-v1/`.
 
-E4 launched on Nov 11: dump extraction of October 2026 on Kaggle (kernel version 3, commit 38b8f46). Version 2 stopped at 1.34 GB on an early stream close, now fixed. Slice and Kaggle sample match per shard. Data card draft in `ml/model-cards/dump-positions.md`.
+E4 done on Nov 11: October 2026 dump on Kaggle (kernel version 3, commit 38b8f46). 95,395,628 games, 1,184,986 kept, 84,843,646 positions, 7.3 h. Data card in `ml/model-cards/dump-positions.md`.
 
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
