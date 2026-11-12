@@ -1,6 +1,6 @@
 # Plan: Session E5, expected think time
 
-- Status: in progress
+- Status: done (steps 1 to 12 finished, PRs #58 and #59)
 - Session: E5
 - Task: think-time model vs the eval-gap heuristic (phase-e-decisions.md, row E5)
 - Branch: `feat/think-time` (part 1), `feat/think-time-model` (part 2, based on part 1)
