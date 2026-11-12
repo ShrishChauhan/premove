@@ -32,7 +32,10 @@ from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.theme_features import _code_state
 
 CODE_DATASET = "premove-ml-code"
-"""Private dataset with the premove-ml wheel and `job.json`. Each push adds a version."""
+"""Private dataset with the code wheels and `job.json`. Each push adds a version."""
+
+WHEEL_PACKAGES = ("premove-chess", "premove-ml")
+"""Workspace packages the kernel installs. premove-ml imports premove-chess."""
 
 PUZZLE_DATASET = "premove-puzzles-v1"
 """Private dataset with the laptop's `puzzles.parquet` and its manifest. Uploaded once."""
@@ -192,20 +195,22 @@ def push(
         raise KaggleError("commit ml/src first. The wheel must match the commit in the manifest.")
     stage = DATA_DIR / "kaggle"
     code = _fresh(stage / "code")
-    _run(["uv", "build", "--package", "premove-ml", "--wheel", "--out-dir", str(code)])
-    wheel = next(code.glob("premove_ml-*.whl")).name
+    wheels = []
+    for package in WHEEL_PACKAGES:
+        _run(["uv", "build", "--package", package, "--wheel", "--out-dir", str(code)])
+        wheels.append(next(code.glob(f"{package.replace('-', '_')}-*.whl")).name)
     deps = tomllib.loads((ML_ROOT / "pyproject.toml").read_text("utf-8"))["project"]["dependencies"]
     args = list(spec.args)
     args += [] if limit is None else [spec.limit_flag, str(limit)]
     args += [] if shard_games is None else ["--shard-games", str(shard_games)]
     job_json: dict[str, Any] = {
-        "wheel": wheel,
+        "wheels": wheels,
         "commit": commit,
         "module": spec.module,
         "inputs": spec.inputs,
         "out": spec.out,
         "workers": workers or spec.workers,
-        "requirements": [d for d in deps if not d.startswith("mlflow")],
+        "requirements": [d for d in deps if not d.startswith(("mlflow", "premove"))],
         "args": args,
     }
     if job == "theme":

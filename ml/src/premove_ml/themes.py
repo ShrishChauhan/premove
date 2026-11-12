@@ -15,6 +15,8 @@ from typing import Literal, get_args
 
 import chess
 
+from premove_chess import Color, hanging_pieces
+
 Theme = Literal[
     "mateIn1",
     "mateIn2",
@@ -29,8 +31,11 @@ Theme = Literal[
 ]
 THEMES: tuple[Theme, ...] = get_args(Theme)
 
-RULES_VERSION = "v1"
-"""Bump on any rule change, so scores from different rules never mix."""
+RULES_VERSION = "v2"
+"""Bump on any rule change, so scores from different rules never mix.
+
+v2 takes the hanging list from `premove_chess.hanging_pieces`. Its output equals v1.
+"""
 
 PIECE_VALUES: dict[chess.PieceType, float] = {
     chess.PAWN: 1,
@@ -73,16 +78,10 @@ def _is_hanging(board: chess.Board, square: chess.Square) -> bool:
     return not defended or min(_value(board, s) for s in attackers) < _value(board, square)
 
 
-# A copy of `hangingPieces` in chess-core. E2 replaces this with `premove_chess.board_tags`,
-# with a rules version bump.
 def _hanging_pieces(board: chess.Board, color: chess.Color) -> set[chess.Square]:
     """Squares of the knights, bishops, rooks and queens of `color` that the other side can win."""
-    return {
-        square
-        for piece_type in PIECES_THAT_HANG
-        for square in board.pieces(piece_type, color)
-        if _is_hanging(board, square)
-    }
+    side: Color = "white" if color == chess.WHITE else "black"
+    return {chess.parse_square(s) for s in hanging_pieces(board.fen(), side)}
 
 
 def _captured_later(plies: Sequence[_Ply], i: int, square: chess.Square) -> bool:

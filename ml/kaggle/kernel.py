@@ -1,6 +1,6 @@
 """Kaggle kernel for one premove-ml job. `premove_ml.kaggle_run push` uploads and starts it.
 
-It runs on Kaggle only. The code dataset holds the premove-ml wheel and `job.json`. `job.json`
+It runs on Kaggle only. The code dataset holds the workspace wheels and `job.json`. `job.json`
 names the module, the input files to find under /kaggle/input, the output folder and the
 arguments. Output goes to /kaggle/working/<out>/.
 """
@@ -26,7 +26,8 @@ job = json.loads(find("job.json").read_text("utf-8"))
 print(f"Python {sys.version.split()[0]}, {job['module']}, code commit {job['commit']}", flush=True)
 pip = [sys.executable, "-m", "pip", "install", "--quiet"]
 # --no-deps skips mlflow. The job runs with --no-mlflow, and MLflow logs on the laptop.
-subprocess.run([*pip, "--no-deps", "--ignore-requires-python", str(find(job["wheel"]))], check=True)
+wheels = [str(find(name)) for name in job["wheels"]]
+subprocess.run([*pip, "--no-deps", "--ignore-requires-python", *wheels], check=True)
 subprocess.run([*pip, *job["requirements"]], check=True)
 command = [
     sys.executable,
