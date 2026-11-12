@@ -232,6 +232,17 @@ Safety rules in the code: the same `job.lock` and commit checks as the theme job
 
 The laptop slice above (October 2026, 200,000 raw games) kept 2,394 games and wrote 170,481 rows in 63 s. The full month is about 95 million games. It runs on Kaggle.
 
+## Expected think time
+
+```
+uv run --package premove-ml python -m premove_ml.think_lines --month 2026-10 --limit 1000
+uv run --package premove-ml python -m premove_ml.think_time train
+```
+
+`think_lines` runs the product line search (10,000 nodes, MultiPV 2) on a fixed sample of dump positions. It writes shards to `ml/data/think/lines-v1/<month>/`. A rerun skips finished shards. The manifest records the engine file sha256 and the `stockfish` npm version.
+
+`think_time train` fits the eval-gap heuristic and a LightGBM model on log1p seconds. It writes `ml/data/models/think-lgbm-v1/` and logs one run in the `think-time` MLflow experiment. `score --split test` refuses to run without `--final`. The steps are in `experiments/think-time/README.md`.
+
 ## Look at runs
 
 ```
