@@ -94,6 +94,8 @@ E2b done on Nov 12: rules v2 and LightGBM for the 7 pattern themes. Rules v2 use
 
 E5 done on Nov 12: line search sample of 275,000 dump positions with the product engine in Node. Test MAE on log1p seconds: LightGBM 0.616, eval-gap heuristic 0.786, budget only 0.803. The heuristic is poorly calibrated by phase. LightGBM stays within 0.08 per phase. Card in `ml/model-cards/think-time.md`.
 
+E6 done on Nov 12: blunder labels for the E5 sample, 6.1% blunders on test. Test AUC: LightGBM without the clock 0.831, with the clock 0.830, rating plus clock 0.540, rating 0.531. The riskiest 10% of positions hold 4 times the base blunder rate. The session generator uses the no-clock variant. Card in `ml/model-cards/blunder-risk.md`.
+
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.

@@ -243,6 +243,17 @@ uv run --package premove-ml python -m premove_ml.think_time train
 
 `think_time train` fits the eval-gap heuristic and a LightGBM model on log1p seconds. It writes `ml/data/models/think-lgbm-v1/` and logs one run in the `think-time` MLflow experiment. `score --split test` refuses to run without `--final`. The steps are in `experiments/think-time/README.md`.
 
+## Blunder risk
+
+```
+uv run --package premove-ml python -m premove_ml.blunder_labels --month 2026-10
+uv run --package premove-ml python -m premove_ml.blunder_risk train
+```
+
+`blunder_labels` labels the line search sample with the product blunder rule (a drop of 15 win-chance points). It joins the Lichess evals from the dump shards. It writes `ml/data/blunder/labels-v1/<month>/`.
+
+`blunder_risk train` fits two logistic baselines (rating, rating plus clock) and two LightGBM models (with and without the clock). It writes `ml/data/models/blunder-lgbm-v1/` and logs one run in the `blunder-risk` MLflow experiment. `score --split test` refuses to run without `--final`. The steps are in `experiments/blunder-risk/README.md`.
+
 ## Look at runs
 
 ```
