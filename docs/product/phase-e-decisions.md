@@ -92,7 +92,7 @@ E4 done on Nov 11: October 2026 dump on Kaggle (kernel version 3, commit 38b8f46
 
 E2b done on Nov 12: rules v2 and LightGBM for the 7 pattern themes. Rules v2 use the shared `hanging_pieces`, with the same output as v1. On the test split, the macro F1 on those 7 is 0.872 for LightGBM and 0.719 for the rules. On 100 hand-labeled user positions the two tie. E3 call: E3 does not run, because LightGBM reaches F1 0.80 on 6 of the 7 themes. Card in `ml/model-cards/theme-classifier.md`.
 
-E5 done on Nov 12: line search sample of 275,000 dump positions with the product engine in Node. On the test split, MAE on log1p seconds is 0.616 for LightGBM, 0.786 for the eval-gap heuristic and 0.803 for budget only. The heuristic is poorly calibrated by phase. LightGBM stays within 0.08 per phase. Card in `ml/model-cards/think-time.md`.
+E5 done on Nov 12: line search sample of 275,000 dump positions with the product engine in Node. Test MAE on log1p seconds: LightGBM 0.616, eval-gap heuristic 0.786, budget only 0.803. The heuristic is poorly calibrated by phase. LightGBM stays within 0.08 per phase. Card in `ml/model-cards/think-time.md`.
 
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 

@@ -31,7 +31,12 @@ Two baselines, both capped at the clock left. The move budget is (base + 40 x in
 
 LightGBM, objective L1 on log1p seconds, 63 leaves, learning rate 0.05, seed 0, deterministic. Early stopping on validation stopped at round 1143. Predictions are capped at the clock left.
 
-Features: clock left, opponent clock, base, increment, budget, clock over budget, ply, both ratings, phase, speed, pieces, legal moves, criticality class, gap, the mover's win chance from the best line, whether the last move was a capture, and the 33 board features of E2a (`position_features`).
+Features:
+
+- Clock: clock left, opponent clock, base, increment, budget, clock over budget, ply.
+- Players and game: both ratings, phase, speed, pieces.
+- Line search: legal moves, criticality class, gap, the mover's win chance from the best line, last move a capture.
+- Board: the 33 board features of E2a (`position_features`).
 
 Left out on purpose: the played move, the time after it, the result, the termination and every Lichess eval. Lichess evals exist only for players who analyse their games, so the product cannot count on them. A test guards this list.
 
@@ -39,7 +44,7 @@ Top features by gain: clock over budget, ply, legal moves, last move a capture, 
 
 ## Metric
 
-Mean absolute error on log1p seconds. Think times are skewed (median 5 s, mean 11.7 s), so an error on the log scale weighs a 2 s miss on a 4 s move like a 20 s miss on a 40 s move. The median absolute error in seconds is the readable number. Calibration: mean predicted against mean actual log1p seconds, by phase, speed and clock bucket.
+Mean absolute error on log1p seconds. Think times are skewed: the median is 5 s and the mean 11.7 s. On the log scale, a 2 s miss on a 4 s move weighs like a 20 s miss on a 40 s move. The median absolute error in seconds is the readable number. Calibration: mean predicted against mean actual log1p seconds, by phase, speed and clock bucket.
 
 ## Results on the test split
 
@@ -73,7 +78,7 @@ By speed: rapid (46,364 rows) 0.774 / 3.4 s for the heuristic and 0.608 / 3.0 s 
 
 Validation gave the same picture: LightGBM 0.617, heuristic 0.791, budget only 0.805.
 
-What this means: with more than 2 minutes left (92% of moves), the model's typical miss is about 3 seconds, against about 4 seconds for the heuristic. With under 30 s left, the model misses by about 1 s and the heuristic by about 3 s. The model reads the clock directly.
+What this means: 92% of moves have more than 2 minutes left. There the model's typical miss is about 3 seconds, and the heuristic's about 4 seconds. With under 30 s left, the model misses by about 1 s and the heuristic by about 3 s. The model reads the clock directly.
 
 Calibration by phase, mean predicted against mean actual log1p seconds:
 
