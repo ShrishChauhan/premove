@@ -53,6 +53,25 @@ PATTERN_THEMES: tuple[Theme, ...] = (
 RULE_THEMES: tuple[Theme, ...] = tuple(t for t in THEMES if t not in PATTERN_THEMES)
 """Themes true by definition. Both methods take them from the rule flags."""
 
+THEME_SOURCES: dict[str, str] = {
+    t: "lightgbm" if t in PATTERN_THEMES and t != "hangingPiece" else "rules" for t in THEMES
+}
+"""Served method per theme (E8, ADR 0014). The rules find hanging pieces on user positions
+that LightGBM misses. LightGBM raises fewer false alarms on quiet positions for the rest."""
+
+
+def served_tags(rules: frozenset[Theme], lightgbm: frozenset[Theme]) -> frozenset[Theme]:
+    """Combine the two methods by `THEME_SOURCES`.
+
+    Args:
+        rules: Themes the rules name.
+        lightgbm: Pattern themes the models name.
+    """
+    return frozenset(
+        t for t in THEMES if t in (lightgbm if THEME_SOURCES[t] == "lightgbm" else rules)
+    )
+
+
 INPUT_COLUMNS: list[str] = [*FEATURE_COLUMNS, *(f"rule_{t}" for t in THEMES)]
 """Model inputs, in order: the 53 features, then the 10 rule flags. Nothing else.
 

@@ -192,6 +192,29 @@ def test_score_rows_counts_both_methods_none_rows_and_changes() -> None:
         assert result[method]["macro_f1_supported"] == pytest.approx(2 / 3)
 
 
+class ForkEverywhere:
+    """Says fork on every row and never hangingPiece."""
+
+    def predict(self, x: npt.NDArray[np.float32]) -> dict[Theme, npt.NDArray[np.bool_]]:
+        return {t: np.full(len(x), t == "fork") for t in PATTERN_THEMES}
+
+
+def test_score_rows_served_takes_hanging_piece_from_rules_and_the_rest_from_the_model() -> None:
+    rows = [
+        _sheet_row(
+            fen=FREE_KNIGHT, line="h5c5", labels="hangingPiece", draft_labels="hangingPiece"
+        ),
+    ]
+    result = score_rows(rows, ForkEverywhere())
+    served = result["served"]["themes"]
+    # The rules find the free knight. The model never says hangingPiece.
+    assert served["hangingPiece"]["tp"] == 1
+    assert result["lightgbm"]["themes"]["hangingPiece"]["fn"] == 1
+    # fork comes from the model, so the served method repeats its false positive.
+    assert served["fork"]["fp"] == 1
+    assert result["rules"]["themes"]["fork"]["fp"] == 0
+
+
 def test_sheet_never_overwrites_a_labeled_sheet(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
