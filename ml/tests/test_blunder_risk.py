@@ -10,7 +10,6 @@ import pyarrow.parquet as pq
 import pytest
 
 from premove_ml.blunder_risk import (
-    FEATURE_COLUMNS,
     METHODS,
     NOCLOCK_COLUMNS,
     LogisticModel,
@@ -27,7 +26,7 @@ from premove_ml.blunder_risk import (
     train_model,
 )
 from premove_ml.features import POSITION_COLUMNS
-from premove_ml.think_time import CLASSES
+from premove_ml.think_time import CLASSES, FEATURE_COLUMNS
 
 # logistic regression
 
