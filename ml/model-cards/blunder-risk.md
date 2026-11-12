@@ -95,7 +95,7 @@ By speed: rapid (46,364 rows) AUC 0.829 for both LightGBM variants. Classical (3
 
 ## Which variant the session generator uses
 
-`lightgbm_noclock`. A position replayed in a session has no game clock, so the generator cannot feed clock inputs. On the test split it ranks as well as the full model. The clock helps only calibration under time pressure: with under 30 s left, the no-clock model predicts 4.9% against an actual 7.1%, and the full model 6.0%. That matters for time-score coaching on real games, not for picking positions. The full model stays available for scoring past moves with their clock.
+`lightgbm_noclock`. A position replayed in a session has no game clock, so the generator cannot feed clock inputs. On the test split it ranks as well as the full model. The clock helps only calibration under time pressure. With under 30 s left, the actual rate is 7.1%. The no-clock model predicts 4.9% and the full model 6.0%. That matters for time-score coaching on real games, not for picking positions. The full model stays available for scoring past moves with their clock.
 
 ## Reproduce
 
