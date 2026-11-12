@@ -131,7 +131,7 @@ class LlmClient:
         transport: Transport = urllib_transport,
         max_calls: int | None = None,
         min_interval: float = 0.0,
-        retries: int = 5,
+        retries: int = 8,
         sleep: Callable[[float], None] = time.sleep,
         timeout: float = 120.0,
     ) -> None:

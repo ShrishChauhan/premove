@@ -54,7 +54,8 @@ OUT_DIR = DATA_DIR / "coach-eval"
 RAW_PROMPT = """You are a chess coach.
 Position (FEN): {fen}
 {side} to move plays {san}.
-Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves."""
+Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves.
+Write plain text, with no markdown and no move numbers."""
 
 GROUNDED_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player in 2 to 4 short sentences.
 Use only the facts below. Add no chess claim that the facts do not state.
@@ -132,6 +133,7 @@ class CheckResult:
 
 def split_sentences(text: str) -> list[str]:
     """Sentences of an answer. A citation after the period moves in front of it."""
+    text = re.sub(r"\*{2,}|_{2,}|`|^\s*(?:#+|[-*])\s+", "", text, flags=re.MULTILINE)
     text = re.sub(r"([.!?])\s*(\[F\d+(?:\s*,\s*F\d+)*\])", r" \2\1", text.strip())
     parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text)
     return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]

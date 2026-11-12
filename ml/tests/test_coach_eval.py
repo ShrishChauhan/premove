@@ -51,6 +51,10 @@ def test_split_sentences_moves_citations_before_the_period() -> None:
     ]
 
 
+def test_split_sentences_drops_markdown_but_keeps_mate_signs() -> None:
+    assert split_sentences("**Qh8#** wins.\n- Black resigns.") == ["Qh8# wins.", "Black resigns."]
+
+
 def test_claim_check_keeps_cited_sentences_only() -> None:
     text = (
         "White plays Nd6+ [F1]. It forks the king and the rook on c8 [F3]. "

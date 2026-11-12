@@ -125,6 +125,13 @@ def _color(value: Any) -> chess.Color:
     return str(value).lower() == "white"
 
 
+def clean_san(san: Any) -> str:
+    """A SAN move without move numbers, dots, markdown or marks. `**40...Rxh6#!**` gives `Rxh6#`."""
+    text = re.sub(r"[*_`]", "", str(san)).strip()
+    text = re.sub(r"^\d*\.*\s*", "", text)
+    return text.rstrip("!?")
+
+
 def _named_move(fen: str, played: chess.Move, san: Any) -> tuple[chess.Board, chess.Move] | None:
     """The board and move a claim names. None when the move is legal on neither board."""
     before = chess.Board(fen)
@@ -134,7 +141,7 @@ def _named_move(fen: str, played: chess.Move, san: Any) -> tuple[chess.Board, ch
     after.push(played)
     for board in (before, after):
         try:
-            return board, board.parse_san(str(san))
+            return board, board.parse_san(clean_san(san))
         except ValueError:
             continue
     return None
@@ -275,29 +282,36 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
     return "unverifiable"
 
 
+def _line_from(
+    start: chess.Board, moves: Sequence[Any], played: chess.Move | None, oracle: Oracle
+) -> bool:
+    """True when the moves are legal from `start` and each loses under 5 points.
+
+    `played` is exempt when it opens the line: the claim is about what follows it.
+    """
+    board = start.copy(stack=False)
+    for i, san in enumerate(moves[:MAX_LINE_PLIES]):
+        try:
+            move = board.parse_san(clean_san(san))
+        except ValueError:
+            return False
+        exempt = i == 0 and move == played
+        if not exempt and _drop(oracle, board, move) >= INACCURACY_DROP:
+            return False
+        board.push(move)
+    return True
+
+
 def _check_line(moves: Any, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+    """A line may start before or after the played move. Correct when either reading holds."""
     if not isinstance(moves, list) or not moves:
         raise _Malformed
     before = chess.Board(fen)
     after = before.copy(stack=False)
     after.push(played)
-    for start in (before, after):
-        board = start.copy(stack=False)
-        try:
-            first = board.parse_san(str(moves[0]))
-        except ValueError:
-            continue
-        for i, san in enumerate(moves[:MAX_LINE_PLIES]):
-            try:
-                move = first if i == 0 else board.parse_san(str(san))
-            except ValueError:
-                return "incorrect"
-            exempt = start is before and i == 0 and move == played
-            if not exempt and _drop(oracle, board, move) >= INACCURACY_DROP:
-                return "incorrect"
-            board.push(move)
-        return "correct"
-    return "incorrect"
+    return _verdict(
+        _line_from(before, moves, played, oracle) or _line_from(after, moves, None, oracle)
+    )
 
 
 def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:
