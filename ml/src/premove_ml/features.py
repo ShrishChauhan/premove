@@ -299,3 +299,15 @@ def puzzle_features(fen: str, moves: str | Sequence[str]) -> dict[str, int]:
     if moves:
         board.push(_play(board, moves[0], 1))
     return _features(board, moves[1:], 2)
+
+
+def position_features(fen: str) -> dict[str, int]:
+    """Board features of one position from the side to move: the `POSITION_COLUMNS`.
+
+    Args:
+        fen: A position with both kings.
+
+    Returns:
+        One integer per name in `POSITION_COLUMNS`.
+    """
+    return _position(chess.Board(fen))
