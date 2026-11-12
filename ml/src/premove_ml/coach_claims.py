@@ -1,0 +1,325 @@
+"""Typed claims and their check by code: the second stage of the coach judge (E7).
+
+ACT-Eval splits commentary into atomic claims and checks each one with chess tools. Here a
+judge LLM only rewrites each sentence as typed claims in JSON. It never says true or false.
+This module checks each claim with python-chess and an engine oracle.
+
+Verdicts: correct, incorrect, or unverifiable. A claim is unverifiable when its type is
+`other` or unknown, or a field is missing or malformed. Claims that leave out `when` or
+`move` are checked against both boards or the played move, so the check is lenient.
+
+The grounded claim check (`coach_eval.claim_check`) and this judge share the facts code.
+So the grounded arm after the claim check scores optimistically. The card says so.
+"""
+
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
+
+import chess
+
+from premove_chess import INACCURACY_DROP, Mate
+from premove_chess.win_chance import mover_drop, win_chance
+from premove_ml.coach_facts import (
+    BEST_DROP,
+    LINE_PLIES,
+    Oracle,
+    evaluate,
+    material_gain,
+)
+from premove_ml.themes import THEMES, tag_line
+
+type Verdict = Literal["correct", "incorrect", "unverifiable"]
+
+CLAIM_TYPES = (
+    "piece_on",
+    "attacks",
+    "hanging",
+    "check",
+    "capture",
+    "mate_in",
+    "best_move",
+    "move_quality",
+    "eval",
+    "line",
+    "material",
+    "theme",
+    "other",
+)
+MAX_LINE_PLIES = 6
+"""A line claim is checked for its first 6 plies."""
+BETTER, WORSE = 55.0, 45.0
+"""Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
+QUALITY_SLACK = 2.0
+"""A move quality claim within 2 points of the class bounds counts as correct."""
+_QUALITY_RANGES = {
+    "best": (-100.0, float(BEST_DROP)),
+    "good": (-100.0, 5.0),
+    "inaccuracy": (5.0, 10.0),
+    "mistake": (10.0, 15.0),
+    "blunder": (15.0, 101.0),
+}
+_THEME_NAMES = {re.sub(r"[^a-z0-9]", "", t.lower()): t for t in THEMES}
+
+
+@dataclass(frozen=True)
+class Claim:
+    """One typed claim from the judge, with its 1-based sentence number."""
+
+    sentence: int
+    type: str
+    fields: dict[str, Any]
+
+
+class _Malformed(Exception):
+    pass
+
+
+def parse_claims(text: str) -> tuple[list[Claim], bool]:
+    """Read the judge's JSON answer.
+
+    Returns:
+        The claims, and False when the answer is not the expected JSON object.
+    """
+    body = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", text.strip())
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return [], False
+    items = data.get("claims") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return [], False
+    out = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("type"), str):
+            continue
+        sentence = item.get("sentence", 0)
+        fields = {k: v for k, v in item.items() if k not in ("sentence", "type")}
+        out.append(Claim(sentence if isinstance(sentence, int) else -1, item["type"], fields))
+    return out, True
+
+
+def _boards(fen: str, move: chess.Move, when: Any) -> list[chess.Board]:
+    before = chess.Board(fen)
+    after = before.copy(stack=False)
+    after.push(move)
+    if when == "before":
+        return [before]
+    if when == "after":
+        return [after]
+    return [before, after]
+
+
+def _square(value: Any) -> chess.Square:
+    try:
+        return chess.parse_square(str(value).lower())
+    except ValueError:
+        raise _Malformed from None
+
+
+def _color(value: Any) -> chess.Color:
+    if str(value).lower() not in ("white", "black"):
+        raise _Malformed
+    return str(value).lower() == "white"
+
+
+def _named_move(fen: str, played: chess.Move, san: Any) -> tuple[chess.Board, chess.Move] | None:
+    """The board and move a claim names. None when the move is legal on neither board."""
+    before = chess.Board(fen)
+    if san is None:
+        return before, played
+    after = before.copy(stack=False)
+    after.push(played)
+    for board in (before, after):
+        try:
+            return board, board.parse_san(str(san))
+        except ValueError:
+            continue
+    return None
+
+
+def _drop(oracle: Oracle, board: chess.Board, move: chess.Move) -> float:
+    best, _ = evaluate(oracle, board.fen())
+    nxt = board.copy(stack=False)
+    nxt.push(move)
+    now, _ = evaluate(oracle, nxt.fen())
+    return mover_drop(board.fen(), best, now)
+
+
+def _mate_winner(value: Mate, board: chess.Board) -> chess.Color:
+    if value.mate == 0:
+        return not board.turn
+    return value.mate > 0
+
+
+def _verdict(ok: bool) -> Verdict:
+    return "correct" if ok else "incorrect"
+
+
+def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+    f = claim.fields
+    kind = claim.type
+    if kind in ("piece_on", "attacks", "hanging"):
+        if "square" not in f:
+            raise _Malformed
+        square = _square(f["square"])
+        boards = _boards(fen, played, f.get("when"))
+        if kind == "piece_on":
+            want = chess.PIECE_NAMES.index(str(f.get("piece", "")).lower())
+            if want <= 0:
+                raise _Malformed
+            color = _color(f["color"]) if "color" in f else None
+            return _verdict(
+                any(
+                    (p := b.piece_at(square)) is not None
+                    and p.piece_type == want
+                    and (color is None or p.color == color)
+                    for b in boards
+                )
+            )
+        if kind == "attacks":
+            target = _square(f.get("target"))
+            return _verdict(any(b.piece_at(square) and target in b.attacks(square) for b in boards))
+        from premove_chess import hanging_pieces
+
+        return _verdict(
+            any(
+                (p := b.piece_at(square)) is not None
+                and chess.square_name(square)
+                in hanging_pieces(b.fen(), "white" if p.color else "black")
+                for b in boards
+            )
+        )
+    if kind in ("check", "capture", "best_move", "move_quality"):
+        named = _named_move(fen, played, f.get("move"))
+        if named is None:
+            return "incorrect"
+        board, move = named
+        if kind == "check":
+            return _verdict(board.gives_check(move))
+        if kind == "capture":
+            if not board.is_capture(move):
+                return "incorrect"
+            if "piece" not in f:
+                return "correct"
+            taken = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
+            return _verdict(chess.piece_name(taken or chess.PAWN) == str(f["piece"]).lower())
+        drop = _drop(oracle, board, move)
+        if kind == "best_move":
+            if not isinstance(f.get("is_best", True), bool):
+                raise _Malformed
+            return _verdict((drop < BEST_DROP) == f.get("is_best", True))
+        bounds = _QUALITY_RANGES.get(str(f.get("quality", "")).lower())
+        if bounds is None:
+            raise _Malformed
+        low, high = bounds
+        return _verdict(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+    if kind == "mate_in":
+        color, n = _color(f.get("color")), f.get("n")
+        if not isinstance(n, int) or n < 1:
+            raise _Malformed
+        for board in _boards(fen, played, None):
+            value, _ = evaluate(oracle, board.fen())
+            if isinstance(value, Mate) and _mate_winner(value, board) == color:
+                moves = abs(value.mate)
+                if moves <= n:
+                    return "correct"
+        return "incorrect"
+    if kind == "eval":
+        color = _color(f.get("color"))
+        state = str(f.get("state", "")).lower()
+        board = _boards(fen, played, "after")[0]
+        value, _ = evaluate(oracle, board.fen())
+        chance = win_chance(value, "white" if board.turn else "black")
+        chance = chance if color == chess.WHITE else 100 - chance
+        if state in ("better", "winning", "advantage"):
+            return _verdict(chance > BETTER)
+        if state in ("worse", "losing", "disadvantage"):
+            return _verdict(chance < WORSE)
+        if state in ("equal", "balanced"):
+            return _verdict(40 <= chance <= 60)
+        raise _Malformed
+    if kind == "line":
+        return _check_line(f.get("moves"), fen, played, oracle)
+    if kind == "material":
+        color = _color(f.get("color"))
+        change = str(f.get("change", "wins")).lower()
+        if change not in ("wins", "loses"):
+            raise _Malformed
+        _, reply = evaluate(oracle, _boards(fen, played, "after")[0].fen())
+        gain = material_gain(fen, [played.uci(), *reply[:LINE_PLIES]])
+        if color != chess.Board(fen).turn:
+            gain = -gain
+        if change == "loses":
+            gain = -gain
+        amount = f.get("amount")
+        if amount is not None and not isinstance(amount, int | float):
+            raise _Malformed
+        return _verdict(gain > 0 and (amount is None or abs(gain - abs(amount)) <= 1))
+    if kind == "theme":
+        theme = _THEME_NAMES.get(re.sub(r"[^a-z0-9]", "", str(f.get("name", "")).lower()))
+        if theme is None:
+            return "unverifiable"
+        board = chess.Board(fen)
+        _, reply = evaluate(oracle, _boards(fen, played, "after")[0].fen())
+        _, best = evaluate(oracle, fen)
+        found: set[str] = set()
+        for line in ([played.uci(), *reply[:LINE_PLIES]], best[: LINE_PLIES + 1]):
+            try:
+                found |= tag_line(board, line)
+            except ValueError:
+                continue
+        return _verdict(theme in found)
+    return "unverifiable"
+
+
+def _check_line(moves: Any, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+    if not isinstance(moves, list) or not moves:
+        raise _Malformed
+    before = chess.Board(fen)
+    after = before.copy(stack=False)
+    after.push(played)
+    for start in (before, after):
+        board = start.copy(stack=False)
+        try:
+            first = board.parse_san(str(moves[0]))
+        except ValueError:
+            continue
+        for i, san in enumerate(moves[:MAX_LINE_PLIES]):
+            try:
+                move = first if i == 0 else board.parse_san(str(san))
+            except ValueError:
+                return "incorrect"
+            exempt = start is before and i == 0 and move == played
+            if not exempt and _drop(oracle, board, move) >= INACCURACY_DROP:
+                return "incorrect"
+            board.push(move)
+        return "correct"
+    return "incorrect"
+
+
+def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:
+    """Check one claim about a move.
+
+    Args:
+        claim: The typed claim.
+        fen: The position before the move.
+        move_uci: The played move.
+        oracle: The verifier engine. It should search deeper than the facts engine.
+
+    Returns:
+        The verdict.
+    """
+    if claim.type not in CLAIM_TYPES:
+        return "unverifiable"
+    try:
+        return _check(claim, fen, chess.Move.from_uci(move_uci), oracle)
+    except (_Malformed, KeyError, TypeError, ValueError):
+        return "unverifiable"
+
+
+def verify_all(claims: Sequence[Claim], fen: str, move_uci: str, oracle: Oracle) -> list[Verdict]:
+    """Check every claim of one answer."""
+    return [verify(c, fen, move_uci, oracle) for c in claims]

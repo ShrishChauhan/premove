@@ -1,0 +1,745 @@
+r"""Coach evaluation (E7): raw LLM vs the engine-grounded pipeline, by share of incorrect claims.
+
+The ACT-Eval data was not public on Nov 12, 2026. This module copies its method on our own CC0
+positions: 50 puzzle positions and 50 dump positions per test run.
+
+Four arms answer the same pairs:
+- raw: a small LLM explains the move from the FEN alone.
+- grounded_pre: the same LLM verbalizes engine facts only (`coach_facts`).
+- grounded_post: `grounded_pre` after the claim check drops uncited sentences.
+- template: code joins the facts, no LLM. It checks the judge and must score near 0%.
+
+The judge has two stages. A stronger LLM rewrites each sentence as typed claims. Code checks
+each claim with a deeper engine (`coach_claims`). Error rate: incorrect / (correct +
+incorrect). The interval resamples pairs, so claims from one answer move together.
+
+Run from the repo root. Try a dry run first (fake LLM, real engine, no key):
+
+    uv run --package premove-ml python -m premove_ml.coach_eval run --split validation --limit 5 --dry-run
+"""
+
+import argparse
+import csv
+import json
+import os
+import random
+import re
+import sys
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+import chess
+
+from premove_ml.coach_claims import parse_claims, verify_all
+from premove_ml.coach_facts import EngineOracle, Fact, Oracle, facts, template_text
+from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
+from premove_ml.paths import DATA_DIR, MLRUNS_DIR
+from premove_ml.themes import puzzle_start
+
+PROMPTS_VERSION = "v1"
+PAIRS_VERSION = "v1"
+ARMS = ("raw", "grounded_pre", "grounded_post", "template")
+JUDGED_ARMS = ("raw", "grounded_pre", "template")
+"""Arms with their own judge call. `grounded_post` reuses the `grounded_pre` claims."""
+SIZES = {"validation": (6, 4), "test": (50, 50)}
+"""Puzzle pairs and dump pairs per split."""
+MONTH = "2026-10"
+VERIFY_FACTOR = 10
+"""The verifier searches this many times more nodes than the facts engine."""
+OUT_DIR = DATA_DIR / "coach-eval"
+
+RAW_PROMPT = """You are a chess coach.
+Position (FEN): {fen}
+{side} to move plays {san}.
+Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves."""
+
+GROUNDED_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player in 2 to 4 short sentences.
+Use only the facts below. Add no chess claim that the facts do not state.
+If a fact says the position is quiet, say you are not sure there is a tactic.
+End every sentence with the ids of the facts it uses, in brackets, like this: White wins a knight [F2, F5].
+
+Facts:
+{facts}"""
+
+JUDGE_PROMPT = """You turn chess commentary into typed claims. You never judge whether a claim is true.
+Keep every factual statement, even one you think is false. Split a sentence into several claims when it says several things.
+
+Position before the move (FEN): {fen}
+{side} to move played {san}.
+
+Claim types, with their JSON fields:
+- piece_on: color, piece (pawn, knight, bishop, rook, queen, king), square, when (before or after the move)
+- attacks: square (the attacking piece), target (the attacked square), when
+- hanging: square (a piece that can be won), when
+- check: move (SAN, leave out for the played move)
+- capture: move (SAN, leave out for the played move), piece (the captured piece type)
+- mate_in: color (the side that mates), n (moves)
+- best_move: move (leave out for the played move), is_best (true or false)
+- move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder)
+- eval: color, state (better, equal, worse) after the played move
+- line: moves (a list of SAN moves, in order, from the position before or after the played move)
+- material: color, change (wins or loses), amount (pawns, optional)
+- theme: name (fork, pin, skewer, discoveredAttack, doubleCheck, hangingPiece, trappedPiece, backRankMate, mateIn1, mateIn2, or another name)
+- other: text (any statement no type fits, such as a plan or an opinion)
+
+Write moves in SAN exactly as the text writes them. Leave out a field you do not know.
+Answer with JSON only, in this form:
+{{"claims": [{{"sentence": 1, "type": "check", "move": "Nd6+"}}]}}
+
+Sentences:
+{sentences}"""
+
+_CITE = re.compile(r"\s*\[(F\d+(?:\s*,\s*F\d+)*)\]")
+_SQUARE = re.compile(r"\b[a-h][1-8]\b")
+_SAN = re.compile(
+    r"\b(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?|O-O(?:-O)?"
+)
+
+
+class Llm(Protocol):
+    """What the run needs from an LLM client: a chat call and call counts."""
+
+    live: int
+    cached: int
+
+    def chat(self, model: str, prompt: str) -> str:
+        """One answer to one prompt."""
+        ...
+
+
+@dataclass(frozen=True)
+class Pair:
+    """One position and move to explain. `fen` is the board before the move."""
+
+    pair_id: str
+    source: str
+    label: str
+    fen: str
+    move_uci: str
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """The claim check result: sentences without citations, the kept indices, and the fallback flag."""
+
+    sentences: list[str]
+    kept: list[int]
+    fallback: bool
+
+
+def split_sentences(text: str) -> list[str]:
+    """Sentences of an answer. A citation after the period moves in front of it."""
+    text = re.sub(r"([.!?])\s*(\[F\d+(?:\s*,\s*F\d+)*\])", r" \2\1", text.strip())
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text)
+    return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]
+
+
+def _strip(sentence: str) -> str:
+    return re.sub(r"\s+([.!?])", r"\1", _CITE.sub("", sentence)).strip()
+
+
+def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
+    """The product's claim check. Keeps a sentence only when its citations support it.
+
+    A sentence drops when it cites no fact or an unknown id, or when it names a square or a
+    SAN move that its cited facts do not hold. When every sentence drops, the template text
+    replaces the answer (`fallback`).
+    """
+    by_id = {f.id: f.text for f in found}
+    raw = split_sentences(text)
+    kept = []
+    for i, sentence in enumerate(raw):
+        ids = [x.strip() for m in _CITE.finditer(sentence) for x in m.group(1).split(",")]
+        if not ids or any(x not in by_id for x in ids):
+            continue
+        cited = " ".join(by_id[x] for x in ids)
+        body = _strip(sentence)
+        tokens = _SAN.findall(body) + _SQUARE.findall(_SAN.sub(" ", body))
+        if all(t.rstrip("+#") in cited for t in tokens):
+            kept.append(i)
+    return CheckResult([_strip(s) for s in raw], kept, not kept)
+
+
+def puzzle_pair(fen: str, moves: str) -> tuple[str, str]:
+    """A puzzle's position and move: the board after `Moves[0]` and the move `Moves[1]`."""
+    board, line = puzzle_start(fen, moves)
+    if not line:
+        raise ValueError("puzzle has no solver move")
+    return board.fen(), line[0]
+
+
+def _prompt_args(pair: Pair) -> dict[str, str]:
+    board = chess.Board(pair.fen)
+    return {
+        "fen": pair.fen,
+        "side": "White" if board.turn == chess.WHITE else "Black",
+        "san": board.san(chess.Move.from_uci(pair.move_uci)),
+    }
+
+
+def _judge(
+    llm: Llm, config: Config, pair: Pair, sentences: Sequence[str], oracle: Oracle
+) -> dict[str, Any]:
+    numbered = "\n".join(f"{i}: {s}" for i, s in enumerate(sentences, 1))
+    answer = llm.chat(
+        config.judge_model, JUDGE_PROMPT.format(**_prompt_args(pair), sentences=numbered)
+    )
+    claims, ok = parse_claims(answer)
+    verdicts = verify_all(claims, pair.fen, pair.move_uci, oracle)
+    return {
+        "sentences": list(sentences),
+        "parse_ok": ok,
+        "claims": [{**asdict(c), "verdict": v} for c, v in zip(claims, verdicts, strict=True)],
+    }
+
+
+def evaluate_pair(
+    pair: Pair, llm: Llm, config: Config, facts_oracle: Oracle, verify_oracle: Oracle
+) -> dict[str, Any]:
+    """All four arms for one pair, judged."""
+    args = _prompt_args(pair)
+    found = facts(pair.fen, pair.move_uci, facts_oracle)
+    listing = "\n".join(f"{f.id}: {f.text}" for f in found)
+    raw = llm.chat(config.gen_model, RAW_PROMPT.format(**args))
+    grounded = llm.chat(config.gen_model, GROUNDED_PROMPT.format(**args, facts=listing))
+    template = template_text(found)
+    check = claim_check(grounded, found)
+    arms = {
+        "raw": {"text": raw, **_judge(llm, config, pair, split_sentences(raw), verify_oracle)},
+        "grounded_pre": {
+            "text": grounded,
+            **_judge(llm, config, pair, check.sentences, verify_oracle),
+        },
+        "template": {
+            "text": template,
+            **_judge(llm, config, pair, [f.text for f in found], verify_oracle),
+        },
+    }
+    if check.fallback:
+        post = {**arms["template"]}
+    else:
+        pre = arms["grounded_pre"]
+        post = {
+            "text": " ".join(check.sentences[i] for i in check.kept),
+            "sentences": [check.sentences[i] for i in check.kept],
+            "parse_ok": pre["parse_ok"],
+            "claims": [c for c in pre["claims"] if c["sentence"] - 1 in check.kept],
+        }
+    arms["grounded_post"] = {**post, "kept": check.kept, "fallback": check.fallback}
+    return {**asdict(pair), "facts": [asdict(f) for f in found], "arms": arms}
+
+
+def run(
+    pairs: Sequence[Pair],
+    llm: Llm,
+    config: Config,
+    facts_oracle: Oracle,
+    verify_oracle: Oracle,
+    out: Path,
+) -> int:
+    """Evaluate pairs in order and write one JSON line per finished pair.
+
+    Returns:
+        The number of finished pairs. A call cap or an LLM error stops the run after the file
+        is written. A rerun repeats finished pairs from the cache at no call cost.
+    """
+    rows = []
+    try:
+        for pair in pairs:
+            rows.append(evaluate_pair(pair, llm, config, facts_oracle, verify_oracle))
+    finally:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8", newline="\n"
+        )
+    return len(rows)
+
+
+# Score
+
+
+def _counts(arm: Mapping[str, Any]) -> tuple[int, int, int, int, int]:
+    """correct, incorrect, unverifiable, theme verifiable, theme incorrect."""
+    c = i = u = tv = ti = 0
+    for claim in arm["claims"]:
+        v, theme = claim["verdict"], claim["type"] == "theme"
+        c += v == "correct"
+        i += v == "incorrect"
+        u += v == "unverifiable"
+        tv += theme and v != "unverifiable"
+        ti += theme and v == "incorrect"
+    return c, i, u, tv, ti
+
+
+def _rate(per_pair: Sequence[tuple[int, ...]]) -> float | None:
+    c = sum(p[0] for p in per_pair)
+    i = sum(p[1] for p in per_pair)
+    return i / (c + i) if c + i else None
+
+
+def _interval(values: Sequence[float]) -> list[float] | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    return [
+        ordered[int(0.025 * len(ordered))],
+        ordered[min(int(0.975 * len(ordered)), len(ordered) - 1)],
+    ]
+
+
+def score(
+    rows: Sequence[Mapping[str, Any]], resamples: int = 1000, seed: int = 0
+) -> dict[str, Any]:
+    """Score the judged answers.
+
+    Returns:
+        Per-arm counts, error rate and 95% bootstrap interval over pairs. Also the raw minus
+        grounded_pre gap in points, and the share of invalid judge answers.
+    """
+    per = {a: [_counts(r["arms"][a]) for r in rows] for a in ARMS}
+    rng = random.Random(seed)
+    draws = [[rng.randrange(len(rows)) for _ in rows] for _ in range(resamples)] if rows else []
+    arms: dict[str, Any] = {}
+    for a in ARMS:
+        c, i, u, tv, ti = (sum(p[k] for p in per[a]) for k in range(5))
+        boot = [r for d in draws if (r := _rate([per[a][j] for j in d])) is not None]
+        arms[a] = {
+            "answers": len(rows),
+            "correct": c,
+            "incorrect": i,
+            "unverifiable": u,
+            "error_rate": i / (c + i) if c + i else None,
+            "interval": _interval(boot),
+            "verifiable_per_answer": (c + i) / len(rows) if rows else None,
+            "unverifiable_share": u / (c + i + u) if c + i + u else None,
+            "theme_error_rate": ti / tv if tv else None,
+            "error_rate_without_theme": (i - ti) / (c + i - tv) if c + i - tv else None,
+            "parse_failures": sum(not r["arms"][a]["parse_ok"] for r in rows),
+            "fallbacks": sum(bool(r["arms"][a].get("fallback")) for r in rows),
+        }
+    diffs = []
+    for d in draws:
+        raw, pre = _rate([per["raw"][j] for j in d]), _rate([per["grounded_pre"][j] for j in d])
+        if raw is not None and pre is not None:
+            diffs.append(100 * (raw - pre))
+    judged = [r["arms"][a]["parse_ok"] for r in rows for a in JUDGED_ARMS]
+    return {
+        "pairs": len(rows),
+        "arms": arms,
+        "diff_interval": _interval(diffs),
+        "invalid_json_share": judged.count(False) / len(judged) if judged else None,
+    }
+
+
+def noise_test(summary: Mapping[str, Any], audit: Mapping[str, Any] | None) -> list[str]:
+    """The decision 3 rules, fixed before the run. Empty means the free tier result stands."""
+    reasons = []
+    diff = summary.get("diff_interval")
+    if diff is None or diff[1] - diff[0] > 20:
+        reasons.append("The raw minus grounded interval is wider than 20 points.")
+    template = summary["arms"]["template"]["error_rate"]
+    if template is None or template > 0.05:
+        reasons.append("The template arm scores over 5% incorrect.")
+    share = summary.get("invalid_json_share")
+    if share is None or share > 0.10:
+        reasons.append("The judge returned invalid JSON on over 10% of answers.")
+    if audit is None:
+        reasons.append("The hand audit is not done.")
+        return reasons
+    if audit.get("agreement") is None or audit["agreement"] < 0.8:
+        reasons.append("The hand audit agrees with the judge on under 80% of claims.")
+    if sum(audit.get("missed", {}).values()) > 2:
+        reasons.append("The judge missed more than 2 claims in the 10 audited answers.")
+    return reasons
+
+
+# Pairs from the data
+
+
+def _connect() -> Any:
+    from premove_ml.blunder_labels import connect
+
+    return connect(OUT_DIR / "tmp-spill")
+
+
+def build_pairs(split: str, data_dir: Path = DATA_DIR, month: str = MONTH) -> list[Pair]:
+    """The fixed pairs of a split, by md5 order. Puzzles first, then dump positions."""
+    n_puzzle, n_dump = SIZES[split]
+    con = _connect()
+    try:
+        puzzles = con.execute(
+            f"""SELECT PuzzleId, FEN, Moves FROM read_parquet('{(data_dir / "puzzles" / "puzzles.parquet").as_posix()}')
+                WHERE split = ? ORDER BY md5(PuzzleId) LIMIT ?""",
+            [split, n_puzzle],
+        ).fetchall()
+        labels = (data_dir / "blunder" / "labels-v1" / month / f"{split}.parquet").as_posix()
+        lines = (data_dir / "think" / "lines-v1" / month / split / "*.parquet").as_posix()
+        dump = (data_dir / "dumps" / "positions-v1" / month / "shard-*.parquet").as_posix()
+        con.execute(
+            f"""CREATE TEMP TABLE pick AS
+                SELECT game_id, ply, blunder FROM (
+                    SELECT *, row_number() OVER (PARTITION BY blunder
+                        ORDER BY md5(game_id || ':' || ply)) AS k
+                    FROM read_parquet('{labels}')) WHERE k <= ?""",
+            [n_dump // 2],
+        )
+        dumped = con.execute(
+            f"""SELECT p.game_id, p.ply, p.blunder, l.fen_before, d.uci
+                FROM pick p
+                JOIN read_parquet('{lines}') l USING (game_id, ply)
+                JOIN (SELECT game_id, ply, uci FROM read_parquet('{dump}')
+                      WHERE game_id IN (SELECT game_id FROM pick)) d USING (game_id, ply)
+                ORDER BY p.blunder DESC, md5(p.game_id || ':' || p.ply)"""
+        ).fetchall()
+    finally:
+        con.close()
+    out = []
+    for pid, fen, moves in puzzles:
+        pos, move = puzzle_pair(fen, moves)
+        out.append(Pair(f"pz:{pid}", "puzzle", "good", pos, move))
+    for game_id, ply, blunder, fen, uci in dumped:
+        out.append(Pair(f"gm:{game_id}:{ply}", "dump", "blunder" if blunder else "other", fen, uci))
+    return out
+
+
+def load_pairs(split: str, out_dir: Path = OUT_DIR) -> list[Pair]:
+    """The pairs file of a split. Built once, then read."""
+    path = out_dir / f"pairs-{PAIRS_VERSION}-{split}.jsonl"
+    if not path.exists():
+        pairs = build_pairs(split)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(asdict(p)) + "\n" for p in pairs), "utf-8", newline="\n")
+    return [Pair(**json.loads(line)) for line in path.read_text("utf-8").splitlines()]
+
+
+# Dry run
+
+
+class FakeLlm:
+    """A stand-in LLM for dry runs and tests. No network, no key.
+
+    Raw answers name a bishop on d4, which no fixture position has. The grounded answer
+    repeats the facts with their ids. The judge finds `piece_on` and `check` claims by regex.
+    """
+
+    def __init__(self) -> None:
+        """Start with zero calls."""
+        self.live = self.cached = 0
+
+    def chat(self, model: str, prompt: str) -> str:
+        """Answer by prompt kind: judge, grounded, or raw."""
+        self.live += 1
+        if "Sentences:" in prompt:
+            claims = []
+            body = prompt.split("Sentences:", 1)[1]
+            for line in body.strip().splitlines():
+                n, _, text = line.partition(": ")
+                for piece, square in re.findall(
+                    r"(pawn|knight|bishop|rook|queen|king) on ([a-h][1-8])", text
+                ):
+                    claims.append(
+                        {"sentence": int(n), "type": "piece_on", "piece": piece, "square": square}
+                    )
+                if "gives check" in text or "checkmate" in text:
+                    claims.append({"sentence": int(n), "type": "check"})
+            return json.dumps({"claims": claims})
+        if "Facts:" in prompt:
+            listing = prompt.split("Facts:", 1)[1].strip().splitlines()
+            return " ".join(
+                f"{t.rstrip('.')} [{i}]." for i, _, t in (x.partition(": ") for x in listing)
+            )
+        return "The bishop on d4 controls the long diagonal. This move is strong."
+
+
+# Hand audit
+
+
+def _url(fen: str) -> str:
+    return "https://lichess.org/analysis/" + fen.replace(" ", "_")
+
+
+def write_audit(
+    rows: Sequence[Mapping[str, Any]], out_dir: Path, seed: int = 7
+) -> tuple[Path, Path]:
+    """Two blind CSV files for Shrish: 30 judged claims, and 10 answers for completeness.
+
+    The judge's verdicts go to a separate key file, so the audit stays blind.
+    """
+    rng = random.Random(seed)
+    pool = [
+        (r, a, c)
+        for r in rows
+        for a in JUDGED_ARMS
+        for c in r["arms"][a]["claims"]
+        if c["verdict"] != "unverifiable"
+    ]
+    picked = rng.sample(pool, min(30, len(pool)))
+    claims_csv, answers_csv = out_dir / "audit-claims.csv", out_dir / "audit-completeness.csv"
+    key = []
+    with claims_csv.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["audit_id", "analysis_url", "move", "sentence", "claim", "your_verdict"])
+        for n, (r, a, c) in enumerate(picked, 1):
+            board = chess.Board(r["fen"])
+            sentence = (
+                r["arms"][a]["sentences"][c["sentence"] - 1]
+                if 0 < c["sentence"] <= len(r["arms"][a]["sentences"])
+                else ""
+            )
+            claim = json.dumps({"type": c["type"], **c["fields"]})
+            w.writerow(
+                [
+                    n,
+                    _url(r["fen"]),
+                    board.san(chess.Move.from_uci(r["move_uci"])),
+                    sentence,
+                    claim,
+                    "",
+                ]
+            )
+            key.append({"audit_id": n, "arm": a, "verdict": c["verdict"]})
+    answers = [(r, "raw") for r in rng.sample(list(rows), min(5, len(rows)))]
+    answers += [(r, "grounded_pre") for r in rng.sample(list(rows), min(5, len(rows)))]
+    with answers_csv.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(
+            ["answer_id", "arm", "analysis_url", "move", "sentences", "claims", "missed_claims"]
+        )
+        for n, (r, a) in enumerate(answers, 1):
+            board = chess.Board(r["fen"])
+            arm = r["arms"][a]
+            sentences = " | ".join(f"{i}: {s}" for i, s in enumerate(arm["sentences"], 1))
+            claims = " | ".join(
+                json.dumps({"sentence": c["sentence"], "type": c["type"], **c["fields"]})
+                for c in arm["claims"]
+            )
+            w.writerow(
+                [
+                    n,
+                    a,
+                    _url(r["fen"]),
+                    board.san(chess.Move.from_uci(r["move_uci"])),
+                    sentences,
+                    claims,
+                    "",
+                ]
+            )
+    (out_dir / "audit-key.json").write_text(json.dumps(key, indent=1) + "\n", "utf-8", newline="\n")
+    return claims_csv, answers_csv
+
+
+def read_audit(out_dir: Path) -> dict[str, Any]:
+    """Agreement with the judge and missed claims per arm, from the filled CSV files."""
+    key = {k["audit_id"]: k for k in json.loads((out_dir / "audit-key.json").read_text("utf-8"))}
+    marked = agree = 0
+    with (out_dir / "audit-claims.csv").open(encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            mine = row["your_verdict"].strip().lower()
+            if mine in ("correct", "incorrect"):
+                marked += 1
+                agree += mine == key[int(row["audit_id"])]["verdict"]
+    missed: dict[str, int] = {}
+    answers = 0
+    with (out_dir / "audit-completeness.csv").open(encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            if row["missed_claims"].strip():
+                answers += 1
+                missed[row["arm"]] = missed.get(row["arm"], 0) + int(row["missed_claims"])
+    return {
+        "claims_marked": marked,
+        "agreement": agree / marked if marked else None,
+        "answers_checked": answers,
+        "missed": missed,
+    }
+
+
+# CLI
+
+
+def _read_rows(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        raise SystemExit(f"{path.name} is missing. Run the run command first.")
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def _pct(value: float | None) -> str:
+    return "-" if value is None else f"{100 * value:.1f}%"
+
+
+def _print_summary(summary: Mapping[str, Any], manifest: Mapping[str, Any] | None) -> None:
+    print(f"pairs: {summary['pairs']}")
+    print(
+        "arm            error   95% interval    verifiable/answer  unverifiable  theme err  parse fails"
+    )
+    for a, s in summary["arms"].items():
+        low, high = s["interval"] or (None, None)
+        vpa = "-" if s["verifiable_per_answer"] is None else f"{s['verifiable_per_answer']:.2f}"
+        print(
+            f"{a:<14} {_pct(s['error_rate']):>6}  {_pct(low):>6} - {_pct(high):<6}  {vpa:>17}  "
+            f"{_pct(s['unverifiable_share']):>12}  {_pct(s['theme_error_rate']):>9}  {s['parse_failures']:>11}"
+        )
+    diff = summary["diff_interval"]
+    print(f"raw minus grounded_pre, 95% interval in points: {diff}")
+    print(f"invalid judge JSON: {_pct(summary['invalid_json_share'])}")
+    if manifest:
+        print(
+            f"live calls: {manifest['live_calls_total']}, models: {manifest['gen_model']} / {manifest['judge_model']}"
+        )
+
+
+def _log_mlflow(summary: Mapping[str, Any], manifest: Mapping[str, Any], split: str) -> str:
+    import mlflow
+
+    from premove_ml.tracking import start_run
+
+    with start_run("coach-eval", MLRUNS_DIR) as active:
+        mlflow.log_params(
+            {
+                "split": split,
+                "prompts_version": PROMPTS_VERSION,
+                "pairs_version": PAIRS_VERSION,
+                "gen_model": manifest.get("gen_model"),
+                "judge_model": manifest.get("judge_model"),
+                "facts_nodes": manifest.get("facts_nodes"),
+                "verify_nodes": manifest.get("verify_nodes"),
+            }
+        )
+        metrics = {
+            "pairs": float(summary["pairs"]),
+            "live_calls": float(manifest.get("live_calls_total", 0)),
+        }
+        for a, s in summary["arms"].items():
+            for k in ("error_rate", "verifiable_per_answer", "unverifiable_share"):
+                if s[k] is not None:
+                    metrics[f"{a}_{k}"] = float(s[k])
+        mlflow.log_metrics(metrics)
+        return str(active.info.run_id)
+
+
+def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="premove_ml.coach_eval", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("models", help="List the model ids the key can use.")
+    for name in ("pairs", "run", "score", "audit", "audit-score"):
+        s = sub.add_parser(name)
+        s.add_argument("--split", choices=sorted(SIZES), default="validation")
+        if name == "run":
+            s.add_argument("--limit", type=int, default=None)
+            s.add_argument("--max-calls", type=int, default=None)
+            s.add_argument(
+                "--min-interval", type=float, default=6.0, help="Seconds between live calls."
+            )
+            s.add_argument("--dry-run", action="store_true", help="Fake LLM, no key, real engine.")
+    return p.parse_args(argv)
+
+
+def _cmd_run(args: argparse.Namespace) -> int:
+    from premove_ml.think_lines import NODES, open_engine
+    from premove_ml.tracking import git_commit
+
+    pairs = load_pairs(args.split)[: args.limit]
+    llm: Llm
+    if args.dry_run:
+        config = Config("https://dry.run/", "dry-run", "fake-gen", "fake-judge")
+        llm = FakeLlm()
+        out = OUT_DIR / f"results-dry-{args.split}.jsonl"
+    else:
+        config = load_config(os.environ)
+        llm = LlmClient(
+            config, OUT_DIR / "cache", max_calls=args.max_calls, min_interval=args.min_interval
+        )
+        out = OUT_DIR / f"results-{PROMPTS_VERSION}-{args.split}.jsonl"
+    start = time.monotonic()
+    facts_engine, verify_engine = open_engine(), open_engine()
+    status = 0
+    try:
+        done = run(
+            pairs,
+            llm,
+            config,
+            EngineOracle(facts_engine, NODES),
+            EngineOracle(verify_engine, NODES * VERIFY_FACTOR),
+            out,
+        )
+    except (CallCapError, LlmError) as err:
+        print(err, file=sys.stderr)
+        done, status = len(_read_rows(out)), 2
+    finally:
+        facts_engine.quit()
+        verify_engine.quit()
+    manifest_path = out.with_name(out.stem.replace("results", "run") + ".json")
+    previous = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
+    manifest = {
+        "split": args.split,
+        "pairs": len(pairs),
+        "done": done,
+        "live_calls_total": previous.get("live_calls_total", 0) + (0 if args.dry_run else llm.live),
+        "cached_calls_last_run": llm.cached,
+        "gen_model": config.gen_model,
+        "judge_model": config.judge_model,
+        "prompts_version": PROMPTS_VERSION,
+        "facts_nodes": NODES,
+        "verify_nodes": NODES * VERIFY_FACTOR,
+        "commit": git_commit(),
+        "seconds_last_run": round(time.monotonic() - start, 1),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", "utf-8", newline="\n")
+    print(
+        f"{done} of {len(pairs)} pairs done. Live calls this run: {llm.live}, cached: {llm.cached}."
+    )
+    return status
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run one command. Returns the exit code."""
+    args = _parse_args(argv)
+    if args.command == "models":
+        config = load_config(os.environ, need_models=False)
+        for model in LlmClient(config, OUT_DIR / "cache").models():
+            print(model)
+        return 0
+    if args.command == "pairs":
+        pairs = load_pairs(args.split)
+        counts: dict[str, int] = {}
+        for p in pairs:
+            counts[f"{p.source}/{p.label}"] = counts.get(f"{p.source}/{p.label}", 0) + 1
+        print(f"{len(pairs)} pairs: {counts}")
+        return 0
+    if args.command == "run":
+        return _cmd_run(args)
+    results = OUT_DIR / f"results-{PROMPTS_VERSION}-{args.split}.jsonl"
+    if args.command == "score":
+        rows = _read_rows(results)
+        summary = score(rows)
+        manifest_path = OUT_DIR / f"run-{PROMPTS_VERSION}-{args.split}.json"
+        manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
+        summary["mlflow_run_id"] = _log_mlflow(summary, manifest, args.split)
+        (OUT_DIR / f"summary-{PROMPTS_VERSION}-{args.split}.json").write_text(
+            json.dumps(summary, indent=2) + "\n", "utf-8", newline="\n"
+        )
+        _print_summary(summary, manifest)
+        print(f"MLflow run: {summary['mlflow_run_id']}")
+        return 0
+    if args.command == "audit":
+        claims_csv, answers_csv = write_audit(_read_rows(results), OUT_DIR)
+        print(f"Fill your_verdict in {claims_csv} and missed_claims in {answers_csv}.")
+        return 0
+    audit = read_audit(OUT_DIR)
+    summary_path = OUT_DIR / f"summary-{PROMPTS_VERSION}-{args.split}.json"
+    summary = json.loads(summary_path.read_text("utf-8"))
+    (OUT_DIR / f"audit-{PROMPTS_VERSION}-{args.split}.json").write_text(
+        json.dumps(audit, indent=2) + "\n", "utf-8", newline="\n"
+    )
+    print(json.dumps(audit))
+    reasons = noise_test(summary, audit)
+    print(
+        "Noise test: pass." if not reasons else "Noise test: too noisy.\n- " + "\n- ".join(reasons)
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,95 @@
+"""Tests for the coach facts. A fake oracle stands in for Stockfish."""
+
+import chess
+import pytest
+
+from premove_chess import Cp, Eval, Mate
+from premove_ml.coach_facts import DictOracle, Fact, facts, material_gain, template_text
+
+FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
+HANG = "4k3/8/7p/8/8/8/8/2B1K3 w - - 0 1"
+MATE = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
+QUIET = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
+
+
+def after(fen: str, *ucis: str) -> str:
+    board = chess.Board(fen)
+    for uci in ucis:
+        board.push_uci(uci)
+    return board.fen()
+
+
+def oracle(rows: dict[str, tuple[Eval, list[str]]]) -> DictOracle:
+    return DictOracle(rows)
+
+
+def kinds(found: list[Fact]) -> list[str]:
+    return [f.kind for f in found]
+
+
+def text(found: list[Fact]) -> str:
+    return " ".join(f.text for f in found)
+
+
+def test_fork_gives_check_theme_and_material() -> None:
+    o = oracle(
+        {
+            FORK: (Cp(500), ["e4d6", "e8e7", "d6c8"]),
+            after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6c8"]),
+        }
+    )
+    found = facts(FORK, "e4d6", o)
+    assert [f.id for f in found] == [f"F{i}" for i in range(1, len(found) + 1)]
+    assert "check" in kinds(found)
+    assert "Nd6+ is the engine's best move." in text(found)
+    assert "fork" in text(found)
+    assert "White wins 5 pawns of material" in text(found)
+    assert "quiet" not in kinds(found)
+
+
+def test_hanging_piece_and_blunder() -> None:
+    o = oracle(
+        {
+            HANG: (Cp(300), ["e1e2"]),
+            after(HANG, "c1g5"): (Cp(0), ["h6g5"]),
+        }
+    )
+    found = facts(HANG, "c1g5", o)
+    assert "After Bg5, White's bishop on g5 is hanging." in text(found)
+    assert "Bg5 is a blunder" in text(found)
+    assert "The engine's best move is Ke2." in text(found)
+
+
+def test_mate_in_one() -> None:
+    o = oracle({MATE: (Mate(1), ["a1a8"])})
+    found = facts(MATE, "a1a8", o)
+    assert "Ra8# is checkmate." in text(found)
+    assert "quiet" not in kinds(found)
+
+
+def test_quiet_position_says_not_sure() -> None:
+    o = oracle(
+        {
+            QUIET: (Cp(25), ["e2e4"]),
+            after(QUIET, "e2e3"): (Cp(20), ["e8e7"]),
+        }
+    )
+    found = facts(QUIET, "e2e3", o)
+    assert kinds(found)[-1] == "quiet"
+    assert "e3 is a good move" in text(found)
+
+
+def test_template_text_joins_every_fact() -> None:
+    found = [Fact("F1", "move", "White plays e4."), Fact("F2", "quiet", "Nothing stands out.")]
+    assert template_text(found) == "White plays e4. Nothing stands out."
+
+
+def test_material_gain_counts_for_the_mover() -> None:
+    assert material_gain(FORK, ["e4d6", "e8e7", "d6c8"]) == 5
+    assert material_gain(HANG, ["c1g5", "h6g5"]) == -3
+
+
+def test_illegal_move_raises_without_position() -> None:
+    with pytest.raises(ValueError, match="illegal move") as err:
+        facts(QUIET, "e2e5", oracle({}))
+    assert QUIET not in str(err.value)

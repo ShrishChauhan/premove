@@ -265,6 +265,29 @@ uv run --package premove-ml python -m premove_ml.hand_check score
 
 `hand_check score` prints a third column, `served`, for the combination.
 
+## Coach eval
+
+```
+uv run --package premove-ml python -m premove_ml.coach_eval pairs --split validation
+uv run --package premove-ml python -m premove_ml.coach_eval run --split validation --limit 5 --dry-run
+uv run --package premove-ml python -m premove_ml.coach_eval models
+uv run --package premove-ml python -m premove_ml.coach_eval run --split test
+uv run --package premove-ml python -m premove_ml.coach_eval score --split test
+uv run --package premove-ml python -m premove_ml.coach_eval audit --split test
+uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split test
+```
+
+The coach eval measures the share of incorrect claims in move explanations. It compares a raw LLM with the engine-grounded pipeline. It copies the ACT-Eval method on our own CC0 positions.
+
+- `pairs` picks the fixed pairs: puzzle positions from the puzzle split and dump positions from the blunder labels. Validation has 10 and test has 100. It needs the puzzle Parquet, the line search sample and the blunder labels.
+- `run --dry-run` uses a fake LLM and the real engine. It needs no key.
+- A live run needs the four `COACH_EVAL_*` variables in `.env` (see `.env.example`). `models` lists the model ids the key can use.
+- Every LLM answer is cached in `ml/data/coach-eval/cache/`. A rerun after a free tier limit costs no repeated calls. `--max-calls` caps live calls per run.
+- `score` prints the four arms and logs one run in the `coach-eval` MLflow experiment.
+- `audit` writes two blind CSV files for a hand check of the judge. `audit-score` reads them and prints the noise test.
+
+The card is `model-cards/coach-eval.md`.
+
 ## Look at runs
 
 ```
