@@ -14,8 +14,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `premove_ml/onnx_export.py`: `export_booster`, `onnx_predict`, `parity`, `measure`, `rss_bytes`, `write_manifest`, CLI `export`.
 - `theme_lgbm.THEME_SOURCES`, `served_tags`: LightGBM for 6 themes, rules for hangingPiece and 3 definitional themes.
 - `hand_check score` adds a `served` column: macro F1 0.65, micro 0.67, 7 of 100 quiet rows (optimistic).
-- Output `ml/data/models/onnx-v1/`: 8 ONNX files, 11.2 MB, load 0.43 s, 60 MB RSS. Max diff 7e-6, 0 flips.
-- MLflow a4389af9feb643eab9dad709abbe09d0 (experiment `ml-serving`).
+- `ml/data/models/onnx-v1/`: 8 ONNX files, 11.2 MB, 0.43 s load, 60 MB. Diff 7e-6. MLflow a4389af9.
 - ADR 0014 (worker serving, data path, upload fields, model-free report, cost). D3 row points to it.
 - Serving sections in the three model cards. Served test row: macro F1 7 themes 0.835, no new test read.
 - Cowork review changes 1 to 4 applied. All 4 decisions as recommended.
