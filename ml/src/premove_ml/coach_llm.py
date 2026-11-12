@@ -29,6 +29,15 @@ ENV_NAMES = (
 ENV_FILE = ML_ROOT.parent / ".env"
 PLACEHOLDER = "changeme"
 TEMPERATURE = 0.0
+USER_AGENT = "premove-coach-eval/1"
+"""Some endpoints reject the default urllib user agent with HTTP 403."""
+MODEL_PARAMS: dict[str, dict[str, Any]] = {
+    "qwen/": {"reasoning_effort": "none"},
+    "openai/gpt-oss": {"reasoning_effort": "low", "include_reasoning": False},
+}
+"""Extra request fields by model id prefix (Groq). Qwen runs without thinking, as in the
+ACT-Eval "No-Think" rows. gpt-oss cannot turn reasoning off, so it reasons briefly.
+"""
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 
 type Transport = Callable[[str, bytes | None, dict[str, str], float], tuple[int, bytes]]
@@ -121,6 +130,14 @@ def _error_text(body: bytes) -> str:
         return ""
 
 
+def model_params(model: str) -> dict[str, Any]:
+    """The extra request fields for a model id, or none."""
+    for prefix, params in MODEL_PARAMS.items():
+        if model.startswith(prefix):
+            return dict(params)
+    return {}
+
+
 class LlmClient:
     """Chat calls with a disk cache keyed by sha256 of (model, prompt, temperature)."""
 
@@ -140,10 +157,15 @@ class LlmClient:
         self.max_calls, self.min_interval, self.retries = max_calls, min_interval, retries
         self.sleep, self.timeout = sleep, timeout
         self.live = self.cached = 0
+        self.tokens: dict[str, int] = {}
+        """Tokens used by live calls, per model, as the endpoint reports them."""
         self._last = 0.0
 
     def _path(self, model: str, prompt: str) -> Path:
-        key = json.dumps([model, prompt, TEMPERATURE], ensure_ascii=False)
+        extra = model_params(model)
+        key = json.dumps(
+            [model, prompt, TEMPERATURE, *([extra] if extra else [])], ensure_ascii=False
+        )
         digest = hashlib.sha256(key.encode()).hexdigest()
         return self.cache_dir / digest[:2] / f"{digest}.json"
 
@@ -151,6 +173,7 @@ class LlmClient:
         return {
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
         }
 
     def _send(self, model: str, url: str, body: bytes | None) -> bytes:
@@ -183,17 +206,22 @@ class LlmClient:
             "model": model,
             "temperature": TEMPERATURE,
             "messages": [{"role": "user", "content": prompt}],
+            **model_params(model),
         }
         raw = self._send(
             model, self.config.base_url.rstrip("/") + "/chat/completions", json.dumps(body).encode()
         )
         self.live += 1
         try:
-            text = str(json.loads(raw)["choices"][0]["message"]["content"] or "")
+            data = json.loads(raw)
+            text = str(data["choices"][0]["message"]["content"] or "")
         except (ValueError, KeyError, IndexError, TypeError):
             raise LlmError(f"LLM call to model {model} returned no answer.") from None
+        used = int((data.get("usage") or {}).get("total_tokens") or 0)
+        self.tokens[model] = self.tokens.get(model, 0) + used
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"model": model, "response": text}), "utf-8", newline="\n")
+        record = {"model": model, "response": text, "tokens": used}
+        path.write_text(json.dumps(record), "utf-8", newline="\n")
         return text
 
     def models(self) -> list[str]:

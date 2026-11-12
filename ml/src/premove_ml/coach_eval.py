@@ -680,6 +680,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "done": done,
         "live_calls_total": previous.get("live_calls_total", 0) + (0 if args.dry_run else llm.live),
         "cached_calls_last_run": llm.cached,
+        "tokens_last_run": dict(getattr(llm, "tokens", {})),
+        "tokens_total": {
+            m: previous.get("tokens_total", {}).get(m, 0) + n
+            for m, n in getattr(llm, "tokens", {}).items()
+        }
+        | {
+            m: n
+            for m, n in previous.get("tokens_total", {}).items()
+            if m not in getattr(llm, "tokens", {})
+        },
         "gen_model": config.gen_model,
         "judge_model": config.judge_model,
         "prompts_version": PROMPTS_VERSION,
