@@ -1,6 +1,6 @@
 # Plan: Session E8, ML serving
 
-- Status: in progress
+- Status: done
 - Session: E8 (docs/product/phase-e-decisions.md, row E8)
 - Task: decide what to serve for themes, blunder risk and think time. Export the served LightGBM models to ONNX. Measure size, load time, speed and parity. Record the choice in an ADR.
 - Branch: feat/ml-serving

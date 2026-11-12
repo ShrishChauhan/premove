@@ -173,6 +173,7 @@ Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GH
 - Order: (1) puzzle DB to Parquet + rule-based baseline; (2) theme classifier v1 LightGBM on laptop, v2 small CNN on Kaggle; (3) streaming extraction of evaluated, clocked games; (4) think-time model; (5) blunder-risk model; (6) ACT-Eval coach evaluation; (7) ONNX export and integration. Track experiments locally (MLflow) and write a short model card per model.
 
 - 2026-11-12 (E2b): theme classifier v1 is LightGBM on the laptop. The CNN (v2, E3) is skipped: LightGBM passed F1 0.80 on 6 of 7 pattern themes.
+- 2026-11-12 (E8): models run in the worker with ONNX Runtime, not the browser (ADR 0014). Themes mix LightGBM and rules. The instant report stays model-free.
 
 ## Name and domain (Oct 18, deferred until there is a working product)
 - Working name: Premove.

@@ -155,3 +155,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-12 | Session E6 | The blunder-risk MLflow run logged HEAD d0ffcb3, before the model code commit 8c5d47d | open | Code unchanged after. The card states it
 2026-11-12 | Session E6 | CI mypy checks ml/tests. Local `mypy ml/src` missed a non-exported import | fixed | Run mypy ml/src ml/tests locally
 2026-11-12 | Session E6 | PR #60 (814 lines with plan) and #61 (about 670) pass the 400 guide | open | Tests and docs are about half
+2026-11-12 | Session E8 | onnxmltools rejects in-memory L1 boosters (objective `l1`) | fixed | Round-trip through model text gives `regression_l1`
+2026-11-12 | Session E8 | onnxmltools 1.16 converts LightGBM to opset 15 at most | open | Fine for onnxruntime 1.31. Recorded in ADR 0014
+2026-11-12 | Session E8 | Served theme mix was chosen on the same 100 hand-check rows | open | Card marks it optimistic. A 300-row check confirms
+2026-11-12 | Session E8 | Plan said 9 ONNX files. hangingPiece is served by rules, so 8 | answered | Docs state 8
+2026-11-12 | Session E8 | rss_bytes returned 0 on Windows without ctypes argtypes | fixed | K32GetProcessMemoryInfo with HANDLE types
+2026-11-12 | Session E8 | Diff about 700 lines with uv.lock. Split into #62 code and #63 docs | answered | #63 bases on #62
+2026-11-12 | Session E8 | versions.md lists pinned tools only. ONNX libraries are not pinned | answered | Left unchanged
+2026-11-12 | Session E8 | Worker cost assumes 2,000 candidates per user per night | open | Laptop timings. Measure on the Oracle VM
