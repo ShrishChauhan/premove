@@ -93,6 +93,20 @@ By mover rating:
 
 By speed: rapid (46,364 rows) AUC 0.829 for both LightGBM variants. Classical (3,636 rows) 0.847 without the clock and 0.845 with it.
 
+By the mover's best-line win chance, from the line search (AUC, then top-10% lift within the band). No row lacks a win chance. Rescored from the saved models, with no retraining.
+
+| Win chance | Rows | Blunder rate | Rating | Rating plus clock | LightGBM, no clock | LightGBM |
+|---|---|---|---|---|---|---|
+| 0 to 20% | 6,459 | 0.3% | 0.503, 1.58 | 0.455, 1.58 | 0.892, 6.84 | 0.872, 5.79 |
+| 20 to 40% | 5,167 | 9.2% | 0.533, 1.05 | 0.539, 1.11 | 0.741, 2.97 | 0.737, 2.99 |
+| 40 to 60% | 24,391 | 5.7% | 0.539, 1.02 | 0.563, 1.36 | 0.825, 4.07 | 0.824, 4.11 |
+| 60 to 80% | 6,104 | 13.5% | 0.556, 1.12 | 0.567, 1.26 | 0.710, 2.55 | 0.714, 2.43 |
+| 80 to 100% | 7,879 | 4.5% | 0.520, 1.07 | 0.527, 0.96 | 0.824, 4.32 | 0.828, 4.41 |
+
+Within a band, the no-clock model keeps a row-weighted AUC of 0.81 against 0.83 overall. So the win-chance curve explains only about 0.02 of its AUC. For session picking, the model finds risky positions inside each band. The generator can pick positions at any eval and need not favour balanced ones.
+
+The 0 to 20% band holds 19 blunders, so its AUC and lift are noisy.
+
 ## Which variant the session generator uses
 
 `lightgbm_noclock`. A position replayed in a session has no game clock, so the generator cannot feed clock inputs. On the test split it ranks as well as the full model. The clock helps only calibration under time pressure. With under 30 s left, the actual rate is 7.1%. The no-clock model predicts 4.9% and the full model 6.0%. That matters for time-score coaching on real games, not for picking positions. The full model stays available for scoring past moves with their clock.
@@ -111,7 +125,7 @@ uv run --package premove-ml python -m premove_ml.blunder_risk score --split test
 
 ## Limits
 
-- Most of the signal is the position, not the player. The top feature is the best-line win chance. A position near 50% can lose 15 points with one move. A won or lost position rarely can, because win chance flattens near 0 and 100. So the model learns which positions are sharp. That is what the generator needs, but it is not a measure of the player.
+- Most of the signal is the position, not the player. The best-line win chance tops the gain list. But the curve alone explains only about 0.02 of the AUC (see the win-chance table). The rest comes from the line search and board features: criticality, gap, material, legal moves. So the model learns which positions are sharp. That is what the generator needs, but it does not measure the player.
 - Label and features use different engines. The label uses the Lichess evals, from deeper server analysis. The features use our 10,000 node search. The model learns Lichess's view of a blunder from a shallower view.
 - Selection bias from the dump: only games someone had Lichess analyse. These lean toward sharp games and losses. Blunder rates and calibration inherit that bias.
 - 3,052 test blunders. AUC intervals are about 0.01 wide on each side.

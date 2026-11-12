@@ -184,6 +184,9 @@ REFERENCE = "rating_clock"
 """The baseline every other method is compared with in the bootstrap."""
 RATING_EDGES = (1800, 2000, 2200)
 RATING_BANDS = ("1600-1799", "1800-1999", "2000-2199", "2200+")
+WIN_EDGES = (20, 40, 60, 80)
+WIN_BANDS = ("0-20", "20-40", "40-60", "60-80", "80-100")
+"""Bands of the mover's best-line win chance, in points. 100 falls in the top band."""
 TOP_SHARE = 0.1
 
 
@@ -235,6 +238,18 @@ def baseline_columns(data: BlunderData, kind: str) -> npt.NDArray[np.float64]:
 def rating_band(elo: npt.NDArray[Any]) -> npt.NDArray[np.str_]:
     """Mover rating bands of 200 points. Every row is rated 1600 or more."""
     bands: npt.NDArray[np.str_] = np.array(RATING_BANDS)[np.digitize(elo, RATING_EDGES)]
+    return bands
+
+
+def win_band(best_win: npt.NDArray[Any]) -> npt.NDArray[np.str_]:
+    """Bands of 20 points of the mover's best-line win chance. NaN (no lines) is "missing".
+
+    A blunder needs a 15 point drop, which the win-chance curve allows mostly near 50.
+    Within one band that curve is nearly flat, so AUC there measures what the model adds.
+    """
+    names = np.array((*WIN_BANDS, "missing"))
+    index = np.where(np.isnan(best_win), len(WIN_BANDS), np.digitize(best_win, WIN_EDGES))
+    bands: npt.NDArray[np.str_] = names[index]
     return bands
 
 
@@ -291,6 +306,7 @@ def _summary(y: npt.NDArray[Any], p: npt.NDArray[Any]) -> dict[str, Any]:
         "mean_pred": round(float(np.mean(p)), 4),
         "auc": round(auc(y, p), 4),
         "log_loss": round(log_loss(y, p), 4),
+        "lift": round(top_rate(y, p, TOP_SHARE)[1], 2),
     }
 
 
@@ -299,13 +315,15 @@ def report(
 ) -> dict[str, Any]:
     """Metrics per method, calibration by group and the bootstrap gap to `REFERENCE`.
 
-    Each group row has rows, actual rate, mean prediction, AUC and log loss.
+    Each group row has rows, actual rate, mean prediction, AUC, log loss and top-10% lift
+    within the group.
     """
     groups = {
         "phase": data.features.labels("phase"),
         "speed": data.features.labels("speed"),
         "clock": clock_bucket(data.features.clock_s),
         "rating": rating_band(data.column("mover_elo")),
+        "win": win_band(data.column("best_win")),
     }
     methods: dict[str, Any] = {}
     for name, pred in preds.items():
@@ -394,11 +412,11 @@ def _table(result: Mapping[str, Any]) -> str:
             f"| {name} | {m['auc']:.4f} | {m['log_loss']:.4f} | {m['top10_rate']:.3f} | "
             f"{m['lift']:.2f} | {cell} |"
         )
-    for group in ("phase", "clock", "rating", "speed"):
-        lines.append(f"\nBy {group}: AUC, mean predicted / actual rate")
+    for group in ("phase", "clock", "rating", "speed", "win"):
+        lines.append(f"\nBy {group}: rows, AUC, lift, mean predicted / actual rate")
         for name, m in result["methods"].items():
             cells = ", ".join(
-                f"{k} {v['auc']:.3f} {v['mean_pred']:.3f}/{v['rate']:.3f}"
+                f"{k} {v['rows']} {v['auc']:.3f} {v['lift']:.2f} {v['mean_pred']:.3f}/{v['rate']:.3f}"
                 for k, v in m[group].items()
             )
             lines.append(f"- {name}: {cells}")

@@ -27,7 +27,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Open problems / failing tests
 - No failing tests.
-- best_win dominates: the model rates position sharpness more than the player.
+- Win-chance bands: within-band AUC 0.81 vs 0.83 overall. The curve explains about 0.02 of the AUC.
 - No-clock model under-predicts under 30 s (4.9% vs 7.1%).
 - Issues this session: see docs/process/issues-log.md (2026-11-12, Session E6 lines).
 
