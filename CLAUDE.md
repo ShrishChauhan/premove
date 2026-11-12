@@ -106,3 +106,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - http.client read(n) returns empty bytes on early close. Compare with Content-Length.
 - Lichess dump downloads cap near 1.2 MB/s per connection. Plan hours, not minutes.
 - Vale misses sentence ends after decimals. Do not end sentences on numbers.
+- DuckDB 2 has no fetch_arrow_table. Use con.sql(q, params=...).to_arrow_table().

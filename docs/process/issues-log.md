@@ -141,3 +141,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-12 | Session E2b | Claude Code drafts wrong on rows 81 (trappedPiece) and 99 (discoveredAttack) | answered | Shrish set both to none. 2 changes is under the 30 limit
 2026-11-12 | Session E2b | hand_check macro F1 over 7 themes counted themes with no positive row as 0 | fixed | Added macro F1 over themes with support, and micro F1
 2026-11-12 | Session E2b | Older Vale warnings remain in the theme card (lines 35 to 40) and the phase doc (61, 103, 105) | open | Sentence length and one semicolon. Not from this session
+2026-11-12 | Session E5 | The dump has no second-best line, so the E5 baseline needed a new line search | answered | Plan runs the product line search on 275,000 sampled positions (decision 1)
+2026-11-12 | Session E5 | Critical positions get a smaller budget share (0.33) than normal ones (0.40) | open | Cowork: should the time score drop the class and use the model alone
+2026-11-12 | Session E5 | LightGBM does not beat the heuristic on middlegame median seconds (4.9 vs 4.8) | open | L1 on log scale. A seconds-scale objective may help if the product scores in seconds
+2026-11-12 | Session E5 | PR #58 (989 lines with the plan) and #59 (724) pass the 400 guide | open | Tests and docs are about half
+2026-11-12 | Session E5 | Model card first draft had unchecked phase row counts and a wrong calibration claim | fixed | Corrected from the test report JSON before commit
+2026-11-12 | Session E5 | The think-time MLflow run logged HEAD e684853, before the model code commit 7f622eb | open | Code unchanged after. The card states it
+2026-11-12 | Session E5 | Older Vale warnings remain in phase-e-decisions.md (lines 61, 105, 107) | open | Not from this session
