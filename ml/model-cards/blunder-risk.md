@@ -2,7 +2,7 @@
 
 - Session: E6
 - Date: 2026-11-12
-- Status: final for E6 (E8 decides serving)
+- Status: final for E6 (E8 serves it, see Serving)
 
 ## Task
 
@@ -122,6 +122,17 @@ uv run --package premove-ml python -m premove_ml.blunder_risk score --split test
 - Git commit: labels d0ffcb3. Model code 8c5d47d. The training run logged d0ffcb3 as HEAD, with the model code not yet committed. The code did not change before the commit.
 - MLflow run id: b5e421925d564a1cb18953d02581583d (experiment `blunder-risk`, train and validation). The test report is `ml/data/eval/blunder-risk-test.json`.
 - Steps: `ml/experiments/blunder-risk/README.md`.
+
+## Serving (E8)
+
+ADR 0014: the worker runs `lightgbm_noclock` with ONNX Runtime. A replayed position has no clock. The browser uploads the line search fields with the move facts. The worker adds the board features.
+
+ONNX export, laptop, one thread, 10,000 validation rows, `onnx_export export`, MLflow run a4389af9feb643eab9dad709abbe09d0:
+
+- Size: 835 KB as ONNX, 1,281 KB as LightGBM text.
+- Load: 31 ms, the median of 5 warm loads.
+- Largest difference from LightGBM: 4.1e-7.
+- 10,000 rows: 0.15 s, 15 µs per position.
 
 ## Limits
 

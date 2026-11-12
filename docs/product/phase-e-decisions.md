@@ -96,6 +96,8 @@ E5 done on Nov 12: line search sample of 275,000 dump positions with the product
 
 E6 done on Nov 12: blunder labels for the E5 sample, 6.1% blunders on test. Test AUC: LightGBM without the clock 0.831, with the clock 0.830, rating plus clock 0.540, rating 0.531. The riskiest 10% of positions hold 4 times the base blunder rate. The session generator uses the no-clock variant. Card in `ml/model-cards/blunder-risk.md`.
 
+E8 done on Nov 12: the models run in the worker with ONNX Runtime (ADR 0014). Themes combine LightGBM for 6 pattern themes with the rules for hangingPiece and the 3 definitional themes. Blunder risk serves the no-clock model and think time serves LightGBM. 8 ONNX files, 11.2 MB, load in 0.43 s together and match LightGBM. The worker meets the 1 s load target. Not all model cards are complete yet: E7's coach eval card waits for E7.
+
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.

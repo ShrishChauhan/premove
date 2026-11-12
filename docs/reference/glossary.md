@@ -78,6 +78,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Module router | The FastAPI router of a module. It goes in `MODULE_ROUTERS` | `MODULE_ROUTERS` |
 | Job | A unit of slow work that the worker runs from the queue | |
 | Task name | The string that names a job. The API sends jobs by task name | `premove.jobs.names` |
+| ONNX | A file format for trained models. The worker runs the served LightGBM models as ONNX files with ONNX Runtime (ADR 0014) | `premove_ml.onnx_export` |
+| Theme source | The method that names one theme in the product: LightGBM or the rules | `THEME_SOURCES` |
 | Broker | The Taskiq object that puts jobs on Valkey and takes them off | `broker` |
 | Engine worker | A Web Worker in the browser that runs one Stockfish instance | `startEngine` |
 | Engine pool | The set of engine workers that share the analysis. 1 to 4 workers, one per core | `analyzeGames`, `poolSize` |
