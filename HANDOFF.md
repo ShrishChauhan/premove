@@ -3,38 +3,37 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-12
-- Task: Session E8 (ML serving), plan plans/start-session-e8-from-keen-eclipse.md
-- Branches: feat/ml-serving (PR #62, code), feat/ml-serving-docs (PR #63, docs, base #62)
-- Status: done. CI green on both PRs.
+- Date: 2026-11-13
+- Task: Session E7 (coach eval), plan plans/start-session-e7-from-abundant-rivest.md
+- Branches: feat/coach-eval (PR #64, code, CI green), feat/coach-eval-card (draft PR #65, base #64)
+- Status: in progress. Plan step 12 at 15 of 100 test pairs.
 
 ## Done
-- Phase E decision 3 accepted on Nov 12: free LLM tier first, about $5 only if too noisy.
-- `ml` deps: onnx 1.23.2, onnxmltools 1.16.0, onnxruntime 1.31.1. Root mypy override for their missing hints.
-- `premove_ml/onnx_export.py`: `export_booster`, `onnx_predict`, `parity`, `measure`, `rss_bytes`, `write_manifest`, CLI `export`.
-- `theme_lgbm.THEME_SOURCES`, `served_tags`: LightGBM for 6 themes, rules for hangingPiece and 3 definitional themes.
-- `hand_check score` adds a `served` column: macro F1 0.65, micro 0.67, 7 of 100 quiet rows (optimistic).
-- `ml/data/models/onnx-v1/`: 8 ONNX files, 11.2 MB, 0.43 s load, 60 MB. Diff 7e-6. MLflow a4389af9.
-- ADR 0014 (worker serving, data path, upload fields, model-free report, cost). D3 row points to it.
-- Serving sections in the three model cards. Served test row: macro F1 7 themes 0.835, no new test read.
-- Cowork review changes 1 to 4 applied. All 4 decisions as recommended.
+- Part 1 (#64): `coach_facts.py`, `coach_claims.py`, `coach_llm.py`, `coach_eval.py`, `themes.puzzle_start`. Review changes 1 to 4 applied.
+- Part 2 (#65): `clean_san`, two-start `_check_line`, Groq user agent, `MODEL_PARAMS`, token counts, `run --max-tokens`.
+- Provider: Groq free. Writer `qwen/qwen3.8-27b` (no thinking), judge `openai/gpt-oss-120b` (low reasoning). Gemini had 20 requests per model per day.
+- Prompts v1 frozen after 3 validation rounds. Template arm: 1 incorrect of 45 claims on 6 pairs.
+- Pairs: `ml/data/coach-eval/pairs-v1-{validation,test}.jsonl` (10 and 100). Answers cached in `ml/data/coach-eval/cache/`.
 
 ## In progress (exact stopping point)
-- None. #62 and #63 wait for Cowork review.
+- Test run stopped by budget after pair 15. Manifest `ml/data/coach-eval/run-v1-test.json`: judge 57,587 tokens so far.
+- Groq limit: 200,000 tokens per model per day. Judge uses about 3,800 tokens per pair.
 
 ## Decisions made
-- Models run in the worker with ONNX Runtime. Blunder serves no-clock. Think time serves LightGBM.
+- All 4 plan decisions as recommended. Decision 2 changed by Shrish: Groq instead of Gemini.
 
 ## Open problems / failing tests
 - No failing tests.
-- Served theme mix chosen on the same 100 hand-check rows. A 300-row check would confirm it.
-- Worker cost (1.7 s CPU per user per night) comes from laptop timings. Measure on the Oracle VM.
-- `premove_ml.features` must move into a worker-installed package before integration.
-- Issues this session: see docs/process/issues-log.md (2026-11-12, Session E8 lines).
+- Shallow facts engine and the 10x verifier disagree on some best moves. Card must report it.
+- Groq docs may show Developer plan limits. Only RPD 1,000 and TPM 8,000 are confirmed.
+- Issues this session: see docs/process/issues-log.md (2026-11-13, Session E7 lines).
 
 ## Tests
-- `uv run pytest ml/tests -q`: 253 passed. ruff clean. `mypy ml/src ml/tests` and root `mypy` clean. CI green on #62 and #63.
+- `uv run pytest ml/tests -q`: 320 passed. ruff clean. `mypy ml/src ml/tests` and root `mypy` clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews #62, then #63. Shrish merges #62 first, then retargets #63 to main.
-2. Then E7 (coach eval, free tier first per decision 3).
+1. On `feat/coach-eval-card`, at least 24 h after Nov 13 morning: `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --min-interval 2 --max-tokens 180000`.
+2. Next day, the same command. It finishes pairs to 100 (cache skips done ones).
+3. `coach_eval score --split test`, then `coach_eval audit --split test`. Stop for Shrish's hand audit.
+4. `coach_eval audit-score --split test`. Noise test. If too noisy, Shrish decides on the $5 run.
+5. Write `ml/model-cards/coach-eval.md` (note the Gemini to Groq switch and why). E7 done line in phase-e-decisions.md, ml-plan.md section 4 data line. Mark #65 ready, run /handoff.

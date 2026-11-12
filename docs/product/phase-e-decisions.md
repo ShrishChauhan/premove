@@ -105,7 +105,7 @@ Each session follows the usual loop: plan, Cowork review, tests first, docs step
 ## Decisions for Shrish
 1. Folder: a new `ml/` uv workspace member with gitignored data (recommended).
 2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended). Accepted on Oct 22.
-3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start. Accepted on Nov 12: free tier first, about $5 only if results are too noisy.
+3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start. Accepted on Nov 12: free tier first, about $5 only if results are too noisy. On Nov 13 the provider moved from Gemini to Groq. The Gemini free tier allows 20 requests per model per day, and the run needs about 550.
 4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
 5. Order: E0 and E1 first, then alternate with Phase D (recommended). Replaced on Oct 27 by "Order from Oct 27".
 6. Where E2a's full run happens. Changed on Oct 28 to B: the laptop has a faulty system SSD and 8 GB RAM, and crashes under memory pressure. Long jobs run on Kaggle. Old option A: the laptop, overnight. The puzzle data is already there, and the run is a few hours (E1 scored 616,750 puzzles in 13 minutes; features cost more per puzzle). Keep the laptop plugged in with sleep off. B: Kaggle CPU (now chosen). Upload the exact laptop puzzle Parquet once as a private Kaggle dataset, so E2b scores the same data as E1. The code goes up as a wheel. E2a builds this runner, and E4 reuses it.

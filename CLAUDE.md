@@ -109,3 +109,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - DuckDB 2 has no fetch_arrow_table. Use con.sql(q, params=...).to_arrow_table().
 - CI mypy checks ml/tests too. Run mypy ml/src ml/tests locally.
 - onnxmltools refuses in-memory L1 boosters. Reload from model text first.
+- Groq returns 403 to the urllib user agent. Send a client one.
+- Gemini free tier allows 20 requests per model per day. Too few for evals.

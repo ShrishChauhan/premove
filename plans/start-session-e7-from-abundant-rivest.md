@@ -1,6 +1,6 @@
 # Plan: Session E7, coach evaluation
 
-- Status: in progress
+- Status: in progress (last finished step 11; step 12 at 15 of 100 test pairs)
 - Session: E7
 - Task: Coach evaluation. Raw LLM vs the engine-grounded pipeline. Share of incorrect claims.
 - Branch: `feat/coach-eval` (part 1, code), `feat/coach-eval-card` (part 2, run and card, base part 1)

@@ -163,3 +163,13 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-12 | Session E8 | Diff about 700 lines with uv.lock. Split into #62 code and #63 docs | answered | #63 bases on #62
 2026-11-12 | Session E8 | versions.md lists pinned tools only. ONNX libraries are not pinned | answered | Left unchanged
 2026-11-12 | Session E8 | Worker cost assumes 2,000 candidates per user per night | open | Laptop timings. Measure on the Oracle VM
+2026-11-13 | Session E7 | ACT-Eval repo (hebbarashwin/act_eval) returns 404. chess_annotation repo has no license | answered | Decision 1: method on our CC0 pairs
+2026-11-13 | Session E7 | Gemini free tier: 20 requests per model per day (429 body) | answered | Switched to Groq (Shrish)
+2026-11-13 | Session E7 | Groq answers 403 to the default urllib user agent | fixed | Client sends premove-coach-eval/1
+2026-11-13 | Session E7 | Groq allows 200,000 tokens per model per day. Judge uses about 3,800 per pair | workaround | Test runs in 3 daily chunks with --max-tokens
+2026-11-13 | Session E7 | Groq docs table may show Developer plan limits. Headers confirm 1,000 RPD and 8,000 TPM only | open | Budget assumes 200,000 TPD
+2026-11-13 | Session E7 | Raw answers wrote SAN as ...Rxd5 or **Rxh6#**, judged false | fixed | clean_san before parsing
+2026-11-13 | Session E7 | Judge read win chance changes as eval states and costs as win chances | fixed | Facts reworded, win_chance and cost fields. Prompts revised 3 times on validation
+2026-11-13 | Session E7 | Shallow facts engine (10k nodes) and 10x verifier disagree on some best moves and lines | open | Real limit of shallow facts. Card reports it
+2026-11-13 | Session E7 | run rewrites the results file with finished pairs only. A failed rerun empties it | open | Cache keeps answers. A full rerun rebuilds it
+2026-11-13 | Session E7 | Validation had 9 pairs: dump half rounded down | fixed | SIZES validation is 6 puzzle plus 4 dump
