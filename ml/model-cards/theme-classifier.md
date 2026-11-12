@@ -2,7 +2,7 @@
 
 - Session: E1 (rules baseline), E2b (rules v2, LightGBM, test split numbers)
 - Date: 2026-10-22, updated 2026-11-12
-- Status: done for E2 (E3 skipped, E8 adds serving)
+- Status: done for E2 (E3 skipped). E8 serves a combination (see Serving)
 
 ## Task
 
@@ -116,6 +116,7 @@ Each method read the test split once, on 2026-11-12. 614,615 puzzles, 0 skipped.
 |---|---|---|---|
 | Rules v2 | 0.719 | 0.803 | 0.819 |
 | LightGBM v1 | 0.872 | 0.910 | 0.930 |
+| Served (E8) | 0.835 | 0.884 | 0.901 |
 
 | Theme | Support | Rules v2 F1 | LightGBM precision | LightGBM recall | LightGBM F1 |
 |---|---|---|---|---|---|
@@ -127,7 +128,9 @@ Each method read the test split once, on 2026-11-12. 614,615 puzzles, 0 skipped.
 | hangingPiece | 22,164 | 0.58 | 0.81 | 0.88 | 0.84 |
 | trappedPiece | 6,774 | 0.87 | 0.92 | 0.89 | 0.90 |
 
-mateIn1, mateIn2 and doubleCheck score 1.00, 1.00 and 1.00 in both rows. Both methods take them from the rules.
+The served row takes no new test read. Per-theme counts do not depend on each other. So it combines the logged test counts: LightGBM for 6 themes, and the rules (F1 0.58) for hangingPiece.
+
+mateIn1, mateIn2 and doubleCheck score 1.00, 1.00 and 1.00 in every row. Both methods take them from the rules.
 
 - Rules v2: `theme_eval --split test`, 313 s, commit 0c8be9b, MLflow run 8aa38d9ce01042328c4bc522383c2054. The counts equal the rules v1 flags in the test shards, a second parity check.
 - LightGBM: `theme_lgbm score --split test --final`, models from the validation run above.
@@ -140,24 +143,48 @@ E3 call (Phase E decision 4): E3 does not run. LightGBM reaches F1 0.80 on 6 of 
 
 86 rows are `none`. Positives: fork 7, hangingPiece 4, pin 2, discoveredAttack 1. backRankMate, skewer and trappedPiece have no positive row. No row is a mate.
 
-| Theme | Support | Rules v2 tp/fp/fn | LightGBM tp/fp/fn |
-|---|---|---|---|
-| discoveredAttack | 1 | 1/5/0 | 1/1/0 |
-| fork | 7 | 6/3/1 | 5/2/2 |
-| pin | 2 | 1/2/1 | 1/3/1 |
-| skewer | 0 | 0/1/0 | 0/1/0 |
-| hangingPiece | 4 | 4/1/0 | 2/1/2 |
+| Theme | Support | Rules v2 tp/fp/fn | LightGBM tp/fp/fn | Served tp/fp/fn |
+|---|---|---|---|---|
+| discoveredAttack | 1 | 1/5/0 | 1/1/0 | 1/1/0 |
+| fork | 7 | 6/3/1 | 5/2/2 | 5/2/2 |
+| pin | 2 | 1/2/1 | 1/3/1 | 1/3/1 |
+| skewer | 0 | 0/1/0 | 0/1/0 | 0/1/0 |
+| hangingPiece | 4 | 4/1/0 | 2/1/2 | 4/1/0 |
 
-| Measure | Rules v2 | LightGBM |
-|---|---|---|
-| Macro F1, the 4 themes with support | 0.58 | 0.57 |
-| Micro F1 | 0.63 | 0.58 |
-| Share of `none` rows where the method names a theme | 0.12 | 0.07 |
+| Measure | Rules v2 | LightGBM | Served (E8) |
+|---|---|---|---|
+| Macro F1, the 4 themes with support | 0.58 | 0.57 | 0.65 |
+| Micro F1 | 0.63 | 0.58 | 0.67 |
+| Share of `none` rows where the method names a theme | 0.12 | 0.07 | 0.07 |
+
+The served column is optimistic. E8 chose the combination after looking at these same 100 rows. A larger hand check confirms it or not: about 300 rows, some labeled without drafts.
 
 - On real user positions the two methods tie. The puzzle gain does not carry over.
 - LightGBM raises fewer false alarms on quiet positions: 6 of 86 against 10 of 86.
 - LightGBM misses 2 of the 4 hanging pieces that the rules find.
 - 14 positives give rough numbers. One row moves a theme F1 by a lot.
+
+## Serving (E8)
+
+ADR 0014: the worker runs the models with ONNX Runtime. `THEME_SOURCES` in `premove_ml.theme_lgbm` names the method per theme:
+
+- LightGBM: backRankMate, discoveredAttack, fork, pin, skewer, trappedPiece.
+- Rules: hangingPiece, mateIn1, mateIn2, doubleCheck. The rules are also the fallback when a model fails to load.
+
+Why: on user positions LightGBM names a theme on fewer quiet rows (6 of 86 against 10 of 86). The rules find all 4 user hanging pieces, LightGBM 2.
+
+ONNX export, laptop, one thread, 10,000 validation rows, `onnx_export export`, MLflow run a4389af9feb643eab9dad709abbe09d0:
+
+| Model | ONNX size | LightGBM text | Load | Max difference | Flips at the cut |
+|---|---|---|---|---|---|
+| backRankMate | 443 KB | 675 KB | 15 ms | 1.8e-7 | 0 |
+| discoveredAttack | 510 KB | 772 KB | 27 ms | 1.9e-7 | 0 |
+| fork | 899 KB | 1,339 KB | 35 ms | 3.8e-7 | 0 |
+| pin | 2,385 KB | 3,503 KB | 93 ms | 3.8e-7 | 0 |
+| skewer | 387 KB | 593 KB | 15 ms | 2.1e-7 | 0 |
+| trappedPiece | 338 KB | 517 KB | 14 ms | 1.8e-7 | 0 |
+
+Load is the median of 5 warm loads. The 6 models score 10,000 rows in 0.44 s together, 44 µs per position. One position alone takes 0.02 to 0.05 ms per model.
 
 ## Reproduce
 

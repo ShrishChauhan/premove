@@ -108,3 +108,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Vale misses sentence ends after decimals. Do not end sentences on numbers.
 - DuckDB 2 has no fetch_arrow_table. Use con.sql(q, params=...).to_arrow_table().
 - CI mypy checks ml/tests too. Run mypy ml/src ml/tests locally.
+- onnxmltools refuses in-memory L1 boosters. Reload from model text first.

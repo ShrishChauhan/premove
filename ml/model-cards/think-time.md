@@ -2,7 +2,7 @@
 
 - Session: E5
 - Date: 2026-11-12
-- Status: final for E5 (E8 decides serving)
+- Status: final for E5 (E8 serves it, see Serving)
 
 ## Task
 
@@ -101,6 +101,17 @@ uv run --package premove-ml python -m premove_ml.think_time score --split test -
 - Git commit: line search e684853. Model code 7f622eb. The training run logged e684853 as HEAD, with the model code not yet committed. The code did not change before the commit.
 - MLflow run id: ef31d63e368a45db9c042359f5ab6336 (experiment `think-time`, train and validation). The test report is `ml/data/eval/think-time-test.json`.
 - Steps: `ml/experiments/think-time/README.md`.
+
+## Serving (E8)
+
+ADR 0014: the worker runs LightGBM with ONNX Runtime. The eval-gap heuristic stays as the fallback. The browser uploads the line search fields with the move facts. The worker adds the board features.
+
+ONNX export, laptop, one thread, 10,000 validation rows, `onnx_export export`, MLflow run a4389af9feb643eab9dad709abbe09d0:
+
+- Size: 5,414 KB as ONNX, 6,728 KB as LightGBM text.
+- Load: 200 ms, the median of 5 warm loads.
+- Largest difference from LightGBM: 6.9e-6 (log1p seconds).
+- 10,000 rows: 0.41 s, 41 µs per position.
 
 ## Limits
 

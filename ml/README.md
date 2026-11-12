@@ -254,6 +254,17 @@ uv run --package premove-ml python -m premove_ml.blunder_risk train
 
 `blunder_risk train` fits two logistic baselines (rating, rating plus clock) and two LightGBM models (with and without the clock). It writes `ml/data/models/blunder-lgbm-v1/` and logs one run in the `blunder-risk` MLflow experiment. `score --split test` refuses to run without `--final`. The steps are in `experiments/blunder-risk/README.md`.
 
+## Export the served models
+
+```
+uv run --package premove-ml python -m premove_ml.onnx_export export
+uv run --package premove-ml python -m premove_ml.hand_check score
+```
+
+`onnx_export` converts the served boosters to ONNX: 6 theme models, blunder risk without the clock and think time. hangingPiece and the 3 definitional themes come from the rules (`THEME_SOURCES`). It checks each file against LightGBM on 10,000 validation rows and times it with one thread. It writes `ml/data/models/onnx-v1/` with a `manifest.json` and logs one run in the `ml-serving` MLflow experiment. Train the three models first. ADR 0014 says where the files run.
+
+`hand_check score` prints a third column, `served`, for the combination.
+
 ## Look at runs
 
 ```
