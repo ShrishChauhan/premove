@@ -1,6 +1,6 @@
 # Plan: Session E6, blunder risk
 
-- Status: in progress
+- Status: done
 - Session: E6
 - Task: Blunder-risk model. Baselines: rating only, rating plus clock (logistic). Model: LightGBM. Metric: AUC and log loss.
 - Branch: `feat/blunder-risk` (part 1), `feat/blunder-risk-model` (part 2, based on part 1)

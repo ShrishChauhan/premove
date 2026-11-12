@@ -4,37 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-12
-- Task: Session E5 (expected think time), plan plans/start-session-e5-from-witty-quokka.md
-- Branches: feat/think-time (PR #58), feat/think-time-model (PR #59, base #58)
+- Task: Session E6 (blunder risk), plan plans/start-session-e6-from-immutable-thunder.md
+- Branches: feat/blunder-risk (PR #60), feat/blunder-risk-model (PR #61, base #60)
 - Status: done. CI green on both PRs.
 
 ## Done
-- `think_lines.py`: product line search (10,000 nodes, MultiPV 2, lite WASM in Node) on a md5 sample from ply 3.
-- `features.position_features`: public wrapper over `_position`. Theme features v1 unchanged.
-- Full run: 200,000 / 25,000 / 50,000 rows in `ml/data/think/lines-v1/2026-10/`. 40.3 ms per search, 5,818 s, commit e684853.
-- Manifest: stockfish npm 19.0.1, engine sha256 ccb130d7...c91a. MLflow 9e56b51328194885b64caa7fc10498eb.
-- `think_time.py`: `fit_heuristic`, `predict_heuristic`, `train_model`, `report`, CLI `train` and `score --final`.
-- Test MAE log1p s: LightGBM 0.616, eval-gap heuristic 0.786, budget only 0.803. Median abs error 3.1, 3.8, 3.5 s.
-- Model in `ml/data/models/think-lgbm-v1/`. MLflow ef31d63e368a45db9c042359f5ab6336.
-- Card `ml/model-cards/think-time.md`. `ml/experiments/think-time/README.md`. ml README, phase line, glossary.
+- `blunder_labels.py`: `move_drop`, `is_blunder`, `connect` (spill only under ml/data), `label`, CLI.
+- Labels in `ml/data/blunder/labels-v1/2026-10/`: blunders 5.98% / 5.86% / 6.10%, 0 missing joins, 104 s.
+- `blunder_risk.py`: `fit_logistic` (numpy Newton), `auc`, `log_loss`, `top_rate`, `paired_bootstrap_auc`.
+- Same file: `load_split` (key check), `train_model`, `report`, CLI `train` and `score --final`.
+- Methods: rating, rating_clock, lightgbm_noclock, lightgbm. Models in `ml/data/models/blunder-lgbm-v1/`.
+- Test AUC: 0.531, 0.540, 0.831, 0.830. Lift top 10%: 1.03, 1.11, 4.03, 4.02.
+- Both LightGBM beat rating_clock: +0.29, 95% interval excludes 0. MLflow b5e421925d564a1cb18953d02581583d.
+- Card `ml/model-cards/blunder-risk.md` (generator uses no-clock). Experiment README, ml README, glossary, E6 line.
+- Cowork review changes 1 to 4 applied. All 5 decisions as recommended.
 
 ## In progress (exact stopping point)
-- None. PRs #58 and #59 wait for Cowork review.
+- None. PRs #60 and #61 wait for Cowork review.
 
 ## Decisions made
-- All 5 plan decisions as recommended. Review changes 1 to 5 applied.
-- Shrish ran the full line search in his own PowerShell window (review change 2).
+- Session generator uses `lightgbm_noclock`. Replayed positions have no clock, and ranking ties.
 
 ## Open problems / failing tests
 - No failing tests.
-- Critical positions get a smaller budget share (0.33) than normal (0.40). Cowork: time score from model only?
-- Middlegame median seconds: LightGBM 4.9 s vs heuristic 4.8 s.
-- PR #58 (989 lines with plan) and #59 (724) pass the 400 guide.
-- Issues this session: see docs/process/issues-log.md (2026-11-12, Session E5 lines).
+- best_win dominates: the model rates position sharpness more than the player.
+- No-clock model under-predicts under 30 s (4.9% vs 7.1%).
+- Issues this session: see docs/process/issues-log.md (2026-11-12, Session E6 lines).
 
 ## Tests
-- `uv run pytest ml/tests -q`: 208 passed. ruff, mypy clean. CI green on #58 and #59.
+- `uv run pytest ml/tests -q`: 240 passed. ruff clean. `mypy ml/src ml/tests` clean. CI green on #60 and #61.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews #58, then #59. Shrish merges #58 first, then retargets #59 to main.
-2. Then E6 (blunder risk) on the dump shards. The line search sample can give it features.
+1. Cowork reviews #60, then #61. Shrish merges #60 first, then retargets #61 to main.
+2. Then E7 (coach eval, free tier first per decision 3).

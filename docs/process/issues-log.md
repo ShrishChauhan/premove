@@ -148,3 +148,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-12 | Session E5 | Model card first draft had unchecked phase row counts and a wrong calibration claim | fixed | Corrected from the test report JSON before commit
 2026-11-12 | Session E5 | The think-time MLflow run logged HEAD e684853, before the model code commit 7f622eb | open | Code unchanged after. The card states it
 2026-11-12 | Session E5 | Older Vale warnings remain in phase-e-decisions.md (lines 61, 105, 107) | open | Not from this session
+2026-11-12 | Session E6 | Plan base rate 3.0% was wrong. The SQL compared mover with white, dump stores w and b | fixed | The job reads the side from the FEN. Real rate 6.0%
+2026-11-12 | Session E6 | best_win dominates. The model mostly learns which positions are sharp, not the player | open | Card says so. Cowork: is position-only risk enough for session picking
+2026-11-12 | Session E6 | No bootstrap interval between lightgbm and lightgbm_noclock (gap 0.0002) | open | Only gaps to rating_clock were planned
+2026-11-12 | Session E6 | No-clock model under-predicts under 30 s (4.9% vs 7.1%) | open | Matters only if clock-free risk scores real fast moves
+2026-11-12 | Session E6 | The blunder-risk MLflow run logged HEAD d0ffcb3, before the model code commit 8c5d47d | open | Code unchanged after. The card states it
+2026-11-12 | Session E6 | CI mypy checks ml/tests. Local `mypy ml/src` missed a non-exported import | fixed | Run mypy ml/src ml/tests locally
+2026-11-12 | Session E6 | PR #60 (814 lines with plan) and #61 (about 670) pass the 400 guide | open | Tests and docs are about half
