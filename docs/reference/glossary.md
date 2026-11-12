@@ -106,4 +106,5 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Progress file | `progress.json` of a long job: counts, times and time left. Never a data row | `progress.json` |
 | Shard rule | How a long job cuts its input into shards. The dump job uses raw game order: shard k holds games k*G to (k+1)*G-1 | `SHARD_RULE` |
 | Expected think time | The seconds a player rated 1600 or more spends on a position, given the clock. The E5 model predicts it. A move's time score compares the actual time with it | `think_time` |
+| Blunder risk | The chance that a player rated 1600 or more blunders in a position. The E6 model predicts it. The session generator uses the no-clock variant to pick positions | `blunder_risk` |
 | Positions shard | One Parquet file of dump positions with clock, eval, ratings and phase, from one shard of raw games | `positions-v1/<month>/shard-0007.parquet` |
