@@ -32,7 +32,13 @@ import numpy.typing as npt
 from premove_ml.features import line_features
 from premove_ml.paths import DATA_DIR, ML_ROOT
 from premove_ml.theme_eval import Counts, macro_f1, micro_f1
-from premove_ml.theme_lgbm import INPUT_COLUMNS, MODEL_DIR, PATTERN_THEMES, ThemeModels
+from premove_ml.theme_lgbm import (
+    INPUT_COLUMNS,
+    MODEL_DIR,
+    PATTERN_THEMES,
+    ThemeModels,
+    served_tags,
+)
 from premove_ml.themes import THEMES, Theme, tag_line
 
 USER = "thibault"
@@ -286,23 +292,28 @@ def score_rows(rows: Sequence[Mapping[str, str]], models: Predictor) -> dict[str
         "changed": sum(row.get("changed", "").strip().lower() == "yes" for row in rows),
         "rules": _method(rules, truth),
         "lightgbm": _method(lgbm, truth),
+        "served": _method([served_tags(r, m) for r, m in zip(rules, lgbm, strict=True)], truth),
     }
 
 
 def _table(result: Mapping[str, Any]) -> str:
-    lines = ["| Theme | Support | Rules tp/fp/fn | LightGBM tp/fp/fn |", "|---|---|---|---|"]
+    methods = ("rules", "lightgbm", "served")
+    lines = [
+        "| Theme | Support | Rules tp/fp/fn | LightGBM tp/fp/fn | Served tp/fp/fn |",
+        "|---|---|---|---|---|",
+    ]
     for t in THEMES:
-        r, m = result["rules"]["themes"][t], result["lightgbm"]["themes"][t]
-        lines.append(
-            f"| {t} | {r['support']} | {r['tp']}/{r['fp']}/{r['fn']} | {m['tp']}/{m['fp']}/{m['fn']} |"
-        )
+        cells = [result[k]["themes"][t] for k in methods]
+        counts = " | ".join(f"{c['tp']}/{c['fp']}/{c['fn']}" for c in cells)
+        lines.append(f"| {t} | {cells[0]['support']} | {counts} |")
     keys = (
         ("macro_f1_supported", "macro F1, themes with support"),
         ("micro_f1", "micro F1"),
         ("none_false_positive_rate", "fires on none"),
     )
     for key, name in keys:
-        lines.append(f"| {name} | | {result['rules'][key]:.2f} | {result['lightgbm'][key]:.2f} |")
+        values = " | ".join(f"{result[k][key]:.2f}" for k in methods)
+        lines.append(f"| {name} | | {values} |")
     return "\n".join(lines)
 
 
