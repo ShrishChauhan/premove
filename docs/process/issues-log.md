@@ -130,3 +130,14 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-10 | Session E2a | Laptop sample time is mostly DuckDB scans: 60 scans of the 330 MB Parquet, about 3 s each | answered | Small next to the full run. Features cost about 1 ms per puzzle with rules
 - 2026-11-10 (E4): puzzles.py imports mlflow at top. Jobs for Kaggle must not import it. USER_AGENT moved to premove_ml/__init__.py.
 - 2026-11-11 (E4): Kaggle run v2 got b"" from http.client at 1.34 GB of 31 GB. Reader now resumes with Range. Relaunched as v3.
+2026-11-12 | Session E2b | PR #56 is 711 lines and #57 is 683, without uv.lock and the CSV. The plan said about 300 and 250 | open | Tests are about half of each. Cowork: accept or ask for a split
+2026-11-12 | Session E2b | Added py.typed to premove_chess. Not in the plan | answered | Strict mypy in ml/ failed on the import without it
+2026-11-12 | Session E2b | Kaggle kernel installs wheels with --no-deps, so themes.py importing premove_chess would break the theme job | fixed | kaggle_run builds both wheels. Not rerun on Kaggle
+2026-11-12 | Session E2b | Free RAM was 0.8 GB with the desktop app open, 1.28 GB after Shrish closed it | fixed | DuckDB capped at 512 MB with an md5 cutoff. Train peak stayed above the 400 MB alert
+2026-11-12 | Session E2b | Parity MLflow run logged commit ea97c34, not 10f1507 | answered | tracking reads HEAD at log time. themes.py is equal in both. Card says so
+2026-11-12 | Session E2b | All 100 hand-check rows are blunders of one player in fast games | open | Blunders-first fills the sheet. A wider check needs more users or mistakes too
+2026-11-12 | Session E2b | On user positions LightGBM ties the rules (0.57 vs 0.58). Fewer false alarms on quiet rows, 2 of 4 hanging pieces missed | open | Cowork: which method E8 serves, or both with rules as fallback
+2026-11-12 | Session E2b | pin model used all 500 rounds | open | More rounds or the full train split may raise pin above 0.71
+2026-11-12 | Session E2b | Claude Code drafts wrong on rows 81 (trappedPiece) and 99 (discoveredAttack) | answered | Shrish set both to none. 2 changes is under the 30 limit
+2026-11-12 | Session E2b | hand_check macro F1 over 7 themes counted themes with no positive row as 0 | fixed | Added macro F1 over themes with support, and micro F1
+2026-11-12 | Session E2b | Older Vale warnings remain in the theme card (lines 35 to 40) and the phase doc (61, 103, 105) | open | Sentence length and one semicolon. Not from this session

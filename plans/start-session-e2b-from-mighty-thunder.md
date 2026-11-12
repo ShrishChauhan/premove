@@ -1,6 +1,6 @@
 # Plan: Session E2b, LightGBM theme classifier
 
-- Status: in progress (Cowork review applied 2026-11-12)
+- Status: done (2026-11-12, PRs #55, #56, #57)
 - Session: E2b
 - Task: LightGBM, one model per pattern theme, on the E2a features. Rules switch to `premove_chess.board_tags` (rules v2). Test split scores and a 100-position hand-labeled check in the model card.
 - Branch: `feat/theme-lgbm` (part 1), `feat/theme-lgbm-train` (part 2, base part 1), `feat/theme-lgbm-check` (part 3, base part 2)

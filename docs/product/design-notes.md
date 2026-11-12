@@ -172,6 +172,8 @@ Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GH
 - Avoid engine cost: use only dump games that already contain Lichess %eval annotations (a small share of games) plus the Lichess eval DB, so no Stockfish runs are needed for training data. Stream-decompress dumps and keep only filtered rows as Parquet.
 - Order: (1) puzzle DB to Parquet + rule-based baseline; (2) theme classifier v1 LightGBM on laptop, v2 small CNN on Kaggle; (3) streaming extraction of evaluated, clocked games; (4) think-time model; (5) blunder-risk model; (6) ACT-Eval coach evaluation; (7) ONNX export and integration. Track experiments locally (MLflow) and write a short model card per model.
 
+- 2026-11-12 (E2b): theme classifier v1 is LightGBM on the laptop. The CNN (v2, E3) is skipped: LightGBM passed F1 0.80 on 6 of 7 pattern themes.
+
 ## Name and domain (Oct 18, deferred until there is a working product)
 - Working name: Premove.
 - DNS/RDAP check (Oct 18): taken: premove.com (since 2003, Network Solutions, expires Dec 2027), premove.gg and premove.ai (registered via Porkbun, no website on either per Shrish), premove.app (fleet management SaaS), premove.io. Appear unregistered (NXDOMAIN): premovechess.com, premove.co, premove.in, getpremove.com, playpremove.com, premove.club. Confirm at a registrar.

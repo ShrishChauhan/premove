@@ -2,7 +2,7 @@
 
 - Session: E1 (rules baseline), E2b (rules v2, LightGBM, test split numbers)
 - Date: 2026-10-22, updated 2026-11-12
-- Status: draft
+- Status: done for E2 (E3 skipped, E8 adds serving)
 
 ## Task
 
@@ -110,12 +110,54 @@ The three definitional rows are the rule flags in both columns. The LightGBM col
 
 ## Results on the test split
 
-| Method | Macro F1 | Micro F1 |
-|---|---|---|
-| Rules v1 | E2 | E2 |
-| LightGBM | E2 | E2 |
+Each method read the test split once, on 2026-11-12. 614,615 puzzles, 0 skipped.
 
-The test split stays unread until E2 reports both rows.
+| Method | Macro F1, 7 pattern themes | Macro F1, 10 themes | Micro F1, 10 themes |
+|---|---|---|---|
+| Rules v2 | 0.719 | 0.803 | 0.819 |
+| LightGBM v1 | 0.872 | 0.910 | 0.930 |
+
+| Theme | Support | Rules v2 F1 | LightGBM precision | LightGBM recall | LightGBM F1 |
+|---|---|---|---|---|---|
+| backRankMate | 20,779 | 0.78 | 0.94 | 0.93 | 0.93 |
+| discoveredAttack | 31,267 | 0.78 | 0.86 | 0.91 | 0.89 |
+| fork | 78,803 | 0.73 | 0.93 | 0.92 | 0.92 |
+| pin | 36,973 | 0.45 | 0.77 | 0.66 | 0.71 |
+| skewer | 13,602 | 0.84 | 0.89 | 0.94 | 0.91 |
+| hangingPiece | 22,164 | 0.58 | 0.81 | 0.88 | 0.84 |
+| trappedPiece | 6,774 | 0.87 | 0.92 | 0.89 | 0.90 |
+
+mateIn1, mateIn2 and doubleCheck score 1.00, 1.00 and 1.00 in both rows. Both methods take them from the rules.
+
+- Rules v2: `theme_eval --split test`, 313 s, commit 0c8be9b, MLflow run 8aa38d9ce01042328c4bc522383c2054. The counts equal the rules v1 flags in the test shards, a second parity check.
+- LightGBM: `theme_lgbm score --split test --final`, models from the validation run above.
+
+E3 call (Phase E decision 4): E3 does not run. LightGBM reaches F1 0.80 on 6 of the 7 pattern themes on the test split. Only pin misses, at 0.71.
+
+## Hand-labeled check on user positions
+
+100 positions before a blunder of the fixture user `thibault`, with the Lichess best line cut to 4 user moves. Sheet and method: `ml/experiments/theme-lgbm/`. Claude Code drafted the labels before any method ran. Shrish checked every row and changed 2 of 100 (rows 81 and 99, both to `none`), so the drafts count as reliable.
+
+86 rows are `none`. Positives: fork 7, hangingPiece 4, pin 2, discoveredAttack 1. backRankMate, skewer and trappedPiece have no positive row. No row is a mate.
+
+| Theme | Support | Rules v2 tp/fp/fn | LightGBM tp/fp/fn |
+|---|---|---|---|
+| discoveredAttack | 1 | 1/5/0 | 1/1/0 |
+| fork | 7 | 6/3/1 | 5/2/2 |
+| pin | 2 | 1/2/1 | 1/3/1 |
+| skewer | 0 | 0/1/0 | 0/1/0 |
+| hangingPiece | 4 | 4/1/0 | 2/1/2 |
+
+| Measure | Rules v2 | LightGBM |
+|---|---|---|
+| Macro F1, the 4 themes with support | 0.58 | 0.57 |
+| Micro F1 | 0.63 | 0.58 |
+| Share of `none` rows where the method names a theme | 0.12 | 0.07 |
+
+- On real user positions the two methods tie. The puzzle gain does not carry over.
+- LightGBM raises fewer false alarms on quiet positions: 6 of 86 against 10 of 86.
+- LightGBM misses 2 of the 4 hanging pieces that the rules find.
+- 14 positives give rough numbers. One row moves a theme F1 by a lot.
 
 ## Reproduce
 
@@ -123,6 +165,9 @@ The test split stays unread until E2 reports both rows.
 uv run --package premove-ml python -m premove_ml.puzzles
 uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 uv run --package premove-ml python -m premove_ml.theme_lgbm train
+uv run --package premove-ml python -m premove_ml.theme_eval --split test
+uv run --package premove-ml python -m premove_ml.theme_lgbm score --split test --final
+uv run --package premove-ml python -m premove_ml.hand_check score
 ```
 
 `theme_lgbm` reads the E2a shards in `ml/data/features/theme-v1/`. See `ml/README.md` to rebuild them.
@@ -136,6 +181,9 @@ uv run --package premove-ml python -m premove_ml.theme_lgbm train
 - `pin` covers only pins to the king. Pins to the queen or rook count as misses, so recall is low.
 - `hangingPiece` fires on any first capture of a hanging piece. Lichess uses the tag more narrowly, so precision is low.
 - Mates longer than 2 moves are out of scope.
-- The rules were tuned while looking at validation scores. The test split number in E2 is the honest one.
-- Puzzles start after the opponent's mistake. The product labels the position before the user's mistake. E2 checks that gap on 100 hand-labeled positions.
-- The features read short, forcing puzzle lines. The product passes an engine line, which can be long. Cut it to the same shape before calling `line_features`, for example solver moves until the line stops forcing, at most 4. E2b or E8 picks the rule.
+- The rules were tuned while looking at validation scores. The test split numbers are the honest ones.
+- Training gap: every training puzzle has a tactic. LightGBM never saw a quiet position, yet 86 of 100 user positions have no theme. On those it still names a theme 7 times in 100.
+- Puzzles start after the opponent's mistake. The product labels the position before the user's mistake. The hand check shows the puzzle gain does not carry over to those positions.
+- The hand check covers one player and only blunders, from fast games.
+- User lines are cut to 4 user moves, the same shape as puzzle lines (E2b decision 3).
+- LightGBM trained on 2,000,000 of 4,925,976 train puzzles. pin used all 500 rounds and may gain from more data or rounds.

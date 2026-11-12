@@ -37,3 +37,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-10 | E4 dump extraction job | job built, sample matches, full Kaggle run launched | fetch, fill data card
 2026-11-11 | E4 relaunch | early-close fix, full run v3 running | fetch, fill data card
 2026-11-11 | E4 full run fetched | 84,843,646 positions, data card final | Cowork reviews #52 to #54, then D2, D3, E2b
+2026-11-12 | E2b LightGBM theme models | test macro F1 7 themes 0.872 vs rules 0.719, hand check tie, E3 skipped | Cowork reviews #55 to #57, then E5
