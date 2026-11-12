@@ -207,16 +207,16 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
     if mover_color == "black":
         before, now = 100 - before, 100 - now
     article = "an" if grade == "inaccuracy" else "a"
+    cost = max(0, round(before - now))
+    noun = "move" if grade == "good" else ""
     texts.append(
         (
             "quality",
-            f"{san} is {article} {grade} move: {side}'s win chance goes from "
-            f"{before:.0f}% to {now:.0f}%."
-            if grade == "good"
-            else f"{san} is {article} {grade}: {side}'s win chance drops from "
-            f"{before:.0f}% to {now:.0f}%.",
+            f"{san} is {article} {grade} {noun}".rstrip()
+            + f". It costs {side} {cost} {'point' if cost == 1 else 'points'} of win chance.",
         )
     )
+    texts.append(("eval", f"After {san}, {side}'s win chance is {now:.0f}%."))
 
     if isinstance(after_eval, Mate) and after_eval.mate != 0:
         winner = "White" if after_eval.mate > 0 else "Black"

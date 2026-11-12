@@ -56,7 +56,8 @@ def test_hanging_piece_and_blunder() -> None:
     )
     found = facts(HANG, "c1g5", o)
     assert "After Bg5, White's bishop on g5 is hanging." in text(found)
-    assert "Bg5 is a blunder" in text(found)
+    assert "Bg5 is a blunder. It costs White 25 points of win chance." in text(found)
+    assert "After Bg5, White's win chance is 50%." in text(found)
     assert "The engine's best move is Ke2." in text(found)
 
 

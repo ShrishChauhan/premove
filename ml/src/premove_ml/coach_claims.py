@@ -52,6 +52,10 @@ MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
 BETTER, WORSE = 55.0, 45.0
 """Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
+WIN_CHANCE_SLACK = 10.0
+"""A stated win chance within 10 points of the verifier's counts as correct."""
+COST_SLACK = 5.0
+"""A stated cost in win-chance points within 5 points of the verifier's drop is correct."""
 QUALITY_SLACK = 2.0
 """A move quality claim within 2 points of the class bounds counts as correct."""
 _QUALITY_RANGES = {
@@ -218,11 +222,21 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
             if not isinstance(f.get("is_best", True), bool):
                 raise _Malformed
             return _verdict((drop < BEST_DROP) == f.get("is_best", True))
-        bounds = _QUALITY_RANGES.get(str(f.get("quality", "")).lower())
-        if bounds is None:
+        checks = []
+        if "quality" in f:
+            bounds = _QUALITY_RANGES.get(str(f["quality"]).lower())
+            if bounds is None:
+                raise _Malformed
+            low, high = bounds
+            checks.append(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+        if "cost" in f:
+            cost = f["cost"]
+            if not isinstance(cost, int | float) or isinstance(cost, bool):
+                raise _Malformed
+            checks.append(abs(max(drop, 0.0) - float(cost)) <= COST_SLACK)
+        if not checks:
             raise _Malformed
-        low, high = bounds
-        return _verdict(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+        return _verdict(all(checks))
     if kind == "mate_in":
         color, n = _color(f.get("color")), f.get("n")
         if not isinstance(n, int) or n < 1:
@@ -241,6 +255,11 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
         value, _ = evaluate(oracle, board.fen())
         chance = win_chance(value, "white" if board.turn else "black")
         chance = chance if color == chess.WHITE else 100 - chance
+        claimed = f.get("win_chance")
+        if claimed is not None:
+            if not isinstance(claimed, int | float) or isinstance(claimed, bool):
+                raise _Malformed
+            return _verdict(abs(chance - float(claimed)) <= WIN_CHANCE_SLACK)
         if state in ("better", "winning", "advantage"):
             return _verdict(chance > BETTER)
         if state in ("worse", "losing", "disadvantage"):
