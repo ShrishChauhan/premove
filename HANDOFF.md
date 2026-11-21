@@ -3,37 +3,36 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-13
+- Date: 2026-11-22
 - Task: Session E7 (coach eval), plan plans/start-session-e7-from-abundant-rivest.md
-- Branches: feat/coach-eval (PR #64, code, CI green), feat/coach-eval-card (draft PR #65, base #64)
-- Status: in progress. Plan step 12 at 15 of 100 test pairs.
+- Branches: feat/coach-eval (PR #64, code), feat/coach-eval-card (PR #65, ready, base #64)
+- Status: done. Waiting for Cowork review of #64, then #65.
 
 ## Done
-- Part 1 (#64): `coach_facts.py`, `coach_claims.py`, `coach_llm.py`, `coach_eval.py`, `themes.puzzle_start`. Review changes 1 to 4 applied.
-- Part 2 (#65): `clean_san`, two-start `_check_line`, Groq user agent, `MODEL_PARAMS`, token counts, `run --max-tokens`.
-- Provider: Groq free. Writer `qwen/qwen3.8-27b` (no thinking), judge `openai/gpt-oss-120b` (low reasoning). Gemini had 20 requests per model per day.
-- Prompts v1 frozen after 3 validation rounds. Template arm: 1 incorrect of 45 claims on 6 pairs.
-- Pairs: `ml/data/coach-eval/pairs-v1-{validation,test}.jsonl` (10 and 100). Answers cached in `ml/data/coach-eval/cache/`.
+- Test run 100 of 100 pairs. `coach_eval score`, `audit`, `audit-score` run. MLflow run `e2aac0ca8a774ae6bc728097d7535520`.
+- Incorrect claims: raw 57.2%, grounded_pre and grounded_post 10.8%, template 9.5%. Gap 39.6 to 53.3 points, a lower bound.
+- Hand audit: 72% as scored, 93% at claim level. Missed claims: raw 12, grounded 1.
+- Noise test failed 3 of 5 rules. Shrish skipped the $5 run.
+- Card `ml/model-cards/coach-eval.md`. Lines in phase-e-decisions.md, ml-plan.md section 4, design-notes.md (Nov 22).
 
 ## In progress (exact stopping point)
-- Test run stopped by budget after pair 15. Manifest `ml/data/coach-eval/run-v1-test.json`: judge 57,587 tokens so far.
-- Groq limit: 200,000 tokens per model per day. Judge uses about 3,800 tokens per pair.
+- None. PR #65 marked ready. CI was running at handoff.
 
 ## Decisions made
-- All 4 plan decisions as recommended. Decision 2 changed by Shrish: Groq instead of Gemini.
+- Free-tier result stands. A paid judge would not fix engine-depth errors.
 
 ## Open problems / failing tests
 - No failing tests.
-- Shallow facts engine and the 10x verifier disagree on some best moves. Card must report it.
-- Groq docs may show Developer plan limits. Only RPD 1,000 and TPM 8,000 are confirmed.
-- Issues this session: see docs/process/issues-log.md (2026-11-13, Session E7 lines).
+- Issues this session: see docs/process/issues-log.md (2026-11-22, Session E7 lines).
+
+## Follow-ups
+1. Facts engine depth for the D-phase coach. 10k vs 100k nodes causes most grounded and template errors.
+2. Claim types for reasoning sentences. Current types cannot express why a move is good.
+3. Group audit rows by position in `coach_eval.write_audit`.
 
 ## Tests
-- `uv run pytest ml/tests -q`: 320 passed. ruff clean. `mypy ml/src ml/tests` and root `mypy` clean.
+- `uv run pytest ml/tests -q`: 320 passed. No code changed this session.
 
 ## Next step (first thing the next session does)
-1. On `feat/coach-eval-card`, at least 24 h after Nov 13 morning: `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --min-interval 2 --max-tokens 180000`.
-2. Next day, the same command. It finishes pairs to 100 (cache skips done ones).
-3. `coach_eval score --split test`, then `coach_eval audit --split test`. Stop for Shrish's hand audit.
-4. `coach_eval audit-score --split test`. Noise test. If too noisy, Shrish decides on the $5 run.
-5. Write `ml/model-cards/coach-eval.md` (note the Gemini to Groq switch and why). E7 done line in phase-e-decisions.md, ml-plan.md section 4 data line. Mark #65 ready, run /handoff.
+1. Cowork reviews `git diff main...feat/coach-eval`, then #65. Shrish merges #64 first, then #65.
+2. Then the phase E wrap-up from docs/product/roadmap.md.

@@ -111,3 +111,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - onnxmltools refuses in-memory L1 boosters. Reload from model text first.
 - Groq returns 403 to the urllib user agent. Send a client one.
 - Gemini free tier allows 20 requests per model per day. Too few for evals.
+- Hand audits must score the same unit as the judge: claims, not sentences.

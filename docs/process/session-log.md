@@ -42,3 +42,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-12 | E6 blunder risk | test AUC: LightGBM no clock 0.831, with clock 0.830, rating+clock 0.540, rating 0.531 | Cowork reviews #60 then #61, then E7
 2026-11-12 | E8 ML serving | 8 ONNX files, 11.2 MB, 0.43 s load, parity 7e-6 max. ADR 0014: worker serving | Cowork reviews #62 then #63, then E7
 2026-11-13 | E7 coach eval | part 1 #64 (code), part 2 draft #65: Groq, prompts v1 frozen, test 15 of 100 pairs | run test chunks 2 and 3, then score, audit, card
+2026-11-22 | E7 coach eval | test incorrect claims: raw 57.2%, grounded 10.8%, template 9.5%. Noise test failed 3 of 5, $5 run skipped | Cowork reviews #64 then #65, then phase E wrap-up
