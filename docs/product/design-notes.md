@@ -240,6 +240,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Oct 27) Inputs from coach videos (Shrish's upload). Added: Noctie to the competitor map (closest overlap: training from your own games), conversion misses as a D4 item source, a stretch item question for the D4 review, essential endgames and "play it out" in the roadmap Later list. Skipped: claims already covered (retrieval practice, chunking, themed then mixed practice) and tournament-player advice.
 - (Oct 28) Dev machine limits: the laptop's system SSD stalls and it has 8 GB RAM. Crashes follow memory pressure. Long ML jobs move to Kaggle (Phase E decision 6 changed to B). Compose services get memory limits. Docker never runs with the Claude desktop app. Rules in CLAUDE.md.
 - (Nov 10) E2a: the Kaggle token is the new-style `access_token.txt` (CLI 1.8.0 or later), not `kaggle.json`. Phase E Kaggle setup updated.
+- (Nov 22) E7 skipped the $5 paid judge run. A paid judge would not fix the engine-depth errors behind the failed noise test. Details: `ml/model-cards/coach-eval.md`.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
