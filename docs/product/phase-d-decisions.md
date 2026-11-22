@@ -105,6 +105,8 @@ D1 done on Oct 22: Lichess sign-in with PKCE, `auth_sessions`, `GET /me`, sign-o
 
 D2 part 1 done on Nov 23: `training_settings` table and `GET` and `PUT /training-settings`. Setup values live in their own row, not in `plans`, because `plans` is the weekly hidden plan. The cue is a time only. Part 2 (`feat/setup-flow-web`) adds the screens and Playwright.
 
+D2 part 2 done on Nov 23: `/setup` page, timezone from the browser, "Training settings" link on the home page. Sign-in still lands on home, so the API needs no change. D4 can send new users to setup. Playwright checks that values survive a reload.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
