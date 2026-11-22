@@ -48,3 +48,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-22 | Phase E wrap-up (3) | exit test 2 passes: November snapshot, same rule F1. Phase E done, PR #66 ready | Cowork reviews #66 diff, Shrish merges, then Phase D
 2026-11-23 | D2 part 1 | training_settings table, GET and PUT /training-settings, compose limits, date fix. 156 passed, PR #67 ready | Cowork reviews #67 diff, Shrish merges, then D2 part 2
 2026-11-23 | D2 part 2 | /setup page, browser timezone, home link, 17 Vitest and 2 Playwright tests. 78 Vitest and 13 e2e passed, PR #68 ready | Cowork reviews #68 diff, Shrish merges, then D3
+2026-11-23 | D3 part 1 | game_exports table, pgn_key renamed game_key, GameStore, Lichess export client with 429 back-off. 172 passed, PR #69 ready | Cowork reviews #69 diff, Shrish merges, then D3 part 2

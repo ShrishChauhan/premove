@@ -243,6 +243,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 10) E2a: the Kaggle token is the new-style `access_token.txt` (CLI 1.8.0 or later), not `kaggle.json`. Phase E Kaggle setup updated.
 - (Nov 22) Phase E closed. Both exit tests pass (`phase-e-decisions.md`, Exit check). The laptop SSD is replaced, so Cowork dropped the 3 GB free-RAM bar for laptop data builds. Docker stays off during them.
 - (Nov 23) D2 part 1: setup values live in a new `training_settings` table, not in `plans`. `plans` is the weekly hidden plan, and setup values outlive a week. The cue is a time only. A text cue waits for a later session.
+- (Nov 23) D3 part 1: the game store holds the raw Lichess export JSON line, not PGN. Both chess-core ports parse it, and it has what ADR 0014 needs. `games.pgn_key` is now `game_key`. D3 runs in four parts.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

@@ -107,6 +107,14 @@ D2 part 1 done on Nov 23: `training_settings` table and `GET` and `PUT /training
 
 D2 part 2 done on Nov 23: `/setup` page, timezone from the browser, "Training settings" link on the home page. Sign-in still lands on home, so the API needs no change. D4 can send new users to setup. Playwright checks that values survive a reload.
 
+D3 runs in four parts, each one PR near 400 lines:
+- Part 1 (`feat/nightly-sync-store`): `game_exports` table, `games.pgn_key` renamed to `game_key`, `GameStore`, Lichess export client with 429 back-off.
+- Part 2 (`feat/nightly-sync-job`): map export lines to `games` rows, bulk insert, `since` import, Taskiq scheduler and nightly job. A second run imports nothing new.
+- Part 3 (`feat/move-facts-upload`): API for pending games and the bulk upload of move facts and ADR 0014 line fields.
+- Part 4 (`feat/analyze-on-open`): the browser analyzes pending games on open and uploads the results.
+
+D3 part 1 done on Nov 23: the store holds the raw Lichess export JSON line, not PGN. Both ports parse it, and it carries what ADR 0014 needs. The first sync imports the last 100 games. Later syncs use `since` with a 24-hour overlap.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish

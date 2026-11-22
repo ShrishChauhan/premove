@@ -1,0 +1,62 @@
+"""Storage for raw game export lines.
+
+Postgres holds them until deploy. An R2 class with the same two methods replaces
+`PostgresGameStore` then, and callers keep using `GameStore`.
+"""
+
+from collections.abc import Mapping
+from typing import Protocol
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from premove.db.models import GameExport
+
+
+def game_key(provider: str, game_id: str) -> str:
+    """Build the store key of a game.
+
+    The key has no account in it, so a game two of our users share is stored once.
+    """
+    return f"{provider}/{game_id}"
+
+
+class GameStore(Protocol):
+    """Reads and writes raw export lines by key."""
+
+    async def put_many(self, items: Mapping[str, str]) -> int:
+        """Store each key and body that is not stored yet. Return how many were new."""
+        ...
+
+    async def get(self, key: str) -> str | None:
+        """Return the body stored under the key, or None."""
+        ...
+
+
+class PostgresGameStore:
+    """`GameStore` on the `game_exports` table, inside the caller's transaction."""
+
+    def __init__(self, conn: AsyncConnection) -> None:
+        """Use the caller's connection. The caller commits or rolls back."""
+        self._conn = conn
+
+    async def put_many(self, items: Mapping[str, str]) -> int:
+        """Store new keys in one bulk insert. Return how many were new."""
+        if not items:
+            return 0
+        # One bulk insert. A stored key keeps its first body.
+        statement = (
+            insert(GameExport)
+            .values([{"key": key, "body": body} for key, body in items.items()])
+            .on_conflict_do_nothing(index_elements=[GameExport.key])
+            .returning(GameExport.key)
+        )
+        result = await self._conn.execute(statement)
+        return len(result.all())
+
+    async def get(self, key: str) -> str | None:
+        """Return the body stored under the key, or None."""
+        result = await self._conn.execute(select(GameExport.body).where(GameExport.key == key))
+        body: str | None = result.scalar_one_or_none()
+        return body

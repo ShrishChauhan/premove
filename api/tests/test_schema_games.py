@@ -35,14 +35,14 @@ async def insert_game(db: AsyncConnection, linked_account_id: UUID, **overrides:
         "speed": "rapid",
         "color": "white",
         "result": "win",
-        "pgn_key": "lichess/abcd1234.pgn",
+        "game_key": "lichess/abcd1234",
     } | overrides
     result = await db.execute(
         text(
             "INSERT INTO games"
-            " (linked_account_id, provider_game_id, played_at, speed, color, result, pgn_key)"
+            " (linked_account_id, provider_game_id, played_at, speed, color, result, game_key)"
             " VALUES (:linked_account_id, :provider_game_id, :played_at, :speed, :color,"
-            " :result, :pgn_key) RETURNING id"
+            " :result, :game_key) RETURNING id"
         ),
         row,
     )
@@ -272,3 +272,16 @@ async def test_deleting_user_deletes_games_analysis_and_items(db: AsyncConnectio
     for table in ("games", "move_analysis", "items"):
         result = await db.execute(text(f"SELECT count(*) FROM {table}"))
         assert result.scalar_one() == 0, table
+
+
+async def test_game_export_key_is_unique(db: AsyncConnection) -> None:
+    insert = text("INSERT INTO game_exports (key, body) VALUES ('lichess/abcd1234', '{}')")
+    await db.execute(insert)
+
+    with pytest.raises(IntegrityError, match="pk_game_exports"):
+        await db.execute(insert)
+
+
+async def test_game_export_needs_body(db: AsyncConnection) -> None:
+    with pytest.raises(IntegrityError, match="body"):
+        await db.execute(text("INSERT INTO game_exports (key) VALUES ('lichess/abcd1234')"))

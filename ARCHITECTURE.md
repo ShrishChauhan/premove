@@ -54,7 +54,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
-| `importer` | Import games from Lichess on the server | Phase D |
+| `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off | Store and export client done (D3 part 1). Sync job in D3 part 2 |
 | `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup page `/setup` done (D2 part 2) |
 | `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
 

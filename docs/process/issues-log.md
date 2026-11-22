@@ -194,3 +194,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D2 part 1 | zoneinfo.available_timezones() lists "localtime" on Linux, so CI passed it as a timezone | fixed | Validation reads the tzdata zone list instead, minus Factory
 2026-11-23 | Session D2 part 2 | Change is 460 lines without the plan, over the 380 estimate and the 400 rule | open | Cowork: accept or ask for a split. 17 Vitest cases are most of the overrun
 2026-11-23 | Session D2 part 2 | Prettier flags ARCHITECTURE.md and phase-d-decisions.md on main too. Vale warns on long sentences there | open | Not from this change. Root docs are not in the web format check
+2026-11-23 | Session D3 part 1 | Alembic autogenerate wrote the pgn_key rename as drop plus add, which loses rows | fixed | Hand-written op.alter_column rename. Round trip and test_migrations pass
+2026-11-23 | Session D3 part 1 | pre-commit run --all-files skipped new untracked files. Ruff docstring errors showed only at commit | fixed | Added docstrings. Stage new files before the all-files run
+2026-11-23 | Session D3 part 1 | Change is 416 lines without the plan, over the 330 estimate and the 400 rule | open | Cowork: accept or ask for a split. About 190 lines are tests
