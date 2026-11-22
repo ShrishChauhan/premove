@@ -180,3 +180,9 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-22 | Session E7 | Judge missed 12 claims in 5 raw answers, 1 in 5 grounded | carried: later | Gap reported as a lower bound
 2026-11-22 | Session E7 | Claude Code told Shrish the noise test had 4 rules. It has 5 (Cowork added missed claims) | fixed | Card says 3 of 5
 2026-11-22 | Session E7 | Auto mode denied a combined ls, head and help command on ml/data/coach-eval | workaround | Separate commands and small Python summaries
+2026-11-22 | Session E wrap-up | Exit test 2 not run. Free RAM 0.9 GB, under the 3 GB review bar | open | Plan steps 4 to 6 wait. Shrish frees RAM, then a session runs them
+2026-11-22 | Session E wrap-up | System32 msvcp140.dll is 14.13 (2019), other runtime files 14.52. LightGBM and onnxruntime crash | open | Shrish repairs the Visual C++ Redistributable x64. Laptop pytest 301 passed, 9 failed
+2026-11-22 | Session E wrap-up | pytest cannot write .pytest_cache (WinError 5, access denied) | open | Warning only. Check folder permissions
+2026-11-22 | Session E wrap-up | theme_lgbm score logs no MLflow run | open | The theme card cites the test report file instead
+2026-11-22 | Session E wrap-up | phase-e-decisions.md Folder section still names ml/notebooks and run.py per experiment | open | Left as history. ml/README.md layout states the final state
+2026-11-22 | Session E wrap-up | Issues log format line gained closed and carried statuses | open | Cowork: confirm the new status values

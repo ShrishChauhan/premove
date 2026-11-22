@@ -1,6 +1,6 @@
 # Phase E wrap-up
 
-- Status: draft
+- Status: in progress, last finished step 3 (steps 7 to 12 done, steps 4 to 6 wait for free RAM)
 - Session: E wrap-up (after E7)
 - Task: Check both Phase E exit tests, fix the gaps they find, close Phase E in the docs.
 - Branch: feat/phase-e-wrap-up
