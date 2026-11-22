@@ -34,6 +34,9 @@ class LimitedBodyRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def limited(request: Request) -> Response:
+            # GET and HEAD carry no body, so they send no Content-Length.
+            if request.method in ("GET", "HEAD"):
+                return await handler(request)
             length = request.headers.get("content-length")
             if length is None:
                 return JSONResponse(

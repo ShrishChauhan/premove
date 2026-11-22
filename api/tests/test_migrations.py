@@ -22,6 +22,7 @@ TABLES = {
     "eval_cache",
     "items",
     "plans",
+    "training_settings",
     "sessions",
     "attempts",
     "skill_mastery",

@@ -149,6 +149,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/training-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Training Settings
+         * @description Return the user's training settings.
+         *
+         *     Raises:
+         *         HTTPException: 404 when the user has not finished setup.
+         */
+        get: operations["get_training_settings_training_settings_get"];
+        /**
+         * Put Training Settings
+         * @description Save the user's training settings and timezone. A second call replaces the first.
+         *
+         *     `cue_time` is "HH:MM" in 24-hour form. A value with seconds gets a 422.
+         */
+        put: operations["put_training_settings_training_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -247,6 +276,23 @@ export interface components {
             user_id: string;
             /** Username */
             username: string | null;
+        };
+        /**
+         * TrainingSettingsBody
+         * @description Body of `PUT /training-settings` and answer of both routes.
+         */
+        TrainingSettingsBody: {
+            /** Cue Time */
+            cue_time: string;
+            /**
+             * Session Minutes
+             * @enum {integer}
+             */
+            session_minutes: 5 | 10;
+            /** Timezone */
+            timezone: string;
+            /** Weekly Target */
+            weekly_target: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -450,6 +496,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    get_training_settings_training_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSettingsBody"];
+                };
+            };
+            /** @description Setup not done */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_training_settings_training_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingSettingsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSettingsBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

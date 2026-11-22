@@ -191,6 +191,43 @@
         "title": "Me",
         "type": "object"
       },
+      "TrainingSettingsBody": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /training-settings` and answer of both routes.",
+        "properties": {
+          "cue_time": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Cue Time",
+            "type": "string"
+          },
+          "session_minutes": {
+            "enum": [
+              5,
+              10
+            ],
+            "title": "Session Minutes",
+            "type": "integer"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "weekly_target": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Weekly Target",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cue_time",
+          "session_minutes",
+          "weekly_target",
+          "timezone"
+        ],
+        "title": "TrainingSettingsBody",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -464,6 +501,65 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/training-settings": {
+      "get": {
+        "description": "Return the user's training settings.\n\nRaises:\n    HTTPException: 404 when the user has not finished setup.",
+        "operationId": "get_training_settings_training_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Training Settings"
+      },
+      "put": {
+        "description": "Save the user's training settings and timezone. A second call replaces the first.\n\n`cue_time` is \"HH:MM\" in 24-hour form. A value with seconds gets a 422.",
+        "operationId": "put_training_settings_training_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrainingSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Training Settings"
       }
     }
   }
