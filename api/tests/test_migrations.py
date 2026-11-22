@@ -29,6 +29,7 @@ TABLES = {
     "events",
     "auth_sessions",
     "guest_uploads",
+    "game_exports",
 }
 
 

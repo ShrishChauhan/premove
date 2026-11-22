@@ -78,7 +78,15 @@ One row per linked account. Two of our users who play each other each get their 
 | speed | text | `ultra_bullet`, `bullet`, `blitz`, `rapid`, `classical` or `correspondence`. Our names, not Lichess spellings |
 | color | text | `white` or `black`, the account owner's side |
 | result | text | `win`, `loss` or `draw`, from the account owner's view. The importer skips aborted and unfinished games |
-| pgn_key | text | R2 object key, built from provider and game id. A shared game is stored once |
+| game_key | text | Store key of the raw export line, `lichess/<game id>`. A shared game is stored once. Renamed from `pgn_key` in D3 part 1 |
+| created_at | timestamptz | Default `now()` |
+
+### game_exports
+The raw Lichess export line of each game, as JSON text. `importer.store.PostgresGameStore` reads and writes it. R2 replaces this table at deploy.
+| Column | Type | Rule |
+|---|---|---|
+| key | text | Primary key. Equals `games.game_key` |
+| body | text | One JSON game from the export, with clocks, evals, opening and division. A stored key keeps its first body |
 | created_at | timestamptz | Default `now()` |
 
 ### move_analysis

@@ -182,8 +182,22 @@ class Game(Base):
     # color and result are from the account owner's view.
     color: Mapped[str]
     result: Mapped[str]
-    # R2 object key, built from provider and game id, so a shared game is stored once.
-    pgn_key: Mapped[str]
+    # Store key of the raw export line (`game_exports` now, R2 at deploy).
+    # Built from provider and game id, so a shared game is stored once.
+    game_key: Mapped[str]
+    created_at: Mapped[datetime] = created_at()
+
+
+class GameExport(Base):
+    """The raw Lichess export line of one game, as JSON text.
+
+    `importer.store.PostgresGameStore` reads and writes it. R2 replaces this table at deploy.
+    """
+
+    __tablename__ = "game_exports"
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    body: Mapped[str]
     created_at: Mapped[datetime] = created_at()
 
 
