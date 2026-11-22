@@ -52,6 +52,10 @@ MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
 BETTER, WORSE = 55.0, 45.0
 """Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
+WIN_CHANCE_SLACK = 10.0
+"""A stated win chance within 10 points of the verifier's counts as correct."""
+COST_SLACK = 5.0
+"""A stated cost in win-chance points within 5 points of the verifier's drop is correct."""
 QUALITY_SLACK = 2.0
 """A move quality claim within 2 points of the class bounds counts as correct."""
 _QUALITY_RANGES = {
@@ -125,6 +129,13 @@ def _color(value: Any) -> chess.Color:
     return str(value).lower() == "white"
 
 
+def clean_san(san: Any) -> str:
+    """A SAN move without move numbers, dots, markdown or marks. `**40...Rxh6#!**` gives `Rxh6#`."""
+    text = re.sub(r"[*_`]", "", str(san)).strip()
+    text = re.sub(r"^\d*\.*\s*", "", text)
+    return text.rstrip("!?")
+
+
 def _named_move(fen: str, played: chess.Move, san: Any) -> tuple[chess.Board, chess.Move] | None:
     """The board and move a claim names. None when the move is legal on neither board."""
     before = chess.Board(fen)
@@ -134,7 +145,7 @@ def _named_move(fen: str, played: chess.Move, san: Any) -> tuple[chess.Board, ch
     after.push(played)
     for board in (before, after):
         try:
-            return board, board.parse_san(str(san))
+            return board, board.parse_san(clean_san(san))
         except ValueError:
             continue
     return None
@@ -211,11 +222,21 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
             if not isinstance(f.get("is_best", True), bool):
                 raise _Malformed
             return _verdict((drop < BEST_DROP) == f.get("is_best", True))
-        bounds = _QUALITY_RANGES.get(str(f.get("quality", "")).lower())
-        if bounds is None:
+        checks = []
+        if "quality" in f:
+            bounds = _QUALITY_RANGES.get(str(f["quality"]).lower())
+            if bounds is None:
+                raise _Malformed
+            low, high = bounds
+            checks.append(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+        if "cost" in f:
+            cost = f["cost"]
+            if not isinstance(cost, int | float) or isinstance(cost, bool):
+                raise _Malformed
+            checks.append(abs(max(drop, 0.0) - float(cost)) <= COST_SLACK)
+        if not checks:
             raise _Malformed
-        low, high = bounds
-        return _verdict(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+        return _verdict(all(checks))
     if kind == "mate_in":
         color, n = _color(f.get("color")), f.get("n")
         if not isinstance(n, int) or n < 1:
@@ -234,6 +255,11 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
         value, _ = evaluate(oracle, board.fen())
         chance = win_chance(value, "white" if board.turn else "black")
         chance = chance if color == chess.WHITE else 100 - chance
+        claimed = f.get("win_chance")
+        if claimed is not None:
+            if not isinstance(claimed, int | float) or isinstance(claimed, bool):
+                raise _Malformed
+            return _verdict(abs(chance - float(claimed)) <= WIN_CHANCE_SLACK)
         if state in ("better", "winning", "advantage"):
             return _verdict(chance > BETTER)
         if state in ("worse", "losing", "disadvantage"):
@@ -275,29 +301,36 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
     return "unverifiable"
 
 
+def _line_from(
+    start: chess.Board, moves: Sequence[Any], played: chess.Move | None, oracle: Oracle
+) -> bool:
+    """True when the moves are legal from `start` and each loses under 5 points.
+
+    `played` is exempt when it opens the line: the claim is about what follows it.
+    """
+    board = start.copy(stack=False)
+    for i, san in enumerate(moves[:MAX_LINE_PLIES]):
+        try:
+            move = board.parse_san(clean_san(san))
+        except ValueError:
+            return False
+        exempt = i == 0 and move == played
+        if not exempt and _drop(oracle, board, move) >= INACCURACY_DROP:
+            return False
+        board.push(move)
+    return True
+
+
 def _check_line(moves: Any, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+    """A line may start before or after the played move. Correct when either reading holds."""
     if not isinstance(moves, list) or not moves:
         raise _Malformed
     before = chess.Board(fen)
     after = before.copy(stack=False)
     after.push(played)
-    for start in (before, after):
-        board = start.copy(stack=False)
-        try:
-            first = board.parse_san(str(moves[0]))
-        except ValueError:
-            continue
-        for i, san in enumerate(moves[:MAX_LINE_PLIES]):
-            try:
-                move = first if i == 0 else board.parse_san(str(san))
-            except ValueError:
-                return "incorrect"
-            exempt = start is before and i == 0 and move == played
-            if not exempt and _drop(oracle, board, move) >= INACCURACY_DROP:
-                return "incorrect"
-            board.push(move)
-        return "correct"
-    return "incorrect"
+    return _verdict(
+        _line_from(before, moves, played, oracle) or _line_from(after, moves, None, oracle)
+    )
 
 
 def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:

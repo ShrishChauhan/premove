@@ -54,7 +54,8 @@ OUT_DIR = DATA_DIR / "coach-eval"
 RAW_PROMPT = """You are a chess coach.
 Position (FEN): {fen}
 {side} to move plays {san}.
-Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves."""
+Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves.
+Write plain text, with no markdown and no move numbers."""
 
 GROUNDED_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player in 2 to 4 short sentences.
 Use only the facts below. Add no chess claim that the facts do not state.
@@ -78,14 +79,15 @@ Claim types, with their JSON fields:
 - capture: move (SAN, leave out for the played move), piece (the captured piece type)
 - mate_in: color (the side that mates), n (moves)
 - best_move: move (leave out for the played move), is_best (true or false)
-- move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder)
-- eval: color, state (better, equal, worse) after the played move
+- move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder), cost (the win-chance points the move loses, when the text gives them; a cost is never a win_chance)
+- eval: color, and win_chance (a number from 0 to 100) when the text gives one. Otherwise state: better, equal or worse, meaning how that side stands against the other side after the played move, not a change from before
 - line: moves (a list of SAN moves, in order, from the position before or after the played move)
 - material: color, change (wins or loses), amount (pawns, optional)
 - theme: name (fork, pin, skewer, discoveredAttack, doubleCheck, hangingPiece, trappedPiece, backRankMate, mateIn1, mateIn2, or another name)
 - other: text (any statement no type fits, such as a plan or an opinion)
 
 Write moves in SAN exactly as the text writes them. Leave out a field you do not know.
+When a sentence names no side, use the side that played the move.
 Answer with JSON only, in this form:
 {{"claims": [{{"sentence": 1, "type": "check", "move": "Nd6+"}}]}}
 
@@ -121,6 +123,10 @@ class Pair:
     move_uci: str
 
 
+class BudgetError(Exception):
+    """The next pair could pass the token budget. Rerun with a new budget later."""
+
+
 @dataclass(frozen=True)
 class CheckResult:
     """The claim check result: sentences without citations, the kept indices, and the fallback flag."""
@@ -132,6 +138,7 @@ class CheckResult:
 
 def split_sentences(text: str) -> list[str]:
     """Sentences of an answer. A citation after the period moves in front of it."""
+    text = re.sub(r"\*{2,}|_{2,}|`|^\s*(?:#+|[-*])\s+", "", text, flags=re.MULTILINE)
     text = re.sub(r"([.!?])\s*(\[F\d+(?:\s*,\s*F\d+)*\])", r" \2\1", text.strip())
     parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text)
     return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]
@@ -239,17 +246,35 @@ def run(
     facts_oracle: Oracle,
     verify_oracle: Oracle,
     out: Path,
+    max_tokens: int | None = None,
 ) -> int:
     """Evaluate pairs in order and write one JSON line per finished pair.
 
+    Args:
+        pairs: The pairs, in order.
+        llm: The LLM client.
+        config: The model names.
+        facts_oracle: The facts engine.
+        verify_oracle: The deeper verifier engine.
+        out: The results file. It is rewritten with the finished pairs.
+        max_tokens: Live tokens any one model may use in this run. The run stops before a
+            pair when the largest pair so far could pass it.
+
     Returns:
-        The number of finished pairs. A call cap or an LLM error stops the run after the file
-        is written. A rerun repeats finished pairs from the cache at no call cost.
+        The number of finished pairs. A call cap, the token budget or an LLM error stops the
+        run after the file is written. A rerun repeats finished pairs from the cache at no
+        call cost.
     """
     rows = []
+    worst = 0
     try:
         for pair in pairs:
+            used = dict(getattr(llm, "tokens", {}))
+            if max_tokens is not None and any(n + worst > max_tokens for n in used.values()):
+                raise BudgetError(f"Token budget {max_tokens} reached. Rerun later.")
             rows.append(evaluate_pair(pair, llm, config, facts_oracle, verify_oracle))
+            now = getattr(llm, "tokens", {})
+            worst = max([worst, *(now.get(m, 0) - used.get(m, 0) for m in now)])
     finally:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(
@@ -629,6 +654,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         if name == "run":
             s.add_argument("--limit", type=int, default=None)
             s.add_argument("--max-calls", type=int, default=None)
+            s.add_argument("--max-tokens", type=int, default=None, help="Per model, this run.")
             s.add_argument(
                 "--min-interval", type=float, default=6.0, help="Seconds between live calls."
             )
@@ -663,8 +689,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
             EngineOracle(facts_engine, NODES),
             EngineOracle(verify_engine, NODES * VERIFY_FACTOR),
             out,
+            max_tokens=args.max_tokens,
         )
-    except (CallCapError, LlmError) as err:
+    except (BudgetError, CallCapError, LlmError) as err:
         print(err, file=sys.stderr)
         done, status = len(_read_rows(out)), 2
     finally:
@@ -678,6 +705,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "done": done,
         "live_calls_total": previous.get("live_calls_total", 0) + (0 if args.dry_run else llm.live),
         "cached_calls_last_run": llm.cached,
+        "tokens_last_run": dict(getattr(llm, "tokens", {})),
+        "tokens_total": {
+            m: previous.get("tokens_total", {}).get(m, 0) + n
+            for m, n in getattr(llm, "tokens", {}).items()
+        }
+        | {
+            m: n
+            for m, n in previous.get("tokens_total", {}).items()
+            if m not in getattr(llm, "tokens", {})
+        },
         "gen_model": config.gen_model,
         "judge_model": config.judge_model,
         "prompts_version": PROMPTS_VERSION,

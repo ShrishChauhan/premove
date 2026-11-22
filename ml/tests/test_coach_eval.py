@@ -51,6 +51,10 @@ def test_split_sentences_moves_citations_before_the_period() -> None:
     ]
 
 
+def test_split_sentences_drops_markdown_but_keeps_mate_signs() -> None:
+    assert split_sentences("**Qh8#** wins.\n- Black resigns.") == ["Qh8# wins.", "Black resigns."]
+
+
 def test_claim_check_keeps_cited_sentences_only() -> None:
     text = (
         "White plays Nd6+ [F1]. It forks the king and the rook on c8 [F3]. "
@@ -113,6 +117,24 @@ def test_cache_hit_skips_the_call_and_holds_no_key(tmp_path: Path) -> None:
     for path in (tmp_path / "cache").rglob("*"):
         if path.is_file():
             assert KEY[:8] not in path.read_text("utf-8")
+
+
+def test_qwen_runs_without_reasoning_and_tokens_are_counted(tmp_path: Path) -> None:
+    sent: list[dict[str, object]] = []
+
+    def transport(
+        url: str, body: bytes | None, headers: dict[str, str], timeout: float
+    ) -> tuple[int, bytes]:
+        sent.append(json.loads(body or b"{}"))
+        answer = {"choices": [{"message": {"content": "ok"}}], "usage": {"total_tokens": 42}}
+        return 200, json.dumps(answer).encode()
+
+    llm = LlmClient(CONFIG, tmp_path / "cache", transport=transport, sleep=lambda s: None)
+    llm.chat("qwen/qwen3.8-27b", "p")
+    llm.chat("other-model", "p")
+    assert sent[0]["reasoning_effort"] == "none"
+    assert "reasoning_effort" not in sent[1]
+    assert llm.tokens == {"qwen/qwen3.8-27b": 42, "other-model": 42}
 
 
 def test_call_cap_stops_live_calls(tmp_path: Path) -> None:

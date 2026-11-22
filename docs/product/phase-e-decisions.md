@@ -98,6 +98,8 @@ E6 done on Nov 12: blunder labels for the E5 sample, 6.1% blunders on test. Test
 
 E8 done on Nov 12: the models run in the worker with ONNX Runtime (ADR 0014). Themes combine LightGBM for 6 pattern themes with the rules for hangingPiece and the 3 definitional themes. Blunder risk serves the no-clock model and think time serves LightGBM. 8 ONNX files, 11.2 MB, load in 0.43 s together and match LightGBM. The worker meets the 1 s load target. Not all model cards are complete yet: E7's coach eval card waits for E7.
 
+E7 done on Nov 22: coach eval on 100 CC0 test pairs, Groq free tier, 0 dollars. Incorrect claims: raw LLM 57.2%, grounded pipeline 10.8%, template 9.5%. The gap of 39.6 to 53.3 points is a lower bound. The noise test failed 3 of 5 rules, mostly on engine depth and sentence-level audit marks. Shrish skipped the $5 paid judge run. Card in `ml/model-cards/coach-eval.md`.
+
 Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
@@ -105,7 +107,7 @@ Each session follows the usual loop: plan, Cowork review, tests first, docs step
 ## Decisions for Shrish
 1. Folder: a new `ml/` uv workspace member with gitignored data (recommended).
 2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended). Accepted on Oct 22.
-3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start. Accepted on Nov 12: free tier first, about $5 only if results are too noisy.
+3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start. Accepted on Nov 12: free tier first, about $5 only if results are too noisy. On Nov 13 the provider moved from Gemini to Groq. The Gemini free tier allows 20 requests per model per day, and the run needs about 500.
 4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
 5. Order: E0 and E1 first, then alternate with Phase D (recommended). Replaced on Oct 27 by "Order from Oct 27".
 6. Where E2a's full run happens. Changed on Oct 28 to B: the laptop has a faulty system SSD and 8 GB RAM, and crashes under memory pressure. Long jobs run on Kaggle. Old option A: the laptop, overnight. The puzzle data is already there, and the run is a few hours (E1 scored 616,750 puzzles in 13 minutes; features cost more per puzzle). Keep the laptop plugged in with sleep off. B: Kaggle CPU (now chosen). Upload the exact laptop puzzle Parquet once as a private Kaggle dataset, so E2b scores the same data as E1. The code goes up as a wheel. E2a builds this runner, and E4 reuses it.

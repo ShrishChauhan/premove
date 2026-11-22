@@ -1,6 +1,6 @@
 # Plan: Session E7, coach evaluation
 
-- Status: in progress
+- Status: done (Nov 22). Noise test failed 3 of 5 rules. Shrish skipped the $5 run.
 - Session: E7
 - Task: Coach evaluation. Raw LLM vs the engine-grounded pipeline. Share of incorrect claims.
 - Branch: `feat/coach-eval` (part 1, code), `feat/coach-eval-card` (part 2, run and card, base part 1)

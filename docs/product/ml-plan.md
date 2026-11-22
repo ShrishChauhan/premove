@@ -37,10 +37,10 @@ Machine learning components that we build and evaluate ourselves (as opposed to 
 
 ### 4. Grounded coach evaluation
 - **Purpose:** prove the coach does not invent tactics.
-- **Data:** ACT-Eval benchmark (325 position-move pairs, 125 with expert-verified gold claims).
+- **Data:** ACT-Eval benchmark (325 position-move pairs, 125 with expert-verified gold claims). Its data is not public. E7 used 100 own CC0 pairs instead (`ml/model-cards/coach-eval.md`).
 - **Comparison:** raw LLM vs engine-grounded pipeline (engine facts -> small LLM -> claim check).
 - **Metric:** share of incorrect atomic claims. Reference point: GPT-5.4 without tools made incorrect sub-claims 22% of the time; smaller models over 40%.
-- **Cost:** a few dollars of API usage.
+- **Cost:** a few dollars of API usage planned. E7 spent 0 dollars on the Groq free tier.
 
 ## Components that need real users
 

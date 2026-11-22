@@ -174,6 +174,8 @@ Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GH
 
 - 2026-11-12 (E2b): theme classifier v1 is LightGBM on the laptop. The CNN (v2, E3) is skipped: LightGBM passed F1 0.80 on 6 of 7 pattern themes.
 - 2026-11-12 (E8): models run in the worker with ONNX Runtime, not the browser (ADR 0014). Themes mix LightGBM and rules. The instant report stays model-free.
+- 2026-11-13 (E7): coach eval runs on the Groq free tier, not Gemini. Gemini allows 20 requests per model per day. Writer qwen3.8-27b without thinking, judge gpt-oss-120b. ACT-Eval data is not public, so the method runs on our CC0 positions.
+- 2026-11-22 (E7): skipped the $5 paid judge run. A paid judge would not fix the engine-depth errors behind the failed noise test. Details: `ml/model-cards/coach-eval.md`.
 
 ## Name and domain (Oct 18, deferred until there is a working product)
 - Working name: Premove.
