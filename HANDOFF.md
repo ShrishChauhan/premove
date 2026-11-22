@@ -15,7 +15,6 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Rule F1 matches the October run: macro 0.81, micro 0.82, every theme equal to two decimals.
 - Worktree and its 1.3 GB deleted. `git worktree list` shows the main checkout only.
 - `ml/README.md`: winget repair note, report overwrite note. Roadmap and ml-plan mark Phase E done.
-- Plan Review section records the dropped 3 GB RAM bar.
 
 ## In progress (exact stopping point)
 - None.
