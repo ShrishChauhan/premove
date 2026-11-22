@@ -290,6 +290,28 @@ def tag_line(board: chess.Board, line: Sequence[str]) -> frozenset[Theme]:
     return _tag(_replay(board, line, 1))
 
 
+def puzzle_start(fen: str, moves: str | Sequence[str]) -> tuple[chess.Board, list[str]]:
+    """The position a Lichess puzzle is solved from, and the solver's line.
+
+    Args:
+        fen: The Lichess puzzle FEN, before the opponent's last move.
+        moves: The Lichess `Moves` field, as one space-separated string or a list.
+
+    Returns:
+        The board after `Moves[0]`, with the solver to move, and the rest of `Moves`.
+
+    Raises:
+        ValueError: The FEN is invalid or `Moves[0]` is not legal. The message holds no position.
+    """
+    moves = moves.split() if isinstance(moves, str) else list(moves)
+    try:
+        board = chess.Board(fen)
+    except ValueError:
+        raise ValueError("invalid FEN") from None
+    setup = _replay(board, moves[:1], 1)
+    return (setup[-1].after if setup else board), moves[1:]
+
+
 def tag_puzzle(fen: str, moves: str | Sequence[str]) -> frozenset[Theme]:
     """Tag a Lichess puzzle. Plays `Moves[0]` first, then tags the rest from there.
 
@@ -303,11 +325,5 @@ def tag_puzzle(fen: str, moves: str | Sequence[str]) -> frozenset[Theme]:
     Raises:
         ValueError: The FEN is invalid or a move is not legal. The message holds no position.
     """
-    moves = moves.split() if isinstance(moves, str) else list(moves)
-    try:
-        board = chess.Board(fen)
-    except ValueError:
-        raise ValueError("invalid FEN") from None
-    setup = _replay(board, moves[:1], 1)
-    start = setup[-1].after if setup else board
-    return _tag(_replay(start, moves[1:], 2))
+    start, line = puzzle_start(fen, moves)
+    return _tag(_replay(start, line, 2))
