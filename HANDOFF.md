@@ -5,35 +5,37 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Last session
 - Date: 2026-11-22
 - Task: Phase E wrap-up, plan plans/phase-e-wrap-up-from-jazzy-kazoo-of-2737cd0a-b2ac-4930-ac30-7635b41811fa.md
-- Branch: feat/phase-e-wrap-up (draft PR #66)
-- Status: in progress. Steps 1 to 3 and 7 to 12 done. Steps 4 to 6 (exit test 2) not run.
+- Branch: feat/phase-e-wrap-up (PR #66, ready)
+- Status: done. Phase E closed.
 
 ## Done
-- Exit test 1 passes. Table in `docs/product/phase-e-decisions.md`, "Exit check".
-- Card fixes, README notes and layout, ARCHITECTURE, ml-plan status, 27 Phase E issues triaged, carried list, Vale fixes.
-- This session: VC++ runtime repaired by Shrish (`msvcp140.dll` 14.52). `ml/README.md` Install step 3 adds the winget repair note. Exit check text updated.
+- Exit test 1 passes: all four model cards. Table in `docs/product/phase-e-decisions.md`, "Exit check".
+- Exit test 2 passes: fresh worktree of main, `uv sync`, `premove_ml.puzzles` (5 min 48 s, no memory error), `theme_eval --limit 20000`.
+- Fresh download is the November snapshot: sha256 `7b0d235fa40c`, 6,193,530 rows. October: 6,157,341.
+- Rule F1 matches the October run: macro 0.81, micro 0.82, every theme equal to two decimals.
+- Worktree and its 1.3 GB deleted. `git worktree list` shows the main checkout only.
+- `ml/README.md`: winget repair note, report overwrite note. Roadmap and ml-plan mark Phase E done.
+- Plan Review section records the dropped 3 GB RAM bar.
 
 ## In progress (exact stopping point)
-- Stopped before plan step 4 again. Available RAM 1.1 GB, under the 3 GB review bar. `docker info` fails as required. Disk E: 246 GB free.
-- `premove_ml.puzzles` has no download-only flag, so the download runs with the DuckDB build.
-- Roadmap Phase E "done" marker not set. PR #66 stays draft.
+- None.
 
 ## Decisions made
-- Kept the review rule: no DuckDB build under 3 GB free RAM.
+- Cowork dropped the 3 GB free-RAM bar after the SSD swap. Docker off and the default DuckDB cap stay.
+- Design note added in `docs/product/design-notes.md` (Nov 22).
 
 ## Open problems / failing tests
 - No failing tests.
-- pytest cannot write its default temp folder from this background job. Use `--basetemp` and `-p no:cacheprovider`.
-- Issues this session: docs/process/issues-log.md, 2026-11-22 Session E wrap-up and wrap-up 2 lines.
+- CLAUDE.md "Dev machine limits" still describes the faulty SSD. Shrish or Cowork updates it.
+- Issues this session: docs/process/issues-log.md, 2026-11-22 Session E wrap-up 3 lines.
 
 ## Follow-ups
-1. Shrish closes Edge, SupportAssist and Dell agents to free 3 GB RAM.
+1. Carried Phase D items: `phase-e-decisions.md`, "Carried to later phases".
 
 ## Tests
 - `uv run pytest ml/tests -q -p no:cacheprovider --basetemp=<job tmp>`: 320 passed.
-- Vale on `ml/README.md` and `phase-e-decisions.md`: 0 warnings.
+- Vale on changed docs: 0 warnings in changed sections.
 
 ## Next step (first thing the next session does)
-1. Check `docker info` fails and free RAM is 3 GB or more.
-2. Plan steps 4 to 6 on feat/phase-e-wrap-up. Record the result in "Exit test 2" of `phase-e-decisions.md`.
-3. Mark Phase E done in `docs/product/roadmap.md`. Mark PR #66 ready with `gh pr ready 66`. Run /handoff.
+1. Cowork reviews `git diff main...feat/phase-e-wrap-up`. Shrish merges #66 with Squash and merge.
+2. Then the next Phase D task from docs/product/roadmap.md.
