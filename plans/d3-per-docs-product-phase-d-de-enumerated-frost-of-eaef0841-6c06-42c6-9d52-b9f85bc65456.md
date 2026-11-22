@@ -1,6 +1,6 @@
 # D3 part 1: game storage and Lichess export client
 
-- Status: in progress
+- Status: done
 - Session: D3 part 1 of 4
 - Task: game storage interface (Postgres first) and a Lichess games export client with rate-limit back-off
 - Branch: feat/nightly-sync-store (new, from main)

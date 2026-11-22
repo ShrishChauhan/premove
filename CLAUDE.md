@@ -116,3 +116,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Background jobs cannot write pytest temp dirs. Pass --basetemp under the job tmp dir.
 - available_timezones() differs by OS. Validate against the tzdata zones file.
 - Browser-only values (Intl timezone): useSyncExternalStore with an empty server snapshot.
+- Alembic autogenerate writes a column rename as drop plus add. Use alter_column.
+- pre-commit --all-files skips untracked files. Stage new files first.

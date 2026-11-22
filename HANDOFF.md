@@ -4,36 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-23
-- Task: D2 part 2, plan plans/d2-part-2-on-crispy-sutherland-of-ad9cc8d5-696b-48d4-8e60-9b6c9ff1e0a4.md
-- Branch: feat/setup-flow-web (PR #68, CI green)
+- Task: D3 part 1, plan plans/d3-per-docs-product-phase-d-de-enumerated-frost-of-eaef0841-6c06-42c6-9d52-b9f85bc65456.md
+- Branch: feat/nightly-sync-store (PR #69, CI green)
 - Status: done. Waiting for Cowork diff review.
 
 ## Done
-- `web/lib/setup/training-settings.ts`: `getTrainingSettings`, `saveTrainingSettings`, `initialValues`, `timezoneOptions`.
-- `web/app/setup/page.tsx` (server, cookie inside Suspense) and `web/app/setup/setup-form.tsx` (client form).
-- Browser timezone and zone list come from `useSyncExternalStore`, empty on the server, so hydration matches.
-- `web/app/page.tsx`: "Training settings" link when signed in.
-- `web/e2e/setup.spec.ts`: two saves, each checked after a reload. A signed-out visit shows sign-in.
-- Docs: ARCHITECTURE `web/lib/setup/` row and profile row, phase-d-decisions "D2 part 2 done" line.
+- Migration `44d465f07afc_game_exports.py`: table `game_exports` (key, body, created_at). `games.pgn_key` renamed to `game_key` with `op.alter_column`.
+- `api/src/premove/importer/store.py`: `GameStore` protocol, `PostgresGameStore` (`put_many` returns the new count, `get`), `game_key()`.
+- `api/src/premove/importer/lichess.py`: `export_lines(client, username, *, since, max_games, sleep)`, `export_client(settings)`. One 429 waits 60 s and retries. Errors: `LichessRateLimited`, `LichessAccountMissing`, `LichessExportError`.
+- Docs: schema-v1, phase-b and phase-d decisions (four-part D3 split), ARCHITECTURE importer row, design-notes Nov 23 line.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made
-- Cowork accepted all 3: home stays the landing page, new-user defaults (browser zone, 10 min, 4 days, empty cue), Playwright in CI only.
-- Legacy zone names such as "Asia/Calcutta" stay as the browser reports them. The API accepts them (`known_timezones()` checked).
-- No design-notes line (Cowork review 2). Decision 1 is recorded in phase-d-decisions.
+- Cowork accepted all 4: store the raw export JSON line, rename to `game_key`, D3 in four parts, first sync takes 100 games and later syncs use `since` minus 24 h.
+- `EXPORT_USER_AGENT` reuses the D1 sign-in agent. Live check: `max_games=1` on a public account returned 1 line, no 404.
+- `git grep pgn_key`: only the old migration and docs that record the rename. The guest upload never used it.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D2 part 2, 2 lines.
-- Size: 460 changed lines without the plan, over the 400 rule. Cowork decides whether to accept.
+- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D3 part 1, 3 lines.
+- Size: 416 changed lines without the plan, over the 400 rule. Cowork decides whether to accept.
 
 ## Tests
-- `npm run test -w @premove/web`: 78 passed (61 before D2 part 2's 17 new).
-- `npm run typecheck`, `lint`, `format:check` (web): clean. No Docker used.
-- CI on PR #68: all jobs green. e2e 13 passed, both `setup.spec.ts` tests included.
+- `uv run pytest -q --tb=short`: 172 passed (15 new: 5 store, 8 export, 2 game_exports). Postgres in Docker, now stopped.
+- `uv run mypy`: clean. pre-commit: clean, Vale warnings only in old lines.
+- CI on PR #69: all jobs green.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/setup-flow-web`. Shrish merges #68 with Squash and merge.
-2. D3 per `docs/product/phase-d-decisions.md`.
+1. Cowork reviews `git diff main...feat/nightly-sync-store`. Shrish merges #69 with Squash and merge.
+2. D3 part 2 (`feat/nightly-sync-job`) per the D3 split in `docs/product/phase-d-decisions.md`.
