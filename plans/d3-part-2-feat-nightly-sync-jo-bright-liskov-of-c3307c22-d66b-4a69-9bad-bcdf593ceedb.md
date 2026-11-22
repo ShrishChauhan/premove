@@ -1,6 +1,6 @@
 # Plan: D3 part 2, nightly sync job
 
-- Status: draft
+- Status: done
 - Session: D3 part 2
 - Task: Map export lines to `games` rows, bulk insert in chunks, `since` import, Taskiq scheduler and nightly job
 - Branch: feat/nightly-sync-job (new, from main at 54a99d9, which holds PR #69)

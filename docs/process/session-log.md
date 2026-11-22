@@ -49,3 +49,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-23 | D2 part 1 | training_settings table, GET and PUT /training-settings, compose limits, date fix. 156 passed, PR #67 ready | Cowork reviews #67 diff, Shrish merges, then D2 part 2
 2026-11-23 | D2 part 2 | /setup page, browser timezone, home link, 17 Vitest and 2 Playwright tests. 78 Vitest and 13 e2e passed, PR #68 ready | Cowork reviews #68 diff, Shrish merges, then D3
 2026-11-23 | D3 part 1 | game_exports table, pgn_key renamed game_key, GameStore, Lichess export client with 429 back-off. 172 passed, PR #69 ready | Cowork reviews #69 diff, Shrish merges, then D3 part 2
+2026-11-23 | D3 part 2 | importer/sync.py, nightly_sync task, TaskiqScheduler, compose scheduler service. 203 passed, PR #70 CI green | Cowork reviews #70 diff, Shrish merges, then D3 part 3
