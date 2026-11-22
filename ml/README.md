@@ -8,15 +8,13 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 
 | Path | What it holds | In git |
 |---|---|---|
-| `src/premove_ml/` | Code: data builds, split rule, MLflow helpers, theme rules and their scoring | Yes |
+| `src/premove_ml/` | Code for every Phase E step: data builds, split rule, MLflow helpers, theme rules, models, ONNX export, coach eval | Yes |
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
 | `kaggle/` | `kernel.py`, the script the Kaggle kernel runs | Yes |
-| `experiments/` | One folder per experiment: a `README.md` with its commands and small hand-made inputs | Yes |
+| `experiments/` | Step lists and small hand-made inputs for theme-lgbm, think-time and blunder-risk. The coach eval steps are in this README and its card | Yes |
 | `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports, `data/models/` trained models | No |
 | `mlruns/` | MLflow store: `mlflow.db` and `artifacts/` | No |
-
-Later sessions add `notebooks/` (Kaggle only).
 
 ## Install
 
@@ -28,6 +26,8 @@ Run every command from the repo root.
    ```
    uv sync
    ```
+
+3. On Windows, install or repair the current Microsoft Visual C++ Redistributable (x64). LightGBM and onnxruntime crash with an old `msvcp140.dll` in `System32`.
 
 ## Rebuild the puzzle data
 
@@ -42,6 +42,10 @@ The script does these steps:
 3. Checks the Parquet file. The row count equals the CSV row count. PuzzleId is never empty and never repeats. FEN and Moves are never empty.
 4. Writes `ml/data/puzzles/manifest.json`: source sha256, size, Last-Modified, row count and split sizes.
 5. Logs one MLflow run in the `data-puzzles` experiment.
+
+### Data snapshot
+
+Lichess updates the puzzle file every month. The model cards cite the October 2026 file: sha256 `76335bfa7d7c4a7f93c1366d81549e53951ebb79dd43d34904cab8f22d962f8d`, 6,157,341 rows. A fresh download gets the current month. Row counts and scores then differ slightly from the cards. This is expected. Compare your `manifest.json` with the sha256 above to see which file you have.
 
 To compare with the count on https://database.lichess.org/, pass it:
 

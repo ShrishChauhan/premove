@@ -58,7 +58,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase E only. The models, m
 - The model card copies the final numbers. MLflow is the working log, the card is the record.
 
 ### Theme classifier scope
-- Start with about 10 themes that the coach uses: fork, pin, skewer, hanging piece, discovered attack, double check, back-rank mate, mate in 1, mate in 2, trapped piece. Use Lichess theme names.
+- Start with the 10 themes the coach uses. Six are tactics: fork, pin, skewer, hanging piece, discovered attack, trapped piece. Four are checks and mates: double check, back-rank mate, mate in 1, mate in 2. Use Lichess theme names.
 - Risk: a puzzle starts after the opponent's mistake, while the product labels the position before the user's mistake. The theme of the best line is the label in both cases. E2 checks this on 100 hand-labeled positions from the fixture users.
 
 ### Coach evaluation cost (decision for Shrish)
@@ -104,13 +104,70 @@ Table rows keep their numbers. The run order is in "Order from Oct 27" above.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
+## Exit check (Nov 22)
+
+### Exit test 1: model cards
+Each check read the card and ran `--help` for every Reproduce subcommand. All `--help` calls exit 0.
+
+| Card | Model | Baselines | Test split | Reproduce | Run id | Result |
+|---|---|---|---|---|---|---|
+| theme-classifier | LightGBM v1, served mix | Rules v2 | 614,615 puzzles, once on Nov 12 | 6 commands | Rules 8aa38d9c, LightGBM 5d3dd245, test reports | Pass after fix |
+| think-time | LightGBM | Budget only, eval-gap heuristic | 50,000 positions | 3 commands | ef31d63e, test report | Pass |
+| blunder-risk | LightGBM, with and without clock | Rating, rating plus clock | 50,000 positions | 3 commands | b5e42192, test report | Pass |
+| coach-eval | Grounded pipeline, pre and post | Raw LLM, template | 100 pairs | 4 commands | e2aac0ca, commit 651c786 | Pass |
+| dump-positions (data card) | None | None | Not applicable | 2 commands | 6789f705, kernel version 3 | Pass after fix |
+
+Fixes, wording only:
+
+- theme-classifier: the run id lines named the E1 validation run. They now name the runs and reports behind the test split numbers. The data line names `ml/data/puzzles/manifest.json`.
+- dump-positions: the counts section now names its manifest path.
+
+Finding outside the cards: native ML code crashes on this laptop. `onnx_export --help` segfaults at `import onnxruntime`. LightGBM training raises an access violation. The system `msvcp140.dll` is version 14.13 from 2019. The other runtime files are 14.52, installed Nov 20. A repair of the Microsoft Visual C++ Redistributable should fix it. On the laptop `pytest ml/tests` gives 301 passed and 9 failed, and `test_onnx_export.py` crashes. CI on Linux is the check for this branch.
+
+### Exit test 2: rerun from the README
+Claude Code ran this dry run, not a new developer. Each use of knowledge from outside `ml/README.md` counts as a README gap.
+
+Status: not run. Free RAM was 0.9 GB, under the 3 GB the plan review requires before the DuckDB build. Shrish frees RAM, then a session runs plan steps 4 to 6.
+
+Gaps found before the run:
+
+- The README did not say that a fresh download is a newer monthly snapshot. Added a "Data snapshot" note.
+- The README did not say that onnxruntime needs a current Microsoft Visual C++ Redistributable on Windows. Added to Install.
+
+## Carried to later phases
+Issue numbers are line numbers in `docs/process/issues-log.md` at this commit.
+
+Phase D:
+
+- 173, 177: facts engine depth for the D-phase coach. 10k nodes cause most grounded and template errors (E7 follow-up 1).
+- 178: claim types for reasoning sentences (E7 follow-up 2).
+- 145: should the time score drop the criticality class and use the think-time model alone.
+- 174: `coach_eval run` rewrites the results file with finished pairs only.
+- New, no issue line: group audit rows by position in `coach_eval.write_audit` (E7 follow-up 3).
+
+Phase F:
+
+- 165: measure worker cost per user on the Oracle VM.
+- 170: confirm Groq limits from response headers before any budget.
+
+Later:
+
+- 140: more rounds or the full train split for the pin model.
+- 138, 160: a wider hand check of 300 rows from more users.
+- 154: no-clock blunder risk under-predicts fast moves.
+- 153: bootstrap interval between the two blunder LightGBM variants.
+- 146: a seconds-scale objective for think time.
+- 159: onnxmltools converts to opset 15 at most.
+- 117: a plain `uv sync` installs every workspace member.
+- 180: the judge missed claims, so the coach eval gap is a lower bound.
+
 ## Decisions for Shrish
 1. Folder: a new `ml/` uv workspace member with gitignored data (recommended).
 2. Python chess library: python-chess (GPL-3.0) for `ml/` and the Phase D port. Server and laptop only (recommended). Accepted on Oct 22.
 3. Coach evaluation cost: free tier first, $5 only if needed (recommended), or $5 from the start. Accepted on Nov 12: free tier first, about $5 only if results are too noisy. On Nov 13 the provider moved from Gemini to Groq. The Gemini free tier allows 20 requests per model per day, and the run needs about 500.
-4. E3 (CNN on Kaggle): keep it as optional. Run it only if LightGBM misses F1 0.80 on most themes or you want the deep-learning line on the resume (recommended), or always run it.
+4. E3 (CNN on Kaggle): keep it as optional (recommended), or always run it. Optional means: run it only if LightGBM misses F1 0.80 on most themes. Or run it for the deep-learning line on the resume.
 5. Order: E0 and E1 first, then alternate with Phase D (recommended). Replaced on Oct 27 by "Order from Oct 27".
-6. Where E2a's full run happens. Changed on Oct 28 to B: the laptop has a faulty system SSD and 8 GB RAM, and crashes under memory pressure. Long jobs run on Kaggle. Old option A: the laptop, overnight. The puzzle data is already there, and the run is a few hours (E1 scored 616,750 puzzles in 13 minutes; features cost more per puzzle). Keep the laptop plugged in with sleep off. B: Kaggle CPU (now chosen). Upload the exact laptop puzzle Parquet once as a private Kaggle dataset, so E2b scores the same data as E1. The code goes up as a wheel. E2a builds this runner, and E4 reuses it.
+6. Where E2a's full run happens. Changed on Oct 28 to B: the laptop has a faulty system SSD and 8 GB RAM, and crashes under memory pressure. Long jobs run on Kaggle. Old option A: the laptop, overnight. The puzzle data is already there, and the run is a few hours. E1 scored 616,750 puzzles in 13 minutes, and features cost more per puzzle. Keep the laptop plugged in with sleep off. B: Kaggle CPU (now chosen). Upload the exact laptop puzzle Parquet once as a private Kaggle dataset, so E2b scores the same data as E1. The code goes up as a wheel. E2a builds this runner, and E4 reuses it.
 7. Where E4 runs. A: Kaggle CPU (recommended). A monthly dump is tens of GB, too slow over a home connection, and Kaggle runs for up to 12 hours a session. Shards make the limit safe. B: the Oracle VM, once Phase F sets it up. Accepted on Oct 27.
 8. E3 timing. A: decide after E2b, by decision 4 (recommended). The GPU quota is weekly and E3 may not be needed. B: launch E3 right after E2a, in parallel. Accepted on Oct 27.
 
