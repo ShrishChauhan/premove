@@ -1,6 +1,6 @@
 # D2 part 1: compose memory limits, training settings table and API
 
-- Status: in progress
+- Status: done (Nov 23). PR #67, CI green.
 - Session: D2 part 1 (Phase D row D2, `docs/product/phase-d-decisions.md`)
 - Task: compose memory limits, design-notes date fix, `training_settings` table, `GET` and `PUT /training-settings`
 - Branch: feat/setup-flow

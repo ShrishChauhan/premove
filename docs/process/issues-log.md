@@ -190,3 +190,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-22 | Session E wrap-up 2 | pytest cannot write its default temp folder (WinError 5 on pytest-of-Shrish) | open | Workaround: --basetemp in the job tmp dir and -p no:cacheprovider
 2026-11-22 | Session E wrap-up 3 | theme_eval --limit in the main checkout overwrote the full validation report | fixed | Restored from a copy. README now says to copy the report first
 2026-11-22 | Session E wrap-up 3 | Fresh download is the November snapshot (6,193,530 rows). Cards cite October | open | Expected. README Data snapshot note covers it. F1 matched to two decimals
+2026-11-23 | Session D2 part 1 | LimitedBodyRoute refused GET with 411, since a GET has no Content-Length | fixed | It now lets GET and HEAD through. Profile routes were POST only, so no earlier effect
+2026-11-23 | Session D2 part 1 | zoneinfo.available_timezones() lists "localtime" on Linux, so CI passed it as a timezone | fixed | Validation reads the tzdata zone list instead, minus Factory

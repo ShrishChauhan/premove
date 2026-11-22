@@ -3,38 +3,37 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-22
-- Task: Phase E wrap-up, plan plans/phase-e-wrap-up-from-jazzy-kazoo-of-2737cd0a-b2ac-4930-ac30-7635b41811fa.md
-- Branch: feat/phase-e-wrap-up (PR #66, ready)
-- Status: done. Phase E closed.
+- Date: 2026-11-23
+- Task: D2 part 1, plan plans/next-phase-d-task-curried-zephyr-of-70e9e4a4-4514-4ee9-a071-54faaed4a97b.md
+- Branch: feat/setup-flow (PR #67, CI green)
+- Status: done. Waiting for Cowork diff review.
 
 ## Done
-- Exit test 1 passes: all four model cards. Table in `docs/product/phase-e-decisions.md`, "Exit check".
-- Exit test 2 passes: fresh worktree of main, `uv sync`, `premove_ml.puzzles` (5 min 48 s, no memory error), `theme_eval --limit 20000`.
-- Fresh download is the November snapshot: sha256 `7b0d235fa40c`, 6,193,530 rows. October: 6,157,341.
-- Rule F1 matches the October run: macro 0.81, micro 0.82, every theme equal to two decimals.
-- Worktree and its 1.3 GB deleted. `git worktree list` shows the main checkout only.
-- `ml/README.md`: winget repair note, report overwrite note. Roadmap and ml-plan mark Phase E done.
+- `compose.yaml`: `mem_limit` on every service (postgres 512m, valkey 128m, api 512m, worker 512m, web 1g).
+- `design-notes.md` lines 175 to 178 use "(Mon DD)". A new "(Nov 23)" line records decision 1.
+- Table `training_settings` (migration `c95321dec506`), model `TrainingSettings` in `api/src/premove/db/models.py`.
+- `api/src/premove/profile/training_settings.py`: `GET` (404 "Setup not done") and `PUT /training-settings`.
+- `known_timezones()` reads the `tzdata` zone list, minus "Factory". `tzdata` added to `api/pyproject.toml`.
+- `LimitedBodyRoute` in `profile/router.py` now lets GET and HEAD through.
+- Client regenerated. Docs: schema-v1, ARCHITECTURE, glossary, phase-d-decisions D2 row.
+- Local database rebuilt from migrations on the new volume. `premove_test` created with `createdb`.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made
-- Cowork dropped the 3 GB free-RAM bar after the SSD swap. Docker off and the default DuckDB cap stay.
-- Design note added in `docs/product/design-notes.md` (Nov 22).
+- Cowork accepted all 3: `training_settings` table, a time-only cue, D2 in two parts.
+- Cue time is "HH:MM" only. A value with seconds gets a 422, not rounding.
 
 ## Open problems / failing tests
 - No failing tests.
-- CLAUDE.md "Dev machine limits" still describes the faulty SSD. Shrish or Cowork updates it.
-- Issues this session: docs/process/issues-log.md, 2026-11-22 Session E wrap-up 3 lines.
-
-## Follow-ups
-1. Carried Phase D items: `phase-e-decisions.md`, "Carried to later phases".
+- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D2 part 1, 2 lines.
 
 ## Tests
-- `uv run pytest ml/tests -q -p no:cacheprovider --basetemp=<job tmp>`: 320 passed.
-- Vale on changed docs: 0 warnings in changed sections.
+- `uv run pytest api/tests -q -p no:cacheprovider --basetemp=<job tmp>`: 156 passed (128 before).
+- ruff, ruff format, `mypy api/src api/tests`: clean. `alembic downgrade -1` and `upgrade head`: pass.
+- `npm run typecheck -w @premove/web`: clean. CI on PR #67: all jobs green.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/phase-e-wrap-up`. Shrish merges #66 with Squash and merge.
-2. Then the next Phase D task from docs/product/roadmap.md.
+1. Cowork reviews `git diff main...feat/setup-flow`. Shrish merges #67 with Squash and merge.
+2. D2 part 2 on `feat/setup-flow-web`: `/setup` page, timezone from the browser, home link, Vitest, Playwright reload test.
