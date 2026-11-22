@@ -31,6 +31,9 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <p>Signed in as {me.username}</p>
+      <a className="underline" href="/setup">
+        Training settings
+      </a>
       {/* A plain form post. The API clears the cookie and redirects back here. */}
       <form action="/api/auth/sign-out" method="post">
         <button className="underline" type="submit">
