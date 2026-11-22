@@ -1,6 +1,6 @@
 # Issues Log
 Claude Code appends issues raised in a session at /handoff. Cowork reviews them and sets the status.
-Format: `date | session | issue | status (open, answered, fixed, wontfix) | note`
+Format: `date | session | issue | status (open, answered, fixed, wontfix, closed, carried: <phase>) | note`
 ## Open
 2026-10-22 | Session D1 | PR sizes 860, 688, 572 lines without the generated client. Part 1 includes the plan file (about 150) | open | Tests and docs are about half. Cowork: accept or ask for a split
 2026-10-22 | Session D1 | Uvicorn's access log writes the callback URL with the OAuth code | open | The code works once and needs the verifier (PKCE). Phase F: drop query strings from access logs
@@ -114,10 +114,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-10-22 | Session C4c | Phone fetch took 9.6 s (3 to 4 s before). The visitor waits about 54 s from Fetch to the partial report | open | Recorded in ADR 0012. The 60 s target counts from Analyze. Cowork decides if the fetch counts
 2026-10-22 | Session E0 | The puzzle file has an 11th column, DailyDate (Unix ms, 1,787 rows), missing from the published field list. The header check stopped the first build | fixed | Read as BIGINT. Noted in phase-e-decisions.md
 2026-10-22 | Session E0 | DuckDB CSV writer quoted every fixture line holding a #, so early tests passed on quoted fields | fixed | Writer uses COMMENT ''. Build reader sets comment=''. Test checks GameUrl keeps its #
-2026-10-22 | Session E0 | uv 0.13 installs every workspace member on a plain uv sync, so the python CI job installs duckdb and mlflow | open | Cowork: accept (uv cache keeps it fast), or limit the python job with --package
-2026-10-22 | Session E0 | PR #32 has about 1,000 changed lines without uv.lock (675 in ml/src and ml/tests), over the 400 line guide | open | Kept as one PR for one approved task. Cowork decides
-2026-10-22 | Session E1 | PR #34 has 674 changed lines (theme_eval 260, tests 180, card and docs), over the 400 line guide | open | Kept as one PR, already split from #33. Cowork decides
-2026-10-22 | Session E1 | Rules v1 stay weak on pin (F1 0.44, king pins only) and hangingPiece (F1 0.58, precision 0.41) | open | Baseline only. E2 LightGBM should beat them. Misses file lists ids for Shrish to inspect
+2026-10-22 | Session E0 | uv 0.13 installs every workspace member on a plain uv sync, so the python CI job installs duckdb and mlflow | carried: later | Cowork: accept (uv cache keeps it fast), or limit the python job with --package
+2026-10-22 | Session E0 | PR #32 has about 1,000 changed lines without uv.lock (675 in ml/src and ml/tests), over the 400 line guide | closed | Kept as one PR for one approved task. Cowork decides
+2026-10-22 | Session E1 | PR #34 has 674 changed lines (theme_eval 260, tests 180, card and docs), over the 400 line guide | closed | Kept as one PR, already split from #33. Cowork decides
+2026-10-22 | Session E1 | Rules v1 stay weak on pin (F1 0.44, king pins only) and hangingPiece (F1 0.58, precision 0.41) | closed | Baseline only. E2 LightGBM should beat them. Misses file lists ids for Shrish to inspect
 2026-10-22 | Session E1 | DuckDB cannot detect Parquet from a .part suffix | fixed | Use read_parquet() explicitly
 2026-10-22 | Session D0 | PR sizes over the 400 line guide: #35 810 (plan 140, lock 12), #36 722, #37 575. Tests are about half | open | Split in three by Decision 1. Cowork: accept or ask for a further split
 2026-10-22 | Session D0 | Test helpers live in tests/fixture_data.py, not conftest.py as the plan said | answered | Tests import plain functions. Not in the plan
@@ -130,53 +130,63 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix) | note
 2026-11-10 | Session E2a | Laptop sample time is mostly DuckDB scans: 60 scans of the 330 MB Parquet, about 3 s each | answered | Small next to the full run. Features cost about 1 ms per puzzle with rules
 - 2026-11-10 (E4): puzzles.py imports mlflow at top. Jobs for Kaggle must not import it. USER_AGENT moved to premove_ml/__init__.py.
 - 2026-11-11 (E4): Kaggle run v2 got b"" from http.client at 1.34 GB of 31 GB. Reader now resumes with Range. Relaunched as v3.
-2026-11-12 | Session E2b | PR #56 is 711 lines and #57 is 683, without uv.lock and the CSV. The plan said about 300 and 250 | open | Tests are about half of each. Cowork: accept or ask for a split
+2026-11-12 | Session E2b | PR #56 is 711 lines and #57 is 683, without uv.lock and the CSV. The plan said about 300 and 250 | closed | Tests are about half of each. Cowork: accept or ask for a split
 2026-11-12 | Session E2b | Added py.typed to premove_chess. Not in the plan | answered | Strict mypy in ml/ failed on the import without it
 2026-11-12 | Session E2b | Kaggle kernel installs wheels with --no-deps, so themes.py importing premove_chess would break the theme job | fixed | kaggle_run builds both wheels. Not rerun on Kaggle
 2026-11-12 | Session E2b | Free RAM was 0.8 GB with the desktop app open, 1.28 GB after Shrish closed it | fixed | DuckDB capped at 512 MB with an md5 cutoff. Train peak stayed above the 400 MB alert
 2026-11-12 | Session E2b | Parity MLflow run logged commit ea97c34, not 10f1507 | answered | tracking reads HEAD at log time. themes.py is equal in both. Card says so
-2026-11-12 | Session E2b | All 100 hand-check rows are blunders of one player in fast games | open | Blunders-first fills the sheet. A wider check needs more users or mistakes too
-2026-11-12 | Session E2b | On user positions LightGBM ties the rules (0.57 vs 0.58). Fewer false alarms on quiet rows, 2 of 4 hanging pieces missed | open | Cowork: which method E8 serves, or both with rules as fallback
-2026-11-12 | Session E2b | pin model used all 500 rounds | open | More rounds or the full train split may raise pin above 0.71
+2026-11-12 | Session E2b | All 100 hand-check rows are blunders of one player in fast games | carried: later | Blunders-first fills the sheet. A wider check needs more users or mistakes too
+2026-11-12 | Session E2b | On user positions LightGBM ties the rules (0.57 vs 0.58). Fewer false alarms on quiet rows, 2 of 4 hanging pieces missed | closed | Cowork: which method E8 serves, or both with rules as fallback
+2026-11-12 | Session E2b | pin model used all 500 rounds | carried: later | More rounds or the full train split may raise pin above 0.71
 2026-11-12 | Session E2b | Claude Code drafts wrong on rows 81 (trappedPiece) and 99 (discoveredAttack) | answered | Shrish set both to none. 2 changes is under the 30 limit
 2026-11-12 | Session E2b | hand_check macro F1 over 7 themes counted themes with no positive row as 0 | fixed | Added macro F1 over themes with support, and micro F1
-2026-11-12 | Session E2b | Older Vale warnings remain in the theme card (lines 35 to 40) and the phase doc (61, 103, 105) | open | Sentence length and one semicolon. Not from this session
+2026-11-12 | Session E2b | Older Vale warnings remain in the theme card (lines 35 to 40) and the phase doc (61, 103, 105) | closed | Sentence length and one semicolon. Not from this session
 2026-11-12 | Session E5 | The dump has no second-best line, so the E5 baseline needed a new line search | answered | Plan runs the product line search on 275,000 sampled positions (decision 1)
-2026-11-12 | Session E5 | Critical positions get a smaller budget share (0.33) than normal ones (0.40) | open | Cowork: should the time score drop the class and use the model alone
-2026-11-12 | Session E5 | LightGBM does not beat the heuristic on middlegame median seconds (4.9 vs 4.8) | open | L1 on log scale. A seconds-scale objective may help if the product scores in seconds
-2026-11-12 | Session E5 | PR #58 (989 lines with the plan) and #59 (724) pass the 400 guide | open | Tests and docs are about half
+2026-11-12 | Session E5 | Critical positions get a smaller budget share (0.33) than normal ones (0.40) | carried: Phase D | Cowork: should the time score drop the class and use the model alone
+2026-11-12 | Session E5 | LightGBM does not beat the heuristic on middlegame median seconds (4.9 vs 4.8) | carried: later | L1 on log scale. A seconds-scale objective may help if the product scores in seconds
+2026-11-12 | Session E5 | PR #58 (989 lines with the plan) and #59 (724) pass the 400 guide | closed | Tests and docs are about half
 2026-11-12 | Session E5 | Model card first draft had unchecked phase row counts and a wrong calibration claim | fixed | Corrected from the test report JSON before commit
-2026-11-12 | Session E5 | The think-time MLflow run logged HEAD e684853, before the model code commit 7f622eb | open | Code unchanged after. The card states it
-2026-11-12 | Session E5 | Older Vale warnings remain in phase-e-decisions.md (lines 61, 105, 107) | open | Not from this session
+2026-11-12 | Session E5 | The think-time MLflow run logged HEAD e684853, before the model code commit 7f622eb | closed | Code unchanged after. The card states it
+2026-11-12 | Session E5 | Older Vale warnings remain in phase-e-decisions.md (lines 61, 105, 107) | closed | Not from this session
 2026-11-12 | Session E6 | Plan base rate 3.0% was wrong. The SQL compared mover with white, dump stores w and b | fixed | The job reads the side from the FEN. Real rate 6.0%
 2026-11-12 | Session E6 | best_win tops gain. Win-chance bands show the curve explains only 0.02 AUC | answered | Within-band AUC 0.81 vs 0.83. Card table added
-2026-11-12 | Session E6 | No bootstrap interval between lightgbm and lightgbm_noclock (gap 0.0002) | open | Only gaps to rating_clock were planned
-2026-11-12 | Session E6 | No-clock model under-predicts under 30 s (4.9% vs 7.1%) | open | Matters only if clock-free risk scores real fast moves
-2026-11-12 | Session E6 | The blunder-risk MLflow run logged HEAD d0ffcb3, before the model code commit 8c5d47d | open | Code unchanged after. The card states it
+2026-11-12 | Session E6 | No bootstrap interval between lightgbm and lightgbm_noclock (gap 0.0002) | carried: later | Only gaps to rating_clock were planned
+2026-11-12 | Session E6 | No-clock model under-predicts under 30 s (4.9% vs 7.1%) | carried: later | Matters only if clock-free risk scores real fast moves
+2026-11-12 | Session E6 | The blunder-risk MLflow run logged HEAD d0ffcb3, before the model code commit 8c5d47d | closed | Code unchanged after. The card states it
 2026-11-12 | Session E6 | CI mypy checks ml/tests. Local `mypy ml/src` missed a non-exported import | fixed | Run mypy ml/src ml/tests locally
-2026-11-12 | Session E6 | PR #60 (814 lines with plan) and #61 (about 670) pass the 400 guide | open | Tests and docs are about half
+2026-11-12 | Session E6 | PR #60 (814 lines with plan) and #61 (about 670) pass the 400 guide | closed | Tests and docs are about half
 2026-11-12 | Session E8 | onnxmltools rejects in-memory L1 boosters (objective `l1`) | fixed | Round-trip through model text gives `regression_l1`
-2026-11-12 | Session E8 | onnxmltools 1.16 converts LightGBM to opset 15 at most | open | Fine for onnxruntime 1.31. Recorded in ADR 0014
-2026-11-12 | Session E8 | Served theme mix was chosen on the same 100 hand-check rows | open | Card marks it optimistic. A 300-row check confirms
+2026-11-12 | Session E8 | onnxmltools 1.16 converts LightGBM to opset 15 at most | carried: later | Fine for onnxruntime 1.31. Recorded in ADR 0014
+2026-11-12 | Session E8 | Served theme mix was chosen on the same 100 hand-check rows | carried: later | Card marks it optimistic. A 300-row check confirms
 2026-11-12 | Session E8 | Plan said 9 ONNX files. hangingPiece is served by rules, so 8 | answered | Docs state 8
 2026-11-12 | Session E8 | rss_bytes returned 0 on Windows without ctypes argtypes | fixed | K32GetProcessMemoryInfo with HANDLE types
 2026-11-12 | Session E8 | Diff about 700 lines with uv.lock. Split into #62 code and #63 docs | answered | #63 bases on #62
 2026-11-12 | Session E8 | versions.md lists pinned tools only. ONNX libraries are not pinned | answered | Left unchanged
-2026-11-12 | Session E8 | Worker cost assumes 2,000 candidates per user per night | open | Laptop timings. Measure on the Oracle VM
+2026-11-12 | Session E8 | Worker cost assumes 2,000 candidates per user per night | carried: Phase F | Laptop timings. Measure on the Oracle VM
 2026-11-13 | Session E7 | ACT-Eval repo (hebbarashwin/act_eval) returns 404. chess_annotation repo has no license | answered | Decision 1: method on our CC0 pairs
 2026-11-13 | Session E7 | Gemini free tier: 20 requests per model per day (429 body) | answered | Switched to Groq (Shrish)
 2026-11-13 | Session E7 | Groq answers 403 to the default urllib user agent | fixed | Client sends premove-coach-eval/1
 2026-11-13 | Session E7 | Groq allows 200,000 tokens per model per day. Judge uses about 3,800 per pair | workaround | Test runs in 3 daily chunks with --max-tokens
-2026-11-13 | Session E7 | Groq docs table may show Developer plan limits. Headers confirm 1,000 RPD and 8,000 TPM only | open | Budget assumes 200,000 TPD
+2026-11-13 | Session E7 | Groq docs table may show Developer plan limits. Headers confirm 1,000 RPD and 8,000 TPM only | carried: Phase F | Budget assumes 200,000 TPD
 2026-11-13 | Session E7 | Raw answers wrote SAN as ...Rxd5 or **Rxh6#**, judged false | fixed | clean_san before parsing
 2026-11-13 | Session E7 | Judge read win chance changes as eval states and costs as win chances | fixed | Facts reworded, win_chance and cost fields. Prompts revised 3 times on validation
-2026-11-13 | Session E7 | Shallow facts engine (10k nodes) and 10x verifier disagree on some best moves and lines | open | Real limit of shallow facts. Card reports it
-2026-11-13 | Session E7 | run rewrites the results file with finished pairs only. A failed rerun empties it | open | Cache keeps answers. A full rerun rebuilds it
+2026-11-13 | Session E7 | Shallow facts engine (10k nodes) and 10x verifier disagree on some best moves and lines | carried: Phase D | Real limit of shallow facts. Card reports it
+2026-11-13 | Session E7 | run rewrites the results file with finished pairs only. A failed rerun empties it | carried: Phase D | Cache keeps answers. A full rerun rebuilds it
 2026-11-13 | Session E7 | Validation had 9 pairs: dump half rounded down | fixed | SIZES validation is 6 puzzle plus 4 dump
 2026-11-22 | Session E7 | Noise test failed 3 of 5 rules: template 9.5%, audit agreement 72%, 13 missed claims | answered | Shrish skipped the $5 run. Card states the failure
-2026-11-22 | Session E7 | 57 of 59 template errors are engine-depth types (best_move, move_quality, eval, line) | open | Facts engine depth for the D-phase coach
-2026-11-22 | Session E7 | Hand audit marked sentence reasoning, the judge scores extracted claims. 6 of 8 disagreements | open | Claim types for reasoning. Card gives both agreement rates
+2026-11-22 | Session E7 | 57 of 59 template errors are engine-depth types (best_move, move_quality, eval, line) | carried: Phase D | Facts engine depth for the D-phase coach
+2026-11-22 | Session E7 | Hand audit marked sentence reasoning, the judge scores extracted claims. 6 of 8 disagreements | carried: Phase D | Claim types for reasoning. Card gives both agreement rates
 2026-11-22 | Session E7 | Claim check kept all 350 grounded sentences, so grounded_pre equals grounded_post | answered | Check is lexical. Card explains it
-2026-11-22 | Session E7 | Judge missed 12 claims in 5 raw answers, 1 in 5 grounded | open | Gap reported as a lower bound
+2026-11-22 | Session E7 | Judge missed 12 claims in 5 raw answers, 1 in 5 grounded | carried: later | Gap reported as a lower bound
 2026-11-22 | Session E7 | Claude Code told Shrish the noise test had 4 rules. It has 5 (Cowork added missed claims) | fixed | Card says 3 of 5
 2026-11-22 | Session E7 | Auto mode denied a combined ls, head and help command on ml/data/coach-eval | workaround | Separate commands and small Python summaries
+2026-11-22 | Session E wrap-up | Exit test 2 not run. Free RAM 0.9 GB, under the 3 GB review bar | fixed | Cowork dropped the RAM bar. Exit test 2 passed on Nov 22
+2026-11-22 | Session E wrap-up | System32 msvcp140.dll is 14.13 (2019), other runtime files 14.52. LightGBM and onnxruntime crash | fixed | Shrish repaired the Redistributable. msvcp140.dll 14.52. Laptop pytest 320 passed
+2026-11-22 | Session E wrap-up | pytest cannot write .pytest_cache (WinError 5, access denied) | open | Warning only. Check folder permissions
+2026-11-22 | Session E wrap-up | theme_lgbm score logs no MLflow run | open | The theme card cites the test report file instead
+2026-11-22 | Session E wrap-up | phase-e-decisions.md Folder section still names ml/notebooks and run.py per experiment | open | Left as history. ml/README.md layout states the final state
+2026-11-22 | Session E wrap-up | Issues log format line gained closed and carried statuses | open | Cowork: confirm the new status values
+2026-11-22 | Session E wrap-up 2 | Exit test 2 still not run. Free RAM 1.1 GB, under the 3 GB review bar | fixed | Cowork dropped the RAM bar. Exit test 2 passed on Nov 22
+2026-11-22 | Session E wrap-up 2 | pytest cannot write its default temp folder (WinError 5 on pytest-of-Shrish) | open | Workaround: --basetemp in the job tmp dir and -p no:cacheprovider
+2026-11-22 | Session E wrap-up 3 | theme_eval --limit in the main checkout overwrote the full validation report | fixed | Restored from a copy. README now says to copy the report first
+2026-11-22 | Session E wrap-up 3 | Fresh download is the November snapshot (6,193,530 rows). Cards cite October | open | Expected. README Data snapshot note covers it. F1 matched to two decimals

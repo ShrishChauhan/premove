@@ -38,7 +38,7 @@ One row per ply, for the position before the move. Evals are from White's view.
 
 ## Counts
 
-Full month, from the manifest. DuckDB counts of the shards match it.
+Full month, from `ml/data/dumps/positions-v1/2026-10/manifest.json`. DuckDB counts of the shards match it.
 
 | Count | Value |
 |---|---|

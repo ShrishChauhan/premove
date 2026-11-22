@@ -8,15 +8,13 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 
 | Path | What it holds | In git |
 |---|---|---|
-| `src/premove_ml/` | Code: data builds, split rule, MLflow helpers, theme rules and their scoring | Yes |
+| `src/premove_ml/` | Code for every Phase E step: data builds, split rule, MLflow helpers, theme rules, models, ONNX export, coach eval | Yes |
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
 | `kaggle/` | `kernel.py`, the script the Kaggle kernel runs | Yes |
-| `experiments/` | One folder per experiment: a `README.md` with its commands and small hand-made inputs | Yes |
+| `experiments/` | Step lists and small hand-made inputs for theme-lgbm, think-time and blunder-risk. The coach eval steps are in this README and its card | Yes |
 | `data/` | Downloads and built Parquet files. `data/eval/` holds scoring reports, `data/models/` trained models | No |
 | `mlruns/` | MLflow store: `mlflow.db` and `artifacts/` | No |
-
-Later sessions add `notebooks/` (Kaggle only).
 
 ## Install
 
@@ -28,6 +26,8 @@ Run every command from the repo root.
    ```
    uv sync
    ```
+
+3. A fresh Windows needs the current Microsoft Visual C++ Redistributable (x64). LightGBM and onnxruntime crash with an old `msvcp140.dll` in `System32`. An install with winget can leave an old `msvcp140.dll` in place. Run a repair of the Redistributable, then check that the file version is 14.5 or later.
 
 ## Rebuild the puzzle data
 
@@ -42,6 +42,10 @@ The script does these steps:
 3. Checks the Parquet file. The row count equals the CSV row count. PuzzleId is never empty and never repeats. FEN and Moves are never empty.
 4. Writes `ml/data/puzzles/manifest.json`: source sha256, size, Last-Modified, row count and split sizes.
 5. Logs one MLflow run in the `data-puzzles` experiment.
+
+### Data snapshot
+
+Lichess updates the puzzle file every month. The model cards cite the October 2026 file: sha256 `76335bfa7d7c4a7f93c1366d81549e53951ebb79dd43d34904cab8f22d962f8d`, 6,157,341 rows. A fresh download gets the current month. Row counts and scores then differ slightly from the cards. This is expected. Compare your `manifest.json` with the sha256 above to see which file you have.
 
 To compare with the count on https://database.lichess.org/, pass it:
 
@@ -82,7 +86,7 @@ uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 2. Each of the 10 themes gets precision, recall and F1 against the Lichess themes. Every puzzle counts, also those with none of the 10 themes.
 3. `--limit N` scores a fixed sample: the first N puzzles by md5 of PuzzleId. Use it while you change a rule. A full validation run takes about 20 minutes.
 4. The script prints a progress line every 50,000 puzzles, then the F1 table.
-5. It writes `ml/data/eval/theme-rules-<split>.json`: counts, scores, the rules version, the git commit and overlap counts (predicted theme against true theme).
+5. It writes `ml/data/eval/theme-rules-<split>.json`: counts, scores, the rules version, the git commit and overlap counts (predicted theme against true theme). A rerun overwrites the file, also a `--limit` run after a full run. Copy the file first to keep it.
 6. `--misses N` writes up to N puzzle ids per theme for false positives and false negatives to `ml/data/eval/theme-rules-misses.json`. Open an id at `https://lichess.org/training/<id>`. Never print those puzzles into a Claude Code session.
 7. It logs one MLflow run in the `theme-rules` experiment.
 

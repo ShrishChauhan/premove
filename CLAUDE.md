@@ -112,3 +112,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Groq returns 403 to the urllib user agent. Send a client one.
 - Gemini free tier allows 20 requests per model per day. Too few for evals.
 - Hand audits must score the same unit as the judge: claims, not sentences.
+- An old System32 msvcp140.dll crashes LightGBM and onnxruntime. Repair VC++ runtime.
+- Background jobs cannot write pytest temp dirs. Pass --basetemp under the job tmp dir.

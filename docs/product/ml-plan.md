@@ -81,6 +81,16 @@ Machine learning components that we build and evaluate ourselves (as opposed to 
 6. Grounded coach evaluation on ACT-Eval (laptop, a few days)
 7. ONNX export, integration, model cards
 
+Status (Phase E closed on Nov 22, 2026, see `phase-e-decisions.md`, Exit check):
+
+1. Done Oct 22 (E0, E1).
+2. LightGBM done Nov 12 (E2a, E2b). CNN skipped by Phase E decision 4: LightGBM reached F1 0.80 on 6 of 7 pattern themes.
+3. Done Nov 11 (E4).
+4. Done Nov 12 (E5).
+5. Done Nov 12 (E6). No Maia-2 features.
+6. Done Nov 22 (E7), on our own CC0 positions.
+7. Done Nov 12 (E8): ONNX export and ADR 0014. Integration in the worker comes with Phase D. All cards done Nov 22.
+
 ## Serving
 
 - Small models exported to ONNX and run in the browser (ONNX Runtime Web) or in FastAPI on the free VM.

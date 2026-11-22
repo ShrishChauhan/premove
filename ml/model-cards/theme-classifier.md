@@ -13,7 +13,7 @@ Themes: mateIn1, mateIn2, backRankMate, doubleCheck, discoveredAttack, fork, pin
 ## Data
 
 - Source and license: Lichess puzzle database, CC0. https://database.lichess.org/
-- Data version: sha256 `76335bfa7d7c4a7f93c1366d81549e53951ebb79dd43d34904cab8f22d962f8d`, Last-Modified Fri, 02 Oct 2026 08:51:45 GMT
+- Data version: sha256 `76335bfa7d7c4a7f93c1366d81549e53951ebb79dd43d34904cab8f22d962f8d`, Last-Modified Fri, 02 Oct 2026 08:51:45 GMT, from `ml/data/puzzles/manifest.json`
 - Split: puzzle split v1 (md5 of PuzzleId). Train 4,925,976, validation 616,750, test 614,615
 - Filters: none. Every validation puzzle counts, also those with none of the 10 themes
 - Labels: the Lichess `Themes` field, kept to the 10 themes
@@ -32,12 +32,14 @@ Per-theme precision, recall and F1. Macro F1 weighs every theme the same. Micro 
 
 `premove_ml.features`, features version v1. 53 integer columns for one position and its line. The position is the one after the first puzzle move, with the solver to move. "own" is the solver, "opp" the other side.
 
-- Position, per side (`own_` and `opp_`): piece counts, attacked pieces, attacked pieces with no defender, hanging pieces, pinned pieces, attacked squares in the king zone, pawn shield, king escape squares, a weak back rank and pseudo-legal moves.
+- Position, per side (`own_` and `opp_`), pieces: piece counts, attacked pieces, attacked pieces with no defender, hanging pieces, pinned pieces.
+- Position, per side, king and moves: attacked squares in the king zone, pawn shield, king escape squares, a weak back rank, pseudo-legal moves.
 - Position, shared: material difference, non-pawn material of both sides, in check, legal checks and legal captures.
-- First solver move: piece, captured value, check, number of checkers, promotion, castling, mate, enemy pieces it attacks, the valuable ones among them, targets of a discovered slider, whether the moved piece hangs, and the opp pins, hanging pieces and king escapes after the move.
+- First solver move: piece, captured value, check, number of checkers, promotion, castling and mate.
+- First solver move, effects: enemy pieces it attacks and the valuable ones among them. Targets of a discovered slider. Whether the moved piece hangs. The opp pins, hanging pieces and king escapes after the move.
 - Line: solver moves, captures, checks, promotions, mate at the end and material gained.
 
-Full run, Kaggle CPU, 4 workers, features v1, rules v1, commit d98e8633928165e0ec9e19e444f5b9d9f828d724: 6,157,341 puzzles (train 4,925,976, validation 616,750, test 614,615), 0 skipped, 4,677 s. Manifest `ml/data/features/theme-v1/manifest.json`. MLflow run 134ad985e47946e585f4bc216f3914bd (experiment `theme-features`).
+Full run: Kaggle CPU, 4 workers, features v1, rules v1, commit d98e8633928165e0ec9e19e444f5b9d9f828d724. It read 6,157,341 puzzles (train 4,925,976, validation 616,750, test 614,615), 0 skipped, in 4,677 s. Manifest `ml/data/features/theme-v1/manifest.json`. MLflow run 134ad985e47946e585f4bc216f3914bd (experiment `theme-features`).
 
 Sample run, laptop, 2 workers, `--limit 500`: 60 shards, 30,000 puzzles, 0 skipped, 117 s. DuckDB scans of the puzzle file take most of it. Features alone cost 0.70 ms per puzzle, rules 0.29 ms.
 
@@ -199,8 +201,11 @@ uv run --package premove-ml python -m premove_ml.hand_check score
 
 `theme_lgbm` reads the E2a shards in `ml/data/features/theme-v1/`. See `ml/README.md` to rebuild them.
 
-- Git commit: d814d1a6540a53dbdd8c7fdb7b11b4325b5d57ee
-- MLflow run id: 3b408239b6774f5aa2decafce323d992 (experiment `theme-rules`)
+Runs behind the test split numbers:
+
+- Rules v2: commit 0c8be9b, MLflow run 8aa38d9ce01042328c4bc522383c2054 (experiment `theme-rules`). Report `ml/data/eval/theme-rules-test.json`.
+- LightGBM: models from commit 73a928c, MLflow run 5d3dd245215448d2a4865a98e2e4d326 (experiment `theme-lgbm`). `score` logs no MLflow run. Report `ml/data/eval/theme-lgbm-test.json`.
+- Rules v1 on validation (E1): commit d814d1a6540a53dbdd8c7fdb7b11b4325b5d57ee, MLflow run 3b408239b6774f5aa2decafce323d992.
 
 ## Limits
 
