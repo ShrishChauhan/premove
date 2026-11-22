@@ -31,6 +31,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
+| Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
 | Focus cue | One short instruction for the user's next real game | `focus_cue` |
 
 ## Chess and analysis terms
