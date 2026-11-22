@@ -86,7 +86,7 @@ uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 2. Each of the 10 themes gets precision, recall and F1 against the Lichess themes. Every puzzle counts, also those with none of the 10 themes.
 3. `--limit N` scores a fixed sample: the first N puzzles by md5 of PuzzleId. Use it while you change a rule. A full validation run takes about 20 minutes.
 4. The script prints a progress line every 50,000 puzzles, then the F1 table.
-5. It writes `ml/data/eval/theme-rules-<split>.json`: counts, scores, the rules version, the git commit and overlap counts (predicted theme against true theme).
+5. It writes `ml/data/eval/theme-rules-<split>.json`: counts, scores, the rules version, the git commit and overlap counts (predicted theme against true theme). A rerun overwrites the file, also a `--limit` run after a full run. Copy the file first to keep it.
 6. `--misses N` writes up to N puzzle ids per theme for false positives and false negatives to `ml/data/eval/theme-rules-misses.json`. Open an id at `https://lichess.org/training/<id>`. Never print those puzzles into a Claude Code session.
 7. It logs one MLflow run in the `theme-rules` experiment.
 

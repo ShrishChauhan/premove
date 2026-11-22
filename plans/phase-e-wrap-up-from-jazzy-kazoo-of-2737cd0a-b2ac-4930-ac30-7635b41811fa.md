@@ -119,3 +119,8 @@ Verdict: approved with changes. Checklist items 1 to 11 pass. Scope matches the 
 ### Decisions
 1. Accepted A: a fresh download. It tests the step a new developer is most likely to break on. If the download fails twice, use B and record why, as the Risks section says.
 2. Accepted A: no `ml/experiments/coach-eval/README.md`. Update the layout row in `ml/README.md` so it does not promise one folder per experiment.
+
+### Change on 2026-11-22 (Cowork)
+- Review change 2 relaxed. The SSD is replaced, so paging is safe. The 3 GB free-RAM bar is dropped.
+- Kept: `docker info` must fail before step 4. DuckDB keeps its default memory cap.
+- An out-of-memory stop in the build ends step 4. Record it in "Exit test 2".

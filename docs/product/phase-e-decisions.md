@@ -127,12 +127,26 @@ Finding outside the cards: native ML code crashes on this laptop. `onnx_export -
 ### Exit test 2: rerun from the README
 Claude Code ran this dry run, not a new developer. Each use of knowledge from outside `ml/README.md` counts as a README gap.
 
-Status: not run. Free RAM was 0.9 GB on the first try and 1.1 GB on the second, both under the 3 GB review bar. `premove_ml.puzzles` has no download-only mode, so the download cannot run apart from the DuckDB build. Shrish frees RAM, then a session runs plan steps 4 to 6.
+Status: pass. Run on Nov 22 in a fresh worktree of main (58b8e53), with the steps of `ml/README.md` from Install to "Score the theme rules". Cowork dropped the 3 GB free-RAM bar after the SSD swap. Docker was off.
 
-Gaps found before the run:
+- `uv sync`: 20 s from the uv cache.
+- `premove_ml.puzzles`: download and build in 5 min 48 s, no memory error. DuckDB ran with its default cap.
+- `theme_eval --limit 20000`: 21 s in the worktree, 19 s in the main checkout.
+
+| Data | sha256 | Last-Modified | Rows | Validation |
+|---|---|---|---|---|
+| Main checkout, cited by the cards | `76335bfa7d7c` | Oct 2, 2026 | 6,157,341 | 616,750 |
+| Fresh download | `7b0d235fa40c` | Nov 1, 2026 | 6,193,530 | 620,448 |
+
+The fresh download is the November snapshot. Both runs score the same rules v2 on the first 20,000 validation puzzles by md5 of PuzzleId. Macro F1 is 0.81 and micro F1 0.82 in both. Every theme's precision, recall and F1 match to two decimals. Supports differ by 5 puzzles at most, for example hangingPiece 711 against 715.
+
+The worktree and its data, about 1.3 GB with `.venv`, are deleted. `git worktree list` shows only the main checkout. The main checkout run overwrote the full validation report. Claude Code restored it from a copy.
+
+Gaps found:
 
 - The README did not say that a fresh download is a newer monthly snapshot. Added a "Data snapshot" note.
 - The README did not say that LightGBM and onnxruntime need a current Microsoft Visual C++ Redistributable on Windows. A winget install can leave an old `msvcp140.dll` until a repair. Added to Install.
+- The README did not say that a `--limit` run overwrites the full report in `ml/data/eval/`. Added to "Score the theme rules".
 
 ## Carried to later phases
 Issue numbers are line numbers in `docs/process/issues-log.md` at this commit.

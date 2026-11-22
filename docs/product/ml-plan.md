@@ -81,7 +81,7 @@ Machine learning components that we build and evaluate ourselves (as opposed to 
 6. Grounded coach evaluation on ACT-Eval (laptop, a few days)
 7. ONNX export, integration, model cards
 
-Status on Nov 22, 2026. Phase E closes when exit test 2 passes (`phase-e-decisions.md`, Exit check):
+Status (Phase E closed on Nov 22, 2026, see `phase-e-decisions.md`, Exit check):
 
 1. Done Oct 22 (E0, E1).
 2. LightGBM done Nov 12 (E2a, E2b). CNN skipped by Phase E decision 4: LightGBM reached F1 0.80 on 6 of 7 pattern themes.

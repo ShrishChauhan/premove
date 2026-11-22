@@ -26,7 +26,7 @@ Order of work from design to launch. Time estimates assume part-time work alongs
 - Nightly sync and session precompute; transfer check v1; Monday recap.
 - Capacity governor config and waitlist tables (off until needed).
 
-## Phase E: ML track (7-8 weeks part-time, can overlap C/D)
+## Phase E: ML track (7-8 weeks part-time, can overlap C/D, done Nov 22)
 See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded coach evaluation.
 - Starts right after Phase C and alternates with Phase D: about one ML session for every two product sessions. The ML results are the main portfolio piece for ML roles.
 - Session plans: docs/product/phase-d-decisions.md and docs/product/phase-e-decisions.md (written Oct 22).
