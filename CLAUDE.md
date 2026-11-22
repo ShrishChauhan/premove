@@ -115,3 +115,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - An old System32 msvcp140.dll crashes LightGBM and onnxruntime. Repair VC++ runtime.
 - Background jobs cannot write pytest temp dirs. Pass --basetemp under the job tmp dir.
 - available_timezones() differs by OS. Validate against the tzdata zones file.
+- Browser-only values (Intl timezone): useSyncExternalStore with an empty server snapshot.

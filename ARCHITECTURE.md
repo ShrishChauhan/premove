@@ -32,6 +32,7 @@ flowchart LR
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
 | `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
 | `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`) |
+| `web/lib/setup/` | Training settings: read them on the server, save them from the browser, form defaults | `web/lib/setup/training-settings.ts` (`getTrainingSettings`, `saveTrainingSettings`) |
 | `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
 | `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
 | `packages/chess-core-py/` | Python port of `packages/chess-core` for the server: parser, win chance, tags and move facts. Reads the same fixtures | `packages/chess-core-py/src/premove_chess/__init__.py` |
@@ -54,7 +55,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `importer` | Import games from Lichess on the server | Phase D |
-| `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup screens in D2 part 2 |
+| `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup page `/setup` done (D2 part 2) |
 | `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
 
 ## Data flow
