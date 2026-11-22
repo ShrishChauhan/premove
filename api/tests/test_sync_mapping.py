@@ -48,11 +48,18 @@ def test_black_loss_from_the_owner_view() -> None:
     assert (row.color, row.result) == ("black", "loss")
 
 
-def test_no_winner_is_a_draw() -> None:
-    row = game_row(line(winner=None), "magnus")
+@pytest.mark.parametrize("status", ["draw", "stalemate"])
+def test_a_finished_game_with_no_winner_is_a_draw(status: str) -> None:
+    row = game_row(line(winner=None, status=status), "magnus")
 
     assert row is not None
     assert row.result == "draw"
+
+
+@pytest.mark.parametrize("status", ["aborted", "noStart", "created", "started", "unknownFinish"])
+def test_skips_an_unfinished_game(status: str) -> None:
+    # These games have no winner. Without the skip they would land as draws.
+    assert game_row(line(winner=None, status=status), "magnus") is None
 
 
 def test_matching_uses_the_user_id_not_the_display_name() -> None:

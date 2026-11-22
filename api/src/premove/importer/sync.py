@@ -41,6 +41,8 @@ ACCOUNT_PAUSE_S = 2
 KNOWN_SPEEDS = frozenset(
     {"ultra_bullet", "bullet", "blitz", "rapid", "classical", "correspondence"}
 )
+# Lichess statuses of games that did not finish. They have no winner, so they are not draws.
+UNFINISHED_STATUSES = frozenset({"aborted", "noStart", "created", "started", "unknownFinish"})
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,7 @@ def game_row(line: str, lichess_user_id: str) -> GameRow | None:
     """Read one export line into a `games` row from the account owner's view.
 
     The skip rules match `premove_chess.parse_game`, without replaying moves.
+    It also skips unfinished games, which `parse_game` still keeps (issues log).
 
     Args:
         line: One JSON game from the export.
@@ -95,7 +98,7 @@ def game_row(line: str, lichess_user_id: str) -> GameRow | None:
 
     Returns:
         The row, or None for bad JSON, a non-standard start, no moves, an unknown speed,
-        or a game the owner did not play.
+        an unfinished game, or a game the owner did not play.
     """
     try:
         raw = json.loads(line)
@@ -111,6 +114,8 @@ def game_row(line: str, lichess_user_id: str) -> GameRow | None:
     if raw.get("variant") != "standard" or raw.get("initialFen") is not None:
         return None
     if not raw.get("moves") or speed not in KNOWN_SPEEDS:
+        return None
+    if raw.get("status") in UNFINISHED_STATUSES:
         return None
     color = _owner_color(raw.get("players"), lichess_user_id)
     if color is None:
