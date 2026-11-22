@@ -1,5 +1,5 @@
 # Daily dev: `docker compose up -d` starts postgres and valkey only.
-# Parity check: `docker compose --profile full up -d --build` adds api, worker and web.
+# Parity check: `docker compose --profile full up -d --build` adds api, worker, scheduler and web.
 # Every service has mem_limit. Docker gets at most 3 GB on the dev laptop (CLAUDE.md).
 # Compose reads .env for ${VAR} values. Keep POSTGRES_PASSWORD free of @ / : characters,
 # because it is pasted into DATABASE_URL below.
@@ -78,6 +78,23 @@ services:
     depends_on: *app-depends
     healthcheck:
       # Taskiq workers have no HTTP port. Check that the container reaches Valkey.
+      test: ["CMD", "python", "-c", "import os, redis; redis.Redis.from_url(os.environ['VALKEY_URL']).ping()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  scheduler:
+    # Sends cron jobs, such as the nightly sync, to the queue. Run only one scheduler.
+    mem_limit: 128m
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: workers/Dockerfile
+    command: ["taskiq", "scheduler", "premove_workers.worker:scheduler"]
+    environment: *app-env
+    depends_on: *app-depends
+    healthcheck:
       test: ["CMD", "python", "-c", "import os, redis; redis.Redis.from_url(os.environ['VALKEY_URL']).ping()"]
       interval: 10s
       timeout: 5s

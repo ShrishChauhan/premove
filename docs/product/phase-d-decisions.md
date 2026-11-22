@@ -115,6 +115,8 @@ D3 runs in four parts, each one PR near 400 lines:
 
 D3 part 1 done on Nov 23: the store holds the raw Lichess export JSON line, not PGN. Both ports parse it, and it carries what ADR 0014 needs. The first sync imports the last 100 games. Later syncs use `since` with a 24-hour overlap.
 
+D3 part 2 done on Nov 23: `importer/sync.py` maps export lines to `games` rows and inserts 200 lines per statement. Each account runs in its own transaction, with a 2-second pause between accounts. A failed account keeps its `last_synced_at`. A second 429 stops the run. `taskiq scheduler` sends `premove.nightly_sync` at 02:00 UTC. A second run imports nothing new.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
