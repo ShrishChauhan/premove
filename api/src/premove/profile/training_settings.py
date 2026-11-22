@@ -2,8 +2,8 @@
 
 from datetime import time
 from functools import cache
+from importlib.resources import files
 from typing import Annotated, Literal, cast
-from zoneinfo import available_timezones
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
@@ -20,8 +20,13 @@ router = APIRouter(route_class=LimitedBodyRoute)
 
 @cache
 def known_timezones() -> frozenset[str]:
-    """Return the IANA timezone names. The `tzdata` package supplies them on Windows."""
-    return frozenset(available_timezones())
+    """Return the IANA timezone names from the `tzdata` package.
+
+    `zoneinfo.available_timezones()` also lists system files such as "localtime" on
+    Linux, so it differs by platform. "Factory" is a placeholder zone with no offset.
+    """
+    names = files("tzdata").joinpath("zones").read_text(encoding="utf-8").split()
+    return frozenset(names) - {"Factory"}
 
 
 def check_timezone(name: str) -> str:

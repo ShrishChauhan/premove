@@ -80,6 +80,8 @@ async def test_second_put_updates_in_place(db: AsyncConnection, api: httpx.Async
     [
         {"timezone": "Mars/Base"},
         {"timezone": "localtime"},
+        {"timezone": "Factory"},
+        {"timezone": "posixrules"},
         {"timezone": ""},
         {"timezone": "../etc/passwd"},
         {"session_minutes": 7},
