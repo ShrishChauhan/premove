@@ -28,6 +28,7 @@ Run these from the repo root, in order.
 8. Start each process in its own terminal, from the repo root:
    - API: `uv run uvicorn premove.main:app --reload --host 127.0.0.1`
    - Worker: `uv run taskiq worker premove_workers.worker:broker --log-level INFO`
+   - Scheduler, only to test cron jobs: `uv run taskiq scheduler premove_workers.worker:scheduler`
    - Web: `npm run dev -w @premove/web`
 9. Open http://127.0.0.1:3000/status. It shows "API: ok, Postgres: up".
 
@@ -43,4 +44,4 @@ Use `127.0.0.1`, not `localhost`. On Windows `localhost` tries IPv6 first and ea
 
 ## Full stack in Docker
 
-`docker compose --profile full up -d --build` builds and starts api, worker and web too. `docker compose --profile full ps` shows all five services `healthy`. Stop it with `docker compose --profile full down`.
+`docker compose --profile full up -d --build` builds and starts api, worker, scheduler and web too. `docker compose --profile full ps` shows all six services `healthy`. Stop it with `docker compose --profile full down`.

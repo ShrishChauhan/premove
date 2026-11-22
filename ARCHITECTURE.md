@@ -38,9 +38,9 @@ flowchart LR
 | `packages/chess-core-py/` | Python port of `packages/chess-core` for the server: parser, win chance, tags and move facts. Reads the same fixtures | `packages/chess-core-py/src/premove_chess/__init__.py` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
 | `api/migrations/` | Alembic migrations for the database schema | `api/migrations/versions/` |
-| `workers/src/premove_workers/` | Taskiq worker. Task functions and their registration. ADR 0014: it will run the ONNX models from `ml/` (Phase D, not built yet) | `workers/src/premove_workers/worker.py` |
+| `workers/src/premove_workers/` | Taskiq worker and scheduler. Task functions and their registration. The scheduler sends the nightly Lichess sync at 02:00 UTC. ADR 0014: it will run the ONNX models from `ml/` (Phase D, not built yet) | `workers/src/premove_workers/worker.py` |
 | `ml/` | ML workspace: data builds, frozen split, MLflow helpers, theme tagger rules and their scoring, the puzzle table, theme features and their sharded job, the dump extraction job, the Kaggle runner, theme LightGBM, think-time line search and model, blunder labels and model, the hand check, ONNX export, the coach eval, model cards. Never in the images. ADR 0013 | `ml/src/premove_ml/puzzles.py` (`main`), `ml/src/premove_ml/themes.py` (`tag_puzzle`), `ml/src/premove_ml/theme_eval.py` (`main`), `ml/src/premove_ml/puzzle_table.py` (`main`), `ml/src/premove_ml/features.py` (`puzzle_features`), `ml/src/premove_ml/theme_features.py` (`main`), `ml/src/premove_ml/dump_extract.py` (`main`), `ml/src/premove_ml/kaggle_run.py` (`main`), `ml/src/premove_ml/theme_lgbm.py` (`main`), `ml/src/premove_ml/think_lines.py` (`main`), `ml/src/premove_ml/think_time.py` (`main`), `ml/src/premove_ml/blunder_labels.py` (`main`), `ml/src/premove_ml/blunder_risk.py` (`main`), `ml/src/premove_ml/hand_check.py` (`main`), `ml/src/premove_ml/onnx_export.py` (`main`), `ml/src/premove_ml/coach_eval.py` (`main`), `ml/kaggle/kernel.py` |
-| `compose.yaml` | Postgres and Valkey for local work. The `full` profile adds api, worker and web | |
+| `compose.yaml` | Postgres and Valkey for local work. The `full` profile adds api, worker, scheduler and web | |
 | `.github/` | CI workflow, the CI path rules and Dependabot | `.github/workflows/ci.yml` |
 | `docs/` | Documentation, sorted by reader need (see `docs/README.md`) | |
 
@@ -54,7 +54,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
-| `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off | Store and export client done (D3 part 1). Sync job in D3 part 2 |
+| `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off. `sync.py`: `sync_account` and `sync_all`, the nightly import | Store, export client and nightly sync done (D3 parts 1 and 2) |
 | `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup page `/setup` done (D2 part 2) |
 | `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
 

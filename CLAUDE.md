@@ -118,3 +118,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Browser-only values (Intl timezone): useSyncExternalStore with an empty server snapshot.
 - Alembic autogenerate writes a column rename as drop plus add. Use alter_column.
 - pre-commit --all-files skips untracked files. Stage new files first.
+- Taskiq LabelScheduleSource reads labels in startup(). Call it before get_schedules().

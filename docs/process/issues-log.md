@@ -197,3 +197,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 1 | Alembic autogenerate wrote the pgn_key rename as drop plus add, which loses rows | fixed | Hand-written op.alter_column rename. Round trip and test_migrations pass
 2026-11-23 | Session D3 part 1 | pre-commit run --all-files skipped new untracked files. Ruff docstring errors showed only at commit | fixed | Added docstrings. Stage new files before the all-files run
 2026-11-23 | Session D3 part 1 | Change is 416 lines without the plan, over the 330 estimate and the 400 rule | open | Cowork: accept or ask for a split. About 190 lines are tests
+2026-11-23 | Session D3 part 2 | Change is 811 lines without the plan, over the 450 cap. Tests are 423 lines | open | Cowork: accept or ask for a split. sync.py is 293 lines, mostly docstrings
+2026-11-23 | Session D3 part 2 | Step 8 live check skipped. The request named a placeholder Lichess username | open | Shrish chose to skip. Second-run test covers new_games == 0. Run live before deploy
+2026-11-23 | Session D3 part 2 | Claude desktop app ran with about 970 MB free RAM at the Docker step | fixed | Shrish quit the app. 1.6 GB free, Postgres and Valkey ran, then stopped
+2026-11-23 | Session D3 part 2 | LabelScheduleSource.get_schedules() returned [] in the test | fixed | Call startup() first. The scheduler does this itself
+2026-11-23 | Session D3 part 2 | uv run pre-commit not found | fixed | Use uvx pre-commit, as getting-started says
