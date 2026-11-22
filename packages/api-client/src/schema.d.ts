@@ -66,6 +66,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List games that need analysis
+         * @description Returns the user's stored games with no analysis yet, newest first, each with its raw export line.
+         */
+        get: operations["list_pending_games_pending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest-upload": {
         parameters: {
             query?: never;
@@ -278,6 +298,29 @@ export interface components {
             username: string | null;
         };
         /**
+         * PendingGame
+         * @description One stored game that has no analysis yet.
+         */
+        PendingGame: {
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "white" | "black";
+            /** Export */
+            export: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+        };
+        /**
          * TrainingSettingsBody
          * @description Body of `PUT /training-settings` and answer of both routes.
          */
@@ -385,6 +428,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_pending_games_pending_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingGame"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

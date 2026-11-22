@@ -191,6 +191,41 @@
         "title": "Me",
         "type": "object"
       },
+      "PendingGame": {
+        "description": "One stored game that has no analysis yet.",
+        "properties": {
+          "color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "export": {
+            "title": "Export",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "color",
+          "played_at",
+          "export"
+        ],
+        "title": "PendingGame",
+        "type": "object"
+      },
       "TrainingSettingsBody": {
         "additionalProperties": false,
         "description": "Body of `PUT /training-settings` and answer of both routes.",
@@ -385,6 +420,56 @@
           }
         },
         "summary": "Sign Out"
+      }
+    },
+    "/games/pending": {
+      "get": {
+        "description": "Returns the user's stored games with no analysis yet, newest first, each with its raw export line.",
+        "operationId": "list_pending_games_pending_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PendingGame"
+                  },
+                  "title": "Response List Pending Games Pending Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List games that need analysis",
+        "tags": [
+          "games"
+        ]
       }
     },
     "/guest-upload": {
