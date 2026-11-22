@@ -27,7 +27,7 @@ Run every command from the repo root.
    uv sync
    ```
 
-3. On Windows, install or repair the current Microsoft Visual C++ Redistributable (x64). LightGBM and onnxruntime crash with an old `msvcp140.dll` in `System32`.
+3. A fresh Windows needs the current Microsoft Visual C++ Redistributable (x64). LightGBM and onnxruntime crash with an old `msvcp140.dll` in `System32`. An install with winget can leave an old `msvcp140.dll` in place. Run a repair of the Redistributable, then check that the file version is 14.5 or later.
 
 ## Rebuild the puzzle data
 

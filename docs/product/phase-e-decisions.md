@@ -122,17 +122,17 @@ Fixes, wording only:
 - theme-classifier: the run id lines named the E1 validation run. They now name the runs and reports behind the test split numbers. The data line names `ml/data/puzzles/manifest.json`.
 - dump-positions: the counts section now names its manifest path.
 
-Finding outside the cards: native ML code crashes on this laptop. `onnx_export --help` segfaults at `import onnxruntime`. LightGBM training raises an access violation. The system `msvcp140.dll` is version 14.13 from 2019. The other runtime files are 14.52, installed Nov 20. A repair of the Microsoft Visual C++ Redistributable should fix it. On the laptop `pytest ml/tests` gives 301 passed and 9 failed, and `test_onnx_export.py` crashes. CI on Linux is the check for this branch.
+Finding outside the cards: native ML code crashes on this laptop. `onnx_export --help` segfaults at `import onnxruntime`. LightGBM training raises an access violation. The system `msvcp140.dll` is version 14.13 from 2019. The other runtime files are 14.52, installed Nov 20. Shrish repaired the Microsoft Visual C++ Redistributable, and `msvcp140.dll` is now 14.52. `pytest ml/tests` then gave 320 passed on the laptop.
 
 ### Exit test 2: rerun from the README
 Claude Code ran this dry run, not a new developer. Each use of knowledge from outside `ml/README.md` counts as a README gap.
 
-Status: not run. Free RAM was 0.9 GB, under the 3 GB the plan review requires before the DuckDB build. Shrish frees RAM, then a session runs plan steps 4 to 6.
+Status: not run. Free RAM was 0.9 GB on the first try and 1.1 GB on the second, both under the 3 GB review bar. `premove_ml.puzzles` has no download-only mode, so the download cannot run apart from the DuckDB build. Shrish frees RAM, then a session runs plan steps 4 to 6.
 
 Gaps found before the run:
 
 - The README did not say that a fresh download is a newer monthly snapshot. Added a "Data snapshot" note.
-- The README did not say that onnxruntime needs a current Microsoft Visual C++ Redistributable on Windows. Added to Install.
+- The README did not say that LightGBM and onnxruntime need a current Microsoft Visual C++ Redistributable on Windows. A winget install can leave an old `msvcp140.dll` until a repair. Added to Install.
 
 ## Carried to later phases
 Issue numbers are line numbers in `docs/process/issues-log.md` at this commit.
