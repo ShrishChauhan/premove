@@ -107,15 +107,18 @@ D2 part 1 done on Nov 23: `training_settings` table and `GET` and `PUT /training
 
 D2 part 2 done on Nov 23: `/setup` page, timezone from the browser, "Training settings" link on the home page. Sign-in still lands on home, so the API needs no change. D4 can send new users to setup. Playwright checks that values survive a reload.
 
-D3 runs in four parts, each one PR near 400 lines:
+D3 runs in five parts, each one PR near 400 lines:
 - Part 1 (`feat/nightly-sync-store`): `game_exports` table, `games.pgn_key` renamed to `game_key`, `GameStore`, Lichess export client with 429 back-off.
 - Part 2 (`feat/nightly-sync-job`): map export lines to `games` rows, bulk insert, `since` import, Taskiq scheduler and nightly job. A second run imports nothing new.
-- Part 3 (`feat/move-facts-upload`): API for pending games and the bulk upload of move facts and ADR 0014 line fields.
+- Part 3a (`feat/move-facts-upload`): live check of part 2, abort fix, analysis columns, `GameStore.get_many`, `GET /games/pending`.
+- Part 3b (`feat/move-facts-upload-post`): `POST /games/{game_id}/analysis` with move facts and ADR 0014 line fields. The API depends on `premove-chess` to replay the stored game.
 - Part 4 (`feat/analyze-on-open`): the browser analyzes pending games on open and uploads the results.
 
 D3 part 1 done on Nov 23: the store holds the raw Lichess export JSON line, not PGN. Both ports parse it, and it carries what ADR 0014 needs. The first sync imports the last 100 games. Later syncs use `since` with a 24-hour overlap.
 
 D3 part 2 done on Nov 23: `importer/sync.py` maps export lines to `games` rows and inserts 200 lines per statement. Each account runs in its own transaction, with a 2-second pause between accounts. A failed account keeps its `last_synced_at`. A second 429 stops the run. `taskiq scheduler` sends `premove.nightly_sync` at 02:00 UTC. A second run imports nothing new.
+
+D3 part 3a done on Nov 23: the live check imported 100 games, then 0 on the second run, with no failures. The sync now skips aborted and unfinished games. `games.analyzed_at` and `games.engine_sha256` hold the analysis state. `GET /games/pending` returns up to 20 unanalyzed games with their export lines, read in one query.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 

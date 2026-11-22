@@ -77,6 +77,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 |---|---|---|
 | Module | One folder in `api/src/premove/` with one job and its own router | |
 | Module router | The FastAPI router of a module. It goes in `MODULE_ROUTERS` | `MODULE_ROUTERS` |
+| Pending game | A stored game with no analysis yet. `games.analyzed_at` is NULL | `list_pending`, `ix_games_pending` |
 | Job | A unit of slow work that the worker runs from the queue | |
 | Task name | The string that names a job. The API sends jobs by task name | `premove.jobs.names` |
 | ONNX | A file format for trained models. The worker runs the served LightGBM models as ONNX files with ONNX Runtime (ADR 0014) | `premove_ml.onnx_export` |
