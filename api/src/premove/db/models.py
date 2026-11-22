@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     MetaData,
     SmallInteger,
     Text,
@@ -170,6 +171,16 @@ class Game(Base):
         ),
         CheckConstraint("color IN ('white', 'black')", name="color_known"),
         CheckConstraint("result IN ('win', 'loss', 'draw')", name="result_known"),
+        CheckConstraint(
+            "(analyzed_at IS NULL) = (engine_sha256 IS NULL)", name="analysis_complete"
+        ),
+        # Answers "which games still need analysis", newest first.
+        Index(
+            "ix_games_pending",
+            "linked_account_id",
+            text("played_at DESC"),
+            postgresql_where=text("analyzed_at IS NULL"),
+        ),
     )
 
     id: Mapped[UUID] = uuidv7_pk()
@@ -185,6 +196,10 @@ class Game(Base):
     # Store key of the raw export line (`game_exports` now, R2 at deploy).
     # Built from provider and game id, so a shared game is stored once.
     game_key: Mapped[str]
+    # Set once, when the browser's analysis upload is stored. The hash names the engine build,
+    # so a later engine upgrade can find old rows.
+    analyzed_at: Mapped[datetime | None]
+    engine_sha256: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
 
 
@@ -219,6 +234,7 @@ class MoveAnalysis(Base):
         ),
         CheckConstraint("clock_ms >= 0", name="clock_not_negative"),
         CheckConstraint("think_ms >= 0", name="think_not_negative"),
+        CheckConstraint("jsonb_typeof(lines) = 'array'", name="lines_array"),
     )
 
     game_id: Mapped[UUID] = mapped_column(
@@ -235,6 +251,8 @@ class MoveAnalysis(Base):
     think_ms: Mapped[int | None]
     classification: Mapped[str]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    # The engine lines before the move, as uploaded: eval and PV in UCI (ADR 0014).
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = created_at()
 
 

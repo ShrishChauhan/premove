@@ -79,7 +79,11 @@ One row per linked account. Two of our users who play each other each get their 
 | color | text | `white` or `black`, the account owner's side |
 | result | text | `win`, `loss` or `draw`, from the account owner's view. The importer skips aborted and unfinished games |
 | game_key | text | Store key of the raw export line, `lichess/<game id>`. A shared game is stored once. Renamed from `pgn_key` in D3 part 1 |
+| analyzed_at | timestamptz, nullable | Set once, when the analysis upload is stored. NULL means the game is pending |
+| engine_sha256 | text, nullable | sha256 of the engine file that analyzed the game. Set exactly when `analyzed_at` is set |
 | created_at | timestamptz | Default `now()` |
+
+Partial index `ix_games_pending` on `(linked_account_id, played_at DESC) WHERE analyzed_at IS NULL` serves `GET /games/pending`.
 
 ### game_exports
 The raw Lichess export line of each game, as JSON text. `importer.store.PostgresGameStore` reads and writes it. R2 replaces this table at deploy.
@@ -104,6 +108,7 @@ One row per move of an analyzed game.
 | think_ms | integer, nullable | Time spent on the move. Not negative |
 | classification | text | `good`, `inaccuracy`, `mistake` or `blunder` |
 | tags | text[] | Feature tags. Default empty. No fixed vocabulary yet |
+| lines | jsonb | The engine lines in `epd`, as uploaded: each has an eval and a PV in UCI (ADR 0014). Always a JSON array |
 | created_at | timestamptz | Default `now()` |
 
 ### eval_cache
