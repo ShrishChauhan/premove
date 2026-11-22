@@ -4,36 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-23
-- Task: D2 part 1, plan plans/next-phase-d-task-curried-zephyr-of-70e9e4a4-4514-4ee9-a071-54faaed4a97b.md
-- Branch: feat/setup-flow (PR #67, CI green)
+- Task: D2 part 2, plan plans/d2-part-2-on-crispy-sutherland-of-ad9cc8d5-696b-48d4-8e60-9b6c9ff1e0a4.md
+- Branch: feat/setup-flow-web (PR #68, CI green)
 - Status: done. Waiting for Cowork diff review.
 
 ## Done
-- `compose.yaml`: `mem_limit` on every service (postgres 512m, valkey 128m, api 512m, worker 512m, web 1g).
-- `design-notes.md` lines 175 to 178 use "(Mon DD)". A new "(Nov 23)" line records decision 1.
-- Table `training_settings` (migration `c95321dec506`), model `TrainingSettings` in `api/src/premove/db/models.py`.
-- `api/src/premove/profile/training_settings.py`: `GET` (404 "Setup not done") and `PUT /training-settings`.
-- `known_timezones()` reads the `tzdata` zone list, minus "Factory". `tzdata` added to `api/pyproject.toml`.
-- `LimitedBodyRoute` in `profile/router.py` now lets GET and HEAD through.
-- Client regenerated. Docs: schema-v1, ARCHITECTURE, glossary, phase-d-decisions D2 row.
-- Local database rebuilt from migrations on the new volume. `premove_test` created with `createdb`.
+- `web/lib/setup/training-settings.ts`: `getTrainingSettings`, `saveTrainingSettings`, `initialValues`, `timezoneOptions`.
+- `web/app/setup/page.tsx` (server, cookie inside Suspense) and `web/app/setup/setup-form.tsx` (client form).
+- Browser timezone and zone list come from `useSyncExternalStore`, empty on the server, so hydration matches.
+- `web/app/page.tsx`: "Training settings" link when signed in.
+- `web/e2e/setup.spec.ts`: two saves, each checked after a reload. A signed-out visit shows sign-in.
+- Docs: ARCHITECTURE `web/lib/setup/` row and profile row, phase-d-decisions "D2 part 2 done" line.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made
-- Cowork accepted all 3: `training_settings` table, a time-only cue, D2 in two parts.
-- Cue time is "HH:MM" only. A value with seconds gets a 422, not rounding.
+- Cowork accepted all 3: home stays the landing page, new-user defaults (browser zone, 10 min, 4 days, empty cue), Playwright in CI only.
+- Legacy zone names such as "Asia/Calcutta" stay as the browser reports them. The API accepts them (`known_timezones()` checked).
+- No design-notes line (Cowork review 2). Decision 1 is recorded in phase-d-decisions.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D2 part 1, 2 lines.
+- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D2 part 2, 2 lines.
+- Size: 460 changed lines without the plan, over the 400 rule. Cowork decides whether to accept.
 
 ## Tests
-- `uv run pytest api/tests -q -p no:cacheprovider --basetemp=<job tmp>`: 156 passed (128 before).
-- ruff, ruff format, `mypy api/src api/tests`: clean. `alembic downgrade -1` and `upgrade head`: pass.
-- `npm run typecheck -w @premove/web`: clean. CI on PR #67: all jobs green.
+- `npm run test -w @premove/web`: 78 passed (61 before D2 part 2's 17 new).
+- `npm run typecheck`, `lint`, `format:check` (web): clean. No Docker used.
+- CI on PR #68: all jobs green. e2e 13 passed, both `setup.spec.ts` tests included.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/setup-flow`. Shrish merges #67 with Squash and merge.
-2. D2 part 2 on `feat/setup-flow-web`: `/setup` page, timezone from the browser, home link, Vitest, Playwright reload test.
+1. Cowork reviews `git diff main...feat/setup-flow-web`. Shrish merges #68 with Squash and merge.
+2. D3 per `docs/product/phase-d-decisions.md`.

@@ -47,3 +47,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-22 | Phase E wrap-up (2) | VC++ runtime repaired, 320 passed. README winget note. Exit test 2 blocked again on RAM (1.1 GB) | free 3 GB RAM, run plan steps 4 to 6, mark roadmap done, PR #66 ready
 2026-11-22 | Phase E wrap-up (3) | exit test 2 passes: November snapshot, same rule F1. Phase E done, PR #66 ready | Cowork reviews #66 diff, Shrish merges, then Phase D
 2026-11-23 | D2 part 1 | training_settings table, GET and PUT /training-settings, compose limits, date fix. 156 passed, PR #67 ready | Cowork reviews #67 diff, Shrish merges, then D2 part 2
+2026-11-23 | D2 part 2 | /setup page, browser timezone, home link, 17 Vitest and 2 Playwright tests. 78 Vitest and 13 e2e passed, PR #68 ready | Cowork reviews #68 diff, Shrish merges, then D3

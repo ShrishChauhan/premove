@@ -192,3 +192,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-22 | Session E wrap-up 3 | Fresh download is the November snapshot (6,193,530 rows). Cards cite October | open | Expected. README Data snapshot note covers it. F1 matched to two decimals
 2026-11-23 | Session D2 part 1 | LimitedBodyRoute refused GET with 411, since a GET has no Content-Length | fixed | It now lets GET and HEAD through. Profile routes were POST only, so no earlier effect
 2026-11-23 | Session D2 part 1 | zoneinfo.available_timezones() lists "localtime" on Linux, so CI passed it as a timezone | fixed | Validation reads the tzdata zone list instead, minus Factory
+2026-11-23 | Session D2 part 2 | Change is 460 lines without the plan, over the 380 estimate and the 400 rule | open | Cowork: accept or ask for a split. 17 Vitest cases are most of the overrun
+2026-11-23 | Session D2 part 2 | Prettier flags ARCHITECTURE.md and phase-d-decisions.md on main too. Vale warns on long sentences there | open | Not from this change. Root docs are not in the web format check

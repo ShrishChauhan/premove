@@ -1,6 +1,6 @@
 # D2 part 2: setup page, timezone from the browser, home link, Playwright reload test
 
-- Status: in progress
+- Status: done (Nov 23). PR #68, CI green.
 - Session: D2 part 2 (Phase D row D2, `docs/product/phase-d-decisions.md`)
 - Task: `/setup` page that reads and saves training settings through the part 1 API
 - Branch: feat/setup-flow-web (new, from main at `9ff8e9d`)
