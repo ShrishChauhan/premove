@@ -80,7 +80,7 @@ Shrish checked 30 random judged claims and 10 answers for completeness (5 raw, 5
 
 - Agreement as scored: 21 of 29 marked claims, 72%. One claim stayed unmarked: Shrish could not map an engine score of -6.3 to a win chance.
 - Agreement at claim level: 27 of 29, 93%. This counts 6 raw claims as agreements. In each, the extracted claim is a true side fact, and the sentence around it gives false reasoning (Limits, item 2).
-- The other 2 disagreements are template claims. One says a queen hangs after Qxg4, which is true, but the sentence misses the real reason. The other says Qg4 costs 22 points of win chance. Shrish marked it correct. The verifier marked it incorrect, because at 100,000 nodes it sees the mate in 1 behind it.
+- The other 2 disagreements are template claims. One says a queen hangs after Qxg4, which is true, but the sentence misses the real reason. The other says Qg4 costs 22 points of win chance. Shrish marked it correct. The verifier marked it incorrect. White was already losing before Qg4, so the measured drop is about 14 points, outside the 5-point slack.
 - Missed claims: 12 in the 5 raw answers, 1 in the 5 grounded answers. The judge did not extract these statements, so nobody checked them.
 
 ## Noise test
