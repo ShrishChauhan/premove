@@ -119,3 +119,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Alembic autogenerate writes a column rename as drop plus add. Use alter_column.
 - pre-commit --all-files skips untracked files. Stage new files first.
 - Taskiq LabelScheduleSource reads labels in startup(). Call it before get_schedules().
+- Catching IntegrityError inside begin_nested leaves the transaction aborted. Parametrize instead.
