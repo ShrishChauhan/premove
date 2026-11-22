@@ -20,7 +20,7 @@ The Postgres schema, built in three sessions (5a, 5b, 5c in docs/product/phase-b
 | id | uuid | Primary key, `uuidv7()` |
 | email | text, nullable | Unique. Must be lowercase (`ck_users_email_lowercase`). Many users may have no email |
 | display_name | text, nullable | A magic-link sign-up has an email before a name |
-| timezone | text | Default `UTC`. An IANA name such as `Asia/Kolkata`. The API validates it |
+| timezone | text | Default `UTC`. An IANA name such as `Asia/Kolkata`. `PUT /training-settings` sets it and rejects other names |
 | created_at | timestamptz | Default `now()` |
 
 ### auth_tokens
@@ -132,6 +132,16 @@ The weekly hidden plan.
 | focus_skills | text[] | Skill keys. Default empty |
 | focus_cue | text, nullable | One focus for the next real game |
 | created_at | timestamptz | Default `now()` |
+
+### training_settings
+The user's setup choices. One row per user. These values outlive a week, so they do not live in `plans`.
+| Column | Type | Rule |
+|---|---|---|
+| user_id | uuid | Primary key. References `users`, cascade on delete |
+| cue_time | time | Local time of the daily reminder, in `users.timezone` |
+| session_minutes | smallint | 5 or 10 (`ck_training_settings_session_minutes_known`) |
+| weekly_target | smallint | Training days per week, 1 to 7 (`ck_training_settings_weekly_target_range`). The setup screen offers 3, 4 and 5 |
+| updated_at | timestamptz | Default `now()`. Set again on every save |
 
 ### sessions
 One daily session, precomputed overnight. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.

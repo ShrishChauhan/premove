@@ -172,10 +172,10 @@ Laptop: Dell Inspiron 15 3511, Intel Core i3-1115G4 (2 cores / 4 threads, 3.0 GH
 - Avoid engine cost: use only dump games that already contain Lichess %eval annotations (a small share of games) plus the Lichess eval DB, so no Stockfish runs are needed for training data. Stream-decompress dumps and keep only filtered rows as Parquet.
 - Order: (1) puzzle DB to Parquet + rule-based baseline; (2) theme classifier v1 LightGBM on laptop, v2 small CNN on Kaggle; (3) streaming extraction of evaluated, clocked games; (4) think-time model; (5) blunder-risk model; (6) ACT-Eval coach evaluation; (7) ONNX export and integration. Track experiments locally (MLflow) and write a short model card per model.
 
-- 2026-11-12 (E2b): theme classifier v1 is LightGBM on the laptop. The CNN (v2, E3) is skipped: LightGBM passed F1 0.80 on 6 of 7 pattern themes.
-- 2026-11-12 (E8): models run in the worker with ONNX Runtime, not the browser (ADR 0014). Themes mix LightGBM and rules. The instant report stays model-free.
-- 2026-11-13 (E7): coach eval runs on the Groq free tier, not Gemini. Gemini allows 20 requests per model per day. Writer qwen3.8-27b without thinking, judge gpt-oss-120b. ACT-Eval data is not public, so the method runs on our CC0 positions.
-- 2026-11-22 (E7): skipped the $5 paid judge run. A paid judge would not fix the engine-depth errors behind the failed noise test. Details: `ml/model-cards/coach-eval.md`.
+- (Nov 12) E2b: theme classifier v1 is LightGBM on the laptop. The CNN (v2, E3) is skipped: LightGBM passed F1 0.80 on 6 of 7 pattern themes.
+- (Nov 12) E8: models run in the worker with ONNX Runtime, not the browser (ADR 0014). Themes mix LightGBM and rules. The instant report stays model-free.
+- (Nov 13) E7: coach eval runs on the Groq free tier, not Gemini. Gemini allows 20 requests per model per day. Writer qwen3.8-27b without thinking, judge gpt-oss-120b. ACT-Eval data is not public, so the method runs on our CC0 positions.
+- (Nov 22) E7: skipped the $5 paid judge run. A paid judge would not fix the engine-depth errors behind the failed noise test. Details: `ml/model-cards/coach-eval.md`.
 
 ## Name and domain (Oct 18, deferred until there is a working product)
 - Working name: Premove.
@@ -242,6 +242,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Oct 28) Dev machine limits: the laptop's system SSD stalls and it has 8 GB RAM. Crashes follow memory pressure. Long ML jobs move to Kaggle (Phase E decision 6 changed to B). Compose services get memory limits. Docker never runs with the Claude desktop app. Rules in CLAUDE.md.
 - (Nov 10) E2a: the Kaggle token is the new-style `access_token.txt` (CLI 1.8.0 or later), not `kaggle.json`. Phase E Kaggle setup updated.
 - (Nov 22) Phase E closed. Both exit tests pass (`phase-e-decisions.md`, Exit check). The laptop SSD is replaced, so Cowork dropped the 3 GB free-RAM bar for laptop data builds. Docker stays off during them.
+- (Nov 23) D2 part 1: setup values live in a new `training_settings` table, not in `plans`. `plans` is the weekly hidden plan, and setup values outlive a week. The cue is a time only. A text cue waits for a later session.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.

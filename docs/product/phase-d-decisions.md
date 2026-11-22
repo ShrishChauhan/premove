@@ -91,7 +91,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 |---|---|---|---|
 | D0 | feat/py-chess-core | `packages/chess-core-py/`: parsing, win chance, tags and move facts in Python. Same fixtures as the TypeScript package. CI job for both. Tests first | Python passes every chess-core fixture. CI runs both ports |
 | D1 | feat/lichess-oauth | OAuth PKCE start and callback in the API, `auth_sessions` table and migration, session cookie, sign-out, `GET /me`. Guest upload endpoint for the report and first-session attempts. Tests first | API tests cover the flow with a mocked Lichess. Playwright: sign in, see the username, sign out |
-| D2 | feat/setup-flow | Setup screens (unstyled): cue time, length, weekly target, timezone. `plans` rows. Edit later from settings | API and Playwright tests pass. Values survive a reload |
+| D2 | feat/setup-flow | Setup screens (unstyled): cue time, length, weekly target, timezone. `training_settings` row, timezone on `users`. Edit later from settings | API and Playwright tests pass. Values survive a reload |
 | D3 | feat/nightly-sync | Taskiq scheduler, nightly import with `since`, rate-limit back-off, bulk inserts, game storage interface (Postgres first). Browser analysis of new games on open, bulk upload of move facts. The upload also carries the ML line search fields in ADR 0014 | Worker tests with a mocked Lichess. A second run imports nothing new |
 | D4 | feat/session-generator | Rule-based planner and generator in Python. Item sources, mix rule, difficulty target, nightly precompute job. Needs the E1 puzzle table. Tests first | Golden session for a fixture user matches the expected JSON. Precompute job test passes |
 | D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Guest first session built in the browser | Playwright plays a full session with a mocked API. Attempts rows match |
@@ -102,6 +102,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 D0 done on Oct 22: `packages/chess-core-py` (`premove_chess`) passes every chess-core fixture. CI job `chess-core-py`.
 
 D1 done on Oct 22: Lichess sign-in with PKCE, `auth_sessions`, `GET /me`, sign-out and `POST /guest-upload`. The web app reaches the API through an `/api` rewrite. Playwright signs in against a fake Lichess.
+
+D2 part 1 done on Nov 23: `training_settings` table and `GET` and `PUT /training-settings`. Setup values live in their own row, not in `plans`, because `plans` is the weekly hidden plan. The cue is a time only. Part 2 (`feat/setup-flow-web`) adds the screens and Playwright.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 

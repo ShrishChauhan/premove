@@ -1,6 +1,6 @@
 """SQLAlchemy models for schema v1. Reference: `docs/reference/schema-v1.md`."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     MetaData,
+    SmallInteger,
     Text,
     UniqueConstraint,
     Uuid,
@@ -288,6 +289,30 @@ class Plan(Base):
     focus_skills: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     focus_cue: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
+
+
+class TrainingSettings(Base):
+    """The user's setup choices: cue time, session length and weekly target.
+
+    One row per user. The timezone lives on `users`. `plans` is the weekly hidden
+    plan, so these values need their own row.
+    """
+
+    __tablename__ = "training_settings"
+    __table_args__ = (
+        CheckConstraint("session_minutes IN (5, 10)", name="session_minutes_known"),
+        # The UI offers 3, 4 and 5. The wider range avoids a migration if that changes.
+        CheckConstraint("weekly_target BETWEEN 1 AND 7", name="weekly_target_range"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Local time in `users.timezone`. The reminder push goes out at this time.
+    cue_time: Mapped[time]
+    session_minutes: Mapped[int] = mapped_column(SmallInteger)
+    weekly_target: Mapped[int] = mapped_column(SmallInteger)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class TrainingSession(Base):
