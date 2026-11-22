@@ -1,10 +1,10 @@
 """Storage for raw game export lines.
 
-Postgres holds them until deploy. An R2 class with the same two methods replaces
+Postgres holds them until deploy. An R2 class with the same methods replaces
 `PostgresGameStore` then, and callers keep using `GameStore`.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from sqlalchemy import select
@@ -31,6 +31,10 @@ class GameStore(Protocol):
 
     async def get(self, key: str) -> str | None:
         """Return the body stored under the key, or None."""
+        ...
+
+    async def get_many(self, keys: Sequence[str]) -> dict[str, str]:
+        """Return the stored bodies by key. Unknown keys are absent."""
         ...
 
 
@@ -60,3 +64,12 @@ class PostgresGameStore:
         result = await self._conn.execute(select(GameExport.body).where(GameExport.key == key))
         body: str | None = result.scalar_one_or_none()
         return body
+
+    async def get_many(self, keys: Sequence[str]) -> dict[str, str]:
+        """Return the stored bodies by key in one query. Unknown keys are absent."""
+        if not keys:
+            return {}
+        result = await self._conn.execute(
+            select(GameExport.key, GameExport.body).where(GameExport.key.in_(keys))
+        )
+        return {key: body for key, body in result.tuples()}
