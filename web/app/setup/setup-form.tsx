@@ -44,6 +44,13 @@ function browserZone(): string | undefined {
 export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
   const supported = useSyncExternalStore(noChange, browserZones, () => NO_ZONES);
   const detected = useSyncExternalStore(noChange, browserZone, () => undefined);
+  // False in the server HTML. Until React hydrates, a click would send a native form
+  // submit that puts the values in the URL, so Save stays disabled until then.
+  const hydrated = useSyncExternalStore(
+    noChange,
+    () => true,
+    () => false,
+  );
   // Edits only. Fields the user has not touched show the saved or default value.
   const [edits, setEdits] = useState<Partial<TrainingSettings>>({});
   const [result, setResult] = useState<SaveResult | null>(null);
@@ -119,7 +126,7 @@ export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
           ))}
         </select>
       </label>
-      <button className="self-start underline" disabled={saving} type="submit">
+      <button className="self-start underline" disabled={saving || !hydrated} type="submit">
         Save
       </button>
       <p aria-live="polite" data-testid="setup-status">

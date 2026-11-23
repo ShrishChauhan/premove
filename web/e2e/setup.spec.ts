@@ -3,6 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 type Values = { cue: string; minutes: number; days: number; timezone: string };
 
 async function save(page: Page, values: Values) {
+  // Save is enabled only after hydration. Filling earlier can lose the typed values.
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
   await page.getByLabel("Reminder time").fill(values.cue);
   await page.getByRole("radio", { name: `${values.minutes} minutes` }).check();
   await page.getByRole("radio", { name: `${values.days} days` }).check();
