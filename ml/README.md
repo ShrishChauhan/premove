@@ -75,6 +75,22 @@ uv run --package premove-ml python -m premove_ml.puzzle_table
 
 Writes `ml/data/puzzles/puzzle_table.parquet` for the session generator (D4). It holds all puzzles of all splits. Columns: `puzzle_id`, `fen`, `moves`, `rating`, `rating_deviation`, `popularity`, `nb_plays`, `themes` (list), `opening_tags` (list). FEN and moves keep the Lichess form. The script checks that the row count equals the source.
 
+## Export the puzzle catalog
+
+```
+uv run --package premove-ml python -m premove_ml.puzzle_catalog
+```
+
+Writes `ml/data/puzzles/puzzle_catalog.csv.gz` from the puzzle table. The API loads it into the `lichess_puzzles` table. Filter: rating deviation at most 80, popularity at least 90, at least 500 plays. That keeps 1,680,481 of 6,157,341 puzzles. Columns: `puzzle_id`, `fen`, `moves`, `rating`, `rating_deviation`, `popularity`, `nb_plays`, `themes`. Moves and themes are Postgres array literals. Opening tags are dropped. The file stays out of git.
+
+Load it from the repo root, with Postgres up:
+
+```
+uv run --package premove-api python -m premove.puzzles.load ml/data/puzzles/puzzle_catalog.csv.gz --sample 50000
+```
+
+Local dev loads a sample of 50,000, picked by a stable hash of the puzzle ID. The deploy loads the full file once. A rerun updates changed rows and keeps the rest.
+
 ## Score the theme rules
 
 ```

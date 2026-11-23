@@ -222,3 +222,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Chore Next.js 16.4.6 | npm warns unrs-resolver@1.12.2 has a postinstall script not covered by allowScripts | open | Not caused by this change. Cowork decides whether to approve or ignore it
 2026-11-23 | Chore Next.js 16.4.6 | Stopping the background dev server task left node listening on port 3000 | workaround | Found the PID with netstat and ran Stop-Process
 2026-11-23 | Chore Next.js 16.4.6 | next dev warns of a slow filesystem for web/.next/dev on drive E: | open | Benchmark took about 1.1 s. Dev server still starts in 0.5 s
+2026-11-23 | D4 part 1 | Part 1 grew to about 620 changed lines without the plan file, above the 330 estimate and the 400 guide | open | Tests and fixture are about 220. Cowork decides whether to split
+2026-11-23 | D4 part 1 | pre-commit is not on PATH in the job shell | workaround | Vale ran through the git commit hook instead
+2026-11-23 | D4 part 1 | Vale reported 4 warnings, 0 errors on the four edited docs | open | Not read in detail. Cowork may check them
+2026-11-23 | D4 part 1 | Local Playwright not run. Only CI proves the setup e2e fix | open | Check the e2e job on #76

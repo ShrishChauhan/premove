@@ -30,6 +30,7 @@ TABLES = {
     "auth_sessions",
     "guest_uploads",
     "game_exports",
+    "lichess_puzzles",
 }
 
 

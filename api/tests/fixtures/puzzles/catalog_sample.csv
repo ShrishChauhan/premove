@@ -1,0 +1,21 @@
+puzzle_id,fen,moves,rating,rating_deviation,popularity,nb_plays,themes
+s0000,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",800,70,90,500,"{fork,middlegame}"
+s0001,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",900,71,90,537,"{mateIn2,short}"
+s0002,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",1000,72,90,574,{}
+s0003,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",1100,73,90,611,"{pin,endgame,long}"
+s0004,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",1200,74,90,648,{hangingPiece}
+s0005,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",1300,75,90,685,"{fork,middlegame}"
+s0006,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",1400,76,90,722,"{mateIn2,short}"
+s0007,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",1500,77,90,759,{}
+s0008,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",1600,78,90,796,"{pin,endgame,long}"
+s0009,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",1700,79,90,833,{hangingPiece}
+s0010,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",1800,70,90,870,"{fork,middlegame}"
+s0011,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",1900,71,90,907,"{mateIn2,short}"
+s0012,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",2000,72,90,944,{}
+s0013,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",2100,73,90,981,"{pin,endgame,long}"
+s0014,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",2200,74,90,1018,{hangingPiece}
+s0015,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",2300,75,90,1055,"{fork,middlegame}"
+s0016,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",2400,76,90,1092,"{mateIn2,short}"
+s0017,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",2500,77,90,1129,{}
+s0018,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{d2d4,d7d5,c2c4,e7e6}",2600,78,90,1166,"{pin,endgame,long}"
+s0019,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,"{e2e4,e7e5,g1f3}",2700,79,90,1203,{hangingPiece}
