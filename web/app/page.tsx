@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 
+import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { getMe } from "@/lib/auth/me";
 
 const SESSION_COOKIE = "premove_session";
@@ -31,6 +32,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <p>Signed in as {me.username}</p>
+      <AnalyzeOnOpen />
       <a className="underline" href="/setup">
         Training settings
       </a>
