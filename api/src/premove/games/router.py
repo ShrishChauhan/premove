@@ -147,7 +147,9 @@ async def upload_analysis(
     _check_moves(replay, game.color, body)
 
     rows = _rows(game_id, replay, body)
-    await db.execute(insert(MoveAnalysis), rows)
+    # An empty list would make SQLAlchemy insert one row of defaults.
+    if rows:
+        await db.execute(insert(MoveAnalysis), rows)
     await db.execute(
         update(Game)
         .where(Game.id == game_id)

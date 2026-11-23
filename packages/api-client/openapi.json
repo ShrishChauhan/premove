@@ -3,14 +3,13 @@
     "schemas": {
       "AnalysisUpload": {
         "additionalProperties": false,
-        "description": "Body of `POST /games/{game_id}/analysis`.",
+        "description": "Body of `POST /games/{game_id}/analysis`.\n\n`moves` may be empty: a game that ends before the middlegame has no moves to analyze.\nThe upload still marks it analyzed, so it leaves the pending list.",
         "properties": {
           "moves": {
             "items": {
               "$ref": "#/components/schemas/UploadMove"
             },
             "maxItems": 300,
-            "minItems": 1,
             "title": "Moves",
             "type": "array"
           },

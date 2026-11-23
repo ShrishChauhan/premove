@@ -225,6 +225,9 @@ export interface components {
         /**
          * AnalysisUpload
          * @description Body of `POST /games/{game_id}/analysis`.
+         *
+         *     `moves` may be empty: a game that ends before the middlegame has no moves to analyze.
+         *     The upload still marks it analyzed, so it leaves the pending list.
          */
         AnalysisUpload: {
             /** Moves */

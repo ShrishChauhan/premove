@@ -85,10 +85,14 @@ class UploadMove(_Strict):
 
 
 class AnalysisUpload(_Strict):
-    """Body of `POST /games/{game_id}/analysis`."""
+    """Body of `POST /games/{game_id}/analysis`.
+
+    `moves` may be empty: a game that ends before the middlegame has no moves to analyze.
+    The upload still marks it analyzed, so it leaves the pending list.
+    """
 
     search: SearchSettings
-    moves: list[UploadMove] = Field(min_length=1, max_length=MAX_UPLOAD_MOVES)
+    moves: list[UploadMove] = Field(max_length=MAX_UPLOAD_MOVES)
 
 
 class UploadResult(BaseModel):
