@@ -209,3 +209,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 3b | A Bash heredoc with nested quotes failed to write the tests | fixed | Wrote the test block to the job tmp dir, as the lesson says
 2026-11-23 | Session D3 part 3b | mypy rejects a constant inside Literal for the engine hash | fixed | Kept Literal for the client enum, with one type ignore and a comment
 2026-11-23 | Session D3 part 3b | Body models moved to games/schemas.py, with ENGINE_SHA256 | fixed | router.py would pass 250 lines. The plan allowed this split
+2026-11-23 | Session D3 part 3b | PR is 655 lines without the generated client, over the 400 guide | open | Tests are 300 of them. Cowork decides at diff review

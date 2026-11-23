@@ -120,3 +120,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - pre-commit --all-files skips untracked files. Stage new files first.
 - Taskiq LabelScheduleSource reads labels in startup(). Call it before get_schedules().
 - Catching IntegrityError inside begin_nested leaves the transaction aborted. Parametrize instead.
+- mypy rejects a constant inside Literal. Pydantic accepts it. Keep one type ignore.
