@@ -135,6 +135,21 @@ Training positions.
 | origin_game_id | uuid, nullable | References `games`, cascade on delete. Indexed. Set exactly when `source` is `user_game` |
 | created_at | timestamptz | Default `now()` |
 
+### lichess_puzzles
+The filtered Lichess puzzle catalog (D4). `premove.puzzles.load` fills it from the `ml` export. Raw Lichess form. The planner copies a picked puzzle into `items`.
+| Column | Type | Rule |
+|---|---|---|
+| puzzle_id | text | Primary key. The Lichess puzzle ID |
+| fen | text | The position before the opponent's move |
+| moves | text[] | UCI moves. The first is the opponent's move. At least 2 |
+| rating | integer | Lichess puzzle rating. Indexed |
+| rating_deviation | integer | At most 80 in the catalog |
+| popularity | integer | At least 90 in the catalog |
+| nb_plays | integer | At least 500 in the catalog |
+| themes | text[] | Lichess themes. GIN index |
+
+The load upserts by `puzzle_id` and never deletes, because later `items` rows refer to puzzles.
+
 ### plans
 The weekly hidden plan.
 | Column | Type | Rule |
