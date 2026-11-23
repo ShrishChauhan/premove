@@ -4,35 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-23
-- Task: D3 part 3a, plan plans/d3-part-3-feat-move-facts-uplo-quirky-goose-of-09b83357-ba31-490b-b61c-ba3c7d0a3ef2.md
-- Branch: feat/move-facts-upload (PR #71, CI green)
+- Task: D3 part 3b, plan plans/d3-part-3b-feat-move-facts-upl-happy-anchor-of-4b46e9a8-d360-4925-901c-f2c3cadcacd8.md
+- Branch: feat/move-facts-upload-post (PR #72, CI green including docker)
 - Status: done. Waiting for Cowork diff review.
 
 ## Done
-- Live check of D3 part 2: run 1 `new_games=100 failed=0`, run 2 `new_games=0 failed=0`. 46 win, 50 loss, 4 draw. 0 aborted. Cleanup left 0 rows.
-- `importer/sync.py`: `UNFINISHED_STATUSES`. `game_row` returns None for them (own commit).
-- Migration `6cdcaddb0e03`: `games.analyzed_at`, `games.engine_sha256`, CHECK `ck_games_analysis_complete`, index `ix_games_pending`, `move_analysis.lines` JSONB with `ck_move_analysis_lines_array`.
-- `importer/store.py`: `GameStore.get_many`, `PostgresGameStore.get_many`.
-- New module `api/src/premove/games/router.py`: `GET /games/pending` (`list_pending`, limit 1 to 20, default 10). In `MODULE_ROUTERS`.
-- API client regenerated. Docs: schema-v1, phase-d (five parts), ARCHITECTURE, glossary, design-notes.
+- `games/router.py`: `list_pending` skips a game with no export and logs our game id (own commit).
+- `web/lib/engine/engine.json`: `.js` and `.wasm` sha256. `web/scripts/copy-engine.mjs` exits 1 on a mismatch.
+- `api/pyproject.toml` adds `premove-chess`. Both Dockerfiles copy `packages/chess-core-py/src`. `ci-changes.sh` runs python on chess-core-py.
+- `profile/router.py`: `LimitedBodyRoute.max_body_bytes`. `GamesRoute` allows 512 KB. Guest upload keeps 256 KB.
+- `POST /games/{game_id}/analysis` (`upload_analysis`, `_replay`, `_check_moves`, `_rows`, `_tags`). Row lock, 201/200/404/409/422.
+- New `games/schemas.py`: body models and `ENGINE_SHA256`. The router would pass 250 lines, as the plan allowed.
+- Cowork changes: line first-move legality check (422), wasm hash in engine.json.
+- API client regenerated. Docs: design-notes, schema-v1, ADR 0014, engine README, phase-d, ARCHITECTURE.
 
 ## In progress (exact stopping point)
-- None. Part 3b not started.
+- None. All 8 plan steps done.
 
 ## Decisions made
-- Cowork accepted decisions 1 to 4 (A each). Split into 3a and 3b replaces decision 5.
+- Cowork decisions 1 to 3 accepted as A. One `type: ignore[valid-type]` on `Literal[ENGINE_SHA256]`.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D3 part 3a, 4 lines.
-- Size: 385 changed lines without the generated client.
+- Issues: docs/process/issues-log.md, 2026-11-23 Session D3 part 3b, 4 lines.
+- Size: 655 changed lines without the generated client, over the 400 guide. Flagged in the PR.
 
 ## Tests
-- `uv run pytest -q`: 222 passed (19 new). Postgres in Docker, now stopped.
-- mypy, ruff check, ruff format: clean. pre-commit --all-files: all pass.
-- `npm run typecheck -w @premove/web`: passes. Client regeneration leaves no diff.
+- `uv run pytest -q`: 241 passed (19 new). Postgres in Docker, now stopped.
+- mypy, ruff check, ruff format: clean. pre-commit --all-files: exit 0.
+- web typecheck and format:check pass. Client regeneration leaves no diff. CI on #72: all 10 jobs pass.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/move-facts-upload`. Shrish merges #71 with Squash and merge.
-2. D3 part 3b (`feat/move-facts-upload-post`): `POST /games/{game_id}/analysis`, `premove-chess` dependency, both Dockerfile lines.
-3. 3b plan must settle the engine hash source (review change 2) and add the design-notes line (review change 3).
+1. Cowork reviews `git diff main...feat/move-facts-upload-post`. Shrish merges #72 with Squash and merge.
+2. D3 part 4: browser analysis and upload. Import `web/lib/engine/engine.json` for `engine_sha256`. The TypeScript `Line` gains a PV.

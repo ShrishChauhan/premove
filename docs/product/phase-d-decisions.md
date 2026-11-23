@@ -120,6 +120,8 @@ D3 part 2 done on Nov 23: `importer/sync.py` maps export lines to `games` rows a
 
 D3 part 3a done on Nov 23: the live check imported 100 games, then 0 on the second run, with no failures. The sync now skips aborted and unfinished games. `games.analyzed_at` and `games.engine_sha256` hold the analysis state. `GET /games/pending` returns up to 20 unanalyzed games with their export lines, read in one query.
 
+D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move facts and engine lines of one game, once. The server replays the stored export with `premove_chess` for position, move and clock. It rejects a line whose first move is illegal. `web/lib/engine/engine.json` holds the engine hashes, checked by the copy script and an API test. `GET /games/pending` leaves out a game whose export is missing.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish

@@ -31,7 +31,7 @@ The instant report stays model-free. It runs in the browser with chess-core tags
 ### Data path
 
 1. The browser engine analyzes each new user position with the product line search (ADR 0012: 10,000 nodes, MultiPV 2).
-2. The browser uploads the results with the move facts in the D3 bulk upload.
+2. The browser uploads the results with the move facts in the D3 bulk upload. The route is `POST /games/{game_id}/analysis`, one game per request.
 3. The worker rebuilds each position from the stored game and computes the board features and the line search fields.
 4. The worker runs the ONNX models and stores the scores.
 

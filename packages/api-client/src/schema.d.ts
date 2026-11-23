@@ -86,6 +86,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/{game_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the analysis of one game
+         * @description Stores the browser's engine lines and move facts for the user's moves in one game, once. The server replays the stored game for position, move and clock.
+         */
+        post: operations["upload_analysis_games__game_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guest-upload": {
         parameters: {
             query?: never;
@@ -203,6 +223,45 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnalysisUpload
+         * @description Body of `POST /games/{game_id}/analysis`.
+         */
+        AnalysisUpload: {
+            /** Moves */
+            moves: components["schemas"]["UploadMove"][];
+            search: components["schemas"]["SearchSettings"];
+        };
+        /** @enum {string} */
+        Center: "open" | "closed" | "mixed";
+        /** @enum {string} */
+        ClockBucket: "under-30s" | "30-120s" | "over-120s";
+        /**
+         * CpEval
+         * @description An eval in centipawns, from White's view.
+         */
+        CpEval: {
+            /** Cp */
+            cp: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "cp";
+        };
+        /** @enum {string} */
+        Criticality: "critical" | "obvious" | "normal" | "flexible" | "forced";
+        /**
+         * EngineLine
+         * @description One engine line before the move: its eval and principal variation in UCI.
+         */
+        EngineLine: {
+            eval: components["schemas"]["UploadEval"];
+            /** Pv */
+            pv: string[];
+        };
+        /** @enum {string} */
+        ErrorClass: "good" | "inaccuracy" | "mistake" | "blunder";
+        /**
          * GuestAttempt
          * @description One try at one item of the guest's first session. Built in the browser.
          */
@@ -285,6 +344,19 @@ export interface components {
             task_id: string;
         };
         /**
+         * MateEval
+         * @description Moves to mate, from White's view. Negative when Black mates. 0 after a mating move.
+         */
+        MateEval: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "mate";
+            /** Mate */
+            mate: number;
+        };
+        /**
          * Me
          * @description Body of `GET /me`.
          */
@@ -297,6 +369,8 @@ export interface components {
             /** Username */
             username: string | null;
         };
+        /** @enum {string} */
+        Motif: "hangs-piece" | "missed-capture";
         /**
          * PendingGame
          * @description One stored game that has no analysis yet.
@@ -320,6 +394,31 @@ export interface components {
              */
             played_at: string;
         };
+        /** @enum {string} */
+        Phase: "opening" | "middlegame" | "endgame";
+        /**
+         * SearchSettings
+         * @description The engine search behind every line. Only the fixed settings are accepted (ADR 0014).
+         */
+        SearchSettings: {
+            /**
+             * Engine Sha256
+             * @constant
+             */
+            engine_sha256: "ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a";
+            /**
+             * Multipv
+             * @constant
+             */
+            multipv: 2;
+            /**
+             * Nodes
+             * @constant
+             */
+            nodes: 10000;
+        };
+        /** @enum {string} */
+        TimeUse: "rushed-critical" | "slow-flexible";
         /**
          * TrainingSettingsBody
          * @description Body of `PUT /training-settings` and answer of both routes.
@@ -336,6 +435,52 @@ export interface components {
             timezone: string;
             /** Weekly Target */
             weekly_target: number;
+        };
+        UploadEval: components["schemas"]["CpEval"] | components["schemas"]["MateEval"];
+        /**
+         * UploadFacts
+         * @description The chess-core move facts of one move. Stored as the classification and tags.
+         */
+        UploadFacts: {
+            center: components["schemas"]["Center"];
+            clock_bucket?: components["schemas"]["ClockBucket"] | null;
+            criticality?: components["schemas"]["Criticality"] | null;
+            /** Drop */
+            drop: number;
+            error_class: components["schemas"]["ErrorClass"];
+            /** Missed Mate */
+            missed_mate: boolean;
+            /** Motifs */
+            motifs: components["schemas"]["Motif"][];
+            phase: components["schemas"]["Phase"];
+            time_use?: components["schemas"]["TimeUse"] | null;
+        };
+        /**
+         * UploadMove
+         * @description The browser's analysis of one of the user's moves.
+         */
+        UploadMove: {
+            eval_after: components["schemas"]["UploadEval"];
+            facts: components["schemas"]["UploadFacts"];
+            /** Lines */
+            lines: components["schemas"]["EngineLine"][];
+            /** Ply */
+            ply: number;
+        };
+        /**
+         * UploadResult
+         * @description Answer to an analysis upload. `stored` is False when the game was analyzed before.
+         */
+        UploadResult: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Moves */
+            moves: number;
+            /** Stored */
+            stored: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -451,6 +596,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PendingGame"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_analysis_games__game_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalysisUpload"];
+            };
+        };
+        responses: {
+            /** @description Analyzed before. Nothing stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResult"];
+                };
+            };
+            /** @description No such game for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Stored game cannot be replayed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable, Coroutine
-from typing import Annotated, Any
+from typing import Annotated, Any, ClassVar
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -27,7 +27,10 @@ class LimitedBodyRoute(APIRoute):
     """A route that refuses a large or unsized body before FastAPI reads it.
 
     FastAPI parses the whole body before any check runs, so the check sits here.
+    A subclass sets its own `max_body_bytes`.
     """
+
+    max_body_bytes: ClassVar[int] = MAX_BODY_BYTES
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         """Wrap the handler with the `Content-Length` check."""
@@ -42,7 +45,7 @@ class LimitedBodyRoute(APIRoute):
                 return JSONResponse(
                     {"detail": "Content-Length required"}, status.HTTP_411_LENGTH_REQUIRED
                 )
-            if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+            if not length.isdigit() or int(length) > self.max_body_bytes:
                 return JSONResponse({"detail": "Body too large"}, status.HTTP_413_CONTENT_TOO_LARGE)
             return await handler(request)
 

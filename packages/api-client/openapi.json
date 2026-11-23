@@ -1,6 +1,111 @@
 {
   "components": {
     "schemas": {
+      "AnalysisUpload": {
+        "additionalProperties": false,
+        "description": "Body of `POST /games/{game_id}/analysis`.",
+        "properties": {
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/UploadMove"
+            },
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Moves",
+            "type": "array"
+          },
+          "search": {
+            "$ref": "#/components/schemas/SearchSettings"
+          }
+        },
+        "required": [
+          "search",
+          "moves"
+        ],
+        "title": "AnalysisUpload",
+        "type": "object"
+      },
+      "Center": {
+        "enum": [
+          "open",
+          "closed",
+          "mixed"
+        ],
+        "type": "string"
+      },
+      "ClockBucket": {
+        "enum": [
+          "under-30s",
+          "30-120s",
+          "over-120s"
+        ],
+        "type": "string"
+      },
+      "CpEval": {
+        "additionalProperties": false,
+        "description": "An eval in centipawns, from White's view.",
+        "properties": {
+          "cp": {
+            "title": "Cp",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "cp",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "cp"
+        ],
+        "title": "CpEval",
+        "type": "object"
+      },
+      "Criticality": {
+        "enum": [
+          "critical",
+          "obvious",
+          "normal",
+          "flexible",
+          "forced"
+        ],
+        "type": "string"
+      },
+      "EngineLine": {
+        "additionalProperties": false,
+        "description": "One engine line before the move: its eval and principal variation in UCI.",
+        "properties": {
+          "eval": {
+            "$ref": "#/components/schemas/UploadEval"
+          },
+          "pv": {
+            "items": {
+              "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Pv",
+            "type": "array"
+          }
+        },
+        "required": [
+          "eval",
+          "pv"
+        ],
+        "title": "EngineLine",
+        "type": "object"
+      },
+      "ErrorClass": {
+        "enum": [
+          "good",
+          "inaccuracy",
+          "mistake",
+          "blunder"
+        ],
+        "type": "string"
+      },
       "GuestAttempt": {
         "additionalProperties": false,
         "description": "One try at one item of the guest's first session. Built in the browser.",
@@ -164,6 +269,27 @@
         "title": "JobQueued",
         "type": "object"
       },
+      "MateEval": {
+        "additionalProperties": false,
+        "description": "Moves to mate, from White's view. Negative when Black mates. 0 after a mating move.",
+        "properties": {
+          "kind": {
+            "const": "mate",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mate": {
+            "title": "Mate",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "mate"
+        ],
+        "title": "MateEval",
+        "type": "object"
+      },
       "Me": {
         "description": "Body of `GET /me`.",
         "properties": {
@@ -190,6 +316,13 @@
         ],
         "title": "Me",
         "type": "object"
+      },
+      "Motif": {
+        "enum": [
+          "hangs-piece",
+          "missed-capture"
+        ],
+        "type": "string"
       },
       "PendingGame": {
         "description": "One stored game that has no analysis yet.",
@@ -226,6 +359,49 @@
         "title": "PendingGame",
         "type": "object"
       },
+      "Phase": {
+        "enum": [
+          "opening",
+          "middlegame",
+          "endgame"
+        ],
+        "type": "string"
+      },
+      "SearchSettings": {
+        "additionalProperties": false,
+        "description": "The engine search behind every line. Only the fixed settings are accepted (ADR 0014).",
+        "properties": {
+          "engine_sha256": {
+            "const": "ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a",
+            "title": "Engine Sha256",
+            "type": "string"
+          },
+          "multipv": {
+            "const": 2,
+            "title": "Multipv",
+            "type": "integer"
+          },
+          "nodes": {
+            "const": 10000,
+            "title": "Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nodes",
+          "multipv",
+          "engine_sha256"
+        ],
+        "title": "SearchSettings",
+        "type": "object"
+      },
+      "TimeUse": {
+        "enum": [
+          "rushed-critical",
+          "slow-flexible"
+        ],
+        "type": "string"
+      },
       "TrainingSettingsBody": {
         "additionalProperties": false,
         "description": "Body of `PUT /training-settings` and answer of both routes.",
@@ -261,6 +437,155 @@
           "timezone"
         ],
         "title": "TrainingSettingsBody",
+        "type": "object"
+      },
+      "UploadEval": {
+        "discriminator": {
+          "mapping": {
+            "cp": "#/components/schemas/CpEval",
+            "mate": "#/components/schemas/MateEval"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CpEval"
+          },
+          {
+            "$ref": "#/components/schemas/MateEval"
+          }
+        ]
+      },
+      "UploadFacts": {
+        "additionalProperties": false,
+        "description": "The chess-core move facts of one move. Stored as the classification and tags.",
+        "properties": {
+          "center": {
+            "$ref": "#/components/schemas/Center"
+          },
+          "clock_bucket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClockBucket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "criticality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Criticality"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "drop": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Drop",
+            "type": "number"
+          },
+          "error_class": {
+            "$ref": "#/components/schemas/ErrorClass"
+          },
+          "missed_mate": {
+            "title": "Missed Mate",
+            "type": "boolean"
+          },
+          "motifs": {
+            "items": {
+              "$ref": "#/components/schemas/Motif"
+            },
+            "maxItems": 2,
+            "title": "Motifs",
+            "type": "array"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "time_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "drop",
+          "error_class",
+          "missed_mate",
+          "phase",
+          "center",
+          "motifs"
+        ],
+        "title": "UploadFacts",
+        "type": "object"
+      },
+      "UploadMove": {
+        "additionalProperties": false,
+        "description": "The browser's analysis of one of the user's moves.",
+        "properties": {
+          "eval_after": {
+            "$ref": "#/components/schemas/UploadEval"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/UploadFacts"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EngineLine"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "ply": {
+            "minimum": 0.0,
+            "title": "Ply",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ply",
+          "eval_after",
+          "lines",
+          "facts"
+        ],
+        "title": "UploadMove",
+        "type": "object"
+      },
+      "UploadResult": {
+        "description": "Answer to an analysis upload. `stored` is False when the game was analyzed before.",
+        "properties": {
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "moves": {
+            "title": "Moves",
+            "type": "integer"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "game_id",
+          "stored",
+          "moves"
+        ],
+        "title": "UploadResult",
         "type": "object"
       },
       "ValidationError": {
@@ -467,6 +792,76 @@
           }
         },
         "summary": "List games that need analysis",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/games/{game_id}/analysis": {
+      "post": {
+        "description": "Stores the browser's engine lines and move facts for the user's moves in one game, once. The server replays the stored game for position, move and clock.",
+        "operationId": "upload_analysis_games__game_id__analysis_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalysisUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            },
+            "description": "Analyzed before. Nothing stored."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such game for this user"
+          },
+          "409": {
+            "description": "Stored game cannot be replayed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store the analysis of one game",
         "tags": [
           "games"
         ]

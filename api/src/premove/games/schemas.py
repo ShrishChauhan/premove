@@ -1,0 +1,99 @@
+"""Body of the analysis upload: engine output and move facts from the browser (ADR 0014).
+
+Position, move and clock never come from here. The server replays the stored game for them.
+"""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from premove.profile.router import UciMove
+from premove_chess import Center, ClockBucket, Criticality, ErrorClass, Motif, Phase, TimeUse
+
+ENGINE_SHA256 = "ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a"
+"""SHA-256 of the Stockfish lite single `.js` file the browser runs.
+
+`web/lib/engine/engine.json` holds the same value. An API test compares the two, and
+`web/scripts/copy-engine.mjs` checks the npm file against that JSON.
+"""
+
+MAX_UPLOAD_MOVES = 300
+MAX_PV_MOVES = 20
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SearchSettings(_Strict):
+    """The engine search behind every line. Only the fixed settings are accepted (ADR 0014)."""
+
+    nodes: Literal[10000]
+    multipv: Literal[2]
+    # Pydantic accepts a constant here. mypy wants a literal value, so the ignore stays.
+    engine_sha256: Literal[ENGINE_SHA256]  # type: ignore[valid-type]
+
+
+class CpEval(_Strict):
+    """An eval in centipawns, from White's view."""
+
+    kind: Literal["cp"]
+    cp: int
+
+
+class MateEval(_Strict):
+    """Moves to mate, from White's view. Negative when Black mates. 0 after a mating move."""
+
+    kind: Literal["mate"]
+    mate: int
+
+
+type UploadEval = Annotated[CpEval | MateEval, Field(discriminator="kind")]
+"""An engine eval, the same shape as chess-core `Eval` with a `kind` tag."""
+
+
+class EngineLine(_Strict):
+    """One engine line before the move: its eval and principal variation in UCI."""
+
+    eval: UploadEval
+    pv: list[UciMove] = Field(min_length=1, max_length=MAX_PV_MOVES)
+
+
+class UploadFacts(_Strict):
+    """The chess-core move facts of one move. Stored as the classification and tags."""
+
+    drop: float = Field(ge=0, le=100)
+    error_class: ErrorClass
+    missed_mate: bool
+    phase: Phase
+    center: Center
+    motifs: list[Motif] = Field(max_length=2)
+    clock_bucket: ClockBucket | None = None
+    criticality: Criticality | None = None
+    time_use: TimeUse | None = None
+
+
+class UploadMove(_Strict):
+    """The browser's analysis of one of the user's moves."""
+
+    # 0-based, as chess-core counts. The stored row uses ply + 1.
+    ply: int = Field(ge=0)
+    eval_after: UploadEval
+    lines: list[EngineLine] = Field(min_length=1, max_length=2)
+    facts: UploadFacts
+
+
+class AnalysisUpload(_Strict):
+    """Body of `POST /games/{game_id}/analysis`."""
+
+    search: SearchSettings
+    moves: list[UploadMove] = Field(min_length=1, max_length=MAX_UPLOAD_MOVES)
+
+
+class UploadResult(BaseModel):
+    """Answer to an analysis upload. `stored` is False when the game was analyzed before."""
+
+    game_id: UUID
+    stored: bool
+    moves: int
