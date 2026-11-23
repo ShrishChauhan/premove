@@ -218,3 +218,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 4 | API tests failed from api/: settings read .env from the repo root | fixed | Run uv run pytest from the repo root
 2026-11-23 | Session D3 part 4 | Live check: most uploads got 422. facts.drop was slightly negative when the played move beat the shallow best line | fixed | UploadFacts.drop accepts -100 to 100. The API does not store drop
 2026-11-23 | Session D3 part 4 | A game the API refuses every time stays at the top of GET /games/pending and blocks older games | open | Fix later with a failure count or by skipping refused games
+2026-11-23 | Chore Next.js 16.4.6 | Plan step 5 grep for changed "node_modules/" keys printed nothing. Only version, resolved and integrity lines change | workaround | Counted changed version lines instead: 10, all Next packages
+2026-11-23 | Chore Next.js 16.4.6 | npm warns unrs-resolver@1.12.2 has a postinstall script not covered by allowScripts | open | Not caused by this change. Cowork decides whether to approve or ignore it
+2026-11-23 | Chore Next.js 16.4.6 | Stopping the background dev server task left node listening on port 3000 | workaround | Found the PID with netstat and ran Stop-Process
+2026-11-23 | Chore Next.js 16.4.6 | next dev warns of a slow filesystem for web/.next/dev on drive E: | open | Benchmark took about 1.1 s. Dev server still starts in 0.5 s
