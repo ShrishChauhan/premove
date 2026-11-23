@@ -4,35 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-23
-- Task: D3 part 2, plan plans/d3-part-2-feat-nightly-sync-jo-bright-liskov-of-c3307c22-d66b-4a69-9bad-bcdf593ceedb.md
-- Branch: feat/nightly-sync-job (PR #70, CI green)
+- Task: D3 part 3a, plan plans/d3-part-3-feat-move-facts-uplo-quirky-goose-of-09b83357-ba31-490b-b61c-ba3c7d0a3ef2.md
+- Branch: feat/move-facts-upload (PR #71, CI green)
 - Status: done. Waiting for Cowork diff review.
 
 ## Done
-- `api/src/premove/importer/sync.py`: `game_row`, `chunks`, `sync_account` (200 lines per insert), `sync_all` (one transaction per account, `ACCOUNT_PAUSE_S = 2`).
-- `sync_all`: `LichessExportError` and `httpx.HTTPError` roll back that account. A second 429 stops the run. Logs hold counts, ids and error type names only.
-- `premove.nightly_sync` in `jobs/names.py`. `workers/.../tasks.py`: `nightly_sync`, `register`, `NIGHTLY_SYNC_CRON = "0 2 * * *"`. `worker.py`: `scheduler`.
-- `compose.yaml`: `scheduler` service, `full` profile, 128 MB.
-- Docs: workers README, getting-started, ARCHITECTURE, phase-d decisions, design-notes.
+- Live check of D3 part 2: run 1 `new_games=100 failed=0`, run 2 `new_games=0 failed=0`. 46 win, 50 loss, 4 draw. 0 aborted. Cleanup left 0 rows.
+- `importer/sync.py`: `UNFINISHED_STATUSES`. `game_row` returns None for them (own commit).
+- Migration `6cdcaddb0e03`: `games.analyzed_at`, `games.engine_sha256`, CHECK `ck_games_analysis_complete`, index `ix_games_pending`, `move_analysis.lines` JSONB with `ck_move_analysis_lines_array`.
+- `importer/store.py`: `GameStore.get_many`, `PostgresGameStore.get_many`.
+- New module `api/src/premove/games/router.py`: `GET /games/pending` (`list_pending`, limit 1 to 20, default 10). In `MODULE_ROUTERS`.
+- API client regenerated. Docs: schema-v1, phase-d (five parts), ARCHITECTURE, glossary, design-notes.
 
 ## In progress (exact stopping point)
-- None.
+- None. Part 3b not started.
 
 ## Decisions made
-- Cowork accepted all 4: JSON reader in `sync.py`, scheduler service now, 02:00 UTC, 200 lines per statement.
-- Shrish skipped the step 8 live check. No Lichess account was linked or called.
+- Cowork accepted decisions 1 to 4 (A each). Split into 3a and 3b replaces decision 5.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D3 part 2, 5 lines.
-- Size: 811 changed lines without the plan, over the 450 cap. 423 are tests. Cowork decides.
+- Issues this session: docs/process/issues-log.md, 2026-11-23 Session D3 part 3a, 4 lines.
+- Size: 385 changed lines without the generated client.
 
 ## Tests
-- `uv run pytest -q --tb=short`: 203 passed (31 new). Postgres in Docker, now stopped.
-- `uv run mypy`, `ruff check`, `ruff format --check`: clean. pre-commit: all pass.
-- `taskiq scheduler premove_workers.worker:scheduler` starts and loads the schedule.
-- CI on PR #70: all jobs green.
+- `uv run pytest -q`: 222 passed (19 new). Postgres in Docker, now stopped.
+- mypy, ruff check, ruff format: clean. pre-commit --all-files: all pass.
+- `npm run typecheck -w @premove/web`: passes. Client regeneration leaves no diff.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/nightly-sync-job`. Shrish merges #70 with Squash and merge.
-2. D3 part 3 (`feat/move-facts-upload`) per `docs/product/phase-d-decisions.md`.
+1. Cowork reviews `git diff main...feat/move-facts-upload`. Shrish merges #71 with Squash and merge.
+2. D3 part 3b (`feat/move-facts-upload-post`): `POST /games/{game_id}/analysis`, `premove-chess` dependency, both Dockerfile lines.
+3. 3b plan must settle the engine hash source (review change 2) and add the design-notes line (review change 3).

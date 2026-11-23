@@ -202,3 +202,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 2 | Claude desktop app ran with about 970 MB free RAM at the Docker step | fixed | Shrish quit the app. 1.6 GB free, Postgres and Valkey ran, then stopped
 2026-11-23 | Session D3 part 2 | LabelScheduleSource.get_schedules() returned [] in the test | fixed | Call startup() first. The scheduler does this itself
 2026-11-23 | Session D3 part 2 | uv run pre-commit not found | fixed | Use uvx pre-commit, as getting-started says
+2026-11-23 | Session D3 part 3a | chess-core parse.ts and premove_chess.parse_game keep aborted games, so the report counts them | open | Sync now skips them. Fix both ports in a later chess-core session
+2026-11-23 | Session D3 part 3a | Alembic autogenerate left out the two new CHECK constraints | fixed | Added op.create_check_constraint by hand. Round trip and model match pass
+2026-11-23 | Session D3 part 3a | A savepoint test caught IntegrityError inside begin_nested, so the transaction stayed aborted | fixed | Parametrized the test instead of looping inside one transaction
+2026-11-23 | Session D3 part 3a | D3 part 2 live check ran: 100 new games, then 0. No failures. 0 aborted games in 100 | fixed | Closes the part 2 skipped check. The skip rule stays as a guard

@@ -62,13 +62,14 @@ async def insert_move(db: AsyncConnection, game_id: UUID, **overrides: Any) -> N
         "clock_ms": 600_000,
         "think_ms": 2_000,
         "classification": "good",
+        "lines": "[]",
     } | overrides
     await db.execute(
         text(
             "INSERT INTO move_analysis (game_id, ply, epd, move_uci, best_move_uci, eval_cp,"
-            " mate, clock_ms, think_ms, classification)"
+            " mate, clock_ms, think_ms, classification, lines)"
             " VALUES (:game_id, :ply, :epd, :move_uci, :best_move_uci, :eval_cp, :mate,"
-            " :clock_ms, :think_ms, :classification)"
+            " :clock_ms, :think_ms, :classification, CAST(:lines AS jsonb))"
         ),
         row,
     )
@@ -131,6 +132,29 @@ async def test_game_fields_reject_unknown(db: AsyncConnection, column: str, valu
 
     with pytest.raises(IntegrityError, match=f"ck_games_{column}_known"):
         await insert_game(db, account_id, **{column: value})
+
+
+async def test_game_starts_without_analysis(db: AsyncConnection) -> None:
+    game_id = await insert_game(db, await insert_account(db))
+
+    result = await db.execute(
+        text("SELECT analyzed_at, engine_sha256 FROM games WHERE id = :id"), {"id": game_id}
+    )
+    assert result.one() == (None, None)
+
+
+@pytest.mark.parametrize("column", ["analyzed_at", "engine_sha256"])
+async def test_game_analysis_sets_time_and_engine_together(
+    db: AsyncConnection, column: str
+) -> None:
+    game_id = await insert_game(db, await insert_account(db))
+    await db.execute(
+        text("UPDATE games SET analyzed_at = now(), engine_sha256 = 'ab' WHERE id = :id"),
+        {"id": game_id},
+    )
+
+    with pytest.raises(IntegrityError, match="ck_games_analysis_complete"):
+        await db.execute(text(f"UPDATE games SET {column} = NULL WHERE id = :id"), {"id": game_id})
 
 
 async def test_move_analysis_accepts_promotion_move(db: AsyncConnection) -> None:
@@ -201,6 +225,13 @@ async def test_move_analysis_times_not_negative(
 
     with pytest.raises(IntegrityError, match=f"ck_move_analysis_{constraint}"):
         await insert_move(db, game_id, **{column: -1})
+
+
+async def test_move_analysis_lines_must_be_an_array(db: AsyncConnection) -> None:
+    game_id = await insert_game(db, await insert_account(db))
+
+    with pytest.raises(IntegrityError, match="ck_move_analysis_lines_array"):
+        await insert_move(db, game_id, lines='{"pv": []}')
 
 
 async def test_move_analysis_tags_default_to_empty(db: AsyncConnection) -> None:

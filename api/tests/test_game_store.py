@@ -44,3 +44,22 @@ async def test_put_many_with_no_items_makes_no_query() -> None:
     store = PostgresGameStore(cast(AsyncConnection, NoQuery()))
 
     assert await store.put_many({}) == 0
+
+
+async def test_get_many_returns_known_keys_only(db: AsyncConnection) -> None:
+    store = PostgresGameStore(db)
+    await store.put_many({"lichess/a": "body a", "lichess/b": "body b"})
+
+    found = await store.get_many(["lichess/a", "lichess/b", "lichess/missing"])
+
+    assert found == {"lichess/a": "body a", "lichess/b": "body b"}
+
+
+async def test_get_many_with_no_keys_makes_no_query() -> None:
+    class NoQuery:
+        async def execute(self, *args: Any, **kwargs: Any) -> None:
+            raise AssertionError("no query expected")
+
+    store = PostgresGameStore(cast(AsyncConnection, NoQuery()))
+
+    assert await store.get_many([]) == {}

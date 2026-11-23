@@ -245,6 +245,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 23) D2 part 1: setup values live in a new `training_settings` table, not in `plans`. `plans` is the weekly hidden plan, and setup values outlive a week. The cue is a time only. A text cue waits for a later session.
 - (Nov 23) D3 part 1: the game store holds the raw Lichess export JSON line, not PGN. Both chess-core ports parse it, and it has what ADR 0014 needs. `games.pgn_key` is now `game_key`. D3 runs in four parts.
 - (Nov 23) D3 part 2: the sync inserts 200 export lines per statement, near 10 MB at most. Each account runs in its own transaction, so a failed export leaves no half-imported account.
+- (Nov 23) D3 part 3: split into 3a (pending list, analysis columns) and 3b (upload route). D3 now runs in five parts. Analysis state lives in `games.analyzed_at` and `games.engine_sha256`. Uploads go one game per request.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
