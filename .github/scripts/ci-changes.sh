@@ -11,7 +11,8 @@ matches() {
 }
 
 all=$(matches '^\.github/(workflows/ci\.yml|scripts/ci-changes\.sh)$')
-python=$(matches '^(api/|workers/|pyproject\.toml$|uv\.lock$|\.python-version$)')
+# The API replays uploaded games with chess-core-py, so its changes run the API tests.
+python=$(matches '^(api/|workers/|packages/chess-core-py/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 ml=$(matches '^(ml/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 # The Python chess-core port reads the TypeScript package's fixtures.
 chess_py=$(matches '^(packages/chess-core-py/|packages/chess-core/fixtures/|pyproject\.toml$|uv\.lock$|\.python-version$)')
