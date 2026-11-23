@@ -104,10 +104,10 @@ One row per move of an analyzed game.
 | best_move_uci | text | The engine's best move in `epd`. UCI |
 | eval_cp | integer, nullable | Eval after the played move, in centipawns |
 | mate | integer, nullable | Moves to mate after the played move. Exactly one of `eval_cp`, `mate` is set |
-| clock_ms | integer, nullable | Clock after the move. Not negative. NULL when the game had no clock |
-| think_ms | integer, nullable | Time spent on the move. Not negative |
+| clock_ms | integer, nullable | Clock after the move, from the stored export. Not negative. NULL when the game had no clock |
+| think_ms | integer, nullable | Time spent on the move: `time_spent_cs` on the stored export. Not negative |
 | classification | text | `good`, `inaccuracy`, `mistake` or `blunder` |
-| tags | text[] | Feature tags. Default empty. No fixed vocabulary yet |
+| tags | text[] | Move facts from the upload, one string each: `phase:<v>`, `center:<v>`, `clock:<v>`, `criticality:<v>`, `time:<v>`, `motif:<v>` and `missed-mate`. Values are the `premove_chess` names. Default empty |
 | lines | jsonb | The engine lines in `epd`, as uploaded: each has an eval and a PV in UCI (ADR 0014). Always a JSON array |
 | created_at | timestamptz | Default `now()` |
 
@@ -212,6 +212,7 @@ Product analytics for signed-in users. PostHog covers pre-signup events.
 - Evals are from White's view, as in the Lichess eval DB. Positive favors White.
 - `mate` counts moves to mate. It is negative when Black mates.
 - After a mating move the position has no eval. Store `mate = 0` with `eval_cp` NULL.
+- `POST /games/{game_id}/analysis` sends 0-based plies, as chess-core counts. The stored `ply` is that value plus 1.
 - A `move_analysis` row holds the eval after its move. The eval before it is the previous row's eval. For ply 1, use the start position.
 - `eval_cache` holds the eval of its own `epd`.
 

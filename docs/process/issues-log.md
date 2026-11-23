@@ -206,3 +206,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 3a | Alembic autogenerate left out the two new CHECK constraints | fixed | Added op.create_check_constraint by hand. Round trip and model match pass
 2026-11-23 | Session D3 part 3a | A savepoint test caught IntegrityError inside begin_nested, so the transaction stayed aborted | fixed | Parametrized the test instead of looping inside one transaction
 2026-11-23 | Session D3 part 3a | D3 part 2 live check ran: 100 new games, then 0. No failures. 0 aborted games in 100 | fixed | Closes the part 2 skipped check. The skip rule stays as a guard
+2026-11-23 | Session D3 part 3b | A Bash heredoc with nested quotes failed to write the tests | fixed | Wrote the test block to the job tmp dir, as the lesson says
+2026-11-23 | Session D3 part 3b | mypy rejects a constant inside Literal for the engine hash | fixed | Kept Literal for the client enum, with one type ignore and a comment
+2026-11-23 | Session D3 part 3b | Body models moved to games/schemas.py, with ENGINE_SHA256 | fixed | router.py would pass 250 lines. The plan allowed this split

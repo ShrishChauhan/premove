@@ -54,7 +54,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
-| `games` | `GET /games/pending`: the user's games with no analysis yet, newest first, with their raw export lines | Pending list done (D3 part 3a). Upload in part 3b |
+| `games` | `GET /games/pending`: the user's games with no analysis yet, newest first, with their raw export lines. `POST /games/{game_id}/analysis`: stores one game's move facts and engine lines after a server replay. `schemas.py`: the upload body and `ENGINE_SHA256` | Pending list and upload done (D3 parts 3a and 3b) |
 | `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off. `sync.py`: `sync_account` and `sync_all`, the nightly import | Store, export client and nightly sync done (D3 parts 1 and 2) |
 | `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup page `/setup` done (D2 part 2) |
 | `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
