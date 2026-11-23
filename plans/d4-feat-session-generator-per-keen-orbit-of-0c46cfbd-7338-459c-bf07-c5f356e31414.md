@@ -1,6 +1,6 @@
 # Plan: D4 session generator (three parts)
 
-- Status: approved with changes (Cowork, 2026-11-24). Part 1 built
+- Status: part 1 done (PR #76). Parts 2 and 3 not started
 - Session: D4 part 1 of 3 (this plan also sketches parts 2 and 3)
 - Task: Rule-based session generator. Part 1 brings the E1 puzzle table into Postgres.
 - Branch: feat/session-generator (part 1). Later: feat/session-generator-rules, feat/session-generator-job
