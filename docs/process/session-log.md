@@ -55,3 +55,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-23 | D3 part 4 | Home page analyzes up to 20 pending games per open and uploads them. PV and shallow lines kept, empty upload allowed. 108 web, 243 Python passed, PR #73 CI green | Cowork reviews #73 diff, Shrish runs live check and merges, then D4
 2026-11-23 | Chore Next.js 16.4.6 | next 16.4.2 to 16.4.6, lockfile moves only next, @next/env and @next/swc-*. 108 web passed, PR #74 open | Cowork reviews #74 diff, Shrish merges, then D4
 2026-11-23 | D4 part 1 | lichess_puzzles table, ml catalog export (1,680,481 rows), upsert load command, setup e2e hydration fix. 254 Python, 5 ml, 108 web passed, PR #76 open | Cowork reviews #76 diff, Shrish merges, then D4 part 2
+2026-11-23 | D4 part 2 | Pure rule planner `premove.sessions.compose` with golden session. Cowork changes 1 to 3 applied. 58 tests passed, PR #77 open | Cowork reviews #77 diff, Shrish merges, then D4 part 3
