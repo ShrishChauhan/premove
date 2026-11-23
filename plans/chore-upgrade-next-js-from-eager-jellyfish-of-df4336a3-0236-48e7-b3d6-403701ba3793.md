@@ -1,6 +1,6 @@
 # Chore: upgrade Next.js 16.4.2 to 16.4.6
 
-- Status: draft
+- Status: done. PR #74 open, waiting for Cowork diff review.
 - Session: Chore (between D3 part 4 and D4)
 - Task: patch upgrade of `next` for the security fix the dev server reported
 - Branch: `feat/next-16-4-6`

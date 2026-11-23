@@ -248,6 +248,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 23) D3 part 3: split into 3a (pending list, analysis columns) and 3b (upload route). D3 now runs in five parts. Analysis state lives in `games.analyzed_at` and `games.engine_sha256`. Uploads go one game per request.
 - (Nov 23) D3 part 3b: the API now depends on `premove-chess`, reversing D3 part 2. The server replays the stored game, so it trusts the browser only for engine output.
 - (Nov 23) D3 part 4: the browser analyzes pending games on the home page, at most 20 per open. The pool keeps the shallow lines when the full pass runs, because the upload accepts only the 10,000-node search. The API accepts an empty upload for short games. Cowork decisions 1 to 3 accepted as recommended.
+- (Nov 23) Chore: `next` goes from 16.4.2 to 16.4.6 for a security fix. `eslint-config-next` stays at 16.4.2. Bump the pair together at the next minor upgrade.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
