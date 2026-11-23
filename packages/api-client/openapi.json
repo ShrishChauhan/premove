@@ -484,7 +484,7 @@
           },
           "drop": {
             "maximum": 100.0,
-            "minimum": 0.0,
+            "minimum": -100.0,
             "title": "Drop",
             "type": "number"
           },

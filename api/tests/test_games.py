@@ -277,6 +277,19 @@ async def test_upload_stores_mate_zero_after_a_mating_move(
     assert [(row["ply"], row["eval_cp"], row["mate"]) for row in rows] == [(7, None, 0)]
 
 
+async def test_upload_accepts_a_negative_drop(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    # The played move can score above the shallow best line, so the drop goes below 0.
+    game = await own_game(db, api)
+    facts = uploaded_move(2)["facts"] | {"drop": -2.58}
+
+    response = await api.post(
+        f"/games/{game}/analysis", json=upload_body([uploaded_move(2, facts=facts)])
+    )
+
+    assert response.status_code == 201
+    assert len(await stored_rows(db, game)) == 1
+
+
 async def test_upload_stores_every_fact_as_a_tag(
     db: AsyncConnection, api: httpx.AsyncClient
 ) -> None:

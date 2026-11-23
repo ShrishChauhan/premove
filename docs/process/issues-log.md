@@ -216,3 +216,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 4 | Step 12 live check not run. It needs Shrish's interactive Lichess sign-in | open | Steps in HANDOFF.md. Run before merge
 2026-11-23 | Session D3 part 4 | PR is 877 lines without the generated client, 478 of them tests. Plan said split step 9 past 550 | open | Step 9 is 55 lines, a split would not help. Cowork decides
 2026-11-23 | Session D3 part 4 | API tests failed from api/: settings read .env from the repo root | fixed | Run uv run pytest from the repo root
+2026-11-23 | Session D3 part 4 | Live check: most uploads got 422. facts.drop was slightly negative when the played move beat the shallow best line | fixed | UploadFacts.drop accepts -100 to 100. The API does not store drop
+2026-11-23 | Session D3 part 4 | A game the API refuses every time stays at the top of GET /games/pending and blocks older games | open | Fix later with a failure count or by skipping refused games
