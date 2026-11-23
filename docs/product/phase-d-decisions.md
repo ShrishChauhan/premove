@@ -59,6 +59,16 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Puzzle catalog: `premove_ml.puzzle_catalog` writes a filtered gzip CSV (deviation at most 80, popularity at least 90, at least 500 plays). `premove.puzzles.load` copies it into `lichess_puzzles` with `COPY` into a temporary table, then an upsert by `puzzle_id`. No new dependency. Local dev loads a 50,000 sample. The full load runs once at deploy. The file never goes in git.
 - D4 ships in three PRs: (1) puzzle catalog and load, (2) the pure rule planner with a golden session, (3) item columns, the store and the nightly precompute job.
 - Precompute: a Taskiq cron job builds tomorrow's session for each active user after the nightly sync. The session is a row in `sessions` with its items.
+- Planner rules (D4 part 2, `premove.sessions`):
+  - Core: 5 items at 10 minutes (the stretch item included), 2 at 5 minutes. At most 3 own-game items at 10 minutes, 1 at 5. Puzzles fill the rest.
+  - Own-game sources take turns: conversion miss, better move, which blunder, anything here.
+  - Conversion miss: winning (at least 70 % win chance) to 65 % or less, or a draw (35 to 65 %) to 25 % or less.
+  - Better move: a mistake or blunder whose best move is forcing (capture, check, promotion). Anything here: an error whose best move is quiet.
+  - Which blunder: the position before the user's blunder. The user picks among the played move and the top engine moves.
+  - Warm-up: the newest game's error with a forcing best move and the highest drop. Then its worst error. Then its first critical move the user got right.
+  - Rating estimate: the median of the newest 20 game ratings, then an Elo update with K = 32 over the newest 20 attempts. The estimate mixes speeds, and attempts correct it.
+  - Puzzle target: `estimate - 400 * log10(p / (1 - p))`. Core at 85 %, about 301 below. Stretch at 50 %. Puzzle window 100, then 200, then 400.
+  - Theme map: hangs piece and missed capture to `hangingPiece`. Missed mate to `mateIn1` and `mateIn2`. Endgame to `endgame`. Critical to `defensiveMove`.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 
 ### Hint ladder and "why not my move"

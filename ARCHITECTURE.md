@@ -59,7 +59,8 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off. `sync.py`: `sync_account` and `sync_all`, the nightly import | Store, export client and nightly sync done (D3 parts 1 and 2) |
 | `profile` | `POST /guest-upload`: the guest report and first-session attempts, once per client id. `GET` and `PUT /training-settings`: cue time, session length, weekly target and timezone | Upload done (D1). Training settings API done (D2 part 1). Setup page `/setup` done (D2 part 2) |
 | `puzzles` | `load.py`: loads the `ml` puzzle catalog into `lichess_puzzles` with `COPY` and an upsert. Run as `python -m premove.puzzles.load` | Done (D4 part 1) |
-| `planner`, `sessions`, `coach` | Weekly plan, daily training session, explanations | Phase D |
+| `sessions` | `compose`: the pure rule planner. It turns one user's planner inputs into an ordered session: warm-up, core, stretch, close | Pure rule planner (D4 part 2). Store and job in part 3 |
+| `planner`, `coach` | Weekly plan, explanations | Phase D |
 
 ## Data flow
 
