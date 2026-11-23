@@ -32,6 +32,11 @@ export type MoveAnalysis = AnalyzedMove & {
   afterMs: number;
   /** Engine time of the shallow pass, 0 without two-pass. */
   shallowMs: number;
+  /**
+   * The shallow-pass lines, set only when the full pass replaced them. The analysis upload
+   * sends shallow lines, because ADR 0014 fixes the line search at the shallow limit.
+   */
+  shallowLines?: Line[];
 };
 
 /** Where a run stands. Games count only games that have jobs. */
@@ -84,11 +89,14 @@ export const PARTIAL_REPORT_GAMES = 20;
 /** The full search limit (ADR 0011). */
 export const FULL_LIMIT: SearchLimit = { nodes: 50_000 };
 
+/** The shallow search limit (ADR 0012). ADR 0014 fixes the uploaded line search to it. */
+export const SHALLOW_NODES = 10_000;
+
 /**
  * The measured two-pass setting (ADR 0012): 10,000 nodes, then the full search at a drop of
  * 1 point or more. A new value needs a new measurement like C4b, not a code edit alone.
  */
-export const TWO_PASS: TwoPass = { shallow: { nodes: 10_000 }, threshold: 1 };
+export const TWO_PASS: TwoPass = { shallow: { nodes: SHALLOW_NODES }, threshold: 1 };
 
 const MAX_WORKERS = 4;
 const DEFAULT_WORKERS = 2;
@@ -282,7 +290,13 @@ async function analyzeTwoPass(
     return { ...shallow, pass: "shallow", shallowMs: shallow.ms };
   }
   const full = await analyzeMove(engine, j, limit);
-  return { ...full, pass: "full", ms: shallow.ms + full.ms, shallowMs: shallow.ms };
+  return {
+    ...full,
+    pass: "full",
+    ms: shallow.ms + full.ms,
+    shallowMs: shallow.ms,
+    shallowLines: shallow.lines,
+  };
 }
 
 // One pass for one move: the search before the move, and the search after it when needed.

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseBestMove, parseInfo, toWhiteEval } from "@/lib/engine/uci";
 
 describe("parseInfo", () => {
-  it("reads depth, score in centipawns, nodes and the first PV move", () => {
+  it("reads depth, score in centipawns, nodes and the PV", () => {
     const line =
       "info depth 12 seldepth 18 multipv 1 score cp 34 nodes 51234 nps 900000 time 57 pv e2e4 e7e5 g1f3";
     expect(parseInfo(line)).toEqual({
@@ -12,6 +12,7 @@ describe("parseInfo", () => {
       score: { cp: 34 },
       nodes: 51234,
       move: "e2e4",
+      pv: ["e2e4", "e7e5", "g1f3"],
     });
   });
 
@@ -22,7 +23,12 @@ describe("parseInfo", () => {
 
   it("reads the second MultiPV line and ignores bound words", () => {
     const line = "info depth 9 multipv 2 score cp -15 lowerbound nodes 4000 pv d2d4";
-    expect(parseInfo(line)).toMatchObject({ multipv: 2, score: { cp: -15 }, move: "d2d4" });
+    expect(parseInfo(line)).toMatchObject({
+      multipv: 2,
+      score: { cp: -15 },
+      move: "d2d4",
+      pv: ["d2d4"],
+    });
   });
 
   it("defaults multipv to 1 when the engine omits it", () => {

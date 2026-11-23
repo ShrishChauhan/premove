@@ -11,6 +11,8 @@ export type InfoLine = {
   nodes: number;
   /** First move of the principal variation, in UCI notation. */
   move: string;
+  /** The whole principal variation, in UCI notation. `pv[0]` equals `move`. */
+  pv: string[];
 };
 
 /**
@@ -33,7 +35,9 @@ export function parseInfo(line: string): InfoLine | null {
       const value = Number(words[++i]);
       info.score = kind === "mate" ? { mate: value } : { cp: value };
     } else if (word === "pv") {
-      info.move = words[i + 1];
+      // The PV runs to the end of the line.
+      info.pv = words.slice(i + 1);
+      info.move = info.pv[0];
       break;
     }
   }
