@@ -213,3 +213,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 4 | D3 part 4 re-analyzes games the report already analyzed. Reuse the IndexedDB results later | open | Cowork review change 2. Not fixed in this part
 2026-11-23 | Session D3 part 4 | An empty upload made SQLAlchemy insert one row of defaults and fail on game_id | fixed | The route skips the insert when there are no rows. The new route test caught it
 2026-11-23 | Session D3 part 4 | test_schema_games.py holds DB schema tests, not Pydantic ones | fixed | The empty-body schema test went into test_games.py instead
+2026-11-23 | Session D3 part 4 | Step 12 live check not run. It needs Shrish's interactive Lichess sign-in | open | Steps in HANDOFF.md. Run before merge
+2026-11-23 | Session D3 part 4 | PR is 877 lines without the generated client, 478 of them tests. Plan said split step 9 past 550 | open | Step 9 is 55 lines, a split would not help. Cowork decides
+2026-11-23 | Session D3 part 4 | API tests failed from api/: settings read .env from the repo root | fixed | Run uv run pytest from the repo root

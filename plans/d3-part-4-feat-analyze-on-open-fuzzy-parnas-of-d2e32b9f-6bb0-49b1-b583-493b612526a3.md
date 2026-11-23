@@ -1,6 +1,6 @@
 # D3 part 4: analyze pending games on open
 
-- Status: in progress
+- Status: done (step 12 live check open, see HANDOFF.md)
 - Session: D3 part 4
 - Task: The browser analyzes pending games on open and uploads the results.
 - Branch: feat/analyze-on-open (new, from main at 1dcf0a1, which holds #72)
