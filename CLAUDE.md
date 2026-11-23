@@ -123,3 +123,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - mypy rejects a constant inside Literal. Pydantic accepts it. Keep one type ignore.
 - SQLAlchemy insert with an empty row list inserts one default row. Guard it.
 - Stopping a background npm run dev leaves node on the port. Kill the PID.
+- asyncpg COPY inside a SQLAlchemy transaction: use get_raw_connection().driver_connection.
