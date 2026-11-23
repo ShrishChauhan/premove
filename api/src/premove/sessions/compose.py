@@ -1,0 +1,183 @@
+"""The rule planner: one user's inputs in, one ordered session out. No database code."""
+
+import random
+from collections.abc import Sequence
+from dataclasses import replace
+from itertools import pairwise, permutations
+
+from premove.sessions.candidates import (
+    anything_here,
+    better_moves,
+    conversion_misses,
+    last_game_moment,
+    puzzle_item,
+    which_blunders,
+)
+from premove.sessions.difficulty import pick_puzzle, rating_estimate, target_rating
+from premove.sessions.themes import focus_themes
+from premove.sessions.types import PlannedItem, PlannerInput, Role
+
+CORE_COUNT = {10: 5, 5: 2}
+"""Core items per session length, the stretch item included."""
+
+OWN_GAME_MAX = {10: 3, 5: 1}
+"""Own-game core items per session length. Puzzles fill the rest."""
+
+CORE_SUCCESS = 0.85
+"""Core puzzles aim at this success chance."""
+
+STRETCH_SUCCESS = 0.5
+"""The stretch puzzle aims at this success chance."""
+
+WARM_UP_EASIER = 200
+"""The warm-up puzzle is this much below the core target."""
+
+CLOSE_EASIER = 300
+"""The close puzzle is this much below the core target. Sessions end on a win."""
+
+STRETCH_INDEX = 2
+"""The stretch item's place in the core. Mid-core, never last."""
+
+
+def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
+    """Plans one session: warm-up, core (with the stretch item at 10 minutes), close.
+
+    The same inputs and seed always give the same session. No position appears twice.
+    Own-game core items come one per source per round: conversion miss, better move,
+    which blunder, anything here. Puzzles fill the rest of the core. When puzzles run
+    out, own-game items fill. When both run out, the session is shorter.
+
+    Args:
+        inputs: The user's planner inputs.
+        minutes: The session length, 5 or 10.
+        seed: Seeds every random choice.
+
+    Returns:
+        The items in play order.
+
+    Raises:
+        ValueError: The length is not 5 or 10 minutes.
+    """
+    if minutes not in CORE_COUNT:
+        raise ValueError(f"Session length must be 5 or 10 minutes, not {minutes}.")
+    plan = _Planner(inputs, random.Random(seed))
+    estimate = rating_estimate(inputs.game_ratings, inputs.attempts)
+    core_target = target_rating(estimate, CORE_SUCCESS)
+    focus = focus_themes(inputs.moves)
+
+    warm_up = plan.claim(last_game_moment(inputs.moves))
+    if warm_up is None:
+        warm_up = plan.puzzle(core_target - WARM_UP_EASIER, ())
+
+    with_stretch = minutes == 10
+    regular_count = CORE_COUNT[minutes] - int(with_stretch)
+    sources = [
+        conversion_misses(inputs.moves),
+        better_moves(inputs.moves),
+        which_blunders(inputs.moves),
+        anything_here(inputs.moves),
+    ]
+    regular = plan.own_items(sources, OWN_GAME_MAX[minutes])
+    while len(regular) < regular_count:
+        puzzle = plan.puzzle(core_target, focus)
+        if puzzle is None:
+            regular.extend(plan.own_items(sources, regular_count - len(regular)))
+            break
+        regular.append(puzzle)
+
+    stretch = None
+    if with_stretch and regular:
+        stretch = plan.puzzle(target_rating(estimate, STRETCH_SUCCESS), focus)
+
+    close = plan.solved_item()
+    if close is None:
+        close = plan.puzzle(core_target - CLOSE_EASIER, ())
+
+    session = [
+        _with_role(warm_up, "warm_up"),
+        *_arrange(regular, _with_role(stretch, "stretch")),
+        _with_role(close, "close"),
+    ]
+    return [item for item in session if item is not None]
+
+
+class _Planner:
+    """Holds the seeded random source and what the session already uses."""
+
+    def __init__(self, inputs: PlannerInput, rng: random.Random) -> None:
+        self.inputs = inputs
+        self.rng = rng
+        self.used_puzzles = set(inputs.used_puzzle_ids)
+        self.used_epds: set[str] = set()
+
+    def claim(self, item: PlannedItem | None) -> PlannedItem | None:
+        """Takes the item unless its position is already in the session."""
+        if item is None or item.epd in self.used_epds:
+            return None
+        self.used_epds.add(item.epd)
+        return item
+
+    def puzzle(self, target: float, themes: Sequence[str]) -> PlannedItem | None:
+        """Takes the next unused puzzle near the target, or None when the pool runs out."""
+        while True:
+            row = pick_puzzle(self.inputs.puzzles, target, themes, self.used_puzzles, self.rng)
+            if row is None:
+                return None
+            self.used_puzzles.add(row.puzzle_id)
+            item = self.claim(puzzle_item(row))
+            if item is not None:
+                return item
+
+    def own_items(self, sources: list[list[PlannedItem]], limit: int) -> list[PlannedItem]:
+        """Takes up to `limit` items, one per source per round. Consumes the sources."""
+        taken: list[PlannedItem] = []
+        while len(taken) < limit and any(sources):
+            for source in sources:
+                while source and len(taken) < limit:
+                    item = self.claim(source.pop(0))
+                    if item is not None:
+                        taken.append(item)
+                        break
+        return taken
+
+    def solved_item(self) -> PlannedItem | None:
+        """Takes the solved item with the oldest last solve, ties by item id."""
+        for solved in sorted(self.inputs.solved, key=lambda s: (s.last_solved_at, s.item_id)):
+            item = self.claim(
+                PlannedItem(
+                    role="close",
+                    kind="review",
+                    source=solved.source,
+                    epd=solved.epd,
+                    solution_uci=solved.solution_uci,
+                    item_id=solved.item_id,
+                )
+            )
+            if item is not None:
+                return item
+        return None
+
+
+def _with_role(item: PlannedItem | None, role: Role) -> PlannedItem | None:
+    return None if item is None else replace(item, role=role)
+
+
+def _arrange(regular: list[PlannedItem], stretch: PlannedItem | None) -> list[PlannedItem]:
+    """Orders the core so no two neighbors share a kind when another order allows it.
+
+    The stretch item stays at core index 2, or earlier in a short core, and never last.
+    The core holds at most 4 regular items, so trying every order is cheap. The first
+    order with the fewest equal neighbors wins, so the result is deterministic.
+    """
+    best: list[PlannedItem] = []
+    best_cost = -1
+    for order in permutations(regular):
+        core = list(order)
+        if stretch is not None:
+            core.insert(min(STRETCH_INDEX, len(core) - 1), stretch)
+        cost = sum(first.kind == second.kind for first, second in pairwise(core))
+        if best_cost < 0 or cost < best_cost:
+            best, best_cost = core, cost
+        if cost == 0:
+            break
+    return best
