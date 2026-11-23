@@ -4,36 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-23
-- Task: D3 part 3b, plan plans/d3-part-3b-feat-move-facts-upl-happy-anchor-of-4b46e9a8-d360-4925-901c-f2c3cadcacd8.md
-- Branch: feat/move-facts-upload-post (PR #72, CI green including docker)
-- Status: done. Waiting for Cowork diff review.
+- Task: D3 part 4, plan plans/d3-part-4-feat-analyze-on-open-fuzzy-parnas-of-d2e32b9f-6bb0-49b1-b583-493b612526a3.md
+- Branch: feat/analyze-on-open (PR #73, CI green)
+- Status: done. Live check fix pushed. Waiting for Cowork diff review.
 
 ## Done
-- `games/router.py`: `list_pending` skips a game with no export and logs our game id (own commit).
-- `web/lib/engine/engine.json`: `.js` and `.wasm` sha256. `web/scripts/copy-engine.mjs` exits 1 on a mismatch.
-- `api/pyproject.toml` adds `premove-chess`. Both Dockerfiles copy `packages/chess-core-py/src`. `ci-changes.sh` runs python on chess-core-py.
-- `profile/router.py`: `LimitedBodyRoute.max_body_bytes`. `GamesRoute` allows 512 KB. Guest upload keeps 256 KB.
-- `POST /games/{game_id}/analysis` (`upload_analysis`, `_replay`, `_check_moves`, `_rows`, `_tags`). Row lock, 201/200/404/409/422.
-- New `games/schemas.py`: body models and `ENGINE_SHA256`. The router would pass 250 lines, as the plan allowed.
-- Cowork changes: line first-move legality check (422), wasm hash in engine.json.
-- API client regenerated. Docs: design-notes, schema-v1, ADR 0014, engine README, phase-d, ARCHITECTURE.
+- `web/lib/engine/uci.ts`: `InfoLine.pv`. chess-core `Line.pv?`. `worker-engine.ts` fills it.
+- `web/lib/engine/pool.ts`: `SHALLOW_NODES`, `MoveAnalysis.shallowLines` set when the full pass wins.
+- `web/lib/analysis/upload-body.ts` (`uploadBody`, `UPLOAD_SEARCH` from `engine.json`), `api.ts` (`fetchPending`, `uploadAnalysis`), `run-pending.ts` (`runPending`, `MAX_GAMES_PER_OPEN = 20`).
+- `web/app/analyze-on-open.tsx` on the signed-in home page, test id `analysis-status`.
+- API: `AnalysisUpload.moves` may be empty. `upload_analysis` skips the insert for no rows. Client regenerated.
+- Cowork changes 1 to 3 applied. Decisions 1 to 3 accepted as recommended.
+- Live check fix: `UploadFacts.drop` accepts -100 to 100. Test `test_upload_accepts_a_negative_drop`.
 
 ## In progress (exact stopping point)
-- None. All 8 plan steps done.
+- Shrish's live check found 422s from negative `facts.drop`. Fixed. Rerun the check to confirm 201s.
 
 ## Decisions made
-- Cowork decisions 1 to 3 accepted as A. One `type: ignore[valid-type]` on `Literal[ENGINE_SHA256]`.
+- Plan said split step 9 past 550 lines. Not split: step 9 is about 55 lines, tests are 478 of 877. Cowork decides.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-23 Session D3 part 3b, 4 lines.
-- Size: 655 changed lines without the generated client, over the 400 guide. Flagged in the PR.
+- Issues: docs/process/issues-log.md, 2026-11-23 Session D3 part 4, 8 lines. Open: a refused game blocks older pending games.
 
 ## Tests
-- `uv run pytest -q`: 241 passed (19 new). Postgres in Docker, now stopped.
-- mypy, ruff check, ruff format: clean. pre-commit --all-files: exit 0.
-- web typecheck and format:check pass. Client regeneration leaves no diff. CI on #72: all 10 jobs pass.
+- web vitest: 108 passed. chess-core: 186 passed. Python: 244 passed (Postgres in Docker, now stopped).
+- web typecheck, lint, format:check pass. ruff, mypy clean. CI on #73: all jobs pass.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/move-facts-upload-post`. Shrish merges #72 with Squash and merge.
-2. D3 part 4: browser analysis and upload. Import `web/lib/engine/engine.json` for `engine_sha256`. The TypeScript `Line` gains a PV.
+1. Cowork reviews `git diff main...feat/analyze-on-open`. Shrish reruns the live check, then merges #73 with Squash and merge.
+2. D4 (feat/session-generator) per docs/product/phase-d-decisions.md. Needs the E1 puzzle table.

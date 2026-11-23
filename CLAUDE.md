@@ -121,3 +121,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Taskiq LabelScheduleSource reads labels in startup(). Call it before get_schedules().
 - Catching IntegrityError inside begin_nested leaves the transaction aborted. Parametrize instead.
 - mypy rejects a constant inside Literal. Pydantic accepts it. Keep one type ignore.
+- SQLAlchemy insert with an empty row list inserts one default row. Guard it.

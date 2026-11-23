@@ -63,7 +63,9 @@ class EngineLine(_Strict):
 class UploadFacts(_Strict):
     """The chess-core move facts of one move. Stored as the classification and tags."""
 
-    drop: float = Field(ge=0, le=100)
+    # The played move can score above the engine's best line at the shallow search, so the
+    # drop can be negative. The API does not store it, so the range only bounds the value.
+    drop: float = Field(ge=-100, le=100)
     error_class: ErrorClass
     missed_mate: bool
     phase: Phase
@@ -85,10 +87,14 @@ class UploadMove(_Strict):
 
 
 class AnalysisUpload(_Strict):
-    """Body of `POST /games/{game_id}/analysis`."""
+    """Body of `POST /games/{game_id}/analysis`.
+
+    `moves` may be empty: a game that ends before the middlegame has no moves to analyze.
+    The upload still marks it analyzed, so it leaves the pending list.
+    """
 
     search: SearchSettings
-    moves: list[UploadMove] = Field(min_length=1, max_length=MAX_UPLOAD_MOVES)
+    moves: list[UploadMove] = Field(max_length=MAX_UPLOAD_MOVES)
 
 
 class UploadResult(BaseModel):

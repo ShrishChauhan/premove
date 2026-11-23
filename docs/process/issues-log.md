@@ -210,3 +210,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | Session D3 part 3b | mypy rejects a constant inside Literal for the engine hash | fixed | Kept Literal for the client enum, with one type ignore and a comment
 2026-11-23 | Session D3 part 3b | Body models moved to games/schemas.py, with ENGINE_SHA256 | fixed | router.py would pass 250 lines. The plan allowed this split
 2026-11-23 | Session D3 part 3b | PR is 655 lines without the generated client, over the 400 guide | open | Tests are 300 of them. Cowork decides at diff review
+2026-11-23 | Session D3 part 4 | D3 part 4 re-analyzes games the report already analyzed. Reuse the IndexedDB results later | open | Cowork review change 2. Not fixed in this part
+2026-11-23 | Session D3 part 4 | An empty upload made SQLAlchemy insert one row of defaults and fail on game_id | fixed | The route skips the insert when there are no rows. The new route test caught it
+2026-11-23 | Session D3 part 4 | test_schema_games.py holds DB schema tests, not Pydantic ones | fixed | The empty-body schema test went into test_games.py instead
+2026-11-23 | Session D3 part 4 | Step 12 live check not run. It needs Shrish's interactive Lichess sign-in | open | Steps in HANDOFF.md. Run before merge
+2026-11-23 | Session D3 part 4 | PR is 877 lines without the generated client, 478 of them tests. Plan said split step 9 past 550 | open | Step 9 is 55 lines, a split would not help. Cowork decides
+2026-11-23 | Session D3 part 4 | API tests failed from api/: settings read .env from the repo root | fixed | Run uv run pytest from the repo root
+2026-11-23 | Session D3 part 4 | Live check: most uploads got 422. facts.drop was slightly negative when the played move beat the shallow best line | fixed | UploadFacts.drop accepts -100 to 100. The API does not store drop
+2026-11-23 | Session D3 part 4 | A game the API refuses every time stays at the top of GET /games/pending and blocks older games | open | Fix later with a failure count or by skipping refused games

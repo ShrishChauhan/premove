@@ -11,7 +11,7 @@ from conftest import sign_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.games.schemas import ENGINE_SHA256
+from premove.games.schemas import ENGINE_SHA256, AnalysisUpload
 
 pytestmark = pytest.mark.anyio
 
@@ -277,6 +277,19 @@ async def test_upload_stores_mate_zero_after_a_mating_move(
     assert [(row["ply"], row["eval_cp"], row["mate"]) for row in rows] == [(7, None, 0)]
 
 
+async def test_upload_accepts_a_negative_drop(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    # The played move can score above the shallow best line, so the drop goes below 0.
+    game = await own_game(db, api)
+    facts = uploaded_move(2)["facts"] | {"drop": -2.58}
+
+    response = await api.post(
+        f"/games/{game}/analysis", json=upload_body([uploaded_move(2, facts=facts)])
+    )
+
+    assert response.status_code == 201
+    assert len(await stored_rows(db, game)) == 1
+
+
 async def test_upload_stores_every_fact_as_a_tag(
     db: AsyncConnection, api: httpx.AsyncClient
 ) -> None:
@@ -318,6 +331,27 @@ async def test_upload_twice_stores_once(db: AsyncConnection, api: httpx.AsyncCli
     assert response.status_code == 200
     assert response.json() == {"game_id": str(game), "stored": False, "moves": 0}
     assert len(await stored_rows(db, game)) == 4
+
+
+def test_upload_body_accepts_no_moves() -> None:
+    # A game that ends before the middlegame has no user moves to analyze.
+    assert AnalysisUpload.model_validate(upload_body([])).moves == []
+
+
+async def test_upload_without_moves_marks_game_analyzed(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    game = await own_game(db, api)
+
+    response = await api.post(f"/games/{game}/analysis", json=upload_body([]))
+
+    assert response.status_code == 201
+    assert response.json() == {"game_id": str(game), "stored": True, "moves": 0}
+    assert await stored_rows(db, game) == []
+    analyzed_at, engine = await analysis_state(db, game)
+    assert analyzed_at is not None
+    assert engine == ENGINE_SHA256
+    assert (await api.get("/games/pending")).json() == []
 
 
 async def test_upload_needs_sign_in(api: httpx.AsyncClient) -> None:

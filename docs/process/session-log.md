@@ -52,3 +52,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-23 | D3 part 2 | importer/sync.py, nightly_sync task, TaskiqScheduler, compose scheduler service. 203 passed, PR #70 CI green | Cowork reviews #70 diff, Shrish merges, then D3 part 3
 2026-11-23 | D3 part 3a | Live check 100 then 0 games. Abort fix, analysis columns, get_many, GET /games/pending. 222 passed, PR #71 CI green | Cowork reviews #71 diff, Shrish merges, then D3 part 3b
 2026-11-23 | D3 part 3b | POST /games/{id}/analysis with server replay, engine.json hash chain, premove-chess in API and images, pending skip. 241 passed, PR #72 CI green | Cowork reviews #72 diff, Shrish merges, then D3 part 4
+2026-11-23 | D3 part 4 | Home page analyzes up to 20 pending games per open and uploads them. PV and shallow lines kept, empty upload allowed. 108 web, 243 Python passed, PR #73 CI green | Cowork reviews #73 diff, Shrish runs live check and merges, then D4

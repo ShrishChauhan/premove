@@ -67,7 +67,7 @@ export async function startEngine(url: string): Promise<WorkerEngine> {
     await finished;
     const lines: Line[] = infos
       .filter(Boolean)
-      .map((info) => ({ uci: info.move, eval: toWhiteEval(info.score, fen) }));
+      .map((info) => ({ uci: info.move, eval: toWhiteEval(info.score, fen), pv: info.pv }));
     return { lines, ms: performance.now() - begin };
   }
 

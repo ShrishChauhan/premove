@@ -7,8 +7,11 @@ export type Color = "white" | "black";
  */
 export type Eval = { kind: "cp"; cp: number } | { kind: "mate"; mate: number };
 
-/** One engine line: its first move and the eval from White's view. */
-export type Line = { uci: string; eval: Eval };
+/**
+ * One engine line: its first move and the eval from White's view.
+ * `pv` is the principal variation in UCI, when the engine sent it. Its first move equals `uci`.
+ */
+export type Line = { uci: string; eval: Eval; pv?: string[] };
 
 /** One player of a game. Anonymous and AI players have no `userId`. */
 export type Player = {

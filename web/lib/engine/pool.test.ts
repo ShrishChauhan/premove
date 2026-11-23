@@ -328,6 +328,7 @@ describe("analyzeGames with two-pass", () => {
       ms: 10,
       shallowMs: 10,
     });
+    expect(analyses[0]!.shallowLines).toBeUndefined();
   });
 
   it("runs the full searches when the drop reaches the threshold", async () => {
@@ -343,6 +344,9 @@ describe("analyzeGames with two-pass", () => {
       { fen: "before g 30", multiPv: 2, nodes: LIMIT.nodes },
     ]);
     expect(analyses[0]).toMatchObject({ pass: "full", evalBefore: cp(40), evalAfter: cp(35) });
+    // The upload needs the 10,000-node lines of ADR 0014, so the shallow lines stay.
+    expect(analyses[0]!.lines).toEqual(byLimit("before g 30", LIMIT));
+    expect(analyses[0]!.shallowLines).toEqual(byLimit("before g 30", SHALLOW));
   });
 
   it("adds the shallow time to the move time", async () => {
