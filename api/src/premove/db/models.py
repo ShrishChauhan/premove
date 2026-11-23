@@ -306,6 +306,32 @@ class Item(Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class LichessPuzzle(Base):
+    """A puzzle from the Lichess puzzle DB, loaded by `premove.puzzles.load`.
+
+    Raw Lichess form: `fen` is the position before the opponent's move, and the first
+    move in `moves` is that move. The planner turns a puzzle into an `items` row.
+    """
+
+    __tablename__ = "lichess_puzzles"
+    __table_args__ = (
+        # The opponent's move and at least one reply.
+        CheckConstraint(
+            f"array_to_string(moves, ' ') ~ '^{UCI_MOVE}( {UCI_MOVE})+$'", name="moves_line"
+        ),
+        Index("ix_lichess_puzzles_themes", "themes", postgresql_using="gin"),
+    )
+
+    puzzle_id: Mapped[str] = mapped_column(primary_key=True)
+    fen: Mapped[str]
+    moves: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    rating: Mapped[int] = mapped_column(index=True)
+    rating_deviation: Mapped[int]
+    popularity: Mapped[int]
+    nb_plays: Mapped[int]
+    themes: Mapped[list[str]] = mapped_column(ARRAY(Text))
+
+
 class Plan(Base):
     """The weekly hidden plan. `week_start` is a Monday in the user's timezone."""
 
