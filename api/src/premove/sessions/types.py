@@ -1,0 +1,131 @@
+"""Planner inputs and output. The store fills the inputs and saves the output (D4 part 3)."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from premove_chess import ErrorClass, Eval
+
+type Role = Literal["warm_up", "core", "stretch", "close"]
+"""The item's place in the session."""
+
+type Kind = Literal[
+    "better_move", "which_blunder", "anything_here", "conversion", "puzzle", "review"
+]
+"""The question the item asks."""
+
+type Source = Literal["user_game", "lichess_puzzle"]
+"""Where the position comes from. Same values as `items.source`."""
+
+
+@dataclass(frozen=True, slots=True)
+class MoveRow:
+    """One analyzed move of the user, from `move_analysis`.
+
+    Attributes:
+        game_id: The game.
+        played_at: When the game was played.
+        ply: The move's ply, as stored.
+        epd: The position before the move. Its side to move is the user.
+        move_uci: The move the user played.
+        best_move_uci: The engine's best move in `epd`.
+        eval_before: The best eval before the move, from White's view.
+        eval_after: The eval after the played move, from White's view.
+        error: The stored classification.
+        tags: The stored tags, such as `phase:endgame` or `motif:hangs-piece`.
+    """
+
+    game_id: UUID
+    played_at: datetime
+    ply: int
+    epd: str
+    move_uci: str
+    best_move_uci: str
+    eval_before: Eval
+    eval_after: Eval
+    error: ErrorClass
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PuzzleRow:
+    """A Lichess puzzle. `fen` is before the opponent's move, which is `moves[0]`."""
+
+    puzzle_id: str
+    fen: str
+    moves: tuple[str, ...]
+    rating: int
+    themes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class RatedAttempt:
+    """One attempt on a rated item (a puzzle)."""
+
+    rating: int
+    correct: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class SolvedItem:
+    """An item the user solved before. The close item reuses one."""
+
+    item_id: UUID
+    source: Source
+    epd: str
+    solution_uci: tuple[str, ...]
+    last_solved_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PlannerInput:
+    """Everything the planner reads for one user.
+
+    Attributes:
+        moves: The user's analyzed moves.
+        game_ratings: The user's game ratings, newest game first.
+        puzzles: A puzzle pool the store fetched near the target ratings.
+        attempts: The user's attempts on rated items.
+        solved: Items the user solved before.
+        used_puzzle_ids: Puzzles the user already saw. The planner skips them.
+    """
+
+    moves: tuple[MoveRow, ...] = ()
+    game_ratings: tuple[int, ...] = ()
+    puzzles: tuple[PuzzleRow, ...] = ()
+    attempts: tuple[RatedAttempt, ...] = ()
+    solved: tuple[SolvedItem, ...] = ()
+    used_puzzle_ids: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedItem:
+    """One item of the planned session.
+
+    Attributes:
+        role: The item's place in the session.
+        kind: The question the item asks.
+        source: Where the position comes from.
+        epd: The position the user sees. The user is to move.
+        solution_uci: The expected move, then the rest of the line for puzzles.
+        themes: Our tags for own-game items, Lichess themes for puzzles.
+        game_id: The origin game, for own-game items.
+        ply: The origin ply, for own-game items.
+        puzzle_id: The Lichess puzzle, for puzzles.
+        rating: The puzzle rating, for puzzles.
+        item_id: Set only when the item reuses an existing item (the close item).
+    """
+
+    role: Role
+    kind: Kind
+    source: Source
+    epd: str
+    solution_uci: tuple[str, ...]
+    themes: tuple[str, ...] = ()
+    game_id: UUID | None = None
+    ply: int | None = None
+    puzzle_id: str | None = None
+    rating: int | None = None
+    item_id: UUID | None = None

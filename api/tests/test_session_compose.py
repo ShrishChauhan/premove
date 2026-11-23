@@ -1,0 +1,271 @@
+import json
+from dataclasses import asdict, replace
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import chess
+import pytest
+from session_builders import (
+    BLACK_CAPTURE,
+    CAPTURE,
+    CHECK,
+    GAME_A,
+    GAME_B,
+    PROMOTION,
+    at,
+    puzzle_pool,
+    row,
+)
+
+from premove.sessions.compose import compose
+from premove.sessions.types import (
+    MoveRow,
+    PlannedItem,
+    PlannerInput,
+    PuzzleRow,
+    RatedAttempt,
+    SolvedItem,
+)
+from premove_chess import Cp, Eval, Mate
+
+FIXTURES = Path(__file__).parent / "fixtures" / "sessions"
+SEED = 20261124
+
+# Estimate 1500. Targets: core 1199, stretch 1500, warm-up puzzle 999, close puzzle 899.
+POOL = puzzle_pool([900] * 3 + [1000] * 3 + [1200] * 8 + [1500] * 3)
+
+# Game A is the newest. The warm-up is its conversion miss at ply 5 (forcing, highest drop).
+WARM_UP = row(before=Cp(300), after=Cp(100), ply=5, played_at=at(60))
+BETTER = row(epd=CHECK, move="g1f3", best="f1b5", ply=7, played_at=at(60))
+BLUNDER = row(epd=PROMOTION, move="e1d2", best="a7a8q", error="blunder", game=GAME_B, ply=3)
+QUIET = row(epd=BLACK_CAPTURE, move="e5d4", best="g8f6", error="inaccuracy", game=GAME_B, ply=8)
+
+SOLVED = (
+    SolvedItem(UUID(int=11), "user_game", "8/8/8/8/8/1k6/8/1K6 w - -", ("b1a1",), at(30)),
+    SolvedItem(UUID(int=12), "lichess_puzzle", "8/8/8/8/8/2k5/8/2K5 w - -", ("c1d1",), at(10)),
+)
+
+
+def planner_input(**overrides: Any) -> PlannerInput:
+    base = PlannerInput(
+        moves=(WARM_UP, BETTER, BLUNDER, QUIET),
+        game_ratings=(1500,) * 20,
+        puzzles=POOL,
+        solved=SOLVED,
+    )
+    return replace(base, **overrides)
+
+
+def roles(items: list[PlannedItem]) -> list[str]:
+    return [item.role for item in items]
+
+
+def core(items: list[PlannedItem]) -> list[PlannedItem]:
+    return [item for item in items if item.role in ("core", "stretch")]
+
+
+def test_ten_minutes_gives_warm_up_five_core_and_close() -> None:
+    items = compose(planner_input(), 10, SEED)
+    assert roles(items) == ["warm_up", "core", "core", "stretch", "core", "core", "close"]
+    stretch = items[3]
+    assert stretch.kind == "puzzle" and stretch.rating == 1500
+
+
+def test_five_minutes_gives_warm_up_two_core_and_close() -> None:
+    items = compose(planner_input(), 5, SEED)
+    assert roles(items) == ["warm_up", "core", "core", "close"]
+
+
+def test_own_game_core_takes_one_item_per_source_per_round() -> None:
+    items = compose(planner_input(), 10, SEED)
+    own = sorted(item.kind for item in core(items) if item.source == "user_game")
+    assert own == ["anything_here", "better_move", "which_blunder"]
+
+
+def test_core_puzzles_aim_at_85_percent() -> None:
+    items = compose(planner_input(), 10, SEED)
+    puzzles = [item for item in items if item.role == "core" and item.kind == "puzzle"]
+    assert [item.rating for item in puzzles] == [1200]
+
+
+def test_no_two_adjacent_core_items_share_a_kind_when_avoidable() -> None:
+    kinds = [item.kind for item in core(compose(planner_input(), 10, SEED))]
+    assert all(first != second for first, second in pairwise(kinds))
+
+
+def test_the_reorder_keeps_the_stretch_item_at_core_index_2() -> None:
+    # Core before the reorder: better move, which blunder, two puzzles, then the stretch.
+    # Alternating without the stretch would put a puzzle next to it.
+    items = compose(planner_input(moves=(WARM_UP, BETTER, BLUNDER)), 10, SEED)
+    assert [(item.role, item.kind) for item in core(items)] == [
+        ("core", "puzzle"),
+        ("core", "better_move"),
+        ("stretch", "puzzle"),
+        ("core", "which_blunder"),
+        ("core", "puzzle"),
+    ]
+
+
+def test_warm_up_comes_from_the_newest_game() -> None:
+    warm_up = compose(planner_input(), 10, SEED)[0]
+    assert (warm_up.game_id, warm_up.ply, warm_up.kind) == (GAME_A, 5, "better_move")
+
+
+def test_close_is_the_solved_item_with_the_oldest_solve() -> None:
+    close = compose(planner_input(), 10, SEED)[-1]
+    assert (close.kind, close.item_id, close.source) == ("review", UUID(int=12), "lichess_puzzle")
+
+
+def test_close_skips_a_solved_item_already_in_the_session() -> None:
+    same = SolvedItem(UUID(int=13), "user_game", CAPTURE, ("f3e5",), at(0))
+    close = compose(planner_input(solved=(*SOLVED, same)), 10, SEED)[-1]
+    assert close.item_id == UUID(int=12)
+
+
+def test_without_games_every_item_is_a_puzzle() -> None:
+    items = compose(planner_input(moves=(), game_ratings=()), 10, SEED)
+    assert roles(items) == ["warm_up", "core", "core", "stretch", "core", "core", "close"]
+    assert all(item.kind in ("puzzle", "review") for item in items)
+    assert items[0].rating is not None and abs(items[0].rating - 999) <= 100
+
+
+def test_without_puzzles_own_game_items_fill_the_core() -> None:
+    items = compose(planner_input(puzzles=()), 10, SEED)
+    assert roles(items) == ["warm_up", "core", "core", "core", "close"]
+    assert all(item.source == "user_game" for item in core(items))
+
+
+def test_without_solved_items_the_close_is_an_easy_puzzle() -> None:
+    close = compose(planner_input(solved=()), 10, SEED)[-1]
+    assert (close.role, close.kind, close.rating) == ("close", "puzzle", 900)
+
+
+def test_with_nothing_the_session_is_empty() -> None:
+    assert compose(PlannerInput(), 10, SEED) == []
+
+
+def test_no_position_appears_twice() -> None:
+    for minutes in (5, 10):
+        epds = [item.epd for item in compose(planner_input(), minutes, SEED)]
+        assert len(epds) == len(set(epds))
+
+
+def test_used_puzzles_are_skipped() -> None:
+    used = frozenset(puzzle.puzzle_id for puzzle in POOL if puzzle.rating == 1200)
+    items = compose(planner_input(used_puzzle_ids=used), 10, SEED)
+    assert not {item.puzzle_id for item in items} & used
+
+
+def test_the_same_seed_gives_the_same_session() -> None:
+    assert compose(planner_input(), 10, SEED) == compose(planner_input(), 10, SEED)
+
+
+def test_a_different_seed_changes_the_puzzle_picks() -> None:
+    picks = {
+        tuple(item.puzzle_id for item in compose(planner_input(), 10, seed)) for seed in range(10)
+    }
+    assert len(picks) > 1
+
+
+def test_only_5_and_10_minutes_are_known() -> None:
+    with pytest.raises(ValueError, match="minutes"):
+        compose(planner_input(), 15, SEED)
+
+
+# Golden session. Fixture user: 3 synthetic games, all as White. Game 1 is the newest.
+# Estimate: median of the newest 20 ratings is 1620. The newest 20 of 22 attempts raise it
+# to 1654. Core target 1352 (85 %), stretch target 1654 (50 %).
+# Focus themes from errors: hangingPiece 4, endgame 2, then defensiveMove, mateIn1, mateIn2.
+# Hand check of each expected item, in order:
+# 1. warm_up, better_move, game 1 ply 15. Game 1 errors with a forcing best move are
+#    ply 11 (drop 5) and ply 15 (drop 13). The higher drop wins. Solution: best h3g5.
+# 2. core, conversion, game 2 ply 21. Win chance 81 to 55, winning to a draw. Conversion
+#    is the first source. Game 2 sorts before game 3 ply 9. Solution: best d5b6.
+# 3. core, better_move, game 2 ply 13. Mistake, forcing best a3b4. Game 1 ply 15 is the
+#    warm-up, so the source skips it.
+# 4. stretch, puzzle Fx008 (1574). Within 100 of 1654 and themed hangingPiece. Index 2.
+# 5. core, which_blunder, game 1 ply 19. The first blunder. Solution: the played a2a4.
+# 6. core, puzzle Fx004 (1372). Within 100 of 1352 and themed hangingPiece. Fx003 is used.
+#    Own-game items stop at 3, so one puzzle fills the 4 regular core items.
+#    No two core neighbors share a kind, so the first order stands.
+# 7. close, review, item ...0101. Its last solve (minute 400) is older than ...0100 (900).
+
+
+def test_input_fixture_is_legal_chess() -> None:
+    raw = json.loads((FIXTURES / "fixture_user_input.json").read_text())
+    for move in raw["moves"]:
+        board = chess.Board(move["epd"])
+        assert board.is_valid()
+        for uci in (move["move_uci"], move["best_move_uci"]):
+            assert chess.Move.from_uci(uci) in board.legal_moves
+    for puzzle in raw["puzzles"]:
+        board = chess.Board(puzzle["fen"])
+        assert board.is_valid()
+        for uci in puzzle["moves"]:
+            assert chess.Move.from_uci(uci) in board.legal_moves
+            board.push_uci(uci)
+    for solved in raw["solved"]:
+        board = chess.Board(solved["epd"])
+        assert chess.Move.from_uci(solved["solution_uci"][0]) in board.legal_moves
+
+
+def test_golden_session() -> None:
+    raw = json.loads((FIXTURES / "fixture_user_input.json").read_text())
+    expected = json.loads((FIXTURES / "expected_session.json").read_text())
+    items = compose(load_input(raw), raw["minutes"], raw["seed"])
+    assert [dump_item(item) for item in items] == expected
+
+
+def load_input(raw: dict[str, Any]) -> PlannerInput:
+    return PlannerInput(
+        moves=tuple(load_move(move) for move in raw["moves"]),
+        game_ratings=tuple(raw["game_ratings"]),
+        puzzles=tuple(
+            PuzzleRow(p["puzzle_id"], p["fen"], tuple(p["moves"]), p["rating"], tuple(p["themes"]))
+            for p in raw["puzzles"]
+        ),
+        attempts=tuple(
+            RatedAttempt(a["rating"], a["correct"], at(a["minutes"])) for a in raw["attempts"]
+        ),
+        solved=tuple(
+            SolvedItem(
+                UUID(s["item_id"]),
+                s["source"],
+                s["epd"],
+                tuple(s["solution_uci"]),
+                at(s["minutes"]),
+            )
+            for s in raw["solved"]
+        ),
+        used_puzzle_ids=frozenset(raw["used_puzzle_ids"]),
+    )
+
+
+def load_move(move: dict[str, Any]) -> MoveRow:
+    return MoveRow(
+        game_id=UUID(move["game_id"]),
+        played_at=at(move["minutes"]),
+        ply=move["ply"],
+        epd=move["epd"],
+        move_uci=move["move_uci"],
+        best_move_uci=move["best_move_uci"],
+        eval_before=load_eval(move["eval_before"]),
+        eval_after=load_eval(move["eval_after"]),
+        error=move["error"],
+        tags=tuple(move["tags"]),
+    )
+
+
+def load_eval(value: dict[str, int]) -> Eval:
+    return Cp(value["cp"]) if "cp" in value else Mate(value["mate"])
+
+
+def dump_item(item: PlannedItem) -> dict[str, Any]:
+    raw = asdict(item)
+    for key in ("game_id", "item_id"):
+        raw[key] = None if raw[key] is None else str(raw[key])
+    for key in ("solution_uci", "themes"):
+        raw[key] = list(raw[key])
+    return raw

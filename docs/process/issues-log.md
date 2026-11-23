@@ -226,3 +226,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | D4 part 1 | pre-commit is not on PATH in the job shell | workaround | Vale ran through the git commit hook instead
 2026-11-23 | D4 part 1 | Vale reported 4 warnings, 0 errors on the four edited docs | open | Not read in detail. Cowork may check them
 2026-11-23 | D4 part 1 | Local Playwright not run. Only CI proves the setup e2e fix | open | Check the e2e job on #76
+2026-11-23 | D4 part 2 | Diff is about 1,250 lines of code plus tests, against the 450 stop in plan step 7 | resolved | Shrish chose one PR in four commits
+2026-11-23 | D4 part 2 | Conversion miss also requires an inaccuracy or worse. Not in the plan text | open | Cowork confirms. Stops a tiny drop across the 65 line from counting
+2026-11-23 | D4 part 2 | Alternate formats tries every order of at most 4 items, not a greedy pass | open | Cowork confirms. Finds a valid order whenever one exists
+2026-11-23 | D4 part 2 | New test helper api/tests/session_builders.py, not listed in the plan | open | Shared by the three session test files
+2026-11-23 | D4 part 2 | Golden fixture is synthetic random playouts, not real games | open | Legality test guards it. Part 3 may add a real-user fixture

@@ -1,0 +1,63 @@
+{
+  "minutes": 10,
+  "seed": 20261124,
+  "moves": [
+    {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 11, "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h4g5", "eval_before": {"cp": 50}, "eval_after": {"cp": -20}, "error": "inaccuracy", "tags": ["phase:opening", "motif:missed-capture"]},
+    {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 15, "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h3g5", "eval_before": {"cp": 80}, "eval_after": {"cp": -60}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+    {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 19, "epd": "rnb1kbnr/1pp4p/p2p1p2/4p1p1/1P4qP/2P4N/P2PPP1R/RNBQKB2 w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 20}, "eval_after": {"cp": -250}, "error": "blunder", "tags": ["phase:middlegame", "criticality:critical"]},
+    {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 25, "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "move_uci": "b3e6", "best_move_uci": "b3e6", "eval_before": {"cp": 30}, "eval_after": {"cp": 30}, "error": "good", "tags": ["phase:middlegame", "criticality:critical"]},
+    {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+    {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 21, "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "move_uci": "a1a2", "best_move_uci": "d5b6", "eval_before": {"cp": 400}, "eval_after": {"cp": 50}, "error": "blunder", "tags": ["phase:endgame"]},
+    {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 27, "epd": "rnbk1bnr/6p1/pppppp1p/q2N2P1/4PP2/PP5P/2PP4/R1BQKBNR w Q -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 10}, "eval_after": {"cp": -50}, "error": "inaccuracy", "tags": ["phase:endgame"]},
+    {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 9, "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "c4d5", "eval_before": {"cp": 0}, "eval_after": {"cp": -350}, "error": "blunder", "tags": ["phase:opening", "motif:hangs-piece"]},
+    {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 17, "epd": "r1bNkbnr/ppp3p1/4p3/7p/2pn1P2/8/PP1PP1PP/RNBQKB1R w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 100}, "eval_after": {"cp": -30}, "error": "mistake", "tags": ["phase:middlegame"]},
+    {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 23, "epd": "r1bNkb1r/p1p1n1p1/1p2p3/8/PPpn1P1p/N7/3PP1PP/R1BQKB1R w Qkq -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 200}, "eval_after": {"cp": -100}, "error": "blunder", "tags": ["phase:middlegame", "missed-mate"]}
+  ],
+  "game_ratings": [1640, 1610, 1655, 1590, 1620, 1630, 1600, 1645, 1615, 1625, 1580, 1660, 1605, 1635, 1620, 1595, 1650, 1610, 1640, 1585, 1400, 1420, 1380, 1410, 1390],
+  "puzzles": [
+    {"puzzle_id": "Fx000", "fen": "r1b1kbnr/p1pp1ppp/4p3/1p4q1/4PB2/n2P1N2/PPP1QPPP/R3KBR1 w Qkq - 2 8", "moves": ["g1h1", "g5g6", "f4g5"], "rating": 1212, "themes": ["hangingPiece", "short"]},
+    {"puzzle_id": "Fx001", "fen": "rnbqk2r/p1pp1p1p/Bp2p2b/Q5p1/5P2/2P1P1n1/PP1P2PP/RNB1K1NR b KQkq - 1 8", "moves": ["g3f1", "a6f1", "g5g4", "e1e2"], "rating": 1292, "themes": ["fork", "middlegame"]},
+    {"puzzle_id": "Fx002", "fen": "rnbqkb1r/ppp1pppp/3p1n2/4P2P/8/1RN4N/PPPP1PP1/R1BQKB2 w Qkq - 1 9", "moves": ["h3f4", "c8f5", "c3b5"], "rating": 1322, "themes": ["endgame", "rookEndgame"]},
+    {"puzzle_id": "Fx003", "fen": "rnb1kb1r/2qpppp1/1p5n/p1p1N2p/7P/1PN1P3/PBPP1PP1/RQ2KBR1 b Qq - 2 9", "moves": ["b8c6", "c3d1", "e7e6", "d2d4"], "rating": 1352, "themes": ["mateIn2", "short"]},
+    {"puzzle_id": "Fx004", "fen": "1nb1kbnr/1p3p1p/r1pp4/pB2p3/1P4pq/P1P1PQ2/3P1PPP/RNB2KNR w k - 0 10", "moves": ["g1h3", "h7h5", "f3f5"], "rating": 1372, "themes": ["hangingPiece", "short"]},
+    {"puzzle_id": "Fx005", "fen": "rnb1k1r1/2qp1ppp/pp2p2n/2p1b3/3PP3/Q6N/PPP2PPP/RNBK1B1R b q - 3 10", "moves": ["c5c4", "b2b3", "g8h8", "c2c3"], "rating": 1402, "themes": ["fork", "middlegame"]},
+    {"puzzle_id": "Fx006", "fen": "rnb1kb1r/ppp1pppp/3q1n2/1P1p4/P1P2P2/7N/3PP1PP/RNBQKB1R w KQkq - 1 8", "moves": ["e2e3", "d6b4", "d1e2"], "rating": 1442, "themes": ["endgame", "rookEndgame"]},
+    {"puzzle_id": "Fx007", "fen": "r1bqkbnr/p3p2p/nppp4/1P3pp1/2PP1PP1/7P/P2NP3/R1BQKBNR b KQkq - 0 8", "moves": ["e8d7", "f1g2", "f8h6", "h3h4"], "rating": 1512, "themes": ["mateIn2", "short"]},
+    {"puzzle_id": "Fx008", "fen": "rnbq1b1r/p1p1pnpp/3p2k1/1p1P4/2P2p2/P4P2/1PN1P1PP/R1BQKBNR w KQ - 1 9", "moves": ["e1f2", "g6g5", "g1h3"], "rating": 1574, "themes": ["hangingPiece", "short"]},
+    {"puzzle_id": "Fx009", "fen": "rn2kbnr/1pp2p1p/p2qb1p1/3pp3/5B2/P2P1NP1/1PPQPP1P/RN2KBR1 b Qkq - 2 9", "moves": ["e8e7", "d3d4", "d6b6", "d2b4"], "rating": 1634, "themes": ["fork", "middlegame"]},
+    {"puzzle_id": "Fx010", "fen": "r1bqkb2/pp1pnpp1/2p4r/1N1np1Bp/6P1/1P1P1P1P/P1P1P3/R2QKBNR w KQq - 0 10", "moves": ["e1f2", "h6d6", "g5c1"], "rating": 1664, "themes": ["endgame", "rookEndgame"]},
+    {"puzzle_id": "Fx011", "fen": "rnbqk2r/1pppbpp1/p7/Q2Pp2p/5P2/N1P4N/PP1P2PP/R1B1KB1R b KQkq - 0 10", "moves": ["b8c6", "g2g3", "b7b6", "a5b6"], "rating": 1724, "themes": ["mateIn2", "short"]},
+    {"puzzle_id": "Fx012", "fen": "rnb1k1nr/p1q1pp1p/2p4b/1p1pP3/1PP3p1/6PP/P2PKP2/RNBQ1BNR w kq - 0 8", "moves": ["a2a3", "h6d2", "c1b2"], "rating": 1804, "themes": ["hangingPiece", "short"]},
+    {"puzzle_id": "Fx013", "fen": "rn1qkbnr/2p1pppp/p3Q3/1p1p2B1/6b1/3P1P2/PPP1P1PP/RN2KBNR b KQkq - 5 8", "moves": ["a6a5", "e2e3", "b8a6", "g5f6"], "rating": 652, "themes": ["fork", "middlegame"]},
+    {"puzzle_id": "Fx014", "fen": "rnbqkb1r/p3pp2/1pp3pp/3p4/P2P4/2N1n1P1/1PP1PP1P/R1BQKBNR w KQkq - 0 9", "moves": ["c3d5", "c8a6", "e1d2"], "rating": 2254, "themes": ["endgame", "rookEndgame"]}
+  ],
+  "attempts": [
+    {"rating": 1300, "correct": true, "minutes": 3000},
+    {"rating": 1320, "correct": true, "minutes": 3060},
+    {"rating": 1340, "correct": false, "minutes": 3120},
+    {"rating": 1360, "correct": true, "minutes": 3180},
+    {"rating": 1380, "correct": true, "minutes": 3240},
+    {"rating": 1400, "correct": false, "minutes": 3300},
+    {"rating": 1420, "correct": true, "minutes": 3360},
+    {"rating": 1440, "correct": true, "minutes": 3420},
+    {"rating": 1460, "correct": false, "minutes": 3480},
+    {"rating": 1480, "correct": true, "minutes": 3540},
+    {"rating": 1500, "correct": true, "minutes": 3600},
+    {"rating": 1520, "correct": false, "minutes": 3660},
+    {"rating": 1540, "correct": true, "minutes": 3720},
+    {"rating": 1560, "correct": true, "minutes": 3780},
+    {"rating": 1580, "correct": false, "minutes": 3840},
+    {"rating": 1600, "correct": true, "minutes": 3900},
+    {"rating": 1620, "correct": true, "minutes": 3960},
+    {"rating": 1640, "correct": false, "minutes": 4020},
+    {"rating": 1660, "correct": true, "minutes": 4080},
+    {"rating": 1680, "correct": true, "minutes": 4140},
+    {"rating": 1700, "correct": false, "minutes": 4200},
+    {"rating": 1720, "correct": true, "minutes": 4260}
+  ],
+  "solved": [
+    {"item_id": "00000000-0000-0000-0000-000000000100", "source": "user_game", "epd": "rnb1kbnr/pp3pp1/2qpp2p/2p5/P4P2/4P2P/1PPP2P1/RNBQKBNR w KQkq -", "solution_uci": ["a1a2"], "minutes": 900},
+    {"item_id": "00000000-0000-0000-0000-000000000101", "source": "lichess_puzzle", "epd": "rnb1k2r/pp1p1pp1/3b3p/2p1p3/2P3n1/2Qq1PPB/PP1PP2P/RNB1K1NR w KQkq -", "solution_uci": ["a2a3"], "minutes": 400}
+  ],
+  "used_puzzle_ids": ["Fx003"]
+}

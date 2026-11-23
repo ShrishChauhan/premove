@@ -27,6 +27,9 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Guest upload | The report and first-session attempts a visitor made before sign-in. Sent once after sign-in | `GuestUpload`, `guest_uploads` |
 | Client id | A UUID the browser makes for a guest upload. A repeat with the same id stores nothing | `client_id` |
 | Item | One position to solve in a training session | `Item`, `items` |
+| Warm-up item | The first item: a moment from the user's newest game. A forcing best move first, so the session starts with a likely win | `last_game_moment` |
+| Stretch item | One puzzle at about 50 % success in 10-minute sessions. Core index 2, never last | `"stretch"` |
+| Close item | The last item: an item the user solved before, the oldest solve first. Sessions end on a win | `"close"` |
 | Attempt | One try at one item, with the result and the time used | `Attempt`, `attempts` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
@@ -64,6 +67,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Center type | The pawns on the d and e files. Closed: a white and a black pawn block each other. Open: no block and at most 2 pawns. Mixed: the rest | `center` |
 | Hanging piece | A knight, bishop, rook or queen that is attacked, and undefended or attacked by a cheaper piece. Pawns and kings never hang. Pins are ignored in v1 | `hangingPieces`, `hangsPiece` |
 | Missed capture | The engine's best move takes a hanging piece, and the played move does not | `missedCapture` |
+| Conversion miss | A move that threw away a result in the mover's win chance. Winning (70 or more) to 65 or less, or a draw (35 to 65) to 25 or less. Inaccuracies or worse only | `conversion_misses` |
+| Forcing move | A capture, a check or a promotion | `is_forcing` |
 | Missed mate | The mover had a forced mate before the move and none after it. The move grades at least mistake | `missedMate` |
 | Analyzed move | One user move with its evals and engine lines, from the engine or from Lichess | `AnalyzedMove` |
 | Move facts | Every tag of one analyzed move that the report cards count. Motifs only on inaccuracies or worse | `MoveFacts`, `moveFacts` |

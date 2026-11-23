@@ -250,6 +250,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 23) D3 part 4: the browser analyzes pending games on the home page, at most 20 per open. The pool keeps the shallow lines when the full pass runs, because the upload accepts only the 10,000-node search. The API accepts an empty upload for short games. Cowork decisions 1 to 3 accepted as recommended.
 - (Nov 23) Chore: `next` goes from 16.4.2 to 16.4.6 for a security fix. `eslint-config-next` stays at 16.4.2. Bump the pair together at the next minor upgrade.
 - (Nov 23) D4 part 1: the puzzle catalog reaches Postgres as a filtered gzip CSV from `ml`, loaded by `premove.puzzles.load`. Cowork changed the load from truncate to upsert, because part 3 adds a foreign key from `items`. Stretch item and rating start decided. D4 runs in three parts.
+- (Nov 23) D4 part 2: Cowork added a warm-up rule. The warm-up is the newest game's error with a forcing best move, so sessions start with a likely win. The core count of 5 includes the stretch item. Shrish kept one PR at about 1,250 lines.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
