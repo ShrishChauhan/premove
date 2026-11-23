@@ -1,5 +1,6 @@
 """Routes for the user's stored games: which still need analysis."""
 
+import logging
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -12,6 +13,8 @@ from premove.auth.dependencies import CurrentUser
 from premove.db.models import Game, LinkedAccount
 from premove.db.session import Db
 from premove.importer.store import PostgresGameStore
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -60,10 +63,15 @@ async def list_pending(
     )
     games = result.all()
     exports = await PostgresGameStore(db).get_many([game.game_key for game in games])
-    # The sync writes a game and its export in one transaction, so every key is found.
-    return [
-        PendingGame(
-            id=game.id, color=game.color, played_at=game.played_at, export=exports[game.game_key]
+    # The sync writes a game and its export together, but a lost export must not fail the list.
+    # The game is left out and logged by our id only. The browser asks again after uploads.
+    pending: list[PendingGame] = []
+    for game in games:
+        export = exports.get(game.game_key)
+        if export is None:
+            logger.warning("Game %s has no stored export. Left out of the pending list.", game.id)
+            continue
+        pending.append(
+            PendingGame(id=game.id, color=game.color, played_at=game.played_at, export=export)
         )
-        for game in games
-    ]
+    return pending

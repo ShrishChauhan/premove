@@ -35,13 +35,15 @@ async def add_game(
     *,
     hours_ago: int = 0,
     analyzed: bool = False,
+    with_export: bool = True,
 ) -> UUID:
     """Store one game and its export line. Return our game id."""
     key = f"lichess/{game_id}"
-    await db.execute(
-        text("INSERT INTO game_exports (key, body) VALUES (:key, :body)"),
-        {"key": key, "body": export_line(game_id)},
-    )
+    if with_export:
+        await db.execute(
+            text("INSERT INTO game_exports (key, body) VALUES (:key, :body)"),
+            {"key": key, "body": export_line(game_id)},
+        )
     result = await db.execute(
         text(
             "INSERT INTO games (linked_account_id, provider_game_id, played_at, speed, color,"
@@ -139,3 +141,16 @@ async def test_pending_rejects_limit_out_of_range(
     response = await api.get("/games/pending", params={"limit": limit})
 
     assert response.status_code == 422
+
+
+async def test_pending_skips_game_without_export(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    account = await account_of(db, await sign_in(db, api))
+    await add_game(db, account, "lost0001", with_export=False)
+    kept = await add_game(db, account, "kept0001", hours_ago=1)
+
+    response = await api.get("/games/pending")
+
+    assert response.status_code == 200
+    assert [game["id"] for game in response.json()] == [str(kept)]
