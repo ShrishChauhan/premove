@@ -33,6 +33,7 @@ flowchart LR
 | `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
 | `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`) |
 | `web/lib/setup/` | Training settings: read them on the server, save them from the browser, form defaults | `web/lib/setup/training-settings.ts` (`getTrainingSettings`, `saveTrainingSettings`) |
+| `web/lib/analysis/` | Analyze pending games on open: fetch them, run the engine pool, build and upload one body per game | `web/lib/analysis/run-pending.ts` (`runPending`) |
 | `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
 | `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
 | `packages/chess-core-py/` | Python port of `packages/chess-core` for the server: parser, win chance, tags and move facts. Reads the same fixtures | `packages/chess-core-py/src/premove_chess/__init__.py` |
@@ -84,6 +85,13 @@ Details: `docs/product/phase-c-decisions.md`.
 5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username.
 
 Details: `docs/product/phase-d-decisions.md` and `api/README.md`.
+
+### Analysis of synced games (Phase D)
+1. The nightly job stores new Lichess games. Each starts pending (`games.analyzed_at` is NULL).
+2. A signed-in user opens the home page. `AnalyzeOnOpen` calls `GET /games/pending`.
+3. `runPending` analyzes each game with the report's pool settings, one pool run per game, at most 20 games per open.
+4. `uploadBody` sends the 10,000-node lines with their PV, the eval after each move and the move facts. `POST /games/{game_id}/analysis` stores them and marks the game analyzed.
+5. A game with no moves from the middlegame uploads an empty list, so it leaves the pending list.
 
 ## Invariants
 

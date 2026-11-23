@@ -122,6 +122,8 @@ D3 part 3a done on Nov 23: the live check imported 100 games, then 0 on the seco
 
 D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move facts and engine lines of one game, once. The server replays the stored export with `premove_chess` for position, move and clock. It rejects a line whose first move is illegal. `web/lib/engine/engine.json` holds the engine hashes, checked by the copy script and an API test. `GET /games/pending` leaves out a game whose export is missing.
 
+D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open and uploads one game per request. Lines come from the 10,000-node pass with their PV. A game with no moves from the middlegame uploads an empty list and leaves the pending list. D3 is done.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish

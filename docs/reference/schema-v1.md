@@ -213,6 +213,7 @@ Product analytics for signed-in users. PostHog covers pre-signup events.
 - `mate` counts moves to mate. It is negative when Black mates.
 - After a mating move the position has no eval. Store `mate = 0` with `eval_cp` NULL.
 - `POST /games/{game_id}/analysis` sends 0-based plies, as chess-core counts. The stored `ply` is that value plus 1.
+- An upload with no moves stores no rows and still sets `analyzed_at`. A game that ends before the middlegame has no moves to analyze.
 - A `move_analysis` row holds the eval after its move. The eval before it is the previous row's eval. For ply 1, use the start position.
 - `eval_cache` holds the eval of its own `epd`.
 
