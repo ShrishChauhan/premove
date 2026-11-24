@@ -1,0 +1,436 @@
+"""The session store: fills `PlannerInput` from the database and saves a planned session.
+
+Each function runs inside the caller's transaction and a fixed number of queries. Item rows
+are shared between users, so every attempt and session read filters by `user_id`.
+"""
+
+from collections.abc import Sequence
+from datetime import date, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, Select, and_, func, select, true, tuple_, union_all
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from premove.db.models import Attempt, Game, Item, LichessPuzzle, LinkedAccount, MoveAnalysis
+from premove.db.models import TrainingSession as Session
+from premove.sessions.compose import targets
+from premove.sessions.difficulty import WINDOW, rating_estimate
+from premove.sessions.themes import puzzle_themes
+from premove.sessions.types import (
+    MoveRow,
+    PlannedItem,
+    PlannerInput,
+    PuzzleRow,
+    RatedAttempt,
+    SolvedItem,
+)
+from premove_chess import Cp, Eval, Mate
+
+RECENT_GAMES = 20
+"""Analyzed games the moves come from, newest first."""
+
+USED_DAYS = 14
+"""A move that sat in a session this many days before the session date stays out."""
+
+POOL_ABOVE = 30
+POOL_BELOW = 30
+"""Puzzles nearest each target, at or above it and below it."""
+
+POOL_THEMED = 20
+"""Puzzles per target with a preferred theme, within `POOL_THEMED_WITHIN` of it."""
+
+POOL_THEMED_WITHIN = 100
+
+
+type _PoolSelect = Select[str, str, list[str], int, list[str]]
+"""Puzzle id, FEN, moves, rating and themes."""
+
+
+class SessionExists(Exception):
+    """The user already has a session for that day. The caller rolls back and reads it."""
+
+
+async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
+    """Reads everything the planner needs for one user, in six queries.
+
+    Moves come from the newest 20 analyzed games. A move is left out when its item sat in
+    one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
+    puzzle pool holds the puzzles nearest each target rating, minus the user's used ones.
+
+    Args:
+        conn: A connection in a transaction. The caller commits or rolls back.
+        user_id: The user.
+        day: The session date, the user's local today.
+
+    Returns:
+        The planner input. `focus` is None: no table holds a focus yet.
+    """
+    ratings = await _game_ratings(conn, user_id)
+    moves = await _moves(conn, user_id)
+    attempts = await _rated_attempts(conn, user_id)
+    solved, solved_moves = await _solved(conn, user_id)
+    used_puzzles, recent_moves = await _used(conn, user_id, day - timedelta(days=USED_DAYS))
+    left_out = solved_moves | recent_moves
+    moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
+    puzzles = await _pool(
+        conn,
+        rating_estimate(ratings, attempts),
+        puzzle_themes(moves, None),
+        used_puzzles,
+    )
+    return PlannerInput(
+        moves=moves,
+        game_ratings=ratings,
+        puzzles=puzzles,
+        attempts=attempts,
+        solved=solved,
+        used_puzzle_ids=used_puzzles,
+    )
+
+
+async def save_session(
+    conn: AsyncConnection, user_id: UUID, day: date, items: Sequence[PlannedItem]
+) -> UUID:
+    """Stores a planned session and its items, in play order.
+
+    A puzzle or own-game move that already has an item row reuses it. The close item
+    reuses its `item_id`. New item rows stay when the caller commits, even if a later
+    build fails, because other sessions can share them.
+
+    Args:
+        conn: A connection in a transaction. The caller commits or rolls back.
+        user_id: The user.
+        day: The session date, the user's local today.
+        items: The planned items, as `compose` returns them.
+
+    Returns:
+        The new session's id.
+
+    Raises:
+        ValueError: `items` is empty, or a review item has no `item_id`.
+        SessionExists: The user already has a session for `day`. The caller rolls back,
+            which removes the item rows this call added.
+    """
+    if not items:
+        raise ValueError("A session needs at least one item.")
+    puzzle_ids = await _puzzle_item_ids(conn, [i for i in items if _is_new_puzzle(i)])
+    move_ids = await _move_item_ids(conn, [i for i in items if _is_new_move(i)])
+    item_ids: list[UUID] = []
+    for item in items:
+        if item.item_id is not None:
+            item_ids.append(item.item_id)
+        elif _is_new_puzzle(item) and item.puzzle_id is not None:
+            item_ids.append(puzzle_ids[item.puzzle_id])
+        elif _is_new_move(item):
+            item_ids.append(move_ids[(item.game_id, item.ply, item.kind)])
+        else:
+            raise ValueError(f"A {item.kind} item needs an item_id or an origin.")
+    statement = (
+        insert(Session)
+        .values(
+            user_id=user_id,
+            scheduled_for=day,
+            status="scheduled",
+            item_ids=item_ids,
+            item_roles=[item.role for item in items],
+        )
+        .on_conflict_do_nothing(index_elements=[Session.user_id, Session.scheduled_for])
+        .returning(Session.id)
+    )
+    session_id = (await conn.execute(statement)).scalar_one_or_none()
+    if session_id is None:
+        raise SessionExists(f"The user already has a session on {day}.")
+    return session_id
+
+
+# load_inputs queries
+
+
+async def _game_ratings(conn: AsyncConnection, user_id: UUID) -> tuple[int, ...]:
+    """The newest 20 game ratings. Games without a rating are skipped."""
+    statement = (
+        select(Game.rating)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(LinkedAccount.user_id == user_id, Game.rating.is_not(None))
+        .order_by(Game.played_at.desc(), Game.id)
+        .limit(WINDOW)
+    )
+    # The query skips NULL ratings. The filter tells mypy.
+    return tuple(r for r in (await conn.execute(statement)).scalars() if r is not None)
+
+
+async def _moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, ...]:
+    """The owner's analyzed moves in the newest 20 analyzed games, newest game first.
+
+    `eval_before` is the first engine line's eval and `eval_after` the stored eval. Both
+    are from White's view, as the upload stores them.
+    """
+    recent = (
+        select(Game.id, Game.played_at, Game.color)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(LinkedAccount.user_id == user_id, Game.analyzed_at.is_not(None))
+        .order_by(Game.played_at.desc(), Game.id)
+        .limit(RECENT_GAMES)
+        .subquery()
+    )
+    statement = (
+        select(
+            MoveAnalysis.game_id,
+            recent.c.played_at,
+            MoveAnalysis.ply,
+            MoveAnalysis.epd,
+            MoveAnalysis.move_uci,
+            MoveAnalysis.best_move_uci,
+            MoveAnalysis.lines[0]["eval"].label("eval_before"),
+            MoveAnalysis.eval_cp,
+            MoveAnalysis.mate,
+            MoveAnalysis.classification,
+            MoveAnalysis.tags,
+        )
+        .join(recent, recent.c.id == MoveAnalysis.game_id)
+        # Only the owner's moves: the side to move in `epd` is the owner's colour.
+        .where(func.split_part(MoveAnalysis.epd, " ", 2) == func.left(recent.c.color, 1))
+        .order_by(recent.c.played_at.desc(), MoveAnalysis.game_id, MoveAnalysis.ply)
+    )
+    moves: list[MoveRow] = []
+    for row in await conn.execute(statement):
+        before = _eval(row.eval_before)
+        after = _stored_eval(row.eval_cp, row.mate)
+        if before is None:
+            continue
+        moves.append(
+            MoveRow(
+                game_id=row.game_id,
+                played_at=row.played_at,
+                ply=row.ply,
+                epd=row.epd,
+                move_uci=row.move_uci,
+                best_move_uci=row.best_move_uci,
+                eval_before=before,
+                eval_after=after,
+                error=row.classification,
+                tags=tuple(row.tags),
+            )
+        )
+    return tuple(moves)
+
+
+async def _rated_attempts(conn: AsyncConnection, user_id: UUID) -> tuple[RatedAttempt, ...]:
+    """The user's newest 20 attempts on rated items."""
+    statement = (
+        select(Item.rating, Attempt.correct, Attempt.created_at)
+        .join(Item, Item.id == Attempt.item_id)
+        .where(Attempt.user_id == user_id, Item.rating.is_not(None))
+        .order_by(Attempt.created_at.desc(), Attempt.id.desc())
+        .limit(WINDOW)
+    )
+    return tuple(
+        RatedAttempt(rating=row.rating, correct=row.correct, created_at=row.created_at)
+        for row in await conn.execute(statement)
+    )
+
+
+async def _solved(
+    conn: AsyncConnection, user_id: UUID
+) -> tuple[tuple[SolvedItem, ...], set[tuple[UUID, int]]]:
+    """Items the user solved, and the own-game moves among them as (game id, ply)."""
+    last = func.max(Attempt.created_at).label("last_solved_at")
+    statement = (
+        select(
+            Item.id,
+            Item.source,
+            Item.epd,
+            Item.solution_uci,
+            Item.origin_game_id,
+            Item.origin_ply,
+            last,
+        )
+        .join(Item, Item.id == Attempt.item_id)
+        .where(Attempt.user_id == user_id, Attempt.correct.is_(true()))
+        .group_by(Item.id)
+        .order_by(Item.id)
+    )
+    solved: list[SolvedItem] = []
+    moves: set[tuple[UUID, int]] = set()
+    for row in await conn.execute(statement):
+        solved.append(
+            SolvedItem(
+                item_id=row.id,
+                source=row.source,
+                epd=row.epd,
+                solution_uci=tuple(row.solution_uci),
+                last_solved_at=row.last_solved_at,
+            )
+        )
+        if row.origin_game_id is not None:
+            moves.add((row.origin_game_id, row.origin_ply))
+    return tuple(solved), moves
+
+
+async def _used(
+    conn: AsyncConnection, user_id: UUID, since: date
+) -> tuple[frozenset[str], set[tuple[UUID, int]]]:
+    """Puzzles in any of the user's sessions, and own-game moves in sessions since `since`."""
+    entries = select(Session.scheduled_for, func.unnest(Session.item_ids).label("item_id")).where(
+        Session.user_id == user_id
+    )
+    entries_sq = entries.subquery()
+    statement = (
+        select(
+            Item.puzzle_id,
+            Item.origin_game_id,
+            Item.origin_ply,
+            func.max(entries_sq.c.scheduled_for).label("last_day"),
+        )
+        .join(entries_sq, entries_sq.c.item_id == Item.id)
+        .group_by(Item.id)
+    )
+    puzzles: set[str] = set()
+    moves: set[tuple[UUID, int]] = set()
+    for row in await conn.execute(statement):
+        if row.puzzle_id is not None:
+            puzzles.add(row.puzzle_id)
+        elif row.origin_game_id is not None and row.last_day >= since:
+            moves.add((row.origin_game_id, row.origin_ply))
+    return frozenset(puzzles), moves
+
+
+async def _pool(
+    conn: AsyncConnection, estimate: float, themes: Sequence[str], used: frozenset[str]
+) -> tuple[PuzzleRow, ...]:
+    """Puzzles near each target, in one query. At most 80 per target.
+
+    Per target: the 30 nearest at or above it, the 30 nearest below it, and the 20 nearest
+    with a preferred theme within 100. The `rating` btree and the `themes` GIN index serve it.
+    """
+    goal = targets(estimate)
+    fresh = LichessPuzzle.puzzle_id.not_in(used) if used else true()
+    parts: list[_PoolSelect] = []
+    for target in (goal.warm_up, goal.core, goal.stretch, goal.close):
+        distance = func.abs(LichessPuzzle.rating - target)
+        parts.append(
+            _pool_part(fresh, LichessPuzzle.rating >= target)
+            .order_by(LichessPuzzle.rating, LichessPuzzle.puzzle_id)
+            .limit(POOL_ABOVE)
+        )
+        parts.append(
+            _pool_part(fresh, LichessPuzzle.rating < target)
+            .order_by(LichessPuzzle.rating.desc(), LichessPuzzle.puzzle_id)
+            .limit(POOL_BELOW)
+        )
+        if themes:
+            near = LichessPuzzle.rating.between(
+                target - POOL_THEMED_WITHIN, target + POOL_THEMED_WITHIN
+            )
+            parts.append(
+                _pool_part(fresh, near, LichessPuzzle.themes.overlap(list(themes)))
+                .order_by(distance, LichessPuzzle.puzzle_id)
+                .limit(POOL_THEMED)
+            )
+    rows = await conn.execute(union_all(*parts))
+    pool = {
+        row.puzzle_id: PuzzleRow(
+            puzzle_id=row.puzzle_id,
+            fen=row.fen,
+            moves=tuple(row.moves),
+            rating=row.rating,
+            themes=tuple(row.themes),
+        )
+        for row in rows
+    }
+    return tuple(pool[puzzle_id] for puzzle_id in sorted(pool))
+
+
+def _pool_part(*conditions: ColumnElement[bool]) -> _PoolSelect:
+    return select(
+        LichessPuzzle.puzzle_id,
+        LichessPuzzle.fen,
+        LichessPuzzle.moves,
+        LichessPuzzle.rating,
+        LichessPuzzle.themes,
+    ).where(and_(*conditions))
+
+
+def _eval(value: Any) -> Eval | None:
+    """Reads an uploaded eval, such as `{"kind": "cp", "cp": 30}`. None when malformed."""
+    if not isinstance(value, dict):
+        return None
+    if value.get("kind") == "cp" and type(value.get("cp")) is int:
+        return Cp(value["cp"])
+    if value.get("kind") == "mate" and type(value.get("mate")) is int:
+        return Mate(value["mate"])
+    return None
+
+
+def _stored_eval(eval_cp: int | None, mate: int | None) -> Eval:
+    # The `one_score` check makes exactly one of the two set.
+    return Cp(eval_cp) if eval_cp is not None else Mate(mate or 0)
+
+
+# save_session queries
+
+
+def _is_new_puzzle(item: PlannedItem) -> bool:
+    return item.item_id is None and item.kind == "puzzle" and item.puzzle_id is not None
+
+
+def _is_new_move(item: PlannedItem) -> bool:
+    # A review item reuses a row, so it is never new.
+    return item.item_id is None and item.source == "user_game" and item.kind != "review"
+
+
+async def _puzzle_item_ids(conn: AsyncConnection, items: list[PlannedItem]) -> dict[str, UUID]:
+    """Inserts the missing puzzle items. Returns the item id per puzzle id."""
+    if not items:
+        return {}
+    rows = [
+        {
+            "source": "lichess_puzzle",
+            "kind": "puzzle",
+            "epd": item.epd,
+            "solution_uci": list(item.solution_uci),
+            "themes": list(item.themes),
+            "puzzle_id": item.puzzle_id,
+            "rating": item.rating,
+        }
+        for item in items
+    ]
+    await conn.execute(
+        insert(Item).values(rows).on_conflict_do_nothing(index_elements=[Item.puzzle_id])
+    )
+    ids = [item.puzzle_id for item in items]
+    result = await conn.execute(select(Item.puzzle_id, Item.id).where(Item.puzzle_id.in_(ids)))
+    return {row.puzzle_id: row.id for row in result}
+
+
+async def _move_item_ids(
+    conn: AsyncConnection, items: list[PlannedItem]
+) -> dict[tuple[UUID | None, int | None, str], UUID]:
+    """Inserts the missing own-game items. Returns the item id per (game id, ply, kind)."""
+    if not items:
+        return {}
+    rows = [
+        {
+            "source": "user_game",
+            "kind": item.kind,
+            "epd": item.epd,
+            "solution_uci": list(item.solution_uci),
+            "themes": list(item.themes),
+            "origin_game_id": item.game_id,
+            "origin_ply": item.ply,
+        }
+        for item in items
+    ]
+    key = (Item.origin_game_id, Item.origin_ply, Item.kind)
+    await conn.execute(
+        insert(Item)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=list(key), index_where=Item.source == "user_game")
+    )
+    wanted = [(item.game_id, item.ply, item.kind) for item in items]
+    result = await conn.execute(
+        select(*key, Item.id).where(Item.source == "user_game", tuple_(*key).in_(wanted))
+    )
+    return {(row.origin_game_id, row.origin_ply, row.kind): row.id for row in result}

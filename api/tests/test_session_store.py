@@ -1,0 +1,645 @@
+import json
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import pytest
+from session_builders import BLACK_CAPTURE, CAPTURE, WHITE_POSITIONS, puzzle_pool
+from sqlalchemy import event, text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from premove.sessions import SessionExists, compose, load_inputs, save_session, targets
+from premove.sessions.candidates import is_conversion_miss
+from premove.sessions.difficulty import rating_estimate
+from premove.sessions.store import POOL_ABOVE, POOL_BELOW, POOL_THEMED
+from premove.sessions.types import PlannedItem, PuzzleRow, Role
+from premove_chess import Cp, Mate, mover_drop
+
+pytestmark = pytest.mark.anyio
+
+DAY = date(2026, 11, 24)
+NOON = datetime(2026, 11, 24, 12, tzinfo=UTC)
+START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+EPD_AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -"
+
+
+# Builders. Each inserts one row and returns its id.
+
+
+async def insert_user(db: AsyncConnection, name: str = "magnus") -> tuple[UUID, UUID]:
+    """A user with one Lichess account. Returns (user id, linked account id)."""
+    user_id: UUID = (
+        await db.execute(text("INSERT INTO users DEFAULT VALUES RETURNING id"))
+    ).scalar_one()
+    account_id: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO linked_accounts (user_id, provider, provider_user_id, username)"
+                " VALUES (:user_id, 'lichess', :name, :name) RETURNING id"
+            ),
+            {"user_id": user_id, "name": name},
+        )
+    ).scalar_one()
+    return user_id, account_id
+
+
+async def insert_game(
+    db: AsyncConnection,
+    account_id: UUID,
+    played_at: datetime,
+    *,
+    rating: int | None = None,
+    color: str = "white",
+    analyzed: bool = True,
+) -> UUID:
+    game_id: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO games (linked_account_id, provider_game_id, played_at, speed, color,"
+                " result, game_key, rating, analyzed_at, engine_sha256)"
+                " VALUES (:account, :pgid, :played_at, 'blitz', :color, 'loss', :key, :rating,"
+                " :analyzed_at, :sha)"
+                " RETURNING id"
+            ),
+            {
+                "account": account_id,
+                "pgid": f"g{played_at.timestamp():.0f}{color}",
+                "played_at": played_at,
+                "color": color,
+                "key": f"lichess/g{played_at.timestamp():.0f}",
+                "rating": rating,
+                "analyzed_at": played_at if analyzed else None,
+                "sha": "0" * 64 if analyzed else None,
+            },
+        )
+    ).scalar_one()
+    return game_id
+
+
+def cp(value: int) -> dict[str, Any]:
+    return {"kind": "cp", "cp": value}
+
+
+def mate(value: int) -> dict[str, Any]:
+    return {"kind": "mate", "mate": value}
+
+
+async def insert_move(
+    db: AsyncConnection,
+    game_id: UUID,
+    ply: int,
+    *,
+    epd: str = CAPTURE,
+    move: str = "f1c4",
+    best: str = "f3e5",
+    before: dict[str, Any] | None = None,
+    after: dict[str, Any] | None = None,
+    classification: str = "mistake",
+    tags: Sequence[str] = (),
+) -> None:
+    """One owner move. `before` is the first line's eval, `after` the stored eval."""
+    after = after or cp(-100)
+    lines = [{"eval": before or cp(0), "pv": [best]}]
+    await db.execute(
+        text(
+            "INSERT INTO move_analysis (game_id, ply, epd, move_uci, best_move_uci, eval_cp,"
+            " mate, classification, tags, lines)"
+            " VALUES (:game_id, :ply, :epd, :move, :best, :eval_cp, :mate, :classification,"
+            " :tags, CAST(:lines AS jsonb))"
+        ),
+        {
+            "game_id": game_id,
+            "ply": ply,
+            "epd": epd,
+            "move": move,
+            "best": best,
+            "eval_cp": after.get("cp"),
+            "mate": after.get("mate"),
+            "classification": classification,
+            "tags": list(tags),
+            "lines": json.dumps(lines),
+        },
+    )
+
+
+async def insert_puzzles(db: AsyncConnection, puzzles: Sequence[PuzzleRow]) -> None:
+    await db.execute(
+        text(
+            "INSERT INTO lichess_puzzles"
+            " (puzzle_id, fen, moves, rating, rating_deviation, popularity, nb_plays, themes)"
+            " VALUES (:puzzle_id, :fen, :moves, :rating, 80, 90, 1000, :themes)"
+        ),
+        [
+            {
+                "puzzle_id": p.puzzle_id,
+                "fen": p.fen,
+                "moves": list(p.moves),
+                "rating": p.rating,
+                "themes": list(p.themes),
+            }
+            for p in puzzles
+        ],
+    )
+
+
+def puzzle(puzzle_id: str, rating: int, themes: tuple[str, ...] = ()) -> PuzzleRow:
+    return PuzzleRow(puzzle_id, START_FEN, ("e2e4", "e7e5"), rating, themes)
+
+
+async def insert_puzzle_item(db: AsyncConnection, puzzle_id: str, rating: int = 1500) -> UUID:
+    await insert_puzzles(db, [puzzle(puzzle_id, rating)])
+    item_id: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO items (source, kind, epd, solution_uci, puzzle_id, rating)"
+                " VALUES ('lichess_puzzle', 'puzzle', :epd, ARRAY['e7e5'], :id, :rating)"
+                " RETURNING id"
+            ),
+            {"epd": EPD_AFTER_E4, "id": puzzle_id, "rating": rating},
+        )
+    ).scalar_one()
+    return item_id
+
+
+async def insert_game_item(db: AsyncConnection, game_id: UUID, ply: int) -> UUID:
+    item_id: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO items (source, kind, epd, solution_uci, origin_game_id, origin_ply)"
+                " VALUES ('user_game', 'better_move', :epd, ARRAY['f3e5'], :game_id, :ply)"
+                " RETURNING id"
+            ),
+            {"epd": CAPTURE, "game_id": game_id, "ply": ply},
+        )
+    ).scalar_one()
+    return item_id
+
+
+async def insert_session(
+    db: AsyncConnection, user_id: UUID, day: date, item_ids: Sequence[UUID]
+) -> UUID:
+    session_id: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO sessions (user_id, scheduled_for, status, item_ids, item_roles)"
+                " VALUES (:user_id, :day, 'scheduled', :item_ids, :roles) RETURNING id"
+            ),
+            {
+                "user_id": user_id,
+                "day": day,
+                "item_ids": list(item_ids),
+                "roles": ["core"] * len(item_ids),
+            },
+        )
+    ).scalar_one()
+    return session_id
+
+
+async def insert_attempt(
+    db: AsyncConnection,
+    user_id: UUID,
+    session_id: UUID,
+    item_id: UUID,
+    *,
+    correct: bool,
+    created_at: datetime,
+) -> None:
+    await db.execute(
+        text(
+            "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms,"
+            " created_at) VALUES (:user_id, :session_id, :item_id, :correct, 0, 1000, :at)"
+        ),
+        {
+            "user_id": user_id,
+            "session_id": session_id,
+            "item_id": item_id,
+            "correct": correct,
+            "at": created_at,
+        },
+    )
+
+
+async def solve(
+    db: AsyncConnection, user_id: UUID, item_id: UUID, day: date, *, correct: bool = True
+) -> None:
+    """Puts the item in a session of the user on `day` and records one attempt."""
+    session_id = await insert_session(db, user_id, day, [item_id])
+    at = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+    await insert_attempt(db, user_id, session_id, item_id, correct=correct, created_at=at)
+
+
+def hours_ago(hours: int) -> datetime:
+    return NOON - timedelta(hours=hours)
+
+
+@contextmanager
+def counted(db: AsyncConnection) -> Iterator[list[str]]:
+    """Records every SQL statement the connection sends."""
+    statements: list[str] = []
+
+    def record(*args: Any) -> None:
+        statements.append(args[2])
+
+    event.listen(db.sync_connection, "before_cursor_execute", record)
+    try:
+        yield statements
+    finally:
+        event.remove(db.sync_connection, "before_cursor_execute", record)
+
+
+# load_inputs
+
+
+async def test_game_ratings_newest_first_without_missing(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    for hours in range(22):
+        await insert_game(db, account_id, hours_ago(hours), rating=1000 + hours, analyzed=False)
+    await insert_game(db, account_id, hours_ago(100), rating=None)
+    _, other_account = await insert_user(db, "hikaru")
+    await insert_game(db, other_account, NOON, rating=2800)
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert inputs.game_ratings == tuple(range(1000, 1020))
+
+
+async def test_moves_come_from_the_newest_20_analyzed_games(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    games = [await insert_game(db, account_id, hours_ago(hours)) for hours in range(21)]
+    for game_id in games:
+        await insert_move(db, game_id, 1)
+    pending = await insert_game(db, account_id, NOON + timedelta(hours=1), analyzed=False)
+    await insert_move(db, pending, 1)
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert {move.game_id for move in inputs.moves} == set(games[:20])
+    assert inputs.moves[0].played_at == NOON
+
+
+async def test_eval_before_comes_from_the_first_line(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    epd, move, best = WHITE_POSITIONS[0]
+    await insert_move(db, game_id, 1, epd=epd, move=move, best=best, before=cp(40), after=cp(-50))
+    epd, move, best = WHITE_POSITIONS[1]
+    await insert_move(db, game_id, 3, epd=epd, move=move, best=best, before=mate(4), after=cp(90))
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    evals = [(move.ply, move.eval_before, move.eval_after) for move in inputs.moves]
+    assert evals == [(1, Cp(40), Cp(-50)), (3, Mate(4), Cp(90))]
+    assert [(move.move_uci, move.best_move_uci) for move in inputs.moves] == [
+        (WHITE_POSITIONS[0][1], WHITE_POSITIONS[0][2]),
+        (WHITE_POSITIONS[1][1], WHITE_POSITIONS[1][2]),
+    ]
+
+
+async def test_black_owner_evals_stay_in_white_view(db: AsyncConnection) -> None:
+    # Hand check: Black is better by 300 cp, so White's win chance is 24.9 and Black's 75.1.
+    # After the move the eval is 0: 50 each. Black dropped 25.1 points, from a win to a draw.
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON, color="black")
+    await insert_move(
+        db, game_id, 2, epd=BLACK_CAPTURE, move="g8f6", best="e5d4", before=cp(-300), after=cp(0)
+    )
+
+    (move,) = (await load_inputs(db, user_id, DAY)).moves
+
+    assert (move.eval_before, move.eval_after) == (Cp(-300), Cp(0))
+    assert mover_drop(move.epd, move.eval_before, move.eval_after) == pytest.approx(25.1, abs=0.1)
+    assert is_conversion_miss(move)
+
+
+async def test_a_move_used_in_the_last_14_days_is_left_out(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    game_id = await insert_game(db, account_id, NOON)
+    for ply in (1, 3, 5):
+        await insert_move(db, game_id, ply)
+    await insert_session(
+        db, user_id, DAY - timedelta(days=13), [await insert_game_item(db, game_id, 1)]
+    )
+    await insert_session(
+        db, user_id, DAY - timedelta(days=15), [await insert_game_item(db, game_id, 3)]
+    )
+    await insert_session(db, other_id, DAY, [await insert_game_item(db, game_id, 5)])
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert [move.ply for move in inputs.moves] == [3, 5]
+
+
+async def test_a_solved_move_stays_out_at_any_age(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    for ply in (1, 3):
+        await insert_move(db, game_id, ply)
+    await solve(db, user_id, await insert_game_item(db, game_id, 1), DAY - timedelta(days=300))
+    await solve(
+        db,
+        user_id,
+        await insert_game_item(db, game_id, 3),
+        DAY - timedelta(days=301),
+        correct=False,
+    )
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert [move.ply for move in inputs.moves] == [3]
+
+
+async def test_rated_attempts_are_the_newest_20_on_rated_items(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    puzzle_id = await insert_puzzle_item(db, "p0001", rating=1700)
+    game_item = await insert_game_item(db, game_id, 1)
+    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [puzzle_id, game_item])
+    for hours in range(22):
+        await insert_attempt(
+            db, user_id, session_id, puzzle_id, correct=hours % 2 == 0, created_at=hours_ago(hours)
+        )
+    await insert_attempt(db, user_id, session_id, game_item, correct=True, created_at=NOON)
+
+    attempts = (await load_inputs(db, user_id, DAY)).attempts
+
+    assert [(a.rating, a.correct, a.created_at) for a in attempts] == [
+        (1700, hours % 2 == 0, hours_ago(hours)) for hours in range(20)
+    ]
+
+
+async def test_solved_items_keep_the_newest_correct_attempt(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    solved = await insert_puzzle_item(db, "p0001")
+    missed = await insert_puzzle_item(db, "p0002")
+    session_id = await insert_session(db, user_id, DAY - timedelta(days=2), [solved, missed])
+    for hours, correct in ((30, True), (20, True), (10, False)):
+        await insert_attempt(
+            db, user_id, session_id, solved, correct=correct, created_at=hours_ago(hours)
+        )
+    await insert_attempt(db, user_id, session_id, missed, correct=False, created_at=NOON)
+
+    (item,) = (await load_inputs(db, user_id, DAY)).solved
+
+    assert (item.item_id, item.source, item.last_solved_at) == (
+        solved,
+        "lichess_puzzle",
+        hours_ago(20),
+    )
+    assert (item.epd, item.solution_uci) == (EPD_AFTER_E4, ("e7e5",))
+
+
+async def test_used_puzzles_are_from_every_session_of_the_user(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    await insert_session(
+        db, user_id, DAY - timedelta(days=400), [await insert_puzzle_item(db, "old01")]
+    )
+    await insert_session(
+        db, user_id, DAY - timedelta(days=1), [await insert_puzzle_item(db, "new01")]
+    )
+    await insert_session(db, other_id, DAY, [await insert_puzzle_item(db, "other")])
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert inputs.used_puzzle_ids == {"old01", "new01"}
+
+
+async def test_another_users_history_on_a_shared_item_does_not_count(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    shared = await insert_puzzle_item(db, "p0001", rating=1700)
+    await solve(db, other_id, shared, DAY - timedelta(days=1))
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert inputs.solved == ()
+    assert inputs.attempts == ()
+    assert inputs.used_puzzle_ids == frozenset()
+    assert "p0001" in {p.puzzle_id for p in inputs.puzzles}
+
+
+async def test_pool_holds_the_puzzles_nearest_each_target(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_puzzles(db, [puzzle(f"g{rating:04d}", rating) for rating in range(400, 2400, 2)])
+    goal = targets(rating_estimate((), ()))
+    goals = (goal.warm_up, goal.core, goal.stretch, goal.close)
+
+    pool = (await load_inputs(db, user_id, DAY)).puzzles
+
+    per_target = POOL_ABOVE + POOL_BELOW + POOL_THEMED
+    assert len(pool) <= 4 * per_target
+    assert len({p.puzzle_id for p in pool}) == len(pool)
+    assert all(min(abs(p.rating - g) for g in goals) <= 2 * POOL_ABOVE for p in pool)
+    for g in goals:
+        nearest = min(range(400, 2400, 2), key=lambda rating: abs(rating - g))
+        assert f"g{nearest:04d}" in {p.puzzle_id for p in pool}
+
+
+async def test_pool_leaves_out_used_puzzles(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    core = round(targets(rating_estimate((), ())).core)
+    used = await insert_puzzle_item(db, "used1", rating=core)
+    await insert_session(db, user_id, DAY - timedelta(days=100), [used])
+    await insert_puzzles(db, [puzzle("fresh", core)])
+
+    pool_ids = {p.puzzle_id for p in (await load_inputs(db, user_id, DAY)).puzzles}
+
+    assert "fresh" in pool_ids
+    assert "used1" not in pool_ids
+
+
+async def test_pool_adds_themed_puzzles_beyond_the_nearest(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
+    core = round(targets(rating_estimate((), ())).core)
+    # Dense plain puzzles fill the nearest slots of the core and stretch targets.
+    await insert_puzzles(db, [puzzle(f"g{r:04d}", r) for r in range(core - 80, 1601)])
+    await insert_puzzles(
+        db, [puzzle("hang1", core + 95, ("hangingPiece",)), puzzle("fork1", core + 95, ("fork",))]
+    )
+
+    pool_ids = {p.puzzle_id for p in (await load_inputs(db, user_id, DAY)).puzzles}
+
+    assert "hang1" in pool_ids
+    assert "fork1" not in pool_ids
+
+
+async def test_store_leaves_focus_empty(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+
+    assert (await load_inputs(db, user_id, DAY)).focus is None
+
+
+async def test_load_inputs_runs_six_queries(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON, rating=1500)
+    await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
+    await solve(db, user_id, await insert_puzzle_item(db, "p0001"), DAY - timedelta(days=1))
+
+    with counted(db) as statements:
+        await load_inputs(db, user_id, DAY)
+
+    assert len(statements) == 6
+
+
+# save_session
+
+
+def own_item(game_id: UUID, ply: int, role: Role = "core") -> PlannedItem:
+    return PlannedItem(
+        role=role,
+        kind="better_move",
+        source="user_game",
+        epd=CAPTURE,
+        solution_uci=("f3e5",),
+        themes=("motif:hangs-piece",),
+        game_id=game_id,
+        ply=ply,
+    )
+
+
+def puzzle_planned(puzzle_id: str, role: Role = "core", rating: int = 1500) -> PlannedItem:
+    return PlannedItem(
+        role=role,
+        kind="puzzle",
+        source="lichess_puzzle",
+        epd=EPD_AFTER_E4,
+        solution_uci=("e7e5",),
+        themes=("short",),
+        puzzle_id=puzzle_id,
+        rating=rating,
+    )
+
+
+async def session_row(db: AsyncConnection, session_id: UUID) -> tuple[Any, ...]:
+    result = await db.execute(
+        text(
+            "SELECT user_id, scheduled_for, status, item_ids, item_roles"
+            " FROM sessions WHERE id = :id"
+        ),
+        {"id": session_id},
+    )
+    return tuple(result.one())
+
+
+async def item_rows(db: AsyncConnection, item_ids: Sequence[UUID]) -> list[tuple[Any, ...]]:
+    result = await db.execute(
+        text(
+            "SELECT i.kind, i.source, i.puzzle_id, i.rating, i.origin_game_id, i.origin_ply,"
+            " i.themes FROM unnest(CAST(:ids AS uuid[])) WITH ORDINALITY AS u(id, n)"
+            " JOIN items AS i ON i.id = u.id ORDER BY u.n"
+        ),
+        {"ids": list(item_ids)},
+    )
+    return [tuple(row) for row in result]
+
+
+async def test_save_session_stores_items_and_roles_in_play_order(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    await insert_puzzles(db, [puzzle("p0001", 1200), puzzle("p0002", 1500)])
+    reviewed = await insert_puzzle_item(db, "old01")
+    close = PlannedItem(
+        role="close",
+        kind="review",
+        source="lichess_puzzle",
+        epd=EPD_AFTER_E4,
+        solution_uci=("e7e5",),
+        item_id=reviewed,
+    )
+    planned = [
+        own_item(game_id, 1, "warm_up"),
+        puzzle_planned("p0001", rating=1200),
+        puzzle_planned("p0002", "stretch"),
+        own_item(game_id, 3),
+        close,
+    ]
+
+    session_id = await save_session(db, user_id, DAY, planned)
+
+    owner, day, status, item_ids, roles = await session_row(db, session_id)
+    assert (owner, day, status) == (user_id, DAY, "scheduled")
+    assert roles == ["warm_up", "core", "stretch", "core", "close"]
+    assert item_ids[4] == reviewed
+    assert await item_rows(db, item_ids) == [
+        ("better_move", "user_game", None, None, game_id, 1, ["motif:hangs-piece"]),
+        ("puzzle", "lichess_puzzle", "p0001", 1200, None, None, ["short"]),
+        ("puzzle", "lichess_puzzle", "p0002", 1500, None, None, ["short"]),
+        ("better_move", "user_game", None, None, game_id, 3, ["motif:hangs-piece"]),
+        ("puzzle", "lichess_puzzle", "old01", 1500, None, None, []),
+    ]
+
+
+async def test_two_users_share_one_puzzle_item(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    await insert_puzzles(db, [puzzle("p0001", 1500)])
+
+    first = await save_session(db, user_id, DAY, [puzzle_planned("p0001")])
+    second = await save_session(db, other_id, DAY, [puzzle_planned("p0001")])
+
+    assert (await session_row(db, first))[3] == (await session_row(db, second))[3]
+    count = await db.execute(text("SELECT count(*) FROM items"))
+    assert count.scalar_one() == 1
+
+
+async def test_a_returning_move_reuses_its_item(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+
+    first = await save_session(db, user_id, DAY - timedelta(days=15), [own_item(game_id, 1)])
+    second = await save_session(db, user_id, DAY, [own_item(game_id, 1)])
+
+    assert (await session_row(db, first))[3] == (await session_row(db, second))[3]
+
+
+async def test_a_second_save_for_the_day_raises_and_rolls_back(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_puzzles(db, [puzzle("p0001", 1500), puzzle("p0002", 1500)])
+    await save_session(db, user_id, DAY, [puzzle_planned("p0001")])
+
+    with pytest.raises(SessionExists):
+        async with db.begin_nested():
+            await save_session(db, user_id, DAY, [puzzle_planned("p0002")])
+
+    result = await db.execute(text("SELECT puzzle_id FROM items"))
+    assert result.scalars().all() == ["p0001"]
+
+
+async def test_save_session_needs_an_item(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+
+    with pytest.raises(ValueError, match="at least one item"):
+        await save_session(db, user_id, DAY, [])
+
+
+# End to end
+
+
+async def test_planned_session_round_trip(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON, rating=1500)
+    for index, (epd, move, best) in enumerate(WHITE_POSITIONS):
+        await insert_move(
+            db, game_id, 2 * index + 1, epd=epd, move=move, best=best, before=cp(0), after=cp(-150)
+        )
+    await insert_puzzles(db, puzzle_pool([900 + 50 * i for i in range(14)]))
+
+    first = await load_inputs(db, user_id, DAY)
+    planned = compose(first, 10, seed=7)
+    await save_session(db, user_id, DAY, planned)
+    second = await load_inputs(db, user_id, DAY + timedelta(days=1))
+
+    assert planned[0].role == "warm_up"
+    assert planned[-1].role == "close"
+    used_moves = {item.ply for item in planned if item.source == "user_game"}
+    used_puzzles = {item.puzzle_id for item in planned if item.source == "lichess_puzzle"}
+    assert used_moves
+    assert used_puzzles
+    assert {move.ply for move in second.moves}.isdisjoint(used_moves)
+    assert second.used_puzzle_ids == used_puzzles
+    assert {p.puzzle_id for p in second.puzzles}.isdisjoint(used_puzzles)
