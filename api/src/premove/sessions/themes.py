@@ -3,7 +3,7 @@
 from collections import Counter
 from collections.abc import Iterable
 
-from premove.sessions.types import MoveRow
+from premove.sessions.types import Focus, MoveRow
 
 THEME_MAP: dict[str, tuple[str, ...]] = {
     "motif:hangs-piece": ("hangingPiece",),
@@ -13,6 +13,14 @@ THEME_MAP: dict[str, tuple[str, ...]] = {
     "criticality:critical": ("defensiveMove",),
 }
 """Tags with a clear Lichess theme. Other tags steer nothing."""
+
+FOCUS_THEMES: dict[Focus, tuple[str, ...]] = {
+    "conversion": ("advantage", "crushing"),
+    "better_move": ("hangingPiece", "fork", "pin"),
+    "which_blunder": ("defensiveMove",),
+    "anything_here": ("quietMove",),
+}
+"""Lichess themes per focus. A first guess. The transfer check (D7) measures it."""
 
 
 def focus_themes(moves: Iterable[MoveRow]) -> tuple[str, ...]:
@@ -33,3 +41,18 @@ def focus_themes(moves: Iterable[MoveRow]) -> tuple[str, ...]:
         for tag in move.tags:
             counts.update(THEME_MAP.get(tag, ()))
     return tuple(sorted(counts, key=lambda theme: (-counts[theme], theme)))
+
+
+def puzzle_themes(moves: Iterable[MoveRow], focus: Focus | None) -> tuple[str, ...]:
+    """Gives the Lichess themes that core and stretch puzzles prefer.
+
+    The planner and the store both call it, so the puzzle pool and the pick agree.
+
+    Args:
+        moves: The user's analyzed moves.
+        focus: The agreed training focus, or None.
+
+    Returns:
+        The focus themes with a focus, else the themes of the user's errors.
+    """
+    return FOCUS_THEMES[focus] if focus is not None else focus_themes(moves)

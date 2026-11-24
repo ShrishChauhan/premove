@@ -15,12 +15,15 @@ from session_builders import (
     GAME_B,
     PROMOTION,
     at,
+    conversion_rows,
     puzzle_pool,
     row,
 )
 
-from premove.sessions.compose import compose
+from premove.sessions.compose import compose, targets
+from premove.sessions.difficulty import target_rating
 from premove.sessions.types import (
+    Focus,
     MoveRow,
     PlannedItem,
     PlannerInput,
@@ -172,6 +175,72 @@ def test_a_different_seed_changes_the_puzzle_picks() -> None:
 def test_only_5_and_10_minutes_are_known() -> None:
     with pytest.raises(ValueError, match="minutes"):
         compose(planner_input(), 15, SEED)
+
+
+def own_core_kinds(items: list[PlannedItem]) -> list[str]:
+    return sorted(item.kind for item in core(items) if item.source == "user_game")
+
+
+# Every own-game source has items. Without a focus each source gives one.
+MANY_MOVES = (WARM_UP, BETTER, BLUNDER, QUIET, *conversion_rows(4))
+FOCUSES: tuple[Focus, ...] = ("conversion", "better_move", "which_blunder", "anything_here")
+
+
+def test_without_focus_own_game_items_take_turns() -> None:
+    items = compose(planner_input(moves=MANY_MOVES), 10, SEED)
+    assert own_core_kinds(items) == ["better_move", "conversion", "which_blunder"]
+
+
+def test_focus_takes_the_own_game_core_slots_first() -> None:
+    items = compose(planner_input(moves=MANY_MOVES, focus="conversion"), 10, SEED)
+    assert own_core_kinds(items) == ["conversion"] * 3
+    assert len(core(items)) == 5
+
+
+def test_focus_at_five_minutes_takes_the_one_own_game_slot() -> None:
+    items = compose(planner_input(moves=MANY_MOVES, focus="anything_here"), 5, SEED)
+    assert own_core_kinds(items) == ["anything_here"]
+
+
+def test_other_sources_fill_when_the_focus_has_too_few_moves() -> None:
+    # One anything-here move. Conversion and better move fill the rest, in round order.
+    items = compose(planner_input(moves=MANY_MOVES, focus="anything_here"), 10, SEED)
+    assert own_core_kinds(items) == ["anything_here", "better_move", "conversion"]
+
+
+def test_without_puzzles_the_focus_fills_the_core_first() -> None:
+    items = compose(planner_input(moves=MANY_MOVES, puzzles=(), focus="conversion"), 10, SEED)
+    assert own_core_kinds(items) == ["conversion"] * 4
+
+
+def test_focus_puzzles_prefer_the_focus_themes() -> None:
+    # The quiet-move puzzle is within 100 of the core target but not among the closest 5.
+    pool = puzzle_pool([900] * 3 + [1000] * 3 + [1200] * 8 + [1500] * 3 + [1250])
+    quiet = replace(pool[-1], themes=("quietMove",))
+    inputs = planner_input(puzzles=(*pool[:-1], quiet))
+
+    def core_puzzles(focus: Focus | None) -> list[str | None]:
+        items = compose(replace(inputs, focus=focus), 10, SEED)
+        return [item.puzzle_id for item in items if item.role == "core" and item.kind == "puzzle"]
+
+    assert core_puzzles("anything_here") == [quiet.puzzle_id]
+    assert quiet.puzzle_id not in core_puzzles(None)
+
+
+@pytest.mark.parametrize("focus", FOCUSES)
+def test_focus_keeps_the_warm_up_and_the_close(focus: Focus) -> None:
+    plain = compose(planner_input(moves=MANY_MOVES), 10, SEED)
+    focused = compose(planner_input(moves=MANY_MOVES, focus=focus), 10, SEED)
+    assert (focused[0], focused[-1]) == (plain[0], plain[-1])
+
+
+def test_targets_match_the_session_rules() -> None:
+    got = targets(1500)
+    core_target = target_rating(1500, 0.85)
+    assert got.core == pytest.approx(core_target)
+    assert got.stretch == pytest.approx(1500)
+    assert got.warm_up == pytest.approx(core_target - 200)
+    assert got.close == pytest.approx(core_target - 300)
 
 
 # Golden session. Fixture user: 3 synthetic games, all as White. Game 1 is the newest.

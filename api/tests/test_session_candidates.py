@@ -18,7 +18,7 @@ from premove.sessions.candidates import (
     puzzle_item,
     which_blunders,
 )
-from premove.sessions.themes import focus_themes
+from premove.sessions.themes import FOCUS_THEMES, focus_themes, puzzle_themes
 from premove_chess import Cp, Mate
 
 # Win chance for White: Cp(300) is 75, Cp(100) is 59, Cp(0) is 50, Cp(-400) is 19.
@@ -167,3 +167,14 @@ def test_focus_themes_count_tags_on_errors_only() -> None:
         row(error="good", tags=("missed-mate", "missed-mate")),
     ]
     assert focus_themes(rows) == ("endgame", "hangingPiece", "mateIn1", "mateIn2")
+
+
+def test_puzzle_themes_follow_the_focus_when_there_is_one() -> None:
+    rows = [row(error="mistake", tags=("phase:endgame",))]
+    assert puzzle_themes(rows, None) == ("endgame",)
+    assert puzzle_themes(rows, "anything_here") == FOCUS_THEMES["anything_here"]
+
+
+def test_every_focus_has_themes() -> None:
+    assert set(FOCUS_THEMES) == {"conversion", "better_move", "which_blunder", "anything_here"}
+    assert all(FOCUS_THEMES.values())

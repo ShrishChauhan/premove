@@ -2,7 +2,7 @@
 
 import random
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import pairwise, permutations
 
 from premove.sessions.candidates import (
@@ -14,8 +14,8 @@ from premove.sessions.candidates import (
     which_blunders,
 )
 from premove.sessions.difficulty import pick_puzzle, rating_estimate, target_rating
-from premove.sessions.themes import focus_themes
-from premove.sessions.types import PlannedItem, PlannerInput, Role
+from premove.sessions.themes import puzzle_themes
+from premove.sessions.types import Kind, PlannedItem, PlannerInput, Role
 
 CORE_COUNT = {10: 5, 5: 2}
 """Core items per session length, the stretch item included."""
@@ -39,13 +39,44 @@ STRETCH_INDEX = 2
 """The stretch item's place in the core. Mid-core, never last."""
 
 
+@dataclass(frozen=True, slots=True)
+class Targets:
+    """Puzzle target ratings for each role of a session."""
+
+    warm_up: float
+    core: float
+    stretch: float
+    close: float
+
+
+def targets(estimate: float) -> Targets:
+    """Gives the puzzle target ratings that `compose` uses for a rating estimate.
+
+    The store fetches its puzzle pool near these targets.
+
+    Args:
+        estimate: The user's rating estimate.
+
+    Returns:
+        The targets. Core aims at 85 % success, stretch at 50 %.
+    """
+    core = target_rating(estimate, CORE_SUCCESS)
+    return Targets(
+        warm_up=core - WARM_UP_EASIER,
+        core=core,
+        stretch=target_rating(estimate, STRETCH_SUCCESS),
+        close=core - CLOSE_EASIER,
+    )
+
+
 def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     """Plans one session: warm-up, core (with the stretch item at 10 minutes), close.
 
     The same inputs and seed always give the same session. No position appears twice.
     Own-game core items come one per source per round: conversion miss, better move,
-    which blunder, anything here. Puzzles fill the rest of the core. When puzzles run
-    out, own-game items fill. When both run out, the session is shorter.
+    which blunder, anything here. With a focus, the focus source takes those slots first
+    and core puzzles prefer the focus themes. Puzzles fill the rest of the core. When
+    puzzles run out, own-game items fill. When both run out, the session is shorter.
 
     Args:
         inputs: The user's planner inputs.
@@ -61,25 +92,31 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     if minutes not in CORE_COUNT:
         raise ValueError(f"Session length must be 5 or 10 minutes, not {minutes}.")
     plan = _Planner(inputs, random.Random(seed))
-    estimate = rating_estimate(inputs.game_ratings, inputs.attempts)
-    core_target = target_rating(estimate, CORE_SUCCESS)
-    focus = focus_themes(inputs.moves)
+    target = targets(rating_estimate(inputs.game_ratings, inputs.attempts))
+    themes = puzzle_themes(inputs.moves, inputs.focus)
 
     warm_up = plan.claim(last_game_moment(inputs.moves))
     if warm_up is None:
-        warm_up = plan.puzzle(core_target - WARM_UP_EASIER, ())
+        warm_up = plan.puzzle(target.warm_up, ())
 
     with_stretch = minutes == 10
     regular_count = CORE_COUNT[minutes] - int(with_stretch)
-    sources = [
-        conversion_misses(inputs.moves),
-        better_moves(inputs.moves),
-        which_blunders(inputs.moves),
-        anything_here(inputs.moves),
-    ]
-    regular = plan.own_items(sources, OWN_GAME_MAX[minutes])
+    by_kind: dict[Kind, list[PlannedItem]] = {
+        "conversion": conversion_misses(inputs.moves),
+        "better_move": better_moves(inputs.moves),
+        "which_blunder": which_blunders(inputs.moves),
+        "anything_here": anything_here(inputs.moves),
+    }
+    own_max = OWN_GAME_MAX[minutes]
+    sources = list(by_kind.values())
+    regular: list[PlannedItem] = []
+    if inputs.focus is not None:
+        focus_source = by_kind.pop(inputs.focus)
+        regular = plan.own_items([focus_source], own_max)
+        sources = [focus_source, *by_kind.values()]
+    regular.extend(plan.own_items(sources, own_max - len(regular)))
     while len(regular) < regular_count:
-        puzzle = plan.puzzle(core_target, focus)
+        puzzle = plan.puzzle(target.core, themes)
         if puzzle is None:
             regular.extend(plan.own_items(sources, regular_count - len(regular)))
             break
@@ -87,11 +124,11 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
 
     stretch = None
     if with_stretch and regular:
-        stretch = plan.puzzle(target_rating(estimate, STRETCH_SUCCESS), focus)
+        stretch = plan.puzzle(target.stretch, themes)
 
     close = plan.solved_item()
     if close is None:
-        close = plan.puzzle(core_target - CLOSE_EASIER, ())
+        close = plan.puzzle(target.close, ())
 
     session = [
         _with_role(warm_up, "warm_up"),

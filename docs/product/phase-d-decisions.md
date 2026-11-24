@@ -69,6 +69,13 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Rating estimate: the median of the newest 20 game ratings, then an Elo update with K = 32 over the newest 20 attempts. The estimate mixes speeds, and attempts correct it.
   - Puzzle target: `estimate - 400 * log10(p / (1 - p))`. Core at 85 %, about 301 below. Stretch at 50 %. Puzzle window 100, then 200, then 400.
   - Theme map: hangs piece and missed capture to `hangingPiece`. Missed mate to `mateIn1` and `mateIn2`. Endgame to `endgame`. Critical to `defensiveMove`.
+- Planner focus (D4 part 3a-1):
+  - `PlannerInput.focus` is one of the four own-game kinds, or None. With None the session is unchanged.
+  - The focus source takes the own-game core slots first. The other sources fill the rest in round order.
+  - Core and stretch puzzles prefer the focus themes. Warm-up and close do not change.
+  - Focus themes, a first guess that D7 measures: conversion to `advantage` and `crushing`. Better move to `hangingPiece`, `fork` and `pin`. Which blunder to `defensiveMove`. Anything here to `quietMove`.
+  - `targets(estimate)` gives the warm-up, core, stretch and close puzzle targets. The store fetches its pool near them.
+- Game ratings: the sync reads the owner's rating from each export line. All speeds count. A missing, non-integer or out-of-range rating reads as None. Part 3a-2 stores it in `games.rating` and backfills old rows.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 
 ### Hint ladder and "why not my move"
@@ -146,6 +153,8 @@ D3 part 3a done on Nov 23: the live check imported 100 games, then 0 on the seco
 D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move facts and engine lines of one game, once. The server replays the stored export with `premove_chess` for position, move and clock. It rejects a line whose first move is illegal. `web/lib/engine/engine.json` holds the engine hashes, checked by the copy script and an API test. `GET /games/pending` leaves out a game whose export is missing.
 
 D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open and uploads one game per request. Lines come from the 10,000-node pass with their PV. A game with no moves from the middlegame uploads an empty list and leaves the pending list. D3 is done.
+
+D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
