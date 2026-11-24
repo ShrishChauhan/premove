@@ -36,6 +36,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
 | Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
 | Focus cue | One short instruction for the user's next real game | `focus_cue` |
+| Focus | The training focus the user agreed to, one per week. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus` |
 
 ## Chess and analysis terms
 

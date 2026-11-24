@@ -15,6 +15,9 @@ type Kind = Literal[
 ]
 """The question the item asks."""
 
+type Focus = Literal["conversion", "better_move", "which_blunder", "anything_here"]
+"""The training focus. Same names as the own-game kinds."""
+
 type Source = Literal["user_game", "lichess_puzzle"]
 """Where the position comes from. Same values as `items.source`."""
 
@@ -90,6 +93,7 @@ class PlannerInput:
         attempts: The user's attempts on rated items.
         solved: Items the user solved before.
         used_puzzle_ids: Puzzles the user already saw. The planner skips them.
+        focus: The agreed training focus, or None. It steers the core items.
     """
 
     moves: tuple[MoveRow, ...] = ()
@@ -98,6 +102,7 @@ class PlannerInput:
     attempts: tuple[RatedAttempt, ...] = ()
     solved: tuple[SolvedItem, ...] = ()
     used_puzzle_ids: frozenset[str] = frozenset()
+    focus: Focus | None = None
 
 
 @dataclass(frozen=True, slots=True)
