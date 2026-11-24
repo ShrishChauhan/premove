@@ -4,34 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-24
-- Task: D4 part 3a-1, planner focus and game rating parse. Plan plans/d4-part-3a-feat-session-genera-effervescent-jellyfish-of-2bb883f0-f346-4cb2-86fe-a54c26b16920.md
-- Branch: feat/session-planner-focus (PR #79)
-- Status: 3a-1 done. CI was pending at handoff. Waiting for Cowork diff review.
+- Task: D4 part 3a-2, session store and schema. Plan plans/d4-part-3a-feat-session-genera-effervescent-jellyfish-of-2bb883f0-f346-4cb2-86fe-a54c26b16920.md, steps 7 to 13
+- Branch: feat/session-generator-store (PR #80)
+- Status: done. CI was pending at handoff. Waiting for Cowork diff review.
 
 ## Done
-- Docs commit: `coach-and-scale-design.md`, roadmap Phase D and Phase G, phase-d session table, `architecture-stack-and-costs.md` drops "Precompute" (Cowork change 3).
-- `api/src/premove/importer/sync.py`: `GameRow.rating`, `_owner_rating`, `RATING_MIN`/`RATING_MAX` (0 to 4000). `_game_values` does not write it yet.
-- `sessions/types.py`: `Focus`, `PlannerInput.focus`. `themes.py`: `FOCUS_THEMES`, `puzzle_themes(moves, focus)`.
-- `sessions/compose.py`: `Targets`, `targets(estimate)`. Focus source takes own-game slots first, and fills first when puzzles run out.
-- Tests: `test_sync_mapping.py`, `test_session_compose.py`, `test_session_candidates.py`, `session_builders.py` (`GAME_C`, `WHITE_POSITIONS`, `conversion_rows`).
-- Docs: phase-d "Planner focus" and "Game ratings", glossary "Focus", design-notes.
+- Migration `api/migrations/versions/e3a91c5f7b20_session_store.py`: `games.rating` plus backfill, `items.kind/rating/puzzle_id/origin_ply`, checks, `ix_items_user_game_move`, `sessions.item_roles`.
+- `api/src/premove/db/models.py` matches. `importer/sync.py` `_game_values` writes `rating`.
+- `api/src/premove/sessions/store.py`: `load_inputs` (six queries), `save_session`, `SessionExists`. Exported in `sessions/__init__.py`.
+- Cowork change 1: `test_black_owner_evals_stay_in_white_view`. Change 2: `test_another_users_history_on_a_shared_item_does_not_count`.
+- Tests: `test_session_store.py` (21), `test_schema_games.py`, `test_schema_training.py`, `test_migrations.py` (backfill), `test_sync.py` (rating).
+- Docs: schema-v1, phase-d "Session store", ARCHITECTURE `sessions` row.
 
 ## In progress (exact stopping point)
-- None for 3a-1. 3a-2 not started.
+- None. Plan step 14 waits on CI for #80.
 
 ## Decisions made
-- Decision 1: option B, two PRs. Decisions 2 and 3 accepted.
-- Out-of-range rating reads as None, so the 3a-2 check never fails an insert.
+- Item check tests live in `test_schema_games.py`. `save_session([])` raises ValueError.
+- No design change, so no design-notes line.
 
 ## Open problems / failing tests
-- No failing tests. 200 DB tests errored locally only because Postgres was down (connection refused).
-- Issues: docs/process/issues-log.md, 2026-11-24 D4 part 3a-1, 4 lines.
+- No failing tests. PR is about 1,525 lines, over the 400-line guide. Review by commit.
+- Issues: docs/process/issues-log.md, 2026-11-24 D4 part 3a-2, 7 lines.
 
 ## Tests
-- Pure API tests: 129 passed (sessions, sync mapping and others). No Docker.
-- `uv run mypy` (root), ruff check, ruff format --check: clean.
+- `uv run pytest api/tests -q` with Docker Postgres: 368 passed. Docker stopped after.
+- `uv run mypy`, ruff check, ruff format --check: clean.
+- Smoke on dev DB: warm-up, 4 core, stretch, close. Used moves and puzzles left out on reload. Rolled back.
 
 ## Next step (first thing the next session does)
-1. Confirm CI on #79 is green. Cowork reviews `git diff main...feat/session-planner-focus`. Shrish merges.
-2. D4 part 3a-2 on `feat/session-generator-store`: plan steps 7 to 13 (migration, models, store, `_game_values` writes `rating`).
-3. 3a-2 must apply Cowork changes 1 (eval point of view, Black owner store test) and 2 (filter by `user_id`).
+1. Confirm CI on #80 is green. Cowork reviews `git diff main...feat/session-generator-store`. Shrish merges.
+2. D4 part 3b: `GET /sessions/today`, cache, `SessionExists` handling, empty session case.

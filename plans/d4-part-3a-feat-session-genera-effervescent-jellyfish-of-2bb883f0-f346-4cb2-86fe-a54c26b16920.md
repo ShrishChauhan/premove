@@ -1,6 +1,6 @@
 # Plan: D4 part 3a, session store and planner focus
 
-- Status: in progress. 3a-1 done (steps 1 to 6, 10, 11 for focus), PR #79. 3a-2 starts at step 7
+- Status: done. 3a-1 in PR #79, 3a-2 (steps 7 to 13) in PR #80. Step 14 CI pending at handoff
 - Session: D4 part 3a (of 3a and 3b)
 - Task: `games.rating`, item and session columns, the store that fills `PlannerInput` and saves a session, a nullable `focus` input to the planner. No precompute job.
 - Branch: feat/session-generator-store (from main at a8821ac)

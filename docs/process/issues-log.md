@@ -235,3 +235,10 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D4 part 3a-1 | A rating outside 0 to 4000 reads as None. Not in the plan text | open | Matches the planned `games.rating` check, so a bad export never fails a sync
 2026-11-24 | D4 part 3a-1 | When puzzles run out, the focus source fills the core before the others. Not in the plan text | open | Cowork confirms. Test `test_without_puzzles_the_focus_fills_the_core_first`
 2026-11-24 | D4 part 3a-1 | Cowork required changes 1 and 2 touch the store, so they move to 3a-2 | carried: D4 part 3a-2 | Eval point of view test and `user_id` filters on shared rows
+2026-11-24 | D4 part 3a-2 | PR is about 1,525 lines (620 code, 920 tests), over the 400-line guide and the 600 estimate | open | Cowork reviews commit by commit: schema, store, docs
+2026-11-24 | D4 part 3a-1 | `_game_values` does not write `rating` yet | closed: D4 part 3a-2 | Written now. `test_sync_stores_the_owner_rating`
+2026-11-24 | D4 part 3a-1 | Cowork required changes 1 and 2 | closed: D4 part 3a-2 | Tests `test_black_owner_evals_stay_in_white_view`, `test_another_users_history_on_a_shared_item_does_not_count`
+2026-11-24 | D4 part 3a-2 | Item check tests sit in test_schema_games.py, not test_schema_training.py as planned | open | Own-game items need a game. The games file has the helpers
+2026-11-24 | D4 part 3a-2 | `save_session` raises ValueError on an empty item list. Not in the plan text | open | `compose` can return [] with no moves and no puzzles. 3b must handle it
+2026-11-24 | D4 part 3a-2 | Store skips moves whose first line eval is malformed, and owner plies by side to move | open | Upload validation makes both rare. Cowork confirms
+2026-11-24 | D4 part 3a-2 | Solved items query has no row limit | open | Grows with history. Revisit if the close-item query slows
