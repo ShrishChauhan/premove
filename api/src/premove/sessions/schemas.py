@@ -40,3 +40,12 @@ class TodaySession(BaseModel):
     session_id: UUID | None
     status: TodayStatus
     items: list[TodayItem]
+
+
+class TodayEntry(TodaySession):
+    """Today's session plus the timezone that chose its day. The cache stores this.
+
+    The route answers with the `TodaySession` fields only.
+    """
+
+    timezone: str

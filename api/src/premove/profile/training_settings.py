@@ -5,7 +5,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -14,6 +14,7 @@ from premove.auth.dependencies import CurrentUser
 from premove.db.models import TrainingSettings, User
 from premove.db.session import Db
 from premove.profile.router import LimitedBodyRoute
+from premove.sessions.cache import TodayCacheDep
 
 router = APIRouter(route_class=LimitedBodyRoute)
 
@@ -92,11 +93,16 @@ async def get_training_settings(user: CurrentUser, db: Db) -> TrainingSettingsBo
 
 @router.put("/training-settings")
 async def put_training_settings(
-    body: TrainingSettingsBody, user: CurrentUser, db: Db
+    body: TrainingSettingsBody,
+    user: CurrentUser,
+    db: Db,
+    cache: TodayCacheDep,
+    background: BackgroundTasks,
 ) -> TrainingSettingsBody:
     """Save the user's training settings and timezone. A second call replaces the first.
 
-    `cue_time` is "HH:MM" in 24-hour form. A value with seconds gets a 422.
+    `cue_time` is "HH:MM" in 24-hour form. A value with seconds gets a 422. The cached
+    session is dropped after the commit: a new timezone can change the local day.
     """
     hours, minutes = body.cue_time.split(":")
     values = {
@@ -114,4 +120,5 @@ async def put_training_settings(
         )
     )
     await db.execute(update(User).where(User.id == user.user_id).values(timezone=body.timezone))
+    background.add_task(cache.drop, user.user_id)
     return body

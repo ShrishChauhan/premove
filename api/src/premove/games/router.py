@@ -7,7 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 import chess
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Response, status
 from pydantic import BaseModel
 from sqlalchemy import func, insert, select, update
 
@@ -23,6 +23,7 @@ from premove.games.schemas import (
 )
 from premove.importer.store import PostgresGameStore
 from premove.profile.router import LimitedBodyRoute
+from premove.sessions.cache import TodayCacheDep
 from premove_chess import Game as ChessGame
 from premove_chess import parse_game, time_spent_cs
 
@@ -111,12 +112,19 @@ async def list_pending(
     },
 )
 async def upload_analysis(
-    game_id: UUID, body: AnalysisUpload, user: CurrentUser, db: Db, response: Response
+    game_id: UUID,
+    body: AnalysisUpload,
+    user: CurrentUser,
+    db: Db,
+    response: Response,
+    cache: TodayCacheDep,
+    background: BackgroundTasks,
 ) -> UploadResult:
     """Store one row per uploaded move, then mark the game analyzed.
 
     The row lock queues a second upload of the same game. It then sees `analyzed_at` and
-    stores nothing.
+    stores nothing. A stored upload drops the cached session after the commit, so the
+    next open runs the stale check.
 
     Raises:
         HTTPException: 404 for a game that is not the user's, 409 when the stored export is
@@ -155,6 +163,7 @@ async def upload_analysis(
         .where(Game.id == game_id)
         .values(analyzed_at=func.now(), engine_sha256=ENGINE_SHA256)
     )
+    background.add_task(cache.drop, user.user_id)
     return UploadResult(game_id=game_id, stored=True, moves=len(rows))
 
 

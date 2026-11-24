@@ -7,7 +7,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from conftest import sign_in
+from conftest import MemoryTodayCache, sign_in
 from fastapi import FastAPI
 from session_builders import puzzle_pool
 from sqlalchemy import text
@@ -281,13 +281,15 @@ async def test_a_stale_session_with_an_attempt_stays(
 
 
 async def test_a_started_session_stays(
-    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
 ) -> None:
     user_id = await ready_user(db, api)
     session_id = (await api.get("/sessions/today")).json()["session_id"]
     await db.execute(
         text("UPDATE sessions SET status = 'started' WHERE id = :id"), {"id": session_id}
     )
+    # D5 drops the cached entry when a session starts.
+    await today_cache.drop(user_id)
     await age_session(db, UUID(session_id))
     await insert_game(db, await account_of(db, user_id), NOW - timedelta(minutes=5))
     await db.execute(text("UPDATE games SET analyzed_at = now()"))
