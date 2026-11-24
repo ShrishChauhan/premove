@@ -34,6 +34,9 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - End: run /handoff yourself right after the PR opens, before merge review. Never wait for the merge. Then /clear.
 - Hand off at task end or when context passes about half full. Do not drag long sessions.
 - Coding, tests and git run in Claude Code. Cowork handles planning, research and docs.
+- Name PRs by branch in commands. Read numbers from gh output or HANDOFF.md, never predict them.
+- Never stack PRs. A split PR branches from main after the previous one merges.
+- Shrish merges with tools/merge-pr.ps1 (docs/how-to/merge-a-pr.md). It refuses unless CI passes.
 
 ## Guardrails (no drift, no bloat)
 - No new dependency, service, framework or top-level folder unless the approved plan lists it with a reason.
@@ -132,3 +135,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Route docstrings feed openapi.json. Regenerate the API client after editing them.
 - SQLAlchemy 2.1 deprecates distinct(expr). Use postgresql distinct_on via .ext().
 - Web tsc checks indexed access. Guard array reads, tests included, before typecheck.
+- Deleting a merged PR's branch closes PRs stacked on it. Do not stack PRs.
