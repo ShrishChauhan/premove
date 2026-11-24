@@ -231,3 +231,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-23 | D4 part 2 | Alternate formats tries every order of at most 4 items, not a greedy pass | open | Cowork confirms. Finds a valid order whenever one exists
 2026-11-23 | D4 part 2 | New test helper api/tests/session_builders.py, not listed in the plan | open | Shared by the three session test files
 2026-11-23 | D4 part 2 | Golden fixture is synthetic random playouts, not real games | open | Legality test guards it. Part 3 may add a real-user fixture
+2026-11-24 | D4 part 3a-1 | `_game_values` does not write `rating` yet, though plan step 4 says so. The column comes in 3a-2 | open | Writing it before the migration breaks inserts. 3a-2 adds the write
+2026-11-24 | D4 part 3a-1 | A rating outside 0 to 4000 reads as None. Not in the plan text | open | Matches the planned `games.rating` check, so a bad export never fails a sync
+2026-11-24 | D4 part 3a-1 | When puzzles run out, the focus source fills the core before the others. Not in the plan text | open | Cowork confirms. Test `test_without_puzzles_the_focus_fills_the_core_first`
+2026-11-24 | D4 part 3a-1 | Cowork required changes 1 and 2 touch the store, so they move to 3a-2 | carried: D4 part 3a-2 | Eval point of view test and `user_id` filters on shared rows
