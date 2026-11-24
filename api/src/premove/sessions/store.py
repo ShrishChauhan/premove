@@ -395,8 +395,9 @@ async def _puzzle_item_ids(conn: AsyncConnection, items: list[PlannedItem]) -> d
             "puzzle_id": item.puzzle_id,
             "rating": item.rating,
         }
-        for item in items
+        for item in sorted(items, key=lambda i: str(i.puzzle_id))
     ]
+    # Shared rows plus ON CONFLICT DO NOTHING deadlock if two builds insert in different orders.
     await conn.execute(
         insert(Item).values(rows).on_conflict_do_nothing(index_elements=[Item.puzzle_id])
     )
@@ -421,8 +422,9 @@ async def _move_item_ids(
             "origin_game_id": item.game_id,
             "origin_ply": item.ply,
         }
-        for item in items
+        for item in sorted(items, key=lambda i: (str(i.game_id), i.ply or 0, i.kind))
     ]
+    # Shared rows plus ON CONFLICT DO NOTHING deadlock if two builds insert in different orders.
     key = (Item.origin_game_id, Item.origin_ply, Item.kind)
     await conn.execute(
         insert(Item)
