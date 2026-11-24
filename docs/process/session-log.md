@@ -62,3 +62,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-24 | D4 part 3b-2 | Migration f4b8c2d6e913 `ix_games_analyzed` with EXPLAIN test, Valkey today cache with drops on upload and settings. 396 API tests passed, PR #82 open | Cowork reviews #82 diff, Shrish merges, then D5
 2026-11-24 | D5 part 1 | Migration a7d3e9c1b452, `sessions.progress`, start/attempts/complete routes, first-attempt and no-skip rating rules. 428 API tests passed, PR #84 open | Cowork reviews #84 diff, Shrish merges, then D5 part 2
 2026-11-24 | D5 part 2 | `web/lib/session/` rules: position, null-move, judge, line, hints (PR #85), why, choices, focus (PR #86, stacked). 163 web tests passed | Cowork reviews #85 then #86, Shrish merges in order, then D5 part 3
+2026-11-25 | D5 part 3a | Board with promotion picker, item clock and hook, refutation stepper. 187 web tests passed, PR #88 open | Cowork reviews #88 diff, Shrish merges, then D5 part 3b

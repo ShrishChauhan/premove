@@ -263,3 +263,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - Pricing and what stays free.
 - Minimum age and data policy (many chess players are minors).
 - Final name and domain purchase (after a working product).
+- (Nov 25) D5 part 3: Cowork moved the threat search on demand (hint 1 or why check). The clock starts when the board accepts moves. 3a built the board, clock and stepper.
