@@ -139,10 +139,11 @@ The capacity governor (D8) and the spend gate decide when each stage starts. The
 | D4 part 3a (store) | Keep the store, `games.rating`, the item columns and the roles. Add a nullable `focus` input to the planner |
 | D4 part 3b (job) | Replace the 03:00 batch with `GET /sessions/today` (build on open), invalidation, and the cache |
 | D3 follow-up (new) | Browser import on open, a raw-lines upload endpoint, a shared Lichess limiter. Remove the nightly all-accounts cron |
-| D5 session player | Add the Socratic "why" check on critical positions and question-first hints. Show a "concept met" card when an item carries a tagged idea |
+| D5 session player | Add the Socratic "why" check on critical positions and question-first hints |
+| D5 guest (new, after D5) | The guest first session in the browser: a planner port, IndexedDB storage and the attempts path of `POST /guest-upload` |
 | Coach gateway (new, after D5) | Deeper browser search, the E7 follow-ups (reasoning claim types), the LLM gateway with claim check, cache and budget, and the position-chat eval |
 | Position chat (new) | Free-text questions inside session items, answered on the board (4.1) |
-| Concept cards (new) | `concepts` and `user_concepts` tables, the Collection tab, the first verified cards for the tags we already detect |
+| Concept cards (new) | `concepts` and `user_concepts` tables, the Collection tab, the first verified cards for the tags we already detect. Show a "concept met" card when an item carries a tagged idea (moved from D5) |
 | D6 web push | The reminder job also enqueues the prewarm build and the fallback import |
 | Focus check-in (new) | `user_focus` table, the check-in state machine, weekly proposal |
 | Phase G sandbox (new, after Phase D) | Starts with the E7 follow-ups, then the concept library, then the sandbox |
@@ -151,8 +152,8 @@ The capacity governor (D8) and the spend gate decide when each stage starts. The
 
 1. D4 part 3a: the session store, plus a nullable focus input to the planner.
 2. D4 part 3b: `GET /sessions/today` with build on open, invalidation and the cache.
-3. D3 follow-up: browser import on open and the shared Lichess limiter. The nightly all-accounts sync goes.
-4. D5: the session player, with Socratic items and "concept met" cards.
+3. D5: the session player, with Socratic items.
+4. D5 guest, then the D3 follow-up: browser import on open and the shared Lichess limiter. The nightly all-accounts sync goes. It must land before any public traffic (5.3).
 5. Coach gateway, then position chat, then concept cards and the Collection tab.
 6. D6 web push with prewarm, then the focus check-in, D7 and D8.
 7. Phase G: the sandbox.

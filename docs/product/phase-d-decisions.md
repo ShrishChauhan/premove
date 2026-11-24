@@ -95,10 +95,10 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Index: `ix_games_analyzed` on games `(linked_account_id, analyzed_at)` where `analyzed_at` is set. It serves the stale `EXISTS`, so the check no longer scans every game of the user. A test checks the plan with `EXPLAIN`.
   - Cache (part 3b-2, `premove.sessions.cache`): Valkey key `session-today:{user_id}` holds the answer plus the timezone, for 86,400 s. A hit whose day equals the local day now answers with no session query. Another day is a miss.
   - The empty case is not cached. The cache write and every drop run as background tasks, after `get_db` commits.
-  - Drops: an analysis upload that stores, and `PUT /training-settings`. D5 must also drop the key when a session starts, or the cache shows `scheduled`.
+  - Drops: an analysis upload that stores, `PUT /training-settings`, a session start and a session complete.
   - A Valkey error logs a warning and counts as a miss. One try, 0.5 s timeout. The route then reads the database.
   - Known race: an open that read the row before an upload commits can write the old answer after the drop. The next upload or the TTL clears it. Accepted.
-  - Note for D5: the first open of the day builds before that open's uploads finish. D5 decides whether the client calls `/sessions/today` again after the import, or shows the built session and rebuilds on the next open.
+  - Client order (D5, Nov 24): `/session` calls `GET /sessions/today` once and plays the session it gets. It does not wait for the import and analysis. Their results rebuild an unstarted session on the next open. Waiting would hold a 10-minute habit on engine work and could swap items during play.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 
 ### Hint ladder and "why not my move"
@@ -106,6 +106,28 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - "Why not my move" plays the engine refutation in the browser, step by step.
 - No LLM in Phase D. Explanations are templates from engine facts. The grounded LLM coach waits for the E7 result.
 - Changed in part (Nov 24): the coach gateway and position chat join Phase D after D5. See coach-and-scale-design.md.
+
+### Session player (D5)
+- Progress API (part 1, `premove.sessions.progress`):
+  - `POST /sessions/{id}/start` moves `scheduled` to `started`. A second start returns `started`. A completed or missed session gives 409.
+  - `POST /sessions/{id}/attempts` saves one row per item when the item ends. It needs a started session and an item of that session. A new row gives 201. A repeat keeps the first row and gives 200.
+  - `POST /sessions/{id}/complete` needs a started session with one attempt per item. It sets `completed_at`. A second call returns `completed`.
+  - Another user's session gives 404. Start and complete drop the today cache after the commit.
+  - Schema: `attempts.skipped`, check `skipped_not_correct`, unique `(session_id, item_id)`.
+- `correct` means the user solved the item with no wrong move and no hint. Lichess also counts a hint as a failure. The API rejects `correct` with `hints_used` above 0. `hints_used` is kept as recorded.
+- `time_ms` is the item clock: it counts up from the item's first frame and pauses while the tab is hidden. No time limit. The API accepts up to one hour.
+- Skip: any item except the close item. It saves `skipped = true` and `correct = false`.
+- Rating estimate input: the user's first non-skipped attempt on each rated item, newest 20. A skip says the user chose not to try. The close item replays a solved item, so a repeat solve must not raise the estimate.
+- One attempt row per item, not one per try. Wrong tries show in `correct` and `hints_used`.
+- Correct move: for own-game items, the solution or any move within `INACCURACY_DROP` (5 points) of the best win chance. For puzzles, the stored line, and any mate on the last move. The opponent's replies play themselves.
+- Which blunder: the played move plus the engine's top 2 moves from one MultiPV 3 search. Duplicates drop.
+- Hint ladder, questions first. Hint 1 asks about a threat when a null-move search finds 2 pawns or mate. Else it asks about checks and captures for a forcing best move. Else it asks about the least active piece. Hint 2 asks what the piece to move can do. Hint 3 shows the engine line in SAN.
+- "Why not my move" steps the engine refutation one move per tap. Then the user retries.
+- "Why" check: after a correct first move on a `critical` or `obvious` position. One true fact from the best line and two false ones: gives mate, wins material, stops a threat, promotes. No true fact means no check. Answers are not saved in D5.
+- End on a win: the close item cannot be skipped. A wrong move there runs the ladder until the user plays the move.
+- Next-game focus: one sentence from a fixed table, keyed by the kind with the most misses. Ties and no misses use the warm-up kind.
+- Board: a plain grid of buttons. Tap a piece, then a square. No board library. `react-chessboard` (MIT) stays an option for the C6b restyle.
+- Moved out of D5: "concept met" cards go to Concept cards. The guest first session goes to D5 guest.
 
 ### Web push
 - Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
@@ -142,11 +164,12 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 | D4 part 3a-1 | feat/session-planner-focus | `games.rating` parse at sync, nullable `focus` input to the planner | Golden session unchanged. Focus tests pass |
 | D4 part 3a-2 | feat/session-generator-store | Item and session columns, migration, the store that fills `PlannerInput` and saves a session | Store tests pass against Postgres |
 | D4 part 3b | feat/session-today | `GET /sessions/today`: build on open, cache, invalidation | API tests cover build, reuse and a parallel build |
-| D3 follow-up | feat/browser-import | Browser import on open, raw-lines upload endpoint, shared Lichess limiter. The nightly all-accounts cron goes | A second import stores nothing new |
-| D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Guest first session built in the browser | Playwright plays a full session with a mocked API. Attempts rows match |
+| D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Four parts: API, logic, board, screen | Playwright plays a full session with a mocked API. Attempts rows match |
+| D5 guest | feat/session-player-guest | Guest first session built in the browser: planner port, IndexedDB storage, attempts path of `POST /guest-upload`. Before D6 | Playwright plays a guest session. The upload on sign-in stores its attempts |
+| D3 follow-up | feat/browser-import | Browser import on open, raw-lines upload endpoint, shared Lichess limiter. The nightly all-accounts cron goes. Before any public traffic | A second import stores nothing new |
 | Coach gateway | feat/coach-gateway | LLM gateway with claim check, cache and budget. E7 follow-ups | Position-chat eval passes |
 | Position chat | feat/position-chat | Free-text questions inside session items, answered on the board | Eval and API tests pass |
-| Concept cards | feat/concept-cards | `concepts` and `user_concepts` tables, Collection tab, first verified cards | Cards show for tagged items |
+| Concept cards | feat/concept-cards | `concepts` and `user_concepts` tables, Collection tab, first verified cards. "Concept met" cards in session items | Cards show for tagged items |
 | D6 | feat/web-push | VAPID keys, service worker, push permission after the first session, pywebpush sender, 15-minute cue job. The cue job also enqueues the prewarm build | Worker test sends to a mocked push service. Manual check on Android Chrome and an installed iOS PWA |
 | Focus check-in | feat/focus-check-in | `user_focus` table, check-in state machine, weekly proposal | The planner reads the agreed focus |
 | D7 | feat/transfer-recap | Transfer check v1, Monday recap job, recap card and push | Golden recap for a fixture user. Noise and sample rules have tests |
