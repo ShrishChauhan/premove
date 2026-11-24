@@ -1,0 +1,322 @@
+import type { components } from "@premove/api-client";
+import type { Eval, Line } from "@premove/chess-core";
+import { Chess } from "chess.js";
+import { describe, expect, it } from "vitest";
+
+import {
+  attemptResult,
+  hintText,
+  initPlayer,
+  type PlayerAction,
+  playerReducer,
+  type PlayerState,
+} from "@/lib/session/player";
+
+type TodayItem = components["schemas"]["TodayItem"];
+
+const cp = (value: number): Eval => ({ kind: "cp", cp: value });
+const mate = (value: number): Eval => ({ kind: "mate", mate: value });
+const line = (value: Eval, pv: string[]): Line => ({ uci: pv[0] ?? "", eval: value, pv });
+const THREAT = { uci: "d8d1", san: "Rd1#", mate: true };
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+const START_FEN = new Chess().fen();
+// e4 and d4 are close, so the position is not critical.
+const START_LINES = [line(cp(30), ["e2e4", "e7e5"]), line(cp(25), ["d2d4", "d7d5"])];
+// Ra8 mates. Any other move is far worse, so the position is critical.
+const BACK_RANK = "6k1/R4ppp/8/8/8/8/5PPP/6K1 w - -";
+const BACK_RANK_LINES = [line(mate(1), ["a7a8"]), line(cp(0), ["h2h3"])];
+// Rxd8+ takes a hanging queen: a forcing best move.
+const HANGING_QUEEN = "3q2k1/5p1p/6p1/8/8/8/5PPP/3R2K1 w - -";
+// Qc8 mates. Qc7 stalemates.
+const STALEMATE = "k7/8/1K6/2Q5/8/8/8/8 w - -";
+// 1. Re8+ Rxe8 2. Rxe8#.
+const PUZZLE = "3r2k1/5ppp/8/8/8/8/4RPPP/4R1K1 w - -";
+const PUZZLE_LINE = ["e2e8", "d8e8", "e1e8"];
+
+let n = 0;
+function item(fields: Partial<TodayItem>): TodayItem {
+  n += 1;
+  return {
+    item_id: `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`,
+    epd: START,
+    kind: "better_move",
+    role: "core",
+    rating: null,
+    solution_uci: ["e2e4"],
+    source: "user_game",
+    themes: [],
+    ...fields,
+  };
+}
+
+const run = (state: PlayerState, ...actions: PlayerAction[]): PlayerState =>
+  actions.reduce(playerReducer, state);
+const searched = (lines: Line[]): PlayerAction => ({ type: "searched", search: { lines } });
+const move = (uci: string): PlayerAction => ({ type: "move", uci });
+const after = (fen: string, uci: string, lines: Line[]): PlayerAction => ({
+  type: "after-searched",
+  fen,
+  uci,
+  lines,
+});
+const HINT: PlayerAction = { type: "hint" };
+const playing = (fields: Partial<TodayItem>, lines: Line[]) =>
+  run(initPlayer(item(fields)), searched(lines));
+
+describe("initPlayer and searched", () => {
+  it("waits for the item search: moves, picks and hints change nothing", () => {
+    const state = initPlayer(item({}));
+    expect(state.phase).toEqual({ name: "loading" });
+    expect(run(state, move("e2e4"), { type: "pick", uci: "e2e4" }, HINT)).toBe(state);
+  });
+
+  it("sets the mode and the move to find per kind", () => {
+    expect(playing({}, START_LINES)).toMatchObject({ mode: "own", target: "e2e4" });
+    const puzzle = playing({ kind: "puzzle", epd: PUZZLE, solution_uci: PUZZLE_LINE }, []);
+    expect(puzzle).toMatchObject({ mode: "puzzle", target: "e2e8" });
+    expect(puzzle.phase).toEqual({ name: "move" });
+  });
+
+  it("ignores an illegal move", () => {
+    const state = playing({}, START_LINES);
+    expect(run(state, move("e2e5"))).toBe(state);
+  });
+});
+
+describe("own-game item", () => {
+  it("solves with the target move and ends on a quiet position", () => {
+    const state = run(playing({}, START_LINES), move("e2e4"));
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state)).toEqual({
+      correct: true,
+      hints_used: 0,
+      skipped: false,
+      dropped: false,
+    });
+  });
+
+  it("goes to the why check on a critical position, which may have no question", () => {
+    const state = run(
+      playing({ epd: BACK_RANK, solution_uci: ["a7a8"] }, BACK_RANK_LINES),
+      move("a7a8"),
+    );
+    expect(state.phase).toEqual({ name: "why-pending" });
+    expect(run(state, { type: "why-ready" }).phase).toEqual({ name: "done" });
+  });
+
+  it("counts another move within the band as correct", () => {
+    const state = run(
+      playing({}, START_LINES),
+      move("g1f3"),
+      after(START_FEN, "g1f3", [line(cp(28), ["d7d5"])]),
+    );
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("shows the refutation of a worse move, then the user retries", () => {
+    let state = run(playing({}, START_LINES), move("f2f3"));
+    expect(state.phase).toEqual({ name: "checking", uci: "f2f3" });
+    state = run(state, after(START_FEN, "f2f3", [line(cp(-300), ["e7e5", "g2g4"])]));
+    expect(state.phase).toMatchObject({ name: "refutation", pv: ["e7e5", "g2g4"] });
+    expect(state.phase.name === "refutation" && state.phase.fen).toContain("5P2");
+    state = run(state, { type: "retry" }, move("e2e4"));
+    expect(state.phase).toEqual({ name: "done" });
+    expect(state.wrongTries).toBe(1);
+    expect(attemptResult(state).correct).toBe(false);
+  });
+
+  it("ignores a stale after-move answer", () => {
+    const state = run(playing({}, START_LINES), move("f2f3"));
+    const lines = [line(cp(-300), ["e7e5"])];
+    expect(run(state, after(START_FEN, "g2g4", lines))).toBe(state);
+    expect(run(state, after(toOther(START_FEN), "f2f3", lines))).toBe(state);
+  });
+
+  it("counts a mate with no engine lines as correct", () => {
+    const state = run(
+      playing({ epd: BACK_RANK, solution_uci: ["h2h3"] }, [line(cp(0), ["h2h3"])]),
+      move("a7a8"),
+      after(`${BACK_RANK} 0 1`, "a7a8", []),
+    );
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("judges a stalemate with no engine lines at 0 cp", () => {
+    const stalemate = (best: Eval) =>
+      run(
+        playing({ epd: STALEMATE, solution_uci: ["c5c8"] }, [line(best, ["c5c8"])]),
+        move("c5c7"),
+        after(`${STALEMATE} 0 1`, "c5c7", []),
+      ).phase.name;
+    expect(stalemate(mate(1))).toBe("refutation");
+    expect(stalemate(cp(0))).toBe("done");
+  });
+});
+
+describe("puzzle item", () => {
+  const puzzle = (lines: Line[] = []) =>
+    playing(
+      { kind: "puzzle", source: "lichess_puzzle", epd: PUZZLE, solution_uci: PUZZLE_LINE },
+      lines,
+    );
+
+  it("plays the reply after a right move, then solves on the mate", () => {
+    let state = run(puzzle(), move("e2e8"));
+    expect(state).toMatchObject({ lastReply: "Rxe8", target: "e1e8", phase: { name: "move" } });
+    state = run(state, move("e1e8"));
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("goes to the why check when the start position is critical", () => {
+    const lines = [line(mate(2), PUZZLE_LINE), line(cp(-500), ["h2h3"])];
+    const state = run(puzzle(lines), move("e2e8"), move("e1e8"));
+    expect(state.phase).toEqual({ name: "why-pending" });
+  });
+
+  it("searches a wrong move for its refutation", () => {
+    let state = run(puzzle(), move("h2h3"));
+    expect(state.phase).toEqual({ name: "checking", uci: "h2h3" });
+    state = run(state, after(`${PUZZLE} 0 1`, "h2h3", [line(cp(-500), ["d8d1", "e1d1"])]));
+    expect(state.phase).toMatchObject({ name: "refutation", pv: ["d8d1", "e1d1"] });
+    expect(state.wrongTries).toBe(1);
+  });
+});
+
+describe("hints", () => {
+  it("waits for the threat search before hint 1 and shows the threat question", () => {
+    let state = run(playing({}, START_LINES), HINT);
+    expect(state.phase).toEqual({ name: "threat-pending" });
+    expect(state.hintsUsed).toBe(0);
+    expect(run(state, move("e2e4"))).toBe(state);
+    state = run(state, { type: "threat-searched", threat: THREAT });
+    expect(state.phase).toEqual({ name: "move" });
+    expect(state.hintsUsed).toBe(1);
+    expect(hintText(state)).toBe("What does your opponent threaten?");
+  });
+
+  it("falls back to the forcing or quiet question when the threat search fails", () => {
+    const quiet = run(playing({}, START_LINES), HINT, { type: "threat-searched" });
+    expect(hintText(quiet)).toBe("Which of your pieces does the least?");
+    const forcing = run(
+      playing({ epd: HANGING_QUEEN, solution_uci: ["d1d8"] }, [line(cp(900), ["d1d8"])]),
+      HINT,
+      { type: "threat-searched" },
+    );
+    expect(hintText(forcing)).toBe("Which checks and captures do you have?");
+  });
+
+  it("follows the ladder up to 3 and makes the solve not correct", () => {
+    const solved = (target: string, lines: Line[]) => {
+      let state = run(playing({ solution_uci: [target] }, lines), HINT, {
+        type: "threat-searched",
+      });
+      expect(hintText(state)).toBe("Which of your pieces does the least?");
+      state = run(state, HINT);
+      expect(hintText(state)).toBe(`What can your pawn on ${target.slice(0, 2)} do?`);
+      state = run(state, HINT, HINT);
+      expect(state.hintsUsed).toBe(3);
+      return state;
+    };
+    // Hint 3 uses the line that starts with the target, even when it is not the best line.
+    const second = solved("d2d4", START_LINES);
+    expect(hintText(second)).toBe("The engine plays 1. d4 d5.");
+    expect(hintText(solved("c2c4", START_LINES))).toBe("The engine plays 1. c4.");
+    const state = run(second, move("d2d4"));
+    expect(attemptResult(state)).toMatchObject({ correct: false, hints_used: 3 });
+  });
+
+  it("shows no hint text before a hint", () => {
+    expect(hintText(playing({}, START_LINES))).toBeUndefined();
+  });
+});
+
+describe("skip and the close item", () => {
+  it("skips a non-close item", () => {
+    const state = run(playing({}, START_LINES), { type: "skip" });
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state)).toMatchObject({ correct: false, skipped: true });
+  });
+
+  it("ignores skip on the close item", () => {
+    const state = playing({ role: "close" }, START_LINES);
+    expect(run(state, { type: "skip" })).toBe(state);
+  });
+
+  it("raises hints by one per wrong move on the close item", () => {
+    let state = run(
+      playing({ role: "close" }, START_LINES),
+      move("f2f3"),
+      after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]),
+    );
+    expect(state).toMatchObject({ hintsUsed: 1, wrongTries: 1 });
+    // Hint 1 still waits for the threat search.
+    state = run(state, { type: "retry" });
+    expect(state.phase).toEqual({ name: "threat-pending" });
+    state = run(state, { type: "threat-searched" });
+    expect(state).toMatchObject({ hintsUsed: 1, phase: { name: "move" } });
+  });
+});
+
+describe("which blunder", () => {
+  const TOP3 = [line(cp(30), ["e2e4"]), line(cp(25), ["d2d4"]), line(cp(0), ["g1f3"])];
+  const pick = (uci: string): PlayerAction => ({ type: "pick", uci });
+  const blunder = (fields: Partial<TodayItem>, lines: Line[]) =>
+    playing({ kind: "which_blunder", solution_uci: ["g1f3"], ...fields }, lines);
+
+  it("marks a wrong pick and ends on the right one", () => {
+    let state = blunder({}, TOP3);
+    expect(state.phase.name === "choose" && state.phase.choices.length).toBe(3);
+    state = run(state, pick("d2d4"));
+    expect(state.phase).toMatchObject({ name: "choose", wrong: ["d2d4"] });
+    state = run(state, pick("g1f3"));
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(false);
+  });
+
+  it("counts a right first pick as correct, with no why check", () => {
+    const state = run(blunder({}, TOP3), pick("g1f3"));
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("drops the item when the played move is one of the top 2", () => {
+    const state = blunder({ solution_uci: ["e2e4"] }, TOP3);
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state)).toEqual({
+      correct: false,
+      hints_used: 0,
+      skipped: true,
+      dropped: true,
+    });
+  });
+
+  it("plays a close item with one choice as find the better move", () => {
+    const state = blunder({ role: "close", solution_uci: ["a2a3"] }, [line(cp(0), ["a2a3"])]);
+    expect(state).toMatchObject({ mode: "own", target: "a2a3", phase: { name: "move" } });
+  });
+});
+
+describe("why check", () => {
+  it("ends on an answer and changes no result field", () => {
+    const check = { answer: "mate" as const, choices: ["mate" as const, "promotes" as const] };
+    let state = run(
+      playing({ epd: BACK_RANK, solution_uci: ["a7a8"] }, BACK_RANK_LINES),
+      move("a7a8"),
+      { type: "why-ready", check },
+    );
+    expect(state.phase).toEqual({ name: "why", check });
+    const before = attemptResult(state);
+    state = run(state, { type: "answer", fact: "promotes" });
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state)).toEqual(before);
+  });
+});
+
+// The same board with the other side to move.
+function toOther(fen: string): string {
+  return fen.replace(" w ", " b ");
+}

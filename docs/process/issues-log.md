@@ -260,6 +260,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D5 part 2 | `_rated_attempts` reads every rated attempt of the user to find first attempts. Its cost grows with account age | open | Fix: a `first_try` flag set at insert
 2026-11-24 | D5 part 2 | Diff reached about 1,100 lines with why and choices. Split at why.ts as the plan says: 2a (rules up to hints), 2b (why, choices, focus) | open | Shrish chose the split
 2026-11-24 | D5 part 2 | Promotion counts as material in `lineFacts`. A promoting line answers "wins material", never "promotes" | fixed | Cowork: check promotes before material in `FACTS`
-2026-11-24 | D5 part 2 | `blunderChoices` for a close item with no other engine line returns 1 choice. It cannot drop | open | Unlikely: a valid blunder has other lines. Part 3 can guard
+2026-11-24 | D5 part 2 | `blunderChoices` for a close item with no other engine line returns 1 choice. It cannot drop | fixed | Part 3b: the item plays as "find the better move" with the browser's best move (rule 7)
 2026-11-24 | D5 part 2 | PR #86 is stacked on #85. Merge #85 first, then retarget #86 to main if GitHub does not | fixed | Merged main into the branch after #85. No rebase
 2026-11-25 | D5 part 3a | 3a code, tests and docs reached about 560 lines, over the 430 estimate. Tests are about half | open | Cowork: accept or ask for a split
+2026-11-25 | D5 part 3b | 3b reached about 640 lines, over the 490 estimate. Tests are about 330 of them | open | Cowork: accept or ask for a split

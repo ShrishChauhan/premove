@@ -1,6 +1,6 @@
 # D5 part 3: board, item player reducer, clock, engine adapter, refutation stepper
 
-- Status: in progress. 3a merged (#88). 3b in progress on `feat/session-player-reducer`. Cowork required changes applied below
+- Status: in progress. 3a merged (#88). 3b done on `feat/session-player-reducer`. Next: 3c after 3b merges. Cowork required changes applied below
 - Session: D5 part 3 of 4 (split into 3a, 3b, 3c, sequential PRs)
 - Task: part 3 row of plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md, under its "Player rules" and the "Session player (D5)" block of docs/product/phase-d-decisions.md
 - Branch: 3a `feat/session-player-board`, 3b `feat/session-player-reducer`, 3c `feat/session-player-item`. Each branches from main after the previous PR merges. No stacking.
