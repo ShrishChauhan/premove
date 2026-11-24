@@ -23,7 +23,11 @@ Order of work from design to launch. Time estimates assume part-time work alongs
 ## Phase D: MVP 2, daily coaching (3-4 weeks)
 - Lichess OAuth sign-in; setup (cue, length, weekly target); web push.
 - Rule-based planner and session generator; hint ladder; "why not my move"; end-on-a-win; next-game focus.
-- Nightly sync and session precompute; transfer check v1; Monday recap.
+- Browser import on open. Sessions built on open and prewarmed before the cue. Transfer check v1. Monday recap.
+- Coach gateway: LLM gateway with claim check, cache and budget (docs/product/coach-and-scale-design.md).
+- Position chat: free-text questions inside session items, answered on the board.
+- Concept cards: `concepts` and `user_concepts` tables, the Collection tab.
+- Focus check-in: `user_focus` table, weekly focus proposal.
 - Capacity governor config and waitlist tables (off until needed).
 
 ## Phase E: ML track (7-8 weeks part-time, can overlap C/D, done Nov 22)
@@ -37,6 +41,9 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 - Load test; security checks (authorization tests).
 - Soft launch: friends -> BITS -> r/chess / Lichess forums.
 - Track activation, D1/D7, North Star, Ellis survey after 2 weeks.
+
+## Phase G: Sandbox
+- Starts with the E7 follow-ups, then the concept library, then the sandbox. See docs/product/coach-and-scale-design.md.
 
 ## Later
 - Concept library + SEO pages; AdSense on SEO pages only.

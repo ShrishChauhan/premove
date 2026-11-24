@@ -57,8 +57,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Difficulty: aim at about 85 % success. Use the puzzle rating against an estimated user rating, adjusted by the last 20 attempts. Stretch item (decided in the D4 review): one item at about 50 % success, in 10-minute sessions only, placed mid-core and never last. Calculation coaches (Aagaard) train at 110 to 120 % of current level. The 85 % rule keeps the session a win. The stretch item keeps it hard enough to grow.
 - User rating start: the median Lichess game rating of the last 20 games, no offset. Attempts correct it.
 - Puzzle catalog: `premove_ml.puzzle_catalog` writes a filtered gzip CSV (deviation at most 80, popularity at least 90, at least 500 plays). `premove.puzzles.load` copies it into `lichess_puzzles` with `COPY` into a temporary table, then an upsert by `puzzle_id`. No new dependency. Local dev loads a 50,000 sample. The full load runs once at deploy. The file never goes in git.
-- D4 ships in three PRs: (1) puzzle catalog and load, (2) the pure rule planner with a golden session, (3) item columns, the store and the nightly precompute job.
-- Precompute: a Taskiq cron job builds tomorrow's session for each active user after the nightly sync. The session is a row in `sessions` with its items.
+- D4 ships in parts: (1) puzzle catalog, (2) pure planner, (3a) focus and session store, (3b) `GET /sessions/today`.
+- Precompute: replaced by coach-and-scale-design.md (Nov 24). The API builds today's session on open and caches it. The D6 reminder job prewarms it before the cue.
 - Planner rules (D4 part 2, `premove.sessions`):
   - Core: 5 items at 10 minutes (the stretch item included), 2 at 5 minutes. At most 3 own-game items at 10 minutes, 1 at 5. Puzzles fill the rest.
   - Own-game sources take turns: conversion miss, better move, which blunder, anything here.
@@ -75,6 +75,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Hint 1 and 2 are templates from engine facts (threat, key square). Hint 3 shows the engine line.
 - "Why not my move" plays the engine refutation in the browser, step by step.
 - No LLM in Phase D. Explanations are templates from engine facts. The grounded LLM coach waits for the E7 result.
+- Changed in part (Nov 24): the coach gateway and position chat join Phase D after D5. See coach-and-scale-design.md.
 
 ### Web push
 - Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
@@ -84,6 +85,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Fallback: no push permission means no reminder. The app shows the streak on open. No email in Phase 1.
 
 ### Nightly sync
+- Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build.
 - One Taskiq cron job per night. For each linked account, call the games export with `since=last_synced_at`.
 - Lichess asks for one request at a time. The job runs accounts one by one with a short pause, and backs off on 429 for a full minute.
 - Bulk inserts with `INSERT ... ON CONFLICT DO NOTHING` (issues log scaling item). Imports stay idempotent on `provider_game_id`.
@@ -106,9 +108,17 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 | D1 | feat/lichess-oauth | OAuth PKCE start and callback in the API, `auth_sessions` table and migration, session cookie, sign-out, `GET /me`. Guest upload endpoint for the report and first-session attempts. Tests first | API tests cover the flow with a mocked Lichess. Playwright: sign in, see the username, sign out |
 | D2 | feat/setup-flow | Setup screens (unstyled): cue time, length, weekly target, timezone. `training_settings` row, timezone on `users`. Edit later from settings | API and Playwright tests pass. Values survive a reload |
 | D3 | feat/nightly-sync | Taskiq scheduler, nightly import with `since`, rate-limit back-off, bulk inserts, game storage interface (Postgres first). Browser analysis of new games on open, bulk upload of move facts. The upload also carries the ML line search fields in ADR 0014 | Worker tests with a mocked Lichess. A second run imports nothing new |
-| D4 | feat/session-generator | Rule-based planner and generator in Python. Item sources, mix rule, difficulty target, nightly precompute job. Needs the E1 puzzle table. Tests first | Golden session for a fixture user matches the expected JSON. Precompute job test passes |
+| D4 | feat/session-generator | Rule-based planner and generator in Python. Item sources, mix rule, difficulty target. The session is built on open, not by a nightly job. Needs the E1 puzzle table. Tests first | Golden session for a fixture user matches the expected JSON |
+| D4 part 3a-1 | feat/session-planner-focus | `games.rating` parse at sync, nullable `focus` input to the planner | Golden session unchanged. Focus tests pass |
+| D4 part 3a-2 | feat/session-generator-store | Item and session columns, migration, the store that fills `PlannerInput` and saves a session | Store tests pass against Postgres |
+| D4 part 3b | feat/session-today | `GET /sessions/today`: build on open, cache, invalidation | API tests cover build, reuse and a parallel build |
+| D3 follow-up | feat/browser-import | Browser import on open, raw-lines upload endpoint, shared Lichess limiter. The nightly all-accounts cron goes | A second import stores nothing new |
 | D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Guest first session built in the browser | Playwright plays a full session with a mocked API. Attempts rows match |
-| D6 | feat/web-push | VAPID keys, service worker, push permission after the first session, pywebpush sender, 15-minute cue job | Worker test sends to a mocked push service. Manual check on Android Chrome and an installed iOS PWA |
+| Coach gateway | feat/coach-gateway | LLM gateway with claim check, cache and budget. E7 follow-ups | Position-chat eval passes |
+| Position chat | feat/position-chat | Free-text questions inside session items, answered on the board | Eval and API tests pass |
+| Concept cards | feat/concept-cards | `concepts` and `user_concepts` tables, Collection tab, first verified cards | Cards show for tagged items |
+| D6 | feat/web-push | VAPID keys, service worker, push permission after the first session, pywebpush sender, 15-minute cue job. The cue job also enqueues the prewarm build | Worker test sends to a mocked push service. Manual check on Android Chrome and an installed iOS PWA |
+| Focus check-in | feat/focus-check-in | `user_focus` table, check-in state machine, weekly proposal | The planner reads the agreed focus |
 | D7 | feat/transfer-recap | Transfer check v1, Monday recap job, recap card and push | Golden recap for a fixture user. Noise and sample rules have tests |
 | D8 | feat/capacity-governor | `capacity_config` and `waitlist` tables, mode read on signup, pool size and query rules from the issues log | Migration and tests pass. Mode switch test covers open and waitlist |
 
@@ -143,7 +153,7 @@ Each session follows the usual loop: plan, Cowork review, tests first, docs step
 1. Sign-in: Lichess OAuth with PKCE, no scopes, no stored Lichess token, our own cookie session (recommended).
 2. Analysis of new games: in the browser on next open, as the settled rule says (recommended). The other path, Stockfish on the Oracle VM, breaks a settled choice.
 3. Game storage until deploy: PGN in Postgres behind a storage interface (recommended), or MinIO now.
-4. No LLM in Phase D. Template explanations from engine facts. The LLM coach waits for E7 (recommended).
+4. No LLM in Phase D. Template explanations from engine facts. The LLM coach waits for E7 (recommended). Changed in part on Nov 24: see coach-and-scale-design.md.
 5. Reminders: web push only. No email in Phase 1 (recommended).
 6. Story beat and micro-lessons move to a later phase (recommended).
 7. The Python port lives in `packages/chess-core-py/` and shares fixtures with the TypeScript package (recommended).

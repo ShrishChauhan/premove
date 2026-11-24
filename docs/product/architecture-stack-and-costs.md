@@ -7,9 +7,9 @@ See diagrams 04 (architecture) and 04b (scaling, capacity, failures).
 - **Stateless API servers** behind a load balancer; scale horizontally.
 - **Modular monolith first** (FastAPI modules: auth, import, profile, planner, sessions, coach). Split a module out only when it needs separate scaling. No microservices or Kafka at the start.
 - **Async heavy work:** job queue (Valkey first, managed queue later) + workers that autoscale on queue depth; onboarding jobs get priority; jobs idempotent (job id = game id).
-- **Caching:** CDN (static app, item bank), Valkey (sessions, rate limits, tomorrow's precomputed session), eval cache keyed by EPD, filled on demand (the Lichess eval DB, 416M positions, CC0, is too large to import on the free VM), LLM explanation cache keyed by (position, move).
+- **Caching:** CDN (static app, item bank), Valkey (sessions, rate limits, today's built session with a one-day TTL), eval cache keyed by EPD, filled on demand (the Lichess eval DB, 416M positions, CC0, is too large to import on the free VM), LLM explanation cache keyed by (position, move).
 - **Data:** Postgres primary (users, games, move analysis, attempts, skills, plans), read replicas later, partition attempts/moves by month later; object storage for raw PGNs and engine files; analytics events to a warehouse later.
-- **Precompute:** tomorrow's session is built overnight, so opening a session is a single cache read.
+- **Build on demand:** today's session is built on first open and cached. A job prewarms it about 30 minutes before the user's reminder. New inputs mark an unstarted session stale. No overnight batch (coach-and-scale-design.md, section 5.2).
 - **Lichess import:** ndjson streaming (roughly 25-60 games/s depending on auth), gzip, incremental via `since`, shared per-provider rate limiter, backoff on 429 + Retry-After. Public games need no token; Lichess OAuth used for sign-in (proves account ownership).
 - **Chess.com (phase 2):** serial requests are unlimited but parallel ones may get 429; apps that access user data or are commercial should contact Chess.com first.
 
