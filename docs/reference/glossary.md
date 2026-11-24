@@ -29,6 +29,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Item | One position to solve in a training session | `Item`, `items` |
 | Warm-up item | The first item: a moment from the user's newest game. A forcing best move first, so the session starts with a likely win | `last_game_moment` |
 | Stretch item | One puzzle at about 50 % success in 10-minute sessions. Core index 2, never last | `"stretch"` |
+| Stale session | Today's saved training session when a game was analyzed after it was built, and the user has not started it. The next open rebuilds it | `today_session` |
 | Close item | The last item: an item the user solved before, the oldest solve first. Sessions end on a win | `"close"` |
 | Attempt | One try at one item, with the result and the time used | `Attempt`, `attempts` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
