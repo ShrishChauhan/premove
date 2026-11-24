@@ -115,7 +115,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Another user's session gives 404. Start and complete drop the today cache after the commit.
   - Schema: `attempts.skipped`, check `skipped_not_correct`, unique `(session_id, item_id)`.
 - `correct` means the user solved the item with no wrong move and no hint. Lichess also counts a hint as a failure. The API rejects `correct` with `hints_used` above 0. `hints_used` is kept as recorded.
-- `time_ms` is the item clock: it counts up from the item's first frame and pauses while the tab is hidden. No time limit. The API accepts up to one hour.
+- `time_ms` is the item clock: it starts when the board first accepts moves, so engine waits never count. It pauses while the tab is hidden and stops when the item is solved or skipped. The why check is not timed. No time limit. The API accepts up to one hour.
 - Skip: any item except the close item. It saves `skipped = true` and `correct = false`.
 - Rating estimate input: the user's first non-skipped attempt on each rated item, newest 20. A skip says the user chose not to try. The close item replays a solved item, so a repeat solve must not raise the estimate.
 - One attempt row per item, not one per try. Wrong tries show in `correct` and `hints_used`.
@@ -132,6 +132,9 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - End on a win: the close item cannot be skipped. A wrong move there runs the ladder until the user plays the move.
 - Next-game focus: one sentence from a fixed table, keyed by the kind with the most misses. Ties and no misses use the warm-up kind.
 - Board: a plain grid of buttons. Tap a piece, then a square. No board library. `react-chessboard` (MIT) stays an option for the C6b restyle.
+- Board (part 3a, `web/app/session/board.tsx`): 64 buttons, each labeled with square and piece. Black orientation reverses ranks and files. A pawn move to the last rank opens a picker with queen, rook, bishop, knight and Cancel. The board is read-only when disabled or without a move handler.
+- Clock (part 3a, `web/lib/session/clock.ts`): pure start, pause, resume and read functions, plus `useItemClock`. The hook pauses on `visibilitychange` and updates its `m:ss` display once per second.
+- Refutation stepper (part 3a, `web/app/session/refutation.tsx`): a read-only board shows one more ply of the engine line per tap. "Try again" works at any step.
 - Moved out of D5: "concept met" cards go to Concept cards. The guest first session goes to D5 guest.
 
 ### Web push
