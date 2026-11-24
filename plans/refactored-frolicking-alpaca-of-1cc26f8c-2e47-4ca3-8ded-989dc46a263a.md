@@ -1,6 +1,6 @@
 # D5 session player: split plan, with part 1 in detail
 
-- Status: approved with changes (Cowork, 2026-11-24). Part 1 built
+- Status: part 1 done (PR #84). Parts 2 to 4 not started
 - Session: D5 part 1 of 4 (plan covers all four parts)
 - Task: Session player per docs/product/roadmap.md, phase-d-decisions.md (D5 row, hint ladder) and coach-and-scale-design.md (sections 3, 6 and 7)
 - Branch: feat/session-player-api (part 1). Later parts: feat/session-player-logic, feat/session-player-board, feat/session-player-screen

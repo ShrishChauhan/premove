@@ -254,6 +254,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 24) Coach and scale design (`coach-and-scale-design.md`). Sessions are built on open and prewarmed before the cue, not in a 03:00 batch. The browser imports new games on open, so the nightly all-accounts sync goes. Inside a session the user asks about a position in free text, and the coach answers on the board from engine facts with a claim check. Ideas met become concept cards that feed a Collection tab and the sandbox.
 - (Nov 24) D4 part 3a splits in two PRs (Shrish took option B). 3a-1 adds the planner focus and the rating parse. 3a-2 adds the migration and the store. Focus values are the four own-game kinds.
 - (Nov 24) D4 part 3b: Cowork made stale a read-time check against `games.analyzed_at`. Uploads write nothing to sessions. Used puzzles stay out for 180 days, not forever. 3b splits at the Valkey cache.
+- (Nov 24) D5: four PRs (API, logic, board, screen). Cowork accepted all six decisions. "Concept met" cards move to Concept cards. The guest first session becomes D5 guest, before D6. The D3 follow-up moves after D5 guest. The rating reads the first attempt per item and leaves skips out.
 
 ## Open decisions
 - How the week-1 win (free pieces given away per game) is shown in the UI.
