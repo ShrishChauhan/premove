@@ -257,3 +257,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D5 part 1 | The API rejects `correct` with `hints_used > 0`. So a hint on a later puzzle move also makes it not correct | open | Matches Lichess. Cowork confirms the stricter reading of review change 1
 2026-11-24 | D5 part 1 | Two store tests put several attempts on one item in one session. The unique key rejects that, so they were reworked | resolved | Spread attempts over items or sessions
 2026-11-24 | D5 part 1 | `ix_attempts_session_id` is now redundant with the unique `(session_id, item_id)` key | open | Drop it in a later migration if Cowork agrees
+2026-11-24 | D5 part 2 | `_rated_attempts` reads every rated attempt of the user to find first attempts. Its cost grows with account age | open | Fix: a `first_try` flag set at insert
+2026-11-24 | D5 part 2 | Diff reached about 1,100 lines with why and choices. Split at why.ts as the plan says: 2a (rules up to hints), 2b (why, choices, focus) | open | Shrish chose the split
