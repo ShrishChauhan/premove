@@ -470,7 +470,7 @@ class TrainingSession(Base):
 
 
 class Attempt(Base):
-    """One try at one item inside a training session."""
+    """The result of one item in a training session, saved when the item ends."""
 
     __tablename__ = "attempts"
     __table_args__ = (
@@ -480,6 +480,10 @@ class Attempt(Base):
         # The hint ladder has three steps.
         CheckConstraint("hints_used BETWEEN 0 AND 3", name="hints_used_range"),
         CheckConstraint("time_ms >= 0", name="time_not_negative"),
+        # A skip is never a solve.
+        CheckConstraint("NOT (skipped AND correct)", name="skipped_not_correct"),
+        # One row per item per session. A retry of the same save inserts nothing.
+        UniqueConstraint("session_id", "item_id"),
     )
 
     id: Mapped[UUID] = uuidv7_pk()
@@ -490,6 +494,8 @@ class Attempt(Base):
     correct: Mapped[bool]
     hints_used: Mapped[int]
     time_ms: Mapped[int]
+    # The user chose to skip the item. A skip is left out of the rating estimate.
+    skipped: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = created_at()
 
 

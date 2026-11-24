@@ -1,10 +1,10 @@
-"""Response bodies of the session routes."""
+"""Request and response bodies of the session routes."""
 
 from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from premove.sessions.types import Role, Source
 
@@ -49,3 +49,38 @@ class TodayEntry(TodaySession):
     """
 
     timezone: str
+
+
+MAX_ITEM_MS = 3_600_000
+"""One hour. The item clock has no limit, but a longer time is a tab left open."""
+
+
+class AttemptBody(BaseModel):
+    """The result of one item, sent when the item ends (solved or skipped).
+
+    `correct` means the user solved the item with no wrong move and no hint, as Lichess
+    counts a hint as a failure. A skip is never correct.
+    """
+
+    item_id: UUID
+    correct: bool
+    # Hint steps shown, 0 to 3, kept as recorded.
+    hints_used: int = Field(ge=0, le=3)
+    # The item clock, in milliseconds.
+    time_ms: int = Field(ge=0, le=MAX_ITEM_MS)
+    skipped: bool = False
+
+    @model_validator(mode="after")
+    def _correct_means_unaided(self) -> "AttemptBody":
+        if self.correct and self.skipped:
+            raise ValueError("A skipped item cannot be correct.")
+        if self.correct and self.hints_used > 0:
+            raise ValueError("An item solved with a hint cannot be correct.")
+        return self
+
+
+class SessionStatus(BaseModel):
+    """Answer of the start, attempts and complete routes: the session's status after the call."""
+
+    session_id: UUID
+    status: Literal["started", "completed"]

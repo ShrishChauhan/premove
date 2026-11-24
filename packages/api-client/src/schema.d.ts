@@ -216,6 +216,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Attempt
+         * @description Save the result of one item of a started session. A repeat for the item keeps the first.
+         *
+         *     Raises:
+         *         HTTPException: 404 for a session that is not the user's, 409 when the session is
+         *             not started, 422 when the session does not hold the item.
+         */
+        post: operations["add_attempt_sessions__session_id__attempts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete
+         * @description Complete a started session once every item has a result. A repeat call is a no-op.
+         *
+         *     The cached entry drops after the commit, so the next open shows `completed`.
+         *
+         *     Raises:
+         *         HTTPException: 404 for a session that is not the user's, 409 when the session is
+         *             not started or an item has no result.
+         */
+        post: operations["complete_sessions__session_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Start a scheduled session. A started session never rebuilds. A repeat call is a no-op.
+         *
+         *     The cached entry drops after the commit, so the next open shows `started`.
+         *
+         *     Raises:
+         *         HTTPException: 404 for a session that is not the user's, 409 for a completed or
+         *             missed session.
+         */
+        post: operations["start_sessions__session_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/training-settings": {
         parameters: {
             query?: never;
@@ -261,6 +337,31 @@ export interface components {
             /** Moves */
             moves: components["schemas"]["UploadMove"][];
             search: components["schemas"]["SearchSettings"];
+        };
+        /**
+         * AttemptBody
+         * @description The result of one item, sent when the item ends (solved or skipped).
+         *
+         *     `correct` means the user solved the item with no wrong move and no hint, as Lichess
+         *     counts a hint as a failure. A skip is never correct.
+         */
+        AttemptBody: {
+            /** Correct */
+            correct: boolean;
+            /** Hints Used */
+            hints_used: number;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
+            /** Time Ms */
+            time_ms: number;
         };
         /** @enum {string} */
         Center: "open" | "closed" | "mixed";
@@ -449,6 +550,22 @@ export interface components {
              * @constant
              */
             nodes: 10000;
+        };
+        /**
+         * SessionStatus
+         * @description Answer of the start, attempts and complete routes: the session's status after the call.
+         */
+        SessionStatus: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "started" | "completed";
         };
         /** @enum {string} */
         Source: "user_game" | "lichess_puzzle";
@@ -880,6 +997,152 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    add_attempt_sessions__session_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptBody"];
+            };
+        };
+        responses: {
+            /** @description The item already had a result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatus"];
+                };
+            };
+            /** @description No such session for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session status does not allow the call */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_sessions__session_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatus"];
+                };
+            };
+            /** @description No such session for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session status does not allow the call */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_sessions__session_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatus"];
+                };
+            };
+            /** @description No such session for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session status does not allow the call */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

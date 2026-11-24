@@ -24,6 +24,45 @@
         "title": "AnalysisUpload",
         "type": "object"
       },
+      "AttemptBody": {
+        "description": "The result of one item, sent when the item ends (solved or skipped).\n\n`correct` means the user solved the item with no wrong move and no hint, as Lichess\ncounts a hint as a failure. A skip is never correct.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "hints_used": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Hints Used",
+            "type": "integer"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "skipped": {
+            "default": false,
+            "title": "Skipped",
+            "type": "boolean"
+          },
+          "time_ms": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Time Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item_id",
+          "correct",
+          "hints_used",
+          "time_ms"
+        ],
+        "title": "AttemptBody",
+        "type": "object"
+      },
       "Center": {
         "enum": [
           "open",
@@ -401,6 +440,30 @@
           "engine_sha256"
         ],
         "title": "SearchSettings",
+        "type": "object"
+      },
+      "SessionStatus": {
+        "description": "Answer of the start, attempts and complete routes: the session's status after the call.",
+        "properties": {
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "started",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "status"
+        ],
+        "title": "SessionStatus",
         "type": "object"
       },
       "Source": {
@@ -1138,6 +1201,169 @@
           }
         },
         "summary": "Get Today",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/attempts": {
+      "post": {
+        "description": "Save the result of one item of a started session. A repeat for the item keeps the first.\n\nRaises:\n    HTTPException: 404 for a session that is not the user's, 409 when the session is\n        not started, 422 when the session does not hold the item.",
+        "operationId": "add_attempt_sessions__session_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttemptBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The item already had a result"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such session for this user"
+          },
+          "409": {
+            "description": "The session status does not allow the call"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Attempt",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/complete": {
+      "post": {
+        "description": "Complete a started session once every item has a result. A repeat call is a no-op.\n\nThe cached entry drops after the commit, so the next open shows `completed`.\n\nRaises:\n    HTTPException: 404 for a session that is not the user's, 409 when the session is\n        not started or an item has no result.",
+        "operationId": "complete_sessions__session_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such session for this user"
+          },
+          "409": {
+            "description": "The session status does not allow the call"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/start": {
+      "post": {
+        "description": "Start a scheduled session. A started session never rebuilds. A repeat call is a no-op.\n\nThe cached entry drops after the commit, so the next open shows `started`.\n\nRaises:\n    HTTPException: 404 for a session that is not the user's, 409 for a completed or\n        missed session.",
+        "operationId": "start_sessions__session_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such session for this user"
+          },
+          "409": {
+            "description": "The session status does not allow the call"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
         "tags": [
           "sessions"
         ]

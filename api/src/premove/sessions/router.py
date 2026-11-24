@@ -1,14 +1,23 @@
-"""Session routes: today's training session for the signed-in user."""
+"""Session routes: today's training session for the signed-in user, and its progress."""
 
 from datetime import UTC, datetime
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 
 from premove.auth.dependencies import CurrentUser
 from premove.db.session import Db
 from premove.sessions.cache import TodayCacheDep
-from premove.sessions.schemas import TodaySession
+from premove.sessions.progress import (
+    ItemNotInSession,
+    SessionNotFound,
+    WrongStatus,
+    complete_session,
+    save_attempt,
+    start_session,
+)
+from premove.sessions.schemas import AttemptBody, SessionStatus, TodaySession
 from premove.sessions.today import SetupMissing, local_day, today_session
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -20,6 +29,11 @@ def utc_now() -> datetime:
 
 
 Now = Annotated[datetime, Depends(utc_now)]
+
+PROGRESS_ERRORS: dict[int | str, dict[str, str]] = {
+    404: {"description": "No such session for this user"},
+    409: {"description": "The session status does not allow the call"},
+}
 
 
 @router.get("/today", responses={409: {"description": "Setup not done"}})
@@ -45,3 +59,80 @@ async def get_today(
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
     return entry
+
+
+@router.post("/{session_id}/start", responses=PROGRESS_ERRORS)
+async def start(
+    session_id: UUID, user: CurrentUser, db: Db, cache: TodayCacheDep, background: BackgroundTasks
+) -> SessionStatus:
+    """Start a scheduled session. A started session never rebuilds. A repeat call is a no-op.
+
+    The cached entry drops after the commit, so the next open shows `started`.
+
+    Raises:
+        HTTPException: 404 for a session that is not the user's, 409 for a completed or
+            missed session.
+    """
+    try:
+        result = await start_session(db, user.user_id, session_id)
+    except (SessionNotFound, WrongStatus) as error:
+        raise _http_error(error) from error
+    background.add_task(cache.drop, user.user_id)
+    return SessionStatus(session_id=session_id, status=result)
+
+
+@router.post(
+    "/{session_id}/attempts",
+    status_code=status.HTTP_201_CREATED,
+    responses={**PROGRESS_ERRORS, 200: {"description": "The item already had a result"}},
+)
+async def add_attempt(
+    session_id: UUID, body: AttemptBody, user: CurrentUser, db: Db, response: Response
+) -> SessionStatus:
+    """Save the result of one item of a started session. A repeat for the item keeps the first.
+
+    Raises:
+        HTTPException: 404 for a session that is not the user's, 409 when the session is
+            not started, 422 when the session does not hold the item.
+    """
+    try:
+        created = await save_attempt(db, user.user_id, session_id, body)
+    except (SessionNotFound, WrongStatus, ItemNotInSession) as error:
+        raise _http_error(error) from error
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return SessionStatus(session_id=session_id, status="started")
+
+
+@router.post("/{session_id}/complete", responses=PROGRESS_ERRORS)
+async def complete(
+    session_id: UUID,
+    user: CurrentUser,
+    db: Db,
+    now: Now,
+    cache: TodayCacheDep,
+    background: BackgroundTasks,
+) -> SessionStatus:
+    """Complete a started session once every item has a result. A repeat call is a no-op.
+
+    The cached entry drops after the commit, so the next open shows `completed`.
+
+    Raises:
+        HTTPException: 404 for a session that is not the user's, 409 when the session is
+            not started or an item has no result.
+    """
+    try:
+        result = await complete_session(db, user.user_id, session_id, now)
+    except (SessionNotFound, WrongStatus) as error:
+        raise _http_error(error) from error
+    background.add_task(cache.drop, user.user_id)
+    return SessionStatus(session_id=session_id, status=result)
+
+
+def _http_error(error: Exception) -> HTTPException:
+    """Maps a progress error to its status code."""
+    if isinstance(error, SessionNotFound):
+        return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
+    if isinstance(error, ItemNotInSession):
+        return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
+    return HTTPException(status.HTTP_409_CONFLICT, str(error))
