@@ -94,11 +94,13 @@ async def insert_attempt(
         "correct": True,
         "hints_used": 0,
         "time_ms": 30_000,
+        "skipped": False,
     } | overrides
     await db.execute(
         text(
-            "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms)"
-            " VALUES (:user_id, :session_id, :item_id, :correct, :hints_used, :time_ms)"
+            "INSERT INTO attempts"
+            " (user_id, session_id, item_id, correct, hints_used, time_ms, skipped)"
+            " VALUES (:user_id, :session_id, :item_id, :correct, :hints_used, :time_ms, :skipped)"
         ),
         row,
     )
@@ -300,6 +302,39 @@ async def test_event_name_must_be_snake_case(db: AsyncConnection) -> None:
 
     with pytest.raises(IntegrityError, match="ck_events_name_format"):
         await insert_event(db, user_id, name="Session Started")
+
+
+async def test_attempt_skipped_is_not_correct(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="ck_attempts_skipped_not_correct"):
+        await insert_attempt(db, user_id, session_id, item_id, skipped=True)
+
+
+async def test_attempt_skipped_defaults_to_false(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    await db.execute(
+        text(
+            "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms)"
+            " VALUES (:user_id, :session_id, :item_id, false, 0, 1000)"
+        ),
+        {"user_id": user_id, "session_id": session_id, "item_id": await insert_item(db)},
+    )
+
+    assert (await db.execute(text("SELECT skipped FROM attempts"))).scalar_one() is False
+
+
+async def test_one_attempt_per_item_per_session(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+    await insert_attempt(db, user_id, session_id, item_id)
+
+    with pytest.raises(IntegrityError, match="uq_attempts_session_id_item_id"):
+        await insert_attempt(db, user_id, session_id, item_id, correct=False)
 
 
 async def test_deleting_user_deletes_training_rows(db: AsyncConnection) -> None:
