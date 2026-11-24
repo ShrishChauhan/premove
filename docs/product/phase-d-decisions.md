@@ -75,7 +75,14 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Core and stretch puzzles prefer the focus themes. Warm-up and close do not change.
   - Focus themes, a first guess that D7 measures: conversion to `advantage` and `crushing`. Better move to `hangingPiece`, `fork` and `pin`. Which blunder to `defensiveMove`. Anything here to `quietMove`.
   - `targets(estimate)` gives the warm-up, core, stretch and close puzzle targets. The store fetches its pool near them.
-- Game ratings: the sync reads the owner's rating from each export line. All speeds count. A missing, non-integer or out-of-range rating reads as None. Part 3a-2 stores it in `games.rating` and backfills old rows.
+- Game ratings: the sync reads the owner's rating from each export line and stores it in `games.rating`. All speeds count. A missing, non-integer or out-of-range rating reads as None. The part 3a-2 migration backfilled old rows from `game_exports` with the same rule.
+- Session store (D4 part 3a-2, `premove.sessions.store`):
+  - `load_inputs(conn, user_id, day)` runs six queries: game ratings, moves, rated attempts, solved items, used items and the puzzle pool. No Lichess calls.
+  - Moves come from the newest 20 analyzed games. `eval_before` is the first engine line's eval. Both evals stay in White's view, as stored.
+  - Used-move rule: a move is left out when its item sat in one of the user's sessions in the 14 days before `day`, or the user ever solved it.
+  - Item rows are shared, so solved, used and rated reads filter attempts and sessions by `user_id`.
+  - Pool: per target, the 30 nearest puzzles at or above it, the 30 nearest below it and 20 with a preferred theme within 100. At most 320 rows. The user's used puzzles stay out.
+  - `save_session(conn, user_id, day, items)` reuses an item row for a puzzle or own-game move that has one. A second save for the same day raises `SessionExists`. 3b catches it and reads the first build's row.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 
 ### Hint ladder and "why not my move"
@@ -155,6 +162,8 @@ D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move fact
 D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open and uploads one game per request. Lines come from the 10,000-node pass with their PV. A game with no moves from the middlegame uploads an empty list and leaves the pending list. D3 is done.
 
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
+
+D4 part 3a-2 done on Nov 24: `games.rating` with a backfill, item kinds and origins, `sessions.item_roles`, and the store that fills `PlannerInput` and saves a session.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 

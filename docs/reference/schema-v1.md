@@ -78,6 +78,7 @@ One row per linked account. Two of our users who play each other each get their 
 | speed | text | `ultra_bullet`, `bullet`, `blitz`, `rapid`, `classical` or `correspondence`. Our names, not Lichess spellings |
 | color | text | `white` or `black`, the account owner's side |
 | result | text | `win`, `loss` or `draw`, from the account owner's view. The importer skips aborted and unfinished games |
+| rating | smallint, nullable | The owner's rating at game time, all speeds. 0 to 4000. NULL when the export has none. The D4 part 3a-2 migration backfilled it from `game_exports` |
 | game_key | text | Store key of the raw export line, `lichess/<game id>`. A shared game is stored once. Renamed from `pgn_key` in D3 part 1 |
 | analyzed_at | timestamptz, nullable | Set once, when the analysis upload is stored. NULL means the game is pending |
 | engine_sha256 | text, nullable | sha256 of the engine file that analyzed the game. Set exactly when `analyzed_at` is set |
@@ -124,16 +125,22 @@ Engine evals keyed by position, filled on demand.
 | created_at | timestamptz | Default `now()` |
 
 ### items
-Training positions.
+Training positions. Rows are shared: one per puzzle, and one per own-game move and kind. Per-user history lives in `sessions` and `attempts`, so every read of them filters by `user_id`.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key |
 | source | text | `user_game` or `lichess_puzzle` |
+| kind | text | `better_move`, `which_blunder`, `anything_here`, `conversion` or `puzzle`. `puzzle` exactly when `source` is `lichess_puzzle`. The close item's `review` kind is never stored: it reuses a row |
 | epd | text | Starting position |
 | solution_uci | text[] | One or more UCI moves, in order |
 | themes | text[] | Theme tags. Default empty |
 | origin_game_id | uuid, nullable | References `games`, cascade on delete. Indexed. Set exactly when `source` is `user_game` |
+| origin_ply | smallint, nullable | The move's ply in `move_analysis`. Set exactly when `source` is `user_game` |
+| puzzle_id | text, nullable | References `lichess_puzzles`, no cascade. Unique. Set exactly when `source` is `lichess_puzzle` |
+| rating | smallint, nullable | The puzzle rating. Set exactly when `source` is `lichess_puzzle` |
 | created_at | timestamptz | Default `now()` |
+
+Partial unique index `ix_items_user_game_move` on `(origin_game_id, origin_ply, kind) WHERE source = 'user_game'`. Two sessions that offer the same move share one row, so its attempts add up.
 
 ### lichess_puzzles
 The filtered Lichess puzzle catalog (D4). `premove.puzzles.load` fills it from the `ml` export. Raw Lichess form. The planner copies a picked puzzle into `items`.
@@ -172,7 +179,7 @@ The user's setup choices. One row per user. These values outlive a week, so they
 | updated_at | timestamptz | Default `now()`. Set again on every save |
 
 ### sessions
-One daily session, precomputed overnight. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
+One daily session, built when the user opens the app. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key. Unique together with `user_id`, the target of the `attempts` FK |
@@ -181,6 +188,7 @@ One daily session, precomputed overnight. The model class is `TrainingSession`, 
 | scheduled_for | date | The user's local date. Unique together with `user_id` |
 | status | text | `scheduled`, `started`, `completed` or `missed` |
 | item_ids | uuid[] | Items in order. At least one. No FK on array elements |
+| item_roles | text[] | The role of each item, in the same order: `warm_up`, `core`, `stretch` or `close`. Same length as `item_ids` |
 | completed_at | timestamptz, nullable | Set exactly when `status` is `completed` |
 | created_at | timestamptz | Default `now()` |
 
