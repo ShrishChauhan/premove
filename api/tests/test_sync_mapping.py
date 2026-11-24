@@ -37,6 +37,7 @@ def test_white_win_from_the_owner_view() -> None:
         speed="blitz",
         color="white",
         result="win",
+        rating=2800,
         line=text,
     )
 
@@ -46,6 +47,37 @@ def test_black_loss_from_the_owner_view() -> None:
 
     assert row is not None
     assert (row.color, row.result) == ("black", "loss")
+    assert row.rating == 2790
+
+
+def players_with_white_rating(rating: object) -> dict[str, Any]:
+    return {
+        "white": {"user": {"name": "Magnus", "id": "magnus"}, "rating": rating},
+        "black": {"user": {"name": "Hikaru", "id": "hikaru"}, "rating": 2790},
+    }
+
+
+@pytest.mark.parametrize(
+    "rating",
+    [None, "2800", True, 28.5, -1, 4001],
+    ids=["missing", "string", "bool", "float", "negative", "too-high"],
+)
+def test_an_unusable_owner_rating_gives_none(rating: object) -> None:
+    players = players_with_white_rating(rating)
+    if rating is None:
+        del players["white"]["rating"]
+
+    row = game_row(line(players=players), "magnus")
+
+    assert row is not None
+    assert row.rating is None
+
+
+def test_rating_bounds_are_kept() -> None:
+    for rating in (0, 4000):
+        row = game_row(line(players=players_with_white_rating(rating)), "magnus")
+        assert row is not None
+        assert row.rating == rating
 
 
 @pytest.mark.parametrize("status", ["draw", "stalemate"])

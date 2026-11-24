@@ -43,6 +43,9 @@ KNOWN_SPEEDS = frozenset(
 )
 # Lichess statuses of games that did not finish. They have no winner, so they are not draws.
 UNFINISHED_STATUSES = frozenset({"aborted", "noStart", "created", "started", "unknownFinish"})
+# Owner ratings outside this range are read as missing. The `games.rating` check matches it.
+RATING_MIN = 0
+RATING_MAX = 4000
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,7 @@ class GameRow:
     speed: str
     color: str
     result: str
+    rating: int | None
     line: str
 
 
@@ -128,6 +132,7 @@ def game_row(line: str, lichess_user_id: str) -> GameRow | None:
         speed=speed,
         color=color,
         result=result,
+        rating=_owner_rating(raw["players"], color),
         line=line,
     )
 
@@ -141,6 +146,15 @@ def _owner_color(players: Any, lichess_user_id: str) -> str | None:
         if isinstance(user, dict) and user.get("id") == lichess_user_id:
             return color
     return None
+
+
+def _owner_rating(players: dict[str, Any], color: str) -> int | None:
+    """The owner's rating at game time, or None when missing, not an integer or out of range."""
+    player = players.get(color)
+    rating = player.get("rating") if isinstance(player, dict) else None
+    if isinstance(rating, bool) or not isinstance(rating, int):
+        return None
+    return rating if RATING_MIN <= rating <= RATING_MAX else None
 
 
 async def chunks(lines: AsyncIterator[str], size: int) -> AsyncIterator[list[str]]:
