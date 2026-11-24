@@ -125,3 +125,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Stopping a background npm run dev leaves node on the port. Kill the PID.
 - asyncpg COPY inside a SQLAlchemy transaction: use get_raw_connection().driver_connection.
 - Vale is not on PATH. The pre-commit hook runs it on commit.
+- Postgres checks constraints by name order. Break one field per check test.
+- SQLAlchemy 2.1 Select is typed per column. Annotate Select[str, int, ...].

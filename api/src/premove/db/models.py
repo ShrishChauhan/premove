@@ -174,6 +174,8 @@ class Game(Base):
         CheckConstraint(
             "(analyzed_at IS NULL) = (engine_sha256 IS NULL)", name="analysis_complete"
         ),
+        # Same range as `importer.sync`, which reads other values as missing.
+        CheckConstraint("rating BETWEEN 0 AND 4000", name="rating_range"),
         # Answers "which games still need analysis", newest first.
         Index(
             "ix_games_pending",
@@ -193,6 +195,8 @@ class Game(Base):
     # color and result are from the account owner's view.
     color: Mapped[str]
     result: Mapped[str]
+    # The owner's rating at game time, from the export. All speeds. None when missing.
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
     # Store key of the raw export line (`game_exports` now, R2 at deploy).
     # Built from provider and game id, so a shared game is stored once.
     game_key: Mapped[str]
@@ -280,7 +284,11 @@ class EvalCache(Base):
 
 
 class Item(Base):
-    """A position to solve, from the user's games or the Lichess puzzle DB."""
+    """A position to solve, from the user's games or the Lichess puzzle DB.
+
+    Rows are shared: one row per puzzle, and one per own-game move and kind. Per-user
+    history lives in `sessions` and `attempts`, so queries filter those by user.
+    """
 
     __tablename__ = "items"
     __table_args__ = (
@@ -288,21 +296,58 @@ class Item(Base):
         CheckConstraint(
             "(source = 'user_game') = (origin_game_id IS NOT NULL)", name="origin_matches_source"
         ),
+        CheckConstraint(
+            "(source = 'user_game') = (origin_ply IS NOT NULL)", name="origin_ply_matches_source"
+        ),
+        CheckConstraint(
+            "(source = 'lichess_puzzle') = (puzzle_id IS NOT NULL)",
+            name="puzzle_id_matches_source",
+        ),
+        CheckConstraint(
+            "(source = 'lichess_puzzle') = (rating IS NOT NULL)", name="rating_matches_source"
+        ),
+        # The close item's `review` kind is never stored: it reuses an existing row.
+        CheckConstraint(
+            "kind IN ('better_move', 'which_blunder', 'anything_here', 'conversion', 'puzzle')",
+            name="kind_known",
+        ),
+        CheckConstraint(
+            "(kind = 'puzzle') = (source = 'lichess_puzzle')", name="kind_matches_source"
+        ),
         # One or more UCI moves. An empty array joins to '' and fails.
         CheckConstraint(
             f"array_to_string(solution_uci, ' ') ~ '^{UCI_MOVE}( {UCI_MOVE})*$'",
             name="solution_uci_line",
         ),
+        # Two sessions that offer the same move share one row, so its attempts add up.
+        Index(
+            "ix_items_user_game_move",
+            "origin_game_id",
+            "origin_ply",
+            "kind",
+            unique=True,
+            postgresql_where=text("source = 'user_game'"),
+        ),
     )
 
     id: Mapped[UUID] = uuidv7_pk()
     source: Mapped[str]
+    # The question the item asks. Same names as the planner's kinds.
+    kind: Mapped[str]
     epd: Mapped[str]
     solution_uci: Mapped[list[str]] = mapped_column(ARRAY(Text))
     themes: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     origin_game_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("games.id", ondelete="CASCADE"), index=True
     )
+    # The ply of the move in `move_analysis`, for own-game items.
+    origin_ply: Mapped[int | None] = mapped_column(SmallInteger)
+    # No cascade: a puzzle reload must not delete items that attempts point to.
+    puzzle_id: Mapped[str | None] = mapped_column(
+        ForeignKey("lichess_puzzles.puzzle_id"), unique=True
+    )
+    # The puzzle rating. The rating estimate reads it from attempts.
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
     created_at: Mapped[datetime] = created_at()
 
 
@@ -374,7 +419,7 @@ class TrainingSettings(Base):
 
 
 class TrainingSession(Base):
-    """One daily training session, built overnight.
+    """One daily training session, built when the user opens the app.
 
     Named to avoid a clash with SQLAlchemy's `Session`.
     """
@@ -392,6 +437,12 @@ class TrainingSession(Base):
             name="completed_at_matches_status",
         ),
         CheckConstraint("cardinality(item_ids) >= 1", name="item_ids_not_empty"),
+        CheckConstraint(
+            "cardinality(item_roles) = cardinality(item_ids)", name="item_roles_match_items"
+        ),
+        CheckConstraint(
+            "item_roles <@ ARRAY['warm_up', 'core', 'stretch', 'close']", name="item_roles_known"
+        ),
     )
 
     id: Mapped[UUID] = uuidv7_pk()
@@ -405,6 +456,8 @@ class TrainingSession(Base):
     status: Mapped[str]
     # Ordered item list. Postgres cannot put a FK on array elements.
     item_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
+    # The role of each item, in the same order: warm_up, core, stretch or close.
+    item_roles: Mapped[list[str]] = mapped_column(ARRAY(Text))
     completed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created_at()
 

@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import asyncpg
 import pytest
@@ -12,6 +13,9 @@ from sqlalchemy.pool import NullPool
 
 from premove.db.engine import asyncpg_url
 from premove.db.models import Base
+
+# The revision before the session store. The backfill test inserts games there.
+BEFORE_SESSION_STORE = "b7d2e41c9a05"
 
 TABLES = {
     "users",
@@ -83,3 +87,71 @@ def test_models_match_migration(migrated_db: str) -> None:
             await engine.dispose()
 
     assert asyncio.run(run()) == []
+
+
+def export_body(white_rating: object, black_rating: object) -> str:
+    players = {"white": {"rating": white_rating}, "black": {"rating": black_rating}}
+    return json.dumps({"id": "x", "players": players})
+
+
+# (color, export body, expected rating). Bad values read as missing, as in sync.
+BACKFILL_CASES = [
+    ("white", export_body(1500, 2100), 1500),
+    ("black", export_body(1500, 2100), 2100),
+    ("white", export_body("1500", 2100), None),
+    ("white", export_body(1500.5, 2100), None),
+    ("white", export_body(4001, 2100), None),
+    ("white", export_body(99_999_999_999, 2100), None),
+    ("white", json.dumps({"id": "x"}), None),
+]
+
+
+def test_migration_backfills_game_ratings(migrated_db: str) -> None:
+    config = alembic_config(migrated_db)
+    command.downgrade(config, BEFORE_SESSION_STORE)
+
+    async def insert() -> None:
+        conn = await asyncpg.connect(migrated_db)
+        try:
+            user_id = await conn.fetchval("INSERT INTO users DEFAULT VALUES RETURNING id")
+            account_id = await conn.fetchval(
+                "INSERT INTO linked_accounts (user_id, provider, provider_user_id, username)"
+                " VALUES ($1, 'lichess', 'backfill', 'backfill') RETURNING id",
+                user_id,
+            )
+            for index, (color, body, _) in enumerate(BACKFILL_CASES):
+                key = f"lichess/backfill{index}"
+                await conn.execute(
+                    "INSERT INTO game_exports (key, body) VALUES ($1, $2)", key, body
+                )
+                await conn.execute(
+                    "INSERT INTO games (linked_account_id, provider_game_id, played_at, speed,"
+                    " color, result, game_key) VALUES ($1, $2, now(), 'blitz', $3, 'win', $4)",
+                    account_id,
+                    f"backfill{index}",
+                    color,
+                    key,
+                )
+        finally:
+            await conn.close()
+
+    async def ratings_and_clean_up() -> list[int | None]:
+        conn = await asyncpg.connect(migrated_db)
+        try:
+            rows = await conn.fetch(
+                "SELECT rating FROM games WHERE provider_game_id LIKE 'backfill%'"
+                " ORDER BY length(provider_game_id), provider_game_id"
+            )
+            await conn.execute(
+                "DELETE FROM users WHERE id IN"
+                " (SELECT user_id FROM linked_accounts WHERE provider_user_id = 'backfill')"
+            )
+            await conn.execute("DELETE FROM game_exports WHERE key LIKE 'lichess/backfill%'")
+        finally:
+            await conn.close()
+        return [row["rating"] for row in rows]
+
+    asyncio.run(insert())
+    command.upgrade(config, "head")
+
+    assert asyncio.run(ratings_and_clean_up()) == [case[2] for case in BACKFILL_CASES]

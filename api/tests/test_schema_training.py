@@ -23,10 +23,19 @@ async def insert_user(db: AsyncConnection) -> UUID:
 
 async def insert_item(db: AsyncConnection) -> UUID:
     # A puzzle item, so no game is needed.
+    await db.execute(
+        text(
+            "INSERT INTO lichess_puzzles"
+            " (puzzle_id, fen, moves, rating, rating_deviation, popularity, nb_plays, themes)"
+            " VALUES ('p0001', :fen, ARRAY['e2e4', 'd8h4'], 1500, 80, 90, 1000, '{}')"
+        ),
+        {"fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"},
+    )
     result = await db.execute(
         text(
-            "INSERT INTO items (source, epd, solution_uci)"
-            " VALUES ('lichess_puzzle', :epd, ARRAY['d8h4']) RETURNING id"
+            "INSERT INTO items (source, kind, epd, solution_uci, puzzle_id, rating)"
+            " VALUES ('lichess_puzzle', 'puzzle', :epd, ARRAY['d8h4'], 'p0001', 1500)"
+            " RETURNING id"
         ),
         {"epd": EPD},
     )
@@ -59,13 +68,15 @@ async def insert_session(db: AsyncConnection, user_id: UUID, **overrides: Any) -
         "scheduled_for": MONDAY,
         "status": "scheduled",
         "item_ids": [uuid4()],
+        "item_roles": ["core"],
         "completed_at": None,
     } | overrides
     result = await db.execute(
         text(
-            "INSERT INTO sessions (user_id, plan_id, scheduled_for, status, item_ids, completed_at)"
-            " VALUES (:user_id, :plan_id, :scheduled_for, :status, :item_ids, :completed_at)"
-            " RETURNING id"
+            "INSERT INTO sessions"
+            " (user_id, plan_id, scheduled_for, status, item_ids, item_roles, completed_at)"
+            " VALUES (:user_id, :plan_id, :scheduled_for, :status, :item_ids, :item_roles,"
+            " :completed_at) RETURNING id"
         ),
         row,
     )
@@ -171,7 +182,21 @@ async def test_session_needs_items(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
 
     with pytest.raises(IntegrityError, match="ck_sessions_item_ids_not_empty"):
-        await insert_session(db, user_id, item_ids=[])
+        await insert_session(db, user_id, item_ids=[], item_roles=[])
+
+
+async def test_session_needs_one_role_per_item(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_item_roles_match_items"):
+        await insert_session(db, user_id, item_ids=[uuid4(), uuid4()], item_roles=["core"])
+
+
+async def test_session_roles_reject_unknown(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_item_roles_known"):
+        await insert_session(db, user_id, item_roles=["bonus"])
 
 
 async def test_deleting_plan_keeps_sessions(db: AsyncConnection) -> None:

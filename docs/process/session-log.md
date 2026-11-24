@@ -57,3 +57,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-23 | D4 part 1 | lichess_puzzles table, ml catalog export (1,680,481 rows), upsert load command, setup e2e hydration fix. 254 Python, 5 ml, 108 web passed, PR #76 open | Cowork reviews #76 diff, Shrish merges, then D4 part 2
 2026-11-23 | D4 part 2 | Pure rule planner `premove.sessions.compose` with golden session. Cowork changes 1 to 3 applied. 58 tests passed, PR #77 open | Cowork reviews #77 diff, Shrish merges, then D4 part 3
 2026-11-24 | D4 part 3a-1 | Docs commit, owner rating parse, planner focus and `targets`. 129 pure tests passed, PR #79 open | Cowork reviews #79 diff, Shrish merges, then D4 part 3a-2
+2026-11-24 | D4 part 3a-2 | Migration e3a91c5f7b20, `sessions.store` (`load_inputs`, `save_session`), Cowork changes 1 and 2. 368 API tests passed, PR #80 open | Cowork reviews #80 diff, Shrish merges, then D4 part 3b

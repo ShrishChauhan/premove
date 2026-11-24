@@ -36,13 +36,14 @@ async def insert_game(db: AsyncConnection, linked_account_id: UUID, **overrides:
         "color": "white",
         "result": "win",
         "game_key": "lichess/abcd1234",
+        "rating": None,
     } | overrides
     result = await db.execute(
         text(
-            "INSERT INTO games"
-            " (linked_account_id, provider_game_id, played_at, speed, color, result, game_key)"
+            "INSERT INTO games (linked_account_id, provider_game_id, played_at, speed, color,"
+            " result, game_key, rating)"
             " VALUES (:linked_account_id, :provider_game_id, :played_at, :speed, :color,"
-            " :result, :game_key) RETURNING id"
+            " :result, :game_key, :rating) RETURNING id"
         ),
         row,
     )
@@ -93,17 +94,56 @@ async def insert_eval(db: AsyncConnection, **overrides: Any) -> None:
     )
 
 
-async def insert_item(db: AsyncConnection, **overrides: Any) -> None:
-    row = {
+async def insert_puzzle(db: AsyncConnection, puzzle_id: str = "p0001") -> None:
+    await db.execute(
+        text(
+            "INSERT INTO lichess_puzzles"
+            " (puzzle_id, fen, moves, rating, rating_deviation, popularity, nb_plays, themes)"
+            " VALUES (:id, :fen, ARRAY['e2e4', 'd8h4'], 1500, 80, 90, 1000, ARRAY['short'])"
+            " ON CONFLICT DO NOTHING"
+        ),
+        {"id": puzzle_id, "fen": EPD + " 0 1"},
+    )
+
+
+def puzzle_item(**overrides: Any) -> dict[str, Any]:
+    # A consistent puzzle item. Tests break one field at a time.
+    return {
         "source": "lichess_puzzle",
+        "kind": "puzzle",
         "epd": EPD,
         "solution_uci": ["d8h4", "g2g3"],
         "origin_game_id": None,
+        "origin_ply": None,
+        "puzzle_id": "p0001",
+        "rating": 1500,
     } | overrides
+
+
+def game_item(game_id: UUID, **overrides: Any) -> dict[str, Any]:
+    # A consistent own-game item for the move at ply 1.
+    return {
+        "source": "user_game",
+        "kind": "better_move",
+        "epd": EPD,
+        "solution_uci": ["c7c5"],
+        "origin_game_id": game_id,
+        "origin_ply": 1,
+        "puzzle_id": None,
+        "rating": None,
+    } | overrides
+
+
+async def insert_item(db: AsyncConnection, **overrides: Any) -> None:
+    row = puzzle_item() | overrides
+    if row["puzzle_id"] is not None:
+        await insert_puzzle(db, row["puzzle_id"])
     await db.execute(
         text(
-            "INSERT INTO items (source, epd, solution_uci, origin_game_id)"
-            " VALUES (:source, :epd, :solution_uci, :origin_game_id)"
+            "INSERT INTO items (source, kind, epd, solution_uci, origin_game_id, origin_ply,"
+            " puzzle_id, rating)"
+            " VALUES (:source, :kind, :epd, :solution_uci, :origin_game_id, :origin_ply,"
+            " :puzzle_id, :rating)"
         ),
         row,
     )
@@ -271,20 +311,94 @@ async def test_eval_cache_depth_must_be_positive(db: AsyncConnection) -> None:
 
 async def test_item_source_rejects_unknown(db: AsyncConnection) -> None:
     with pytest.raises(IntegrityError, match="ck_items_source_known"):
-        await insert_item(db, source="book")
+        await insert_item(db, source="book", kind="better_move", puzzle_id=None, rating=None)
+
+
+async def test_item_origin_matches_source(db: AsyncConnection) -> None:
+    game_id = await insert_game(db, await insert_account(db))
+
+    with pytest.raises(IntegrityError, match="ck_items_origin_matches_source"):
+        await insert_item(db, **game_item(game_id, origin_game_id=None))
 
 
 @pytest.mark.parametrize(
-    ("source", "with_origin"), [("user_game", False), ("lichess_puzzle", True)]
+    ("field", "value", "check"),
+    [
+        ("puzzle_id", None, "ck_items_puzzle_id_matches_source"),
+        ("rating", None, "ck_items_rating_matches_source"),
+        ("origin_ply", 3, "ck_items_origin_ply_matches_source"),
+        ("kind", "conversion", "ck_items_kind_matches_source"),
+        ("kind", "review", "ck_items_kind_known"),
+    ],
 )
-async def test_item_origin_matches_source(
-    db: AsyncConnection, source: str, with_origin: bool
+async def test_puzzle_item_fields_match_source(
+    db: AsyncConnection, field: str, value: object, check: str
+) -> None:
+    with pytest.raises(IntegrityError, match=check):
+        await insert_item(db, **{field: value})
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "check"),
+    [
+        ("puzzle_id", "p0001", "ck_items_puzzle_id_matches_source"),
+        ("rating", 1500, "ck_items_rating_matches_source"),
+        ("origin_ply", None, "ck_items_origin_ply_matches_source"),
+        ("kind", "puzzle", "ck_items_kind_matches_source"),
+    ],
+)
+async def test_game_item_fields_match_source(
+    db: AsyncConnection, field: str, value: object, check: str
 ) -> None:
     game_id = await insert_game(db, await insert_account(db))
-    origin = game_id if with_origin else None
 
-    with pytest.raises(IntegrityError, match="ck_items_origin_matches_source"):
-        await insert_item(db, source=source, origin_game_id=origin)
+    with pytest.raises(IntegrityError, match=check):
+        await insert_item(db, **game_item(game_id, **{field: value}))
+
+
+async def test_item_puzzle_is_unique(db: AsyncConnection) -> None:
+    await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="uq_items_puzzle_id"):
+        await insert_item(db)
+
+
+async def test_item_puzzle_must_exist(db: AsyncConnection) -> None:
+    await insert_puzzle(db)
+    await db.execute(text("DELETE FROM lichess_puzzles"))
+
+    with pytest.raises(IntegrityError, match="fk_items_puzzle_id_lichess_puzzles"):
+        await db.execute(
+            text(
+                "INSERT INTO items (source, kind, epd, solution_uci, puzzle_id, rating)"
+                " VALUES ('lichess_puzzle', 'puzzle', :epd, ARRAY['d8h4'], 'gone1', 1500)"
+            ),
+            {"epd": EPD},
+        )
+
+
+async def test_game_item_unique_per_move_and_kind(db: AsyncConnection) -> None:
+    game_id = await insert_game(db, await insert_account(db))
+    await insert_item(db, **game_item(game_id))
+    await insert_item(db, **game_item(game_id, kind="which_blunder", solution_uci=["e7e5"]))
+
+    with pytest.raises(IntegrityError, match="ix_items_user_game_move"):
+        await insert_item(db, **game_item(game_id))
+
+
+@pytest.mark.parametrize("rating", [-1, 4001])
+async def test_game_rating_in_range(db: AsyncConnection, rating: int) -> None:
+    account_id = await insert_account(db)
+
+    with pytest.raises(IntegrityError, match="ck_games_rating_range"):
+        await insert_game(db, account_id, rating=rating)
+
+
+async def test_game_rating_may_be_missing(db: AsyncConnection) -> None:
+    game_id = await insert_game(db, await insert_account(db), rating=None)
+
+    result = await db.execute(text("SELECT rating FROM games WHERE id = :id"), {"id": game_id})
+    assert result.scalar_one() is None
 
 
 @pytest.mark.parametrize("solution", [[], ["e4"]])
@@ -296,7 +410,7 @@ async def test_item_solution_must_be_uci_line(db: AsyncConnection, solution: lis
 async def test_deleting_user_deletes_games_analysis_and_items(db: AsyncConnection) -> None:
     game_id = await insert_game(db, await insert_account(db))
     await insert_move(db, game_id)
-    await insert_item(db, source="user_game", origin_game_id=game_id)
+    await insert_item(db, **game_item(game_id))
 
     await db.execute(text("DELETE FROM users"))
 

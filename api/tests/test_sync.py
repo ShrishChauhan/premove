@@ -178,6 +178,19 @@ async def test_second_run_imports_nothing_new(db: AsyncConnection) -> None:
     assert (await account(db, account_id)).last_synced_at == LATER
 
 
+async def test_sync_stores_the_owner_rating(db: AsyncConnection) -> None:
+    account_id = await insert_account(db)
+    rated = json.loads(game("g1", white="hikaru", black="magnus"))
+    rated["players"]["white"]["rating"] = 2800
+    rated["players"]["black"]["rating"] = 2850
+    lichess = FakeLichess({"magnus": [[json.dumps(rated), game("g2")]]})
+
+    await run_account(db, lichess, account_id, NOW)
+
+    result = await db.execute(text("SELECT provider_game_id, rating FROM games ORDER BY 1"))
+    assert [tuple(row) for row in result] == [("g1", 2850), ("g2", None)]
+
+
 async def test_chunks_store_every_game(db: AsyncConnection) -> None:
     account_id = await insert_account(db)
     lichess = FakeLichess({"magnus": [[game(f"g{i}") for i in range(5)]]})
