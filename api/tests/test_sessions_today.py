@@ -1,0 +1,383 @@
+import asyncio
+from collections.abc import AsyncIterator
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+from conftest import sign_in
+from fastapi import FastAPI
+from session_builders import puzzle_pool
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
+from test_games import account_of, add_game, upload_body
+from test_session_store import (
+    insert_attempt,
+    insert_game,
+    insert_puzzle_item,
+    insert_puzzles,
+    insert_session,
+)
+
+from premove.db.engine import asyncpg_url
+from premove.sessions import local_day, session_seed, today_session
+from premove.sessions.router import utc_now
+
+pytestmark = pytest.mark.anyio
+
+# 20:00 UTC on Nov 24 is Nov 25 in Kolkata and Nov 24 in New York.
+NOW = datetime(2026, 11, 24, 20, tzinfo=UTC)
+DAY = date(2026, 11, 24)
+KOLKATA_DAY = date(2026, 11, 25)
+
+
+# Pure helpers
+
+
+def test_local_day_uses_the_timezone() -> None:
+    assert local_day("Asia/Kolkata", NOW) == KOLKATA_DAY
+    assert local_day("America/New_York", NOW) == DAY
+    assert local_day("UTC", NOW) == DAY
+
+
+def test_seed_is_stable_and_differs_by_day_and_user() -> None:
+    user = UUID(int=1)
+
+    seed = session_seed(user, DAY)
+
+    assert seed == session_seed(UUID(int=1), date(2026, 11, 24))
+    assert seed != session_seed(user, DAY + timedelta(days=1))
+    assert seed != session_seed(UUID(int=2), DAY)
+    assert 0 <= seed < 2**64
+
+
+# Builders
+
+
+async def set_up(
+    db: AsyncConnection, user_id: UUID, *, minutes: int = 10, timezone: str = "UTC"
+) -> None:
+    """Training settings and a timezone, as the setup screen saves them."""
+    await db.execute(
+        text(
+            "INSERT INTO training_settings (user_id, cue_time, session_minutes, weekly_target)"
+            " VALUES (:user_id, '08:00', :minutes, 4)"
+        ),
+        {"user_id": user_id, "minutes": minutes},
+    )
+    await db.execute(
+        text("UPDATE users SET timezone = :tz WHERE id = :user_id"),
+        {"tz": timezone, "user_id": user_id},
+    )
+
+
+async def add_puzzles(db: AsyncConnection, prefix: str = "t") -> None:
+    """Twenty puzzles with different positions, enough for a full session."""
+    pool = puzzle_pool([700 + 60 * i for i in range(20)])
+    await insert_puzzles(db, [replace(p, puzzle_id=f"{prefix}{p.puzzle_id}") for p in pool])
+
+
+async def session_rows(db: AsyncConnection, user_id: UUID) -> list[Any]:
+    result = await db.execute(
+        text("SELECT id, scheduled_for FROM sessions WHERE user_id = :user_id"),
+        {"user_id": user_id},
+    )
+    return list(result)
+
+
+async def age_session(db: AsyncConnection, session_id: UUID, hours: int = 1) -> None:
+    """Moves the build time back, so a later analysis counts as new."""
+    await db.execute(
+        text("UPDATE sessions SET created_at = now() - make_interval(hours => :h) WHERE id = :id"),
+        {"h": hours, "id": session_id},
+    )
+
+
+@pytest.fixture
+def at_now(app: FastAPI) -> None:
+    app.dependency_overrides[utc_now] = lambda: NOW
+
+
+async def ready_user(db: AsyncConnection, api: httpx.AsyncClient, **settings: Any) -> UUID:
+    user_id = await sign_in(db, api)
+    await set_up(db, user_id, **settings)
+    await add_puzzles(db)
+    return user_id
+
+
+# The route
+
+
+async def test_today_needs_sign_in(api: httpx.AsyncClient) -> None:
+    assert (await api.get("/sessions/today")).status_code == 401
+
+
+async def test_today_needs_setup(db: AsyncConnection, api: httpx.AsyncClient, at_now: None) -> None:
+    await sign_in(db, api)
+
+    response = await api.get("/sessions/today")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Setup not done"}
+
+
+async def test_first_open_builds_and_saves_the_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+
+    response = await api.get("/sessions/today")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["day"] == DAY.isoformat()
+    assert body["status"] == "scheduled"
+    rows = await session_rows(db, user_id)
+    assert [(str(r.id), r.scheduled_for) for r in rows] == [(body["session_id"], DAY)]
+    roles = [item["role"] for item in body["items"]]
+    assert roles[0] == "warm_up"
+    assert roles[-1] == "close"
+    stored = await db.execute(
+        text("SELECT item_ids, item_roles FROM sessions WHERE id = :id"),
+        {"id": body["session_id"]},
+    )
+    item_ids, item_roles = stored.one()
+    assert [item["item_id"] for item in body["items"]] == [str(i) for i in item_ids]
+    assert roles == item_roles
+    first = body["items"][0]
+    assert first["source"] == "lichess_puzzle"
+    assert first["kind"] == "puzzle"
+    assert isinstance(first["rating"], int)
+    assert first["solution_uci"]
+
+
+async def test_second_open_returns_the_same_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+
+    first = (await api.get("/sessions/today")).json()
+    second = (await api.get("/sessions/today")).json()
+
+    assert second == first
+    assert len(await session_rows(db, user_id)) == 1
+
+
+async def test_session_length_follows_training_settings(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api, minutes=5)
+    short = (await api.get("/sessions/today")).json()["items"]
+    other = await sign_in(db, api, "Hikaru")
+    await set_up(db, other, minutes=10)
+    long = (await api.get("/sessions/today")).json()["items"]
+
+    def core(items: list[dict[str, Any]]) -> int:
+        return sum(item["role"] == "core" for item in items)
+
+    assert core(short) < core(long)
+
+
+async def test_the_local_day_decides_the_row(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api, timezone="Asia/Kolkata")
+
+    body = (await api.get("/sessions/today")).json()
+
+    assert body["day"] == KOLKATA_DAY.isoformat()
+    assert [r.scheduled_for for r in await session_rows(db, user_id)] == [KOLKATA_DAY]
+
+
+async def test_empty_inputs_give_an_empty_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await sign_in(db, api)
+    await set_up(db, user_id)
+
+    response = await api.get("/sessions/today")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "day": DAY.isoformat(),
+        "session_id": None,
+        "status": "empty",
+        "items": [],
+    }
+    assert await session_rows(db, user_id) == []
+
+
+async def test_a_saved_row_wins_over_a_new_build(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    item_id = await insert_puzzle_item(db, "saved", rating=1500)
+    session_id = await insert_session(db, user_id, DAY, [item_id])
+    # A game analyzed before the build does not make the row stale.
+    await insert_game(db, await account_of(db, user_id), NOW - timedelta(days=2), rating=1500)
+
+    body = (await api.get("/sessions/today")).json()
+
+    assert body["session_id"] == str(session_id)
+    assert [item["item_id"] for item in body["items"]] == [str(item_id)]
+    assert body["items"][0]["role"] == "core"
+
+
+# Stale sessions
+
+
+async def test_an_upload_after_the_build_gives_a_new_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    game = await add_game(db, await account_of(db, user_id), "stale001")
+    first = (await api.get("/sessions/today")).json()["session_id"]
+    await age_session(db, first)
+
+    upload = await api.post(f"/games/{game}/analysis", json=upload_body([]))
+
+    assert upload.status_code == 201
+    # The upload itself leaves the row alone.
+    assert [str(r.id) for r in await session_rows(db, user_id)] == [first]
+    second = (await api.get("/sessions/today")).json()["session_id"]
+    assert second != first
+    assert [str(r.id) for r in await session_rows(db, user_id)] == [second]
+
+
+async def test_a_repeat_upload_keeps_the_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    game = await add_game(db, await account_of(db, user_id), "stale002")
+    await api.post(f"/games/{game}/analysis", json=upload_body([]))
+    await db.execute(text("UPDATE games SET analyzed_at = now() - interval '2 hours'"))
+    first = (await api.get("/sessions/today")).json()["session_id"]
+    await age_session(db, first)
+
+    repeat = await api.post(f"/games/{game}/analysis", json=upload_body([]))
+
+    assert repeat.status_code == 200
+    assert (await api.get("/sessions/today")).json()["session_id"] == first
+
+
+async def test_a_stale_session_with_an_attempt_stays(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    body = (await api.get("/sessions/today")).json()
+    session_id = UUID(body["session_id"])
+    item_id = UUID(body["items"][0]["item_id"])
+    await insert_attempt(db, user_id, session_id, item_id, correct=True, created_at=NOW)
+    await age_session(db, session_id)
+    await insert_game(db, await account_of(db, user_id), NOW - timedelta(minutes=5))
+    await db.execute(text("UPDATE games SET analyzed_at = now()"))
+
+    assert (await api.get("/sessions/today")).json()["session_id"] == str(session_id)
+
+
+async def test_a_started_session_stays(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id = (await api.get("/sessions/today")).json()["session_id"]
+    await db.execute(
+        text("UPDATE sessions SET status = 'started' WHERE id = :id"), {"id": session_id}
+    )
+    await age_session(db, UUID(session_id))
+    await insert_game(db, await account_of(db, user_id), NOW - timedelta(minutes=5))
+    await db.execute(text("UPDATE games SET analyzed_at = now()"))
+
+    body = (await api.get("/sessions/today")).json()
+
+    assert (body["session_id"], body["status"]) == (session_id, "started")
+
+
+async def test_another_users_upload_keeps_the_session(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id = (await api.get("/sessions/today")).json()["session_id"]
+    await age_session(db, UUID(session_id))
+    other = await sign_in(db, api, "Hikaru")
+    await insert_game(db, await account_of(db, other), NOW - timedelta(minutes=5))
+    await db.execute(text("UPDATE games SET analyzed_at = now()"))
+
+    body = await today_session(db, user_id, NOW)
+
+    assert str(body.session_id) == session_id
+
+
+# Parallel opens. These commit, so they clean up in `finally`.
+
+
+@pytest.fixture
+async def engine(migrated_db: str) -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(asyncpg_url(migrated_db), poolclass=NullPool)
+    try:
+        yield engine
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(text("DELETE FROM users WHERE display_name = 'parallel'"))
+            await conn.execute(text("DELETE FROM items WHERE puzzle_id LIKE 'par%'"))
+            await conn.execute(text("DELETE FROM lichess_puzzles WHERE puzzle_id LIKE 'par%'"))
+        await engine.dispose()
+
+
+async def committed_user(engine: AsyncEngine, *, stale: bool) -> UUID:
+    async with engine.begin() as conn:
+        user_id: UUID = (
+            await conn.execute(
+                text("INSERT INTO users (display_name) VALUES ('parallel') RETURNING id")
+            )
+        ).scalar_one()
+        await set_up(conn, user_id)
+        await add_puzzles(conn, "par")
+        if stale:
+            account_id: UUID = (
+                await conn.execute(
+                    text(
+                        "INSERT INTO linked_accounts (user_id, provider, provider_user_id,"
+                        " username) VALUES (:id, 'lichess', 'parallel', 'parallel') RETURNING id"
+                    ),
+                    {"id": user_id},
+                )
+            ).scalar_one()
+            await insert_game(conn, account_id, datetime.now(UTC) - timedelta(minutes=30))
+            old = await insert_session(
+                conn, user_id, DAY, [await insert_puzzle_item(conn, "parold")]
+            )
+            await age_session(conn, old)
+    return user_id
+
+
+async def open_in_parallel(engine: AsyncEngine, user_id: UUID) -> tuple[UUID | None, UUID | None]:
+    """A builds and holds its transaction. B opens meanwhile, then A commits."""
+    async with engine.connect() as a, engine.connect() as b:
+        await a.begin()
+        first = await today_session(a, user_id, NOW)
+        await b.begin()
+        second_task = asyncio.create_task(today_session(b, user_id, NOW))
+        await asyncio.sleep(0.5)
+        assert not second_task.done(), "B should wait on A's rows"
+        await a.commit()
+        second = await second_task
+        await b.commit()
+    return first.session_id, second.session_id
+
+
+@pytest.mark.parametrize("stale", [False, True], ids=["fresh", "stale"])
+async def test_parallel_opens_return_one_session(engine: AsyncEngine, stale: bool) -> None:
+    user_id = await committed_user(engine, stale=stale)
+
+    first, second = await open_in_parallel(engine, user_id)
+
+    assert first is not None
+    assert second == first
+    async with engine.connect() as conn:
+        ids = (
+            await conn.execute(text("SELECT id FROM sessions WHERE user_id = :id"), {"id": user_id})
+        ).scalars()
+        assert list(ids) == [first]

@@ -242,3 +242,9 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D4 part 3a-2 | `save_session` raises ValueError on an empty item list. Not in the plan text | open | `compose` can return [] with no moves and no puzzles. 3b must handle it
 2026-11-24 | D4 part 3a-2 | Store skips moves whose first line eval is malformed, and owner plies by side to move | open | Upload validation makes both rare. Cowork confirms
 2026-11-24 | D4 part 3a-2 | Solved items query has no row limit | open | Grows with history. Revisit if the close-item query slows
+2026-11-24 | D4 part 3a-2 | `save_session` raises ValueError on an empty item list | closed: D4 part 3b-1 | `today_session` returns status `empty` and saves nothing
+2026-11-24 | D4 part 3b-1 | PR is about 800 hand-written lines (383 tests) plus 259 generated client lines, over the 520 estimate | open | Review by commit: chore, store, route, docs
+2026-11-24 | D4 part 3b-1 | A stale rebuild that finds nothing to train keeps the old row. Not in the plan text | open | Savepoint rollback restores it. Cowork confirms
+2026-11-24 | D4 part 3b-1 | `today_session` retries a lost race up to 3 times, then raises RuntimeError. Not in the plan text | open | A lost race reads the winner's row. Three tries bound a loop
+2026-11-24 | D4 part 3b-1 | Stale compares `analyzed_at` and `created_at`, both transaction start times. An upload whose transaction began before the build can be missed | open | Rare. The next analysis or day fixes it. D5 may revisit
+2026-11-24 | D4 part 3b-1 | pre-commit is not on PATH. Ran it with the hook's Python from .git/hooks/pre-commit | open | Workaround only

@@ -80,9 +80,19 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - `load_inputs(conn, user_id, day)` runs six queries: game ratings, moves, rated attempts, solved items, used items and the puzzle pool. No Lichess calls.
   - Moves come from the newest 20 analyzed games. `eval_before` is the first engine line's eval. Both evals stay in White's view, as stored.
   - Used-move rule: a move stays out when its item sat in a session of the user in the last 14 days. A move the user ever solved stays out too.
+  - Used-puzzle rule (part 3b): a puzzle stays out when it sat in a session of the user in the last 180 days. Older puzzles can return. The scan reads an index range, so its cost grows with the window, not with account age.
   - Item rows are shared, so solved, used and rated reads filter attempts and sessions by `user_id`.
-  - Pool: per target, the 30 nearest puzzles at or above it, the 30 nearest below it and 20 with a preferred theme within 100. At most 320 rows. The user's used puzzles stay out.
+  - Pool: per target, the 30 nearest puzzles at or above it, the 30 nearest below it and 20 with a preferred theme within 100. At most 320 rows. A `NOT EXISTS` against the 180-day session window keeps used puzzles out. The SQL text and parameter count stay the same for any number of used puzzles.
   - `save_session(conn, user_id, day, items)` reuses an item row for a puzzle or own-game move that has one. A second save for the same day raises `SessionExists`. 3b catches it and reads the first build's row.
+- Session today (D4 part 3b, `premove.sessions.today`, `GET /sessions/today`):
+  - Build on open. Today is the user's local date from `users.timezone`. The first open builds and saves the session. Later opens read the saved row.
+  - Seed: the first 8 bytes of SHA-256 over the user id and the day. The same user and day give the same seed in every process.
+  - Parallel opens: the build and save run in one savepoint. The second save raises `SessionExists`, rolls back its new item rows and reads the first build's row.
+  - No training settings: 409 "Setup not done".
+  - Empty case: no moves and no puzzles give 200 with status `empty`, no id and no items. Nothing is saved, so the next open retries.
+  - Stale rule, checked on open: a saved row is `scheduled` and has no attempts. One of the user's games has `analyzed_at` after the row's `created_at`. Then the row is stale. One `EXISTS` query decides it. An upload writes nothing to sessions.
+  - A stale row is deleted and rebuilt in one savepoint. The DELETE itself checks `scheduled` and no attempts, because attempts cascade. A parallel open whose DELETE finds nothing reads the other open's row. A rebuild that finds nothing to train keeps the old row.
+  - Note for D5: the first open of the day builds before that open's uploads finish. D5 decides whether the client calls `/sessions/today` again after the import, or shows the built session and rebuilds on the next open.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 
 ### Hint ladder and "why not my move"

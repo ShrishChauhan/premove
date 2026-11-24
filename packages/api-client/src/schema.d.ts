@@ -189,6 +189,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today
+         * @description Return today's session. The first call of the user's local day builds and saves it.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        get: operations["get_today_sessions_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/training-settings": {
         parameters: {
             query?: never;
@@ -399,6 +422,8 @@ export interface components {
         };
         /** @enum {string} */
         Phase: "opening" | "middlegame" | "endgame";
+        /** @enum {string} */
+        Role: "warm_up" | "core" | "stretch" | "close";
         /**
          * SearchSettings
          * @description The engine search behind every line. Only the fixed settings are accepted (ADR 0014).
@@ -421,7 +446,53 @@ export interface components {
             nodes: 10000;
         };
         /** @enum {string} */
+        Source: "user_game" | "lichess_puzzle";
+        /** @enum {string} */
+        StoredKind: "better_move" | "which_blunder" | "anything_here" | "conversion" | "puzzle";
+        /** @enum {string} */
         TimeUse: "rushed-critical" | "slow-flexible";
+        /**
+         * TodayItem
+         * @description One item of today's session, in play order.
+         */
+        TodayItem: {
+            /** Epd */
+            epd: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            kind: components["schemas"]["StoredKind"];
+            /** Rating */
+            rating: number | null;
+            role: components["schemas"]["Role"];
+            /** Solution Uci */
+            solution_uci: string[];
+            source: components["schemas"]["Source"];
+            /** Themes */
+            themes: string[];
+        };
+        /**
+         * TodaySession
+         * @description Answer of `GET /sessions/today`.
+         *
+         *     `day` is the user's local date. An empty session has no id and no items.
+         */
+        TodaySession: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Items */
+            items: components["schemas"]["TodayItem"][];
+            /** Session Id */
+            session_id: string | null;
+            status: components["schemas"]["TodayStatus"];
+        };
+        /** @enum {string} */
+        TodayStatus: "scheduled" | "started" | "completed" | "missed" | "empty";
         /**
          * TrainingSettingsBody
          * @description Body of `PUT /training-settings` and answer of both routes.
@@ -777,6 +848,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+        };
+    };
+    get_today_sessions_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodaySession"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

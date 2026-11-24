@@ -9,7 +9,18 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, func, select, true, tuple_, union_all
+from sqlalchemy import (
+    CTE,
+    ColumnElement,
+    Select,
+    and_,
+    exists,
+    func,
+    select,
+    true,
+    tuple_,
+    union_all,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -34,6 +45,9 @@ RECENT_GAMES = 20
 USED_DAYS = 14
 """A move that sat in a session this many days before the session date stays out."""
 
+USED_PUZZLE_DAYS = 180
+"""A puzzle that sat in a session this many days before the session date stays out."""
+
 POOL_ABOVE = 30
 POOL_BELOW = 30
 """Puzzles nearest each target, at or above it and below it."""
@@ -57,7 +71,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
-    puzzle pool holds the puzzles nearest each target rating, minus the user's used ones.
+    puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
+    user's sessions of the 180 days before `day`.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -71,14 +86,17 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     moves = await _moves(conn, user_id)
     attempts = await _rated_attempts(conn, user_id)
     solved, solved_moves = await _solved(conn, user_id)
-    used_puzzles, recent_moves = await _used(conn, user_id, day - timedelta(days=USED_DAYS))
+    puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
+    used_puzzles, recent_moves = await _used(
+        conn, user_id, puzzles_since, day - timedelta(days=USED_DAYS)
+    )
     left_out = solved_moves | recent_moves
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
     puzzles = await _pool(
         conn,
         rating_estimate(ratings, attempts),
         puzzle_themes(moves, None),
-        used_puzzles,
+        _recent_entries(user_id, puzzles_since),
     )
     return PlannerInput(
         moves=moves,
@@ -269,22 +287,35 @@ async def _solved(
     return tuple(solved), moves
 
 
-async def _used(
-    conn: AsyncConnection, user_id: UUID, since: date
-) -> tuple[frozenset[str], set[tuple[UUID, int]]]:
-    """Puzzles in any of the user's sessions, and own-game moves in sessions since `since`."""
-    entries = select(Session.scheduled_for, func.unnest(Session.item_ids).label("item_id")).where(
-        Session.user_id == user_id
+def _recent_entries(user_id: UUID, since: date) -> CTE:
+    """The user's sessions since `since`, one row per (scheduled_for, item_id).
+
+    The `(user_id, scheduled_for)` unique index serves the range, so the cost grows with
+    the window, not with the account's age.
+    """
+    return (
+        select(Session.scheduled_for, func.unnest(Session.item_ids).label("item_id"))
+        .where(Session.user_id == user_id, Session.scheduled_for >= since)
+        .cte("recent")
     )
-    entries_sq = entries.subquery()
+
+
+async def _used(
+    conn: AsyncConnection, user_id: UUID, puzzles_since: date, moves_since: date
+) -> tuple[frozenset[str], set[tuple[UUID, int]]]:
+    """Used puzzles since `puzzles_since`, and used own-game moves since `moves_since`.
+
+    `moves_since` must not be earlier than `puzzles_since`: both read one session window.
+    """
+    recent = _recent_entries(user_id, puzzles_since)
     statement = (
         select(
             Item.puzzle_id,
             Item.origin_game_id,
             Item.origin_ply,
-            func.max(entries_sq.c.scheduled_for).label("last_day"),
+            func.max(recent.c.scheduled_for).label("last_day"),
         )
-        .join(entries_sq, entries_sq.c.item_id == Item.id)
+        .join(recent, recent.c.item_id == Item.id)
         .group_by(Item.id)
     )
     puzzles: set[str] = set()
@@ -292,21 +323,28 @@ async def _used(
     for row in await conn.execute(statement):
         if row.puzzle_id is not None:
             puzzles.add(row.puzzle_id)
-        elif row.origin_game_id is not None and row.last_day >= since:
+        elif row.origin_game_id is not None and row.last_day >= moves_since:
             moves.add((row.origin_game_id, row.origin_ply))
     return frozenset(puzzles), moves
 
 
 async def _pool(
-    conn: AsyncConnection, estimate: float, themes: Sequence[str], used: frozenset[str]
+    conn: AsyncConnection, estimate: float, themes: Sequence[str], recent: CTE
 ) -> tuple[PuzzleRow, ...]:
     """Puzzles near each target, in one query. At most 80 per target.
 
     Per target: the 30 nearest at or above it, the 30 nearest below it, and the 20 nearest
     with a preferred theme within 100. The `rating` btree and the `themes` GIN index serve it.
+    A puzzle in one of the `recent` session entries stays out. The SQL text does not depend
+    on how many puzzles the user used.
     """
     goal = targets(estimate)
-    fresh = LichessPuzzle.puzzle_id.not_in(used) if used else true()
+    fresh = ~exists(
+        select(1)
+        .select_from(recent)
+        .join(Item, Item.id == recent.c.item_id)
+        .where(Item.puzzle_id == LichessPuzzle.puzzle_id)
+    )
     parts: list[_PoolSelect] = []
     for target in (goal.warm_up, goal.core, goal.stretch, goal.close):
         distance = func.abs(LichessPuzzle.rating - target)

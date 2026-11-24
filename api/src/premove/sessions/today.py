@@ -1,0 +1,192 @@
+"""Today's session: read the saved row, or build one when the user opens the app (D4 part 3b).
+
+A saved row goes stale when one of the user's games was analyzed after the build, and the
+row is still `scheduled` with no attempts. The next open deletes it and builds again. A
+started row never changes.
+"""
+
+import hashlib
+from dataclasses import dataclass
+from datetime import date, datetime
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import ColumnElement, and_, delete, exists, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from premove.db.models import Attempt, Game, Item, LinkedAccount, TrainingSettings, User
+from premove.db.models import TrainingSession as Session
+from premove.sessions.compose import compose
+from premove.sessions.schemas import TodayItem, TodaySession
+from premove.sessions.store import SessionExists, load_inputs, save_session
+
+BUILD_TRIES = 3
+"""Builds per call. A parallel open that wins makes this call read its row and try again."""
+
+
+class SetupMissing(Exception):
+    """The user has no training settings yet, so the session length is unknown."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Saved:
+    id: UUID
+    status: str
+    item_ids: list[UUID]
+    item_roles: list[str]
+    stale: bool
+
+
+def local_day(timezone: str, now: datetime) -> date:
+    """The date in `timezone` at the instant `now`. `now` must carry a timezone."""
+    return now.astimezone(ZoneInfo(timezone)).date()
+
+
+def session_seed(user_id: UUID, day: date) -> int:
+    """A seed for `compose` that is the same in every process for one user and day.
+
+    Python's `hash()` of a string changes per process, so the seed comes from SHA-256.
+    """
+    digest = hashlib.sha256(f"{user_id}/{day.isoformat()}".encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> TodaySession:
+    """Returns the user's session for their local today. Builds and saves it on first open.
+
+    A saved row comes back as stored, unless it is stale. A stale row is deleted and
+    rebuilt in one savepoint. When two opens build at once, the second one's save finds
+    the first one's row and returns it. With nothing to train, the answer has status
+    `empty` and nothing is saved.
+
+    Args:
+        conn: A connection in a READ COMMITTED transaction. The caller commits.
+        user_id: The user.
+        now: The current instant, with a timezone.
+
+    Raises:
+        SetupMissing: The user has no training settings.
+    """
+    timezone, minutes = await _settings(conn, user_id)
+    day = local_day(timezone, now)
+    for _ in range(BUILD_TRIES):
+        saved = await _read(conn, Session.user_id == user_id, Session.scheduled_for == day)
+        if saved is not None and not saved.stale:
+            return await _answer(conn, day, saved)
+        built = await _build(conn, user_id, day, minutes, saved)
+        if built is not None:
+            return built
+    raise RuntimeError(f"Could not build or read the session of {day}.")
+
+
+async def _settings(conn: AsyncConnection, user_id: UUID) -> tuple[str, int]:
+    statement = (
+        select(User.timezone, TrainingSettings.session_minutes)
+        .outerjoin(TrainingSettings, TrainingSettings.user_id == User.id)
+        .where(User.id == user_id)
+    )
+    row = (await conn.execute(statement)).one_or_none()
+    if row is None or row.session_minutes is None:
+        raise SetupMissing("Setup not done")
+    return row.timezone, row.session_minutes
+
+
+def _unstarted() -> ColumnElement[bool]:
+    """The session is `scheduled` and has no attempts."""
+    return and_(Session.status == "scheduled", ~exists().where(Attempt.session_id == Session.id))
+
+
+async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | None:
+    """One session row and its stale flag, in one query."""
+    analyzed_since_build = (
+        exists()
+        .where(
+            LinkedAccount.user_id == Session.user_id,
+            Game.linked_account_id == LinkedAccount.id,
+            Game.analyzed_at > Session.created_at,
+        )
+        .correlate(Session)
+    )
+    statement = select(
+        Session.id,
+        Session.status,
+        Session.item_ids,
+        Session.item_roles,
+        and_(_unstarted(), analyzed_since_build).label("stale"),
+    ).where(*where)
+    row = (await conn.execute(statement)).one_or_none()
+    if row is None:
+        return None
+    return _Saved(row.id, row.status, row.item_ids, row.item_roles, row.stale)
+
+
+async def _build(
+    conn: AsyncConnection, user_id: UUID, day: date, minutes: int, stale: _Saved | None
+) -> TodaySession | None:
+    """Deletes a stale row, then plans and saves a session, in one savepoint.
+
+    Returns None when a parallel open got there first. The caller then reads its row.
+    """
+    savepoint = await conn.begin_nested()
+    try:
+        if stale is not None:
+            # The guard sits in the DELETE: attempts cascade, so a started row must not match.
+            deleted = await conn.execute(
+                delete(Session).where(Session.id == stale.id, _unstarted()).returning(Session.id)
+            )
+            if deleted.scalar_one_or_none() is None:
+                await savepoint.rollback()
+                return None
+        inputs = await load_inputs(conn, user_id, day)
+        plan = compose(inputs, minutes, session_seed(user_id, day))
+        if not plan:
+            await savepoint.rollback()
+            # A stale row stays when a rebuild finds nothing to train.
+            if stale is not None:
+                return await _answer(conn, day, stale)
+            return TodaySession(day=day, session_id=None, status="empty", items=[])
+        session_id = await save_session(conn, user_id, day, plan)
+    except SessionExists:
+        # Removes the item rows this build added. In READ COMMITTED the next read sees
+        # the other build's committed row.
+        await savepoint.rollback()
+        return None
+    except BaseException:
+        await savepoint.rollback()
+        raise
+    await savepoint.commit()
+    saved = await _read(conn, Session.id == session_id)
+    assert saved is not None  # Saved in this transaction.
+    return await _answer(conn, day, saved)
+
+
+async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySession:
+    """Reads the session's items in one query and returns them in play order."""
+    statement = select(
+        Item.id,
+        Item.kind,
+        Item.source,
+        Item.epd,
+        Item.solution_uci,
+        Item.themes,
+        Item.rating,
+    ).where(Item.id.in_(saved.item_ids))
+    rows = {row.id: row for row in await conn.execute(statement)}
+    items = [
+        TodayItem.model_validate(
+            {
+                "item_id": item_id,
+                "role": role,
+                "kind": rows[item_id].kind,
+                "source": rows[item_id].source,
+                "epd": rows[item_id].epd,
+                "solution_uci": rows[item_id].solution_uci,
+                "themes": rows[item_id].themes,
+                "rating": rows[item_id].rating,
+            }
+        )
+        for item_id, role in zip(saved.item_ids, saved.item_roles, strict=True)
+    ]
+    return TodaySession.model_validate(
+        {"day": day, "session_id": saved.id, "status": saved.status, "items": items}
+    )

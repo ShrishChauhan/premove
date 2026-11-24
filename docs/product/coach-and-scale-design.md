@@ -105,6 +105,7 @@ Proposed design:
 1. **Build on open.** `GET /sessions/today` returns today's session. If none exists, the API builds it in the request, saves it and caches it. Building is six indexed queries and a pure planner call, estimated at 20 to 50 ms. A unique key on `(user_id, scheduled_for)` makes two parallel builds safe: the second one reads the first one's row.
 2. **Prewarm before the cue.** D6's reminder job already runs every 15 minutes and selects users whose cue time falls in the next window. It enqueues one build task per user about 30 minutes before their reminder. Users who will be reminded find the session ready. Load spreads over 96 windows a day across time zones.
 3. **Invalidate on new inputs.** A new analysis upload or a newly agreed focus marks today's unstarted session stale. The next open rebuilds it. A started session never changes.
+   D4 part 3b checks staleness on open against `games.analyzed_at`, so no write happens on upload.
 4. **Cache.** Today's session for each active user sits in Valkey with a TTL of one day. The database row is the source of truth. The cache absorbs repeat opens.
 
 Estimates (benchmark before trusting): at 1 million daily users, opens spread over waking hours give about 20 builds per second on average and about 200 at peak. One Postgres primary with a read replica handles that. The nightly batch for the same product would build 2.5 to 5 million sessions in a few hours, mostly for users who never open the app.

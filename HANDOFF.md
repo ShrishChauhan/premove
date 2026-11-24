@@ -4,34 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-24
-- Task: D4 part 3a-2, session store and schema. Plan plans/d4-part-3a-feat-session-genera-effervescent-jellyfish-of-2bb883f0-f346-4cb2-86fe-a54c26b16920.md, steps 7 to 13
-- Branch: feat/session-generator-store (PR #80)
+- Task: D4 part 3b-1, `GET /sessions/today`. Plan plans/d4-part-3b-feat-session-today-concurrent-spark-of-9e968b56-a568-458a-a58d-e3a164d8c1f4.md, steps 1 to 10
+- Branch: feat/session-today (PR #81)
 - Status: done. CI was pending at handoff. Waiting for Cowork diff review.
 
 ## Done
-- Migration `api/migrations/versions/e3a91c5f7b20_session_store.py`: `games.rating` plus backfill, `items.kind/rating/puzzle_id/origin_ply`, checks, `ix_items_user_game_move`, `sessions.item_roles`.
-- `api/src/premove/db/models.py` matches. `importer/sync.py` `_game_values` writes `rating`.
-- `api/src/premove/sessions/store.py`: `load_inputs` (six queries), `save_session`, `SessionExists`. Exported in `sessions/__init__.py`.
-- Cowork change 1: `test_black_owner_evals_stay_in_white_view`. Change 2: `test_another_users_history_on_a_shared_item_does_not_count`.
-- Tests: `test_session_store.py` (21), `test_schema_games.py`, `test_schema_training.py`, `test_migrations.py` (backfill), `test_sync.py` (rating).
-- Docs: schema-v1, phase-d "Session store", ARCHITECTURE `sessions` row.
+- Chore: `.pre-commit-config.yaml` ruff rev v0.17.5. `pre-commit run --all-files` passed.
+- `sessions/store.py`: `USED_PUZZLE_DAYS = 180`, `_recent_entries` CTE, `_used(puzzles_since, moves_since)`, `_pool` filters with `NOT EXISTS`.
+- New `sessions/today.py`: `local_day`, `session_seed`, `SetupMissing`, `today_session` (read, stale check, savepoint build, `SessionExists` reread).
+- New `sessions/schemas.py` (`TodayItem`, `TodaySession`), `sessions/router.py` (`GET /sessions/today`, `utc_now`). Registered in `main.py` `MODULE_ROUTERS`.
+- Cowork change 1: stale is checked on open. `upload_analysis` unchanged. Changes 2 and 3 in phase-d-decisions and coach-and-scale-design 5.2.
+- Regenerated `packages/api-client` openapi.json and schema.d.ts.
+- Docs: phase-d-decisions, coach-and-scale-design, ARCHITECTURE, glossary "Stale session", design-notes.
 
 ## In progress (exact stopping point)
-- None. Plan step 14 waits on CI for #80.
+- None. Plan step 10 waits on CI for #81.
 
 ## Decisions made
-- Item check tests live in `test_schema_games.py`. `save_session([])` raises ValueError.
-- No design change, so no design-notes line.
+- A stale rebuild with an empty plan keeps the old row. A lost race retries up to 3 times.
+- Upload test lives in `test_sessions_today.py`. `test_games.py` unchanged.
 
 ## Open problems / failing tests
-- No failing tests. PR is about 1,525 lines, over the 400-line guide. Review by commit.
-- Issues: docs/process/issues-log.md, 2026-11-24 D4 part 3a-2, 7 lines.
+- No failing tests. PR about 800 hand-written lines plus 259 generated. Review by commit.
+- Issues: docs/process/issues-log.md, 2026-11-24 D4 part 3b-1, 5 lines plus 1 closed.
 
 ## Tests
-- `uv run pytest api/tests -q` with Docker Postgres: 368 passed. Docker stopped after.
+- `uv run pytest api/tests -q` with Docker Postgres: 387 passed. Docker stopped after.
 - `uv run mypy`, ruff check, ruff format --check: clean.
-- Smoke on dev DB: warm-up, 4 core, stretch, close. Used moves and puzzles left out on reload. Rolled back.
+- Smoke on dev DB (rolled back): two opens one id, analysis after build gives new id, one row.
 
 ## Next step (first thing the next session does)
-1. Confirm CI on #80 is green. Cowork reviews `git diff main...feat/session-generator-store`. Shrish merges.
-2. D4 part 3b: `GET /sessions/today`, cache, `SessionExists` handling, empty session case.
+1. Confirm CI on #81 is green. Cowork reviews `git diff main...feat/session-today`. Shrish merges.
+2. D4 part 3b-2 on `feat/session-today-cache`: plan steps 11 to 16 (Valkey cache, `redis` dependency).
