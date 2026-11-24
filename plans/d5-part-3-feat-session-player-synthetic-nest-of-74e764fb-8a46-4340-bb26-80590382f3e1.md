@@ -1,6 +1,6 @@
 # D5 part 3: board, item player reducer, clock, engine adapter, refutation stepper
 
-- Status: in progress. 3a done (step 3a.8, PR #88). Next: 3b after #88 merges. Cowork required changes applied below
+- Status: in progress. 3a merged (#88). 3b in progress on `feat/session-player-reducer`. Cowork required changes applied below
 - Session: D5 part 3 of 4 (split into 3a, 3b, 3c, sequential PRs)
 - Task: part 3 row of plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md, under its "Player rules" and the "Session player (D5)" block of docs/product/phase-d-decisions.md
 - Branch: 3a `feat/session-player-board`, 3b `feat/session-player-reducer`, 3c `feat/session-player-item`. Each branches from main after the previous PR merges. No stacking.
@@ -184,5 +184,5 @@ Verdict: approved with changes. The sequential split, the reducer with a stale-a
 2. Accepted: a close which-blunder with one choice plays as "find the better move".
 3. Accepted: the clock starts when the board first accepts moves. Update the phase-d line that says "first frame".
 4. Accepted: the why check runs when the item ends correct.
-5. Shrish states his phone. Android: USB port forwarding as planned. iPhone: the dev-only `allowedDevOrigins` entry.
+5. Decided: Shrish's phone is Android. The phone check uses USB port forwarding as in step 3c.6. No `allowedDevOrigins` entry.
 6. Accepted: 100,000 nodes, MultiPV 3 in the item position, MultiPV 1 elsewhere.
