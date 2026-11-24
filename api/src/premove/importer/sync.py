@@ -238,6 +238,7 @@ def _game_values(linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
         "speed": row.speed,
         "color": row.color,
         "result": row.result,
+        "rating": row.rating,
         "game_key": game_key(PROVIDER, row.provider_game_id),
     }
 
