@@ -1,6 +1,6 @@
 # D5 part 3: board, item player reducer, clock, engine adapter, refutation stepper
 
-- Status: draft
+- Status: approved with changes (Cowork, 2026-11-25). Required changes applied below
 - Session: D5 part 3 of 4 (split into 3a, 3b, 3c, sequential PRs)
 - Task: part 3 row of plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md, under its "Player rules" and the "Session player (D5)" block of docs/product/phase-d-decisions.md
 - Branch: 3a `feat/session-player-board`, 3b `feat/session-player-reducer`, 3c `feat/session-player-item`. Each branches from main after the previous PR merges. No stacking.
@@ -30,7 +30,8 @@
 Why this order: the board, clock and stepper need nothing else, so 3a reviews fast. The reducer is the risky logic and gets its own review. 3c wires both to the engine.
 
 ## Player rules this part adds (Cowork please check)
-1. Item search, once per item: MultiPV 3 at 100,000 nodes in the item position. Then one MultiPV 1 search of `nullMoveFen(fen)` for `findThreat`, skipped in check. The adapter keeps both in a `Map` keyed by FEN for the whole session.
+1. Item search, once per item: MultiPV 3 at 100,000 nodes in the item position. The threat search (MultiPV 1 of `nullMoveFen(fen)` for `findThreat`, skipped in check) runs on demand only: when the user asks for hint 1, or when the item reaches `why-pending`. The adapter keeps each in a `Map` keyed by FEN for the whole session. (Review change 2.)
+1b. The reducer gets a `threat-searched { threat? }` action. Hint 1 waits for it in a short `threat-pending` phase. A failed threat search sends no threat, so hint 1 falls back to the forcing or quiet template. (Review change 3.)
 2. After-move search, once per (position, move): MultiPV 1 at 100,000 nodes in the position after the user's move. Kept in a `Map`, so the same wrong move always gets the same verdict and the same refutation.
 3. One search at a time: the adapter chains searches on one promise queue. `startEngine` has one listener, so parallel calls would mix lines.
 4. Threat after the best move (why check only): run only when the position is critical and a threat existed before. The position after the first two plies of the best line gets one null-move search. Its real eval is the best line's eval, so no second search. This adds at most one search per item.
@@ -49,7 +50,7 @@ Why this order: the board, clock and stepper need nothing else, so 3a reviews fa
 
 ### 3a, feat/session-player-board
 1. `git switch main && git pull --ff-only`, then `git switch -c feat/session-player-board`.
-2. First commit: add to CLAUDE.md "Lessons learned": "Deleting a merged PR's branch closes PRs stacked on it. Do not stack PRs."
+2. First commit: the plan, the Cowork CLAUDE.md lines, `tools/merge-pr.ps1` and `docs/how-to/merge-a-pr.md`, unchanged (review change 1). The lesson is already in.
 3. `web/app/session/board.test.tsx` (failing), then `web/app/session/board.tsx` (`"use client"`):
    - Props: `fen`, `orientation: "white" | "black"`, `disabled?`, `lastMove?`, `onMove?(uci)`.
    - 64 `<button>`s from `new Chess(fen).board()`. Black orientation reverses ranks and files. Each `aria-label` is square plus piece, for example "e4 white knight". Text is the piece letter (K Q R B N P, lower case for Black).
@@ -72,8 +73,8 @@ Why this order: the board, clock and stepper need nothing else, so 3a reviews fa
 3. `web/lib/session/player.ts`:
    - `ItemSearch = { lines: Line[]; threat?: Threat }`. 3c's adapter returns it.
    - `initPlayer(item: TodayItem): PlayerState` with phase `loading`.
-   - Phases: `loading`, `move`, `checking { uci }`, `refutation { fen, pv }`, `choose { choices, wrong }`, `why-pending`, `why { check }`, `done`.
-   - Actions: `searched { search }`, `move { uci }`, `after-searched { fen, uci, lines }`, `retry`, `hint`, `skip`, `pick { uci }`, `why-ready { check? }`, `answer { fact }`.
+   - Phases: `loading`, `move`, `threat-pending`, `checking { uci }`, `refutation { fen, pv }`, `choose { choices, wrong }`, `why-pending`, `why { check }`, `done`.
+   - Actions: `searched { search }`, `threat-searched { threat? }`, `move { uci }`, `after-searched { fen, uci, lines }`, `retry`, `hint`, `skip`, `pick { uci }`, `why-ready { check? }`, `answer { fact }`.
    - State also holds `mode` (`puzzle`, `own`, `pick`), `target`, `targetPv`, `puzzle` (`PuzzleState`), `fen`, `lastReply`, `wrongTries`, `hintsUsed`, `skipped`, `dropped`.
    - The reducer ignores actions that do not fit the phase, and an `after-searched` whose `fen` and `uci` do not match `checking`. A late engine answer then changes nothing.
    - After a solve with `correct = true` in `own` or `puzzle` mode, the phase is `why-pending` when `criticality(fen, lines)` is `critical`, else `done`.
@@ -86,12 +87,13 @@ Why this order: the board, clock and stepper need nothing else, so 3a reviews fa
 1. `git switch main && git pull --ff-only`, then `git switch -c feat/session-player-item`.
 2. `web/lib/session/engine.test.ts` (failing, fake `Engine` as in `pool.test.ts`), then `web/lib/session/engine.ts`:
    - `ITEM_LIMIT = { nodes: 100_000 }`, `ITEM_LINES = 3`.
-   - `itemEngine(engine: Engine): ItemEngine` with `searchItem(fen)`, `searchAfter(fen, uci)`, `threatAfter(fen, best)`, and `timings` (ms per search, for the lab page).
+   - `itemEngine(engine: Engine): ItemEngine` with `searchItem(fen)`, `searchThreat(fen)`, `searchAfter(fen, uci)`, `threatAfter(fen, best)`, and `timings` (ms per search, for the lab page).
    - Promise memo per key. A failed search leaves the map, so a retry searches again. One promise queue for all calls (rule 3).
    - Stockfish stays in its worker file: the adapter takes any `Engine`. Callers pass `startEngine(ENGINE_URL)`.
+   - The caller that starts the engine ends it. Part 4's session page calls `terminate` on unmount. 3c documents this in TSDoc and phase-d (review change 4).
 3. `web/app/session/item-player.test.tsx` (failing, fake `ItemEngine`), then `web/app/session/item-player.tsx` (`"use client"`):
    - Props: `item: TodayItem`, `engine: ItemEngine`, `onDone(body: AttemptBody)`.
-   - `useReducer(playerReducer, item, initPlayer)`. Effects: on mount `searchItem`, in `checking` `searchAfter`, in `why-pending` `threatAfter` then `whyCheck`. Each effect drops its answer after unmount.
+   - `useReducer(playerReducer, item, initPlayer)`. Effects: on mount `searchItem`, in `threat-pending` and `why-pending` `searchThreat`, in `checking` `searchAfter`, in `why-pending` `threatAfter` then `whyCheck`. Each effect drops its answer after unmount.
    - Shows: clock, `Board` (oriented to the mover), the opponent's last reply, hint button and hint text, skip (not for close), `Refutation` in `refutation`, choice buttons in `choose`, three fact buttons in `why`.
    - On `done`: `onDone({ item_id, correct, hints_used, skipped, time_ms })`. `time_ms` is 0 for a dropped item, else `read()` from the clock.
 4. `web/app/lab/session/page.tsx` and `web/app/lab/session/lab-session-client.tsx`: dev only, 404 in production like `/lab`.
@@ -102,7 +104,7 @@ Why this order: the board, clock and stepper need nothing else, so 3a reviews fa
 6. Phone measurement (real phone, not DevTools throttling). Shrish runs it:
    - Android: USB debugging on, Chrome on the laptop opens `chrome://inspect`, Port forwarding `3000` to `127.0.0.1:3000`.
    - On the phone, open `http://localhost:3000/lab/session`, tap Measure twice (the first run includes WASM load), and send the second table.
-   - Pass mark: median item search (both searches) at most 2 s, and after-move search at most 1 s. Over that, part 4 prefetches the next item, and a follow-up lowers nodes. Record the numbers either way.
+   - Pass mark: item search at most 2 s, after-move search at most 1 s, threat search at most 1 s (medians). Over that, part 4 prefetches the next item, and a follow-up lowers nodes. Record the numbers either way.
 7. Docs (3c lines, with the phone numbers). Commit.
 8. Run the 3c checks. Push `feat/session-player-item`, open the PR, confirm CI is green, run /handoff.
 
@@ -124,12 +126,13 @@ All vitest in jsdom. FENs hold both kings.
   - A stale `after-searched` (other uci) is ignored.
   - After-move with no lines: mate counts as correct, stalemate is judged at 0 cp.
   - Puzzle: the first right move plays the reply and sets `lastReply`. A mate on the last move solves. A wrong move goes to `checking`, then `refutation`.
+  - Threat on demand: hint 1 enters `threat-pending`, `threat-searched` with a threat shows the threat template, and a failed search shows the forcing or quiet template.
   - Hints: up to 3, `hintText` follows the ladder, any hint makes `correct = false`. Hint 3 uses the line that starts with the target.
   - Skip: non-close ends skipped with `correct = false`. Close ignores it.
   - Close: a wrong move raises `hintsUsed` by one.
   - Which blunder: choices built, wrong pick marked and kept in `choose`, right pick ends. First pick right is `correct = true`. A drop ends `skipped` and `dropped`. A close item with one choice switches to `own` mode with the browser best move.
   - Why: `answer` ends the item and changes no result field.
-- `engine.test.ts` (3c): `searchItem` twice on one FEN runs 2 searches in total (item and null). In check, 1 search. `searchAfter` memo per move. Concurrent calls never overlap in the fake. A failed search searches again on the next call. `threatAfter` plays two plies and runs one null-move search.
+- `engine.test.ts` (3c): `searchItem` twice on one FEN runs 1 search. `searchThreat` twice runs 1 search, and none in check. `searchAfter` memo per move. Concurrent calls never overlap in the fake. A failed search searches again on the next call. `threatAfter` plays two plies and runs one null-move search.
 - `item-player.test.tsx` (3c): the solution move calls `onDone` with `correct: true, hints_used: 0, skipped: false`. Skip is absent on a close item. A dropped which-blunder sends `time_ms: 0`.
 
 ## Done means (each check has a command and its expected result)
