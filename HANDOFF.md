@@ -3,34 +3,35 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-24
-- Task: D5 part 2 of 4, session player logic. Plan plans/pasted-content-id-1423-pickup-mutable-thacker-of-cf0a6652-2494-4966-a757-5be4bbcb8bad.md
-- Branch: feat/session-player-logic (PR #85, base main), feat/session-player-logic-2b (PR #86, base feat/session-player-logic)
-- Status: done. Split at why.ts by Shrish's choice (diff passed 800 lines). CI pending at handoff.
+- Date: 2026-11-25
+- Task: D5 part 3a of 3a/3b/3c. Plan plans/d5-part-3-feat-session-player-synthetic-nest-of-74e764fb-8a46-4340-bb26-80590382f3e1.md
+- Branch: feat/session-player-board (PR #88, base main)
+- Status: 3a done. CI pending at handoff. 3b and 3c not started.
 
 ## Done
-- #85 `web/lib/session/`: `position.ts` (`toFen`, `sideToMove`, `moverView`, `playUci`, `seededOrder`), `null-move.ts` (`nullMoveFen`, `findThreat`, `THREAT_CP = 200`), `judge.ts` (`isOwnGameCorrect`, `isPuzzleMoveCorrect`), `line.ts` (`startPuzzle`, `playPuzzleMove`, `toSan`, `numberedLine`, `refutationSteps`), `hints.ts` (`isForcing`, `hint1` to `hint3`). Tests beside each.
-- #86: `why.ts` (`lineFacts`, `positionFacts`, `whyCheck`), `choices.ts` (`blunderChoices`, takes role), `focus.ts` (`nextGameFocus`, `FOCUS`). Tests beside each.
-- Review changes applied: close item never drops. `findThreat` handles mates before cp. Risks bullet removed from the plan.
-- Docs: phase-d-decisions "Session player (D5)" (threat, why facts, drop, `time_ms = 0` drop rule), ARCHITECTURE `web/lib/session/` row, design-notes Nov 24 line.
+- Commit 1: plan plus Cowork files unchanged (CLAUDE.md, tools/merge-pr.ps1, docs/how-to/merge-a-pr.md).
+- Commit 2: Cowork required changes written into the plan: on-demand threat search, `threat-searched` action and `threat-pending` phase, threat pass mark, engine owner calls `terminate`.
+- `web/app/session/board.tsx` (`Board`, `BoardProps`): 64 tap buttons, promotion picker, read-only mode, `data-last-move`.
+- `web/lib/session/clock.ts`: `startClock`, `pauseClock`, `resumeClock`, `readClock`, `formatClock`, `useItemClock(running)`.
+- `web/app/session/refutation.tsx` (`Refutation`): one ply per tap, "Try again". Parent gives a new `key` per wrong move.
+- Docs: phase-d `time_ms` line (Decision 3) plus board, clock and stepper lines. ARCHITECTURE `web/app/session/` row.
 
 ## In progress (exact stopping point)
-- None. PRs #85 and #86 wait on CI and Cowork review.
+- None. PR #88 waits on CI and Cowork review.
 
 ## Decisions made
-- Shrish chose the plan's split: 2a up to hints, 2b why, choices, focus.
-- `PuzzleState` holds `solution`, so `playPuzzleMove(state, uci)` needs no extra argument.
-- Material fact is the mover's balance (mover minus opponent), kings left out.
-- `isOwnGameCorrect` takes `after` as an `Eval` and returns `correct`, `wrong` or `needs-engine`.
+- Components take `props` whole and destructure inside. jsdoc lint then needs no per-prop `@param`.
+- Board selection is keyed to `fen` in state, so a new position clears it without an effect.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-24 D5 part 2, 5 lines (promotion counts as material, close item with 1 choice, stacked PR merge order, `_rated_attempts` cost, split).
+- Issues: docs/process/issues-log.md, 2026-11-25, 1 line (3a size over estimate).
 
 ## Tests
-- `npm run test -w @premove/web` on the 2b branch: 19 files, 163 passed. On 2a: 141 passed.
-- `npm run typecheck`, `eslint`, `prettier --check` in web: clean on both branches.
+- `npm run test -w @premove/web`: 22 files, 187 passed (24 new).
+- typecheck, lint, format:check in web: clean.
 
 ## Next step (first thing the next session does)
-1. Confirm CI on #85 and #86. Cowork reviews #85, then #86 (`git diff feat/session-player-logic...feat/session-player-logic-2b`). Shrish merges #85 first, then retargets #86 to main.
-2. D5 part 3 (board, reducer, engine wiring): /pickup from the D5 split plan.
+1. Confirm CI on #88. Cowork reviews `git diff main...feat/session-player-board`. Shrish merges with tools/merge-pr.ps1.
+2. After the merge: 3b on feat/session-player-reducer from main (plan "3b" steps, with the threat-searched tests).
+3. Shrish states his phone (Android or iPhone) before 3c.

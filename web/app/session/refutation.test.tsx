@@ -1,0 +1,41 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { Refutation } from "@/app/session/refutation";
+
+// After 1. e4: the line answers 1... e5 2. Nf3.
+const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+const PV = ["e7e5", "g1f3"];
+
+afterEach(cleanup);
+
+function shownMoves(): string[] {
+  const list = screen.getByRole("list", { name: "Refutation moves" });
+  return Array.from(list.querySelectorAll("li"), (li) => li.textContent ?? "");
+}
+
+test("no ply shows at first", () => {
+  render(<Refutation fen={AFTER_E4} pv={PV} orientation="white" onRetry={() => {}} />);
+  expect(screen.getByRole("heading", { name: "Why not my move" })).toBeDefined();
+  expect(shownMoves()).toEqual([]);
+  expect(screen.getByRole("button", { name: "e4 white pawn" })).toBeDefined();
+});
+
+test("each tap shows one more move and Next disables at the end", () => {
+  render(<Refutation fen={AFTER_E4} pv={PV} orientation="white" onRetry={() => {}} />);
+  const next = screen.getByRole("button", { name: "Next move" });
+  fireEvent.click(next);
+  expect(shownMoves()).toEqual(["e5"]);
+  expect(screen.getByRole("button", { name: "e5 black pawn" })).toBeDefined();
+  fireEvent.click(next);
+  expect(shownMoves()).toEqual(["e5", "Nf3"]);
+  expect(screen.getByRole("button", { name: "f3 white knight" })).toBeDefined();
+  expect((next as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("Try again calls onRetry at any time", () => {
+  const onRetry = vi.fn();
+  render(<Refutation fen={AFTER_E4} pv={PV} orientation="white" onRetry={onRetry} />);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});

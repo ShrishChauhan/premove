@@ -1,0 +1,17 @@
+# Merges a reviewed PR only when every CI check passes, then updates local main.
+# Usage: powershell -ExecutionPolicy Bypass -File tools/merge-pr.ps1 feat/<task>
+param([Parameter(Mandatory = $true)][string]$Branch)
+
+gh pr checks $Branch --watch
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Not merged: a check failed or the PR is missing. Send the output to Cowork."
+    exit 1
+}
+gh pr merge $Branch --squash --delete-branch
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Not merged: gh pr merge failed."
+    exit 1
+}
+git switch main
+git pull --ff-only
+git log --oneline -n 3
