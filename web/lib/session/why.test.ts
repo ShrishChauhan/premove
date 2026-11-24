@@ -64,7 +64,14 @@ describe("whyCheck", () => {
   it("answers mate for a mate line", () => {
     const check = whyCheck({ fen: BACK_RANK, lines: BACK_RANK_LINES, seed: "a" });
     expect(check?.answer).toBe("mate");
-    expect(new Set(check?.choices)).toEqual(new Set(["mate", "material", "stops-threat"]));
+    expect(new Set(check?.choices)).toEqual(new Set(["mate", "promotes", "material"]));
+  });
+
+  it("answers promotes for a promoting line, though the new queen also gains material", () => {
+    const lines = [line(cp(900), ["c7c8q", "g8h7"]), line(cp(0), ["h2h3"])];
+    const check = whyCheck({ fen: PROMOTION, lines, seed: "a" });
+    expect(check?.answer).toBe("promotes");
+    expect(new Set(check?.choices)).toEqual(new Set(["promotes", "mate", "stops-threat"]));
   });
 
   it("answers material for a line that wins the queen", () => {

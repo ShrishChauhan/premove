@@ -5,7 +5,7 @@ import type { Threat } from "@/lib/session/null-move";
 import { moverView, playUci, seededOrder } from "@/lib/session/position";
 
 /** A reason a move is good. The answer is the first true one in this order. */
-export type Fact = "mate" | "material" | "stops-threat" | "promotes";
+export type Fact = "mate" | "promotes" | "material" | "stops-threat";
 
 /** A "why" question: one true fact and two false ones, in seeded order. */
 export type WhyCheck = { answer: Fact; choices: Fact[] };
@@ -23,7 +23,8 @@ export type WhyInput = {
   seed: string;
 };
 
-const FACTS: readonly Fact[] = ["mate", "material", "stops-threat", "promotes"];
+// Promotes comes before material: a promotion in the window also raises the material balance.
+const FACTS: readonly Fact[] = ["mate", "promotes", "material", "stops-threat"];
 /** Plies of a line that count for material and promotion. */
 const WINDOW_PLIES = 6;
 /** A material gain of this many pawns or more counts. */
