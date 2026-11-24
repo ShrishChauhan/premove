@@ -131,3 +131,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Background jobs cannot write .pytest_cache. Pass -p no:cacheprovider.
 - Route docstrings feed openapi.json. Regenerate the API client after editing them.
 - SQLAlchemy 2.1 deprecates distinct(expr). Use postgresql distinct_on via .ext().
+- Web tsc checks indexed access. Guard array reads, tests included, before typecheck.

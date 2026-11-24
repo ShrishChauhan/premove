@@ -1,6 +1,6 @@
 # D5 part 2: session player logic (pure TypeScript)
 
-- Status: approved with changes (Cowork, 2026-11-24). Required changes applied
+- Status: done (steps 1 to 8). Split into PR #85 (2a) and stacked PR #86 (2b)
 - Session: D5 part 2 of 4
 - Task: Pure logic for the session player, per the part 2 row and "Player rules" in plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md, with its three Cowork notes for part 2
 - Branch: feat/session-player-logic

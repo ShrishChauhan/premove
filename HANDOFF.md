@@ -4,36 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-24
-- Task: D5 part 1 of 4, session progress API. Plan plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md (part 1 steps 1 to 11)
-- Branch: feat/session-player-api (PR #84)
-- Status: done. CI pending at handoff. Waiting for Cowork diff review.
+- Task: D5 part 2 of 4, session player logic. Plan plans/pasted-content-id-1423-pickup-mutable-thacker-of-cf0a6652-2494-4966-a757-5be4bbcb8bad.md
+- Branch: feat/session-player-logic (PR #85, base main), feat/session-player-logic-2b (PR #86, base feat/session-player-logic)
+- Status: done. Split at why.ts by Shrish's choice (diff passed 800 lines). CI pending at handoff.
 
 ## Done
-- Migration `a7d3e9c1b452_attempts_skipped_and_one_per_item.py`: `attempts.skipped`, check `ck_attempts_skipped_not_correct`, unique `uq_attempts_session_id_item_id`. Mirrored in `db/models.py` `Attempt`.
-- New `sessions/progress.py`: `start_session`, `save_attempt`, `complete_session`. Errors `SessionNotFound`, `WrongStatus`, `ItemNotInSession`.
-- `sessions/schemas.py`: `AttemptBody` (rejects correct with skipped or with hints), `SessionStatus`.
-- `sessions/router.py`: `POST /sessions/{id}/start`, `/attempts` (201 new, 200 repeat), `/complete`. 404, 409, 422. Start and complete drop the cache in a background task.
-- `sessions/store.py` `_rated_attempts`: first non-skipped attempt per item (`distinct_on`), newest 20.
-- Tests: new `test_session_progress.py`. `test_session_store.py` (skip, first attempt, two tests reworked for the unique key). `test_schema_training.py` (3 schema tests).
-- Client regenerated. Docs: phase-d-decisions "Session player (D5)" block and table, coach-and-scale-design 6 and 7, ARCHITECTURE `sessions` row.
+- #85 `web/lib/session/`: `position.ts` (`toFen`, `sideToMove`, `moverView`, `playUci`, `seededOrder`), `null-move.ts` (`nullMoveFen`, `findThreat`, `THREAT_CP = 200`), `judge.ts` (`isOwnGameCorrect`, `isPuzzleMoveCorrect`), `line.ts` (`startPuzzle`, `playPuzzleMove`, `toSan`, `numberedLine`, `refutationSteps`), `hints.ts` (`isForcing`, `hint1` to `hint3`). Tests beside each.
+- #86: `why.ts` (`lineFacts`, `positionFacts`, `whyCheck`), `choices.ts` (`blunderChoices`, takes role), `focus.ts` (`nextGameFocus`, `FOCUS`). Tests beside each.
+- Review changes applied: close item never drops. `findThreat` handles mates before cp. Risks bullet removed from the plan.
+- Docs: phase-d-decisions "Session player (D5)" (threat, why facts, drop, `time_ms = 0` drop rule), ARCHITECTURE `web/lib/session/` row, design-notes Nov 24 line.
 
 ## In progress (exact stopping point)
-- None. PR #84 waits on CI and Cowork review.
+- None. PRs #85 and #86 wait on CI and Cowork review.
 
 ## Decisions made
-- Review change 1 enforced in the API: `correct` with `hints_used > 0` gives 422.
-- `complete` compares the attempt count with `cardinality(item_ids)`. `compose` never repeats a position, so item ids are unique.
-- `SessionStatus.status` is `started` or `completed` only.
+- Shrish chose the plan's split: 2a up to hints, 2b why, choices, focus.
+- `PuzzleState` holds `solution`, so `playPuzzleMove(state, uci)` needs no extra argument.
+- Material fact is the mover's balance (mover minus opponent), kings left out.
+- `isOwnGameCorrect` takes `after` as an `Eval` and returns `correct`, `wrong` or `needs-engine`.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-24 D5 part 1, 4 lines. PR is about 1,470 lines (489 generated client, 155 plan file).
+- Issues: docs/process/issues-log.md, 2026-11-24 D5 part 2, 5 lines (promotion counts as material, close item with 1 choice, stacked PR merge order, `_rated_attempts` cost, split).
 
 ## Tests
-- `uv run pytest api/tests -q -p no:cacheprovider` from repo root, Docker Postgres: 428 passed. Docker stopped after.
-- Alembic upgrade, downgrade -1, upgrade: clean. `alembic check`: no drift.
-- mypy, ruff check, ruff format --check: clean. `npm run typecheck -w @premove/web`: passes.
+- `npm run test -w @premove/web` on the 2b branch: 19 files, 163 passed. On 2a: 141 passed.
+- `npm run typecheck`, `eslint`, `prettier --check` in web: clean on both branches.
 
 ## Next step (first thing the next session does)
-1. Confirm CI on #84 is green. Cowork reviews `git diff main...feat/session-player-api`. Shrish merges.
-2. D5 part 2 (feat/session-player-logic): /pickup, plan with the three Cowork part 2 notes in the plan's Review section.
+1. Confirm CI on #85 and #86. Cowork reviews #85, then #86 (`git diff feat/session-player-logic...feat/session-player-logic-2b`). Shrish merges #85 first, then retargets #86 to main.
+2. D5 part 3 (board, reducer, engine wiring): /pickup from the D5 split plan.
