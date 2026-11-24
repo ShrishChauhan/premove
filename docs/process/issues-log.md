@@ -259,3 +259,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D5 part 1 | `ix_attempts_session_id` is now redundant with the unique `(session_id, item_id)` key | open | Drop it in a later migration if Cowork agrees
 2026-11-24 | D5 part 2 | `_rated_attempts` reads every rated attempt of the user to find first attempts. Its cost grows with account age | open | Fix: a `first_try` flag set at insert
 2026-11-24 | D5 part 2 | Diff reached about 1,100 lines with why and choices. Split at why.ts as the plan says: 2a (rules up to hints), 2b (why, choices, focus) | open | Shrish chose the split
+2026-11-24 | D5 part 2 | Promotion counts as material in `lineFacts`. A promoting line answers "wins material", never "promotes" | open | Cowork: accept, or exclude promotion gains from material
+2026-11-24 | D5 part 2 | `blunderChoices` for a close item with no other engine line returns 1 choice. It cannot drop | open | Unlikely: a valid blunder has other lines. Part 3 can guard
+2026-11-24 | D5 part 2 | PR #86 is stacked on #85. Merge #85 first, then retarget #86 to main if GitHub does not | open | Squash merge of #85 may need a rebase of #86
