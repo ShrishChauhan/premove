@@ -15,13 +15,14 @@ from sqlalchemy import (
     Select,
     and_,
     exists,
+    false,
     func,
     select,
     true,
     tuple_,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import Attempt, Game, Item, LichessPuzzle, LinkedAccount, MoveAnalysis
@@ -236,12 +237,23 @@ async def _moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, ...]:
 
 
 async def _rated_attempts(conn: AsyncConnection, user_id: UUID) -> tuple[RatedAttempt, ...]:
-    """The user's newest 20 attempts on rated items."""
-    statement = (
-        select(Item.rating, Attempt.correct, Attempt.created_at)
+    """The newest 20 of the user's first attempts on rated items. Skips are left out.
+
+    Only the first attempt per item counts. The close item replays a solved item, and a
+    repeat solve of a known answer must not raise the estimate. A skip says the user chose
+    not to try, so it must not lower it.
+    """
+    first = (
+        select(Item.rating, Attempt.correct, Attempt.created_at, Attempt.id)
         .join(Item, Item.id == Attempt.item_id)
-        .where(Attempt.user_id == user_id, Item.rating.is_not(None))
-        .order_by(Attempt.created_at.desc(), Attempt.id.desc())
+        .where(Attempt.user_id == user_id, Item.rating.is_not(None), Attempt.skipped.is_(false()))
+        .ext(distinct_on(Attempt.item_id))
+        .order_by(Attempt.item_id, Attempt.created_at, Attempt.id)
+        .subquery()
+    )
+    statement = (
+        select(first.c.rating, first.c.correct, first.c.created_at)
+        .order_by(first.c.created_at.desc(), first.c.id.desc())
         .limit(WINDOW)
     )
     return tuple(

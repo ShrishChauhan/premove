@@ -2,6 +2,7 @@
 
 `store` fills `PlannerInput` from the database and saves the planned session (D4 part 3a).
 `today` returns the user's session for their local day and builds it on first open (D4 part 3b).
+`progress` starts a session, saves item results and completes it (D5 part 1).
 """
 
 from premove.sessions.compose import Targets, compose, targets

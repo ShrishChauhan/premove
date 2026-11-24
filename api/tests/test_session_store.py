@@ -205,17 +205,20 @@ async def insert_attempt(
     *,
     correct: bool,
     created_at: datetime,
+    skipped: bool = False,
 ) -> None:
     await db.execute(
         text(
             "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms,"
-            " created_at) VALUES (:user_id, :session_id, :item_id, :correct, 0, 1000, :at)"
+            " skipped, created_at)"
+            " VALUES (:user_id, :session_id, :item_id, :correct, 0, 1000, :skipped, :at)"
         ),
         {
             "user_id": user_id,
             "session_id": session_id,
             "item_id": item_id,
             "correct": correct,
+            "skipped": skipped,
             "at": created_at,
         },
     )
@@ -354,28 +357,53 @@ async def test_a_solved_move_stays_out_at_any_age(db: AsyncConnection) -> None:
 async def test_rated_attempts_are_the_newest_20_on_rated_items(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON)
-    puzzle_id = await insert_puzzle_item(db, "p0001", rating=1700)
+    puzzles = [await insert_puzzle_item(db, f"p{n:04}", rating=1700 + n) for n in range(22)]
     game_item = await insert_game_item(db, game_id, 1)
-    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [puzzle_id, game_item])
-    for hours in range(22):
+    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [*puzzles, game_item])
+    for hours, item_id in enumerate(puzzles):
         await insert_attempt(
-            db, user_id, session_id, puzzle_id, correct=hours % 2 == 0, created_at=hours_ago(hours)
+            db, user_id, session_id, item_id, correct=hours % 2 == 0, created_at=hours_ago(hours)
         )
     await insert_attempt(db, user_id, session_id, game_item, correct=True, created_at=NOON)
 
     attempts = (await load_inputs(db, user_id, DAY)).attempts
 
     assert [(a.rating, a.correct, a.created_at) for a in attempts] == [
-        (1700, hours % 2 == 0, hours_ago(hours)) for hours in range(20)
+        (1700 + hours, hours % 2 == 0, hours_ago(hours)) for hours in range(20)
     ]
+
+
+async def test_a_skipped_attempt_is_not_rated(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    item_id = await insert_puzzle_item(db, "p0001", rating=1700)
+    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [item_id])
+    await insert_attempt(
+        db, user_id, session_id, item_id, correct=False, skipped=True, created_at=hours_ago(5)
+    )
+
+    assert (await load_inputs(db, user_id, DAY)).attempts == ()
+
+
+async def test_only_the_first_attempt_on_an_item_is_rated(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    item_id = await insert_puzzle_item(db, "p0001", rating=1700)
+    for days, correct in ((3, False), (2, True), (1, True)):
+        session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
+        at = hours_ago(24 * days)
+        await insert_attempt(db, user_id, session_id, item_id, correct=correct, created_at=at)
+
+    attempts = (await load_inputs(db, user_id, DAY)).attempts
+
+    # The close item's repeat solves do not raise the estimate.
+    assert [(a.rating, a.correct, a.created_at) for a in attempts] == [(1700, False, hours_ago(72))]
 
 
 async def test_solved_items_keep_the_newest_correct_attempt(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     solved = await insert_puzzle_item(db, "p0001")
     missed = await insert_puzzle_item(db, "p0002")
-    session_id = await insert_session(db, user_id, DAY - timedelta(days=2), [solved, missed])
-    for hours, correct in ((30, True), (20, True), (10, False)):
+    for days, hours, correct in ((3, 30, True), (2, 20, True), (1, 10, False)):
+        session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [solved])
         await insert_attempt(
             db, user_id, session_id, solved, correct=correct, created_at=hours_ago(hours)
         )

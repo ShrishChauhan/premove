@@ -1,0 +1,347 @@
+"""Session progress routes (D5 part 1): start, attempts and complete."""
+
+from typing import Any
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from conftest import MemoryTodayCache, sign_in
+from fastapi import FastAPI
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+from test_games import account_of, add_game, upload_body
+from test_sessions_today import NOW, age_session, ready_user
+
+from premove.sessions.router import utc_now
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def at_now(app: FastAPI) -> None:
+    app.dependency_overrides[utc_now] = lambda: NOW
+
+
+def attempt(item_id: str, **overrides: Any) -> dict[str, Any]:
+    """An attempt body: a first-try solve in 12 seconds."""
+    return {
+        "item_id": item_id,
+        "correct": True,
+        "hints_used": 0,
+        "time_ms": 12_000,
+        "skipped": False,
+    } | overrides
+
+
+async def today(api: httpx.AsyncClient) -> tuple[str, list[str]]:
+    """Opens today's session. Returns its id and item ids in play order."""
+    body = (await api.get("/sessions/today")).json()
+    return body["session_id"], [item["item_id"] for item in body["items"]]
+
+
+async def started(api: httpx.AsyncClient) -> tuple[str, list[str]]:
+    session_id, items = await today(api)
+    assert (await api.post(f"/sessions/{session_id}/start")).status_code == 200
+    return session_id, items
+
+
+async def session_row(db: AsyncConnection, session_id: str) -> Any:
+    result = await db.execute(
+        text("SELECT status, completed_at FROM sessions WHERE id = :id"), {"id": session_id}
+    )
+    return result.one()
+
+
+async def attempt_rows(db: AsyncConnection, session_id: str) -> list[Any]:
+    result = await db.execute(
+        text(
+            "SELECT user_id, item_id, correct, hints_used, time_ms, skipped FROM attempts"
+            " WHERE session_id = :id ORDER BY created_at"
+        ),
+        {"id": session_id},
+    )
+    return list(result)
+
+
+# Start
+
+
+async def test_start_marks_the_session_started_and_drops_the_cache(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, _ = await today(api)
+    assert user_id in today_cache.entries
+
+    response = await api.post(f"/sessions/{session_id}/start")
+
+    assert response.status_code == 200
+    assert response.json() == {"session_id": session_id, "status": "started"}
+    assert (await session_row(db, session_id)).status == "started"
+    assert user_id not in today_cache.entries
+
+
+async def test_a_second_start_returns_started(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await started(api)
+
+    response = await api.post(f"/sessions/{session_id}/start")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "started"
+
+
+async def test_start_of_another_users_session_is_404(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await today(api)
+    await sign_in(db, api, "Hikaru")
+
+    response = await api.post(f"/sessions/{session_id}/start")
+
+    assert response.status_code == 404
+    assert (await session_row(db, session_id)).status == "scheduled"
+
+
+async def test_start_of_a_missing_session_is_404(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api)
+
+    assert (await api.post(f"/sessions/{uuid4()}/start")).status_code == 404
+
+
+async def test_start_of_a_completed_session_is_409(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await today(api)
+    await db.execute(
+        text("UPDATE sessions SET status = 'completed', completed_at = now() WHERE id = :id"),
+        {"id": session_id},
+    )
+
+    assert (await api.post(f"/sessions/{session_id}/start")).status_code == 409
+
+
+@pytest.mark.parametrize("route", ["start", "attempts", "complete"])
+async def test_progress_routes_need_sign_in(api: httpx.AsyncClient, route: str) -> None:
+    response = await api.post(f"/sessions/{uuid4()}/{route}", json=attempt(str(uuid4())))
+
+    assert response.status_code == 401
+
+
+# Attempts
+
+
+async def test_an_attempt_is_saved_as_sent(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    body = attempt(items[0], correct=False, hints_used=2, time_ms=45_500)
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=body)
+
+    assert response.status_code == 201
+    assert response.json() == {"session_id": session_id, "status": "started"}
+    rows = await attempt_rows(db, session_id)
+    assert [tuple(row) for row in rows] == [(user_id, UUID(items[0]), False, 2, 45_500, False)]
+
+
+async def test_a_skip_is_saved_as_not_correct(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    body = attempt(items[0], correct=False, skipped=True)
+
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 201
+    (row,) = await attempt_rows(db, session_id)
+    assert (row.correct, row.skipped) == (False, True)
+
+
+async def test_a_repeat_attempt_keeps_the_first_row(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    repeat = await api.post(
+        f"/sessions/{session_id}/attempts", json=attempt(items[0], correct=False, hints_used=3)
+    )
+
+    assert repeat.status_code == 200
+    (row,) = await attempt_rows(db, session_id)
+    assert (row.correct, row.hints_used) == (True, 0)
+
+
+async def test_an_item_outside_the_session_is_422(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await started(api)
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=attempt(str(uuid4())))
+
+    assert response.status_code == 422
+    assert await attempt_rows(db, session_id) == []
+
+
+async def test_an_attempt_before_start_is_409(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await today(api)
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert response.status_code == 409
+
+
+async def test_an_attempt_on_another_users_session_is_404(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    await sign_in(db, api, "Hikaru")
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert response.status_code == 404
+    assert await attempt_rows(db, session_id) == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        # A skip is never correct.
+        {"skipped": True},
+        # A hint before the solve makes it not correct, as on Lichess.
+        {"hints_used": 1},
+        {"hints_used": 3},
+        {"correct": False, "hints_used": 4},
+        {"correct": False, "time_ms": -1},
+        {"correct": False, "time_ms": 3_600_001},
+    ],
+)
+async def test_a_bad_attempt_body_is_422(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, overrides: dict[str, Any]
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+
+    response = await api.post(
+        f"/sessions/{session_id}/attempts", json=attempt(items[0], **overrides)
+    )
+
+    assert response.status_code == 422
+    assert await attempt_rows(db, session_id) == []
+
+
+# Complete
+
+
+async def test_complete_after_every_item_sets_completed_at_and_drops_the_cache(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    for item_id in items:
+        await api.post(f"/sessions/{session_id}/attempts", json=attempt(item_id))
+    await api.get("/sessions/today")
+    assert user_id in today_cache.entries
+
+    response = await api.post(f"/sessions/{session_id}/complete")
+
+    assert response.status_code == 200
+    assert response.json() == {"session_id": session_id, "status": "completed"}
+    row = await session_row(db, session_id)
+    assert (row.status, row.completed_at) == ("completed", NOW)
+    assert user_id not in today_cache.entries
+
+
+async def test_complete_with_a_missing_attempt_is_409(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    assert len(items) > 1
+    for item_id in items[:-1]:
+        await api.post(f"/sessions/{session_id}/attempts", json=attempt(item_id))
+
+    response = await api.post(f"/sessions/{session_id}/complete")
+
+    assert response.status_code == 409
+    assert (await session_row(db, session_id)).status == "started"
+
+
+async def test_complete_before_start_is_409(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await today(api)
+
+    assert (await api.post(f"/sessions/{session_id}/complete")).status_code == 409
+
+
+async def test_a_second_complete_returns_completed(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    for item_id in items:
+        await api.post(f"/sessions/{session_id}/attempts", json=attempt(item_id))
+    await api.post(f"/sessions/{session_id}/complete")
+
+    response = await api.post(f"/sessions/{session_id}/complete")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+
+
+async def test_an_attempt_after_complete_is_409(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    for item_id in items:
+        await api.post(f"/sessions/{session_id}/attempts", json=attempt(item_id))
+    await api.post(f"/sessions/{session_id}/complete")
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert response.status_code == 409
+
+
+async def test_complete_of_another_users_session_is_404(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    await ready_user(db, api)
+    session_id, _ = await started(api)
+    await sign_in(db, api, "Hikaru")
+
+    assert (await api.post(f"/sessions/{session_id}/complete")).status_code == 404
+
+
+# Today after start
+
+
+async def test_today_after_start_shows_started_and_a_later_upload_keeps_it(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, _ = await started(api)
+
+    assert (await api.get("/sessions/today")).json()["status"] == "started"
+
+    await age_session(db, UUID(session_id))
+    game = await add_game(db, await account_of(db, user_id), "started1")
+    assert (await api.post(f"/games/{game}/analysis", json=upload_body([]))).status_code == 201
+    body = (await api.get("/sessions/today")).json()
+
+    assert (body["session_id"], body["status"]) == (session_id, "started")

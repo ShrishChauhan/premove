@@ -253,3 +253,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D4 part 3b-2 | `today_session` now returns `TodayEntry` (session plus timezone). Response body unchanged | open | The route needs the timezone to check a hit's day
 2026-11-24 | D4 part 3b-2 | `test_a_started_session_stays` drops the cache entry by hand after setting `started` | open | D5 must drop the key when a session starts. Noted in phase-d-decisions
 2026-11-24 | D4 part 3b-2 | Background job cannot write .pytest_cache. Ran pytest with -p no:cacheprovider from the repo root | open | Workaround only
+2026-11-24 | D5 part 1 | PR is about 1,470 lines: 489 generated client, 155 plan file, about 400 tests. Over the 550 estimate | open | Review by commit: plan and tests, API, docs
+2026-11-24 | D5 part 1 | The API rejects `correct` with `hints_used > 0`. So a hint on a later puzzle move also makes it not correct | open | Matches Lichess. Cowork confirms the stricter reading of review change 1
+2026-11-24 | D5 part 1 | Two store tests put several attempts on one item in one session. The unique key rejects that, so they were reworked | resolved | Spread attempts over items or sessions
+2026-11-24 | D5 part 1 | `ix_attempts_session_id` is now redundant with the unique `(session_id, item_id)` key | open | Drop it in a later migration if Cowork agrees

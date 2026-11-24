@@ -2,8 +2,8 @@
 
 The saved row stays the source of truth. An entry lives for a day. A Valkey error logs a
 warning and counts as a miss, so an outage never fails the route. Writes that change the
-answer drop the entry: an analysis upload, a training settings change and, in D5, a
-session start.
+answer drop the entry: an analysis upload, a training settings change, a session start
+and a session complete.
 """
 
 import logging
