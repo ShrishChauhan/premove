@@ -200,6 +200,10 @@ export interface paths {
          * Get Today
          * @description Return today's session. The first call of the user's local day builds and saves it.
          *
+         *     A cached entry for the same local day answers with no session query. The empty
+         *     case is not cached, so the next open after an import builds. The entry is stored
+         *     in a background task, which runs after `get_db` commits the row.
+         *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
          */
@@ -231,7 +235,8 @@ export interface paths {
          * Put Training Settings
          * @description Save the user's training settings and timezone. A second call replaces the first.
          *
-         *     `cue_time` is "HH:MM" in 24-hour form. A value with seconds gets a 422.
+         *     `cue_time` is "HH:MM" in 24-hour form. A value with seconds gets a 422. The cached
+         *     session is dropped after the commit: a new timezone can change the local day.
          */
         put: operations["put_training_settings_training_settings_put"];
         post?: never;
