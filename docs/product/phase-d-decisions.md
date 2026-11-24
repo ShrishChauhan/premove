@@ -121,11 +121,14 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - One attempt row per item, not one per try. Wrong tries show in `correct` and `hints_used`.
 - Correct move: for own-game items, the solution or any move within `INACCURACY_DROP` (5 points) of the best win chance. For puzzles, the stored line, and any mate on the last move. The opponent's replies play themselves.
 - Which blunder: the played move plus the engine's top 2 moves from one MultiPV 3 search. Duplicates drop.
+- Which-blunder drop (part 2): the browser search runs deeper than the analysis pass. The item drops when the played move is among its top 2. The close item never drops: it was valid when it first showed.
+- A dropped item saves a skipped attempt with 0 hints. A skipped own-game attempt with `time_ms = 0` means a dropped item.
 - Rules code (part 2): pure functions in `web/lib/session/`. They take engine `Line[]` results and start no engine.
 - Threat (part 2): the null-move search swaps the side to move and clears en passant. It is skipped when the mover is in check, so hint 1 falls to the next template. A threat is a null-move mate for the opponent, or a gain of `THREAT_CP` (200 cp) over the real eval. Mates are compared before centipawns. The mover's own mate means no threat.
 - Hint ladder, questions first. Hint 1 asks about a threat when a null-move search finds 2 pawns or mate. Else it asks about checks and captures for a forcing best move. Else it asks about the least active piece. Hint 2 asks what the piece to move can do. Hint 3 shows the engine line in SAN.
 - "Why not my move" steps the engine refutation one move per tap. Then the user retries.
 - "Why" check: after a correct first move on a `critical` or `obvious` position. One true fact from the best line and two false ones: gives mate, wins material, stops a threat, promotes. No true fact means no check. Answers are not saved in D5.
+- "Why" facts (part 2): material and promotion count over the first 6 plies of a line. Material means a gain of 2 pawns or more. A false choice must be false for the whole position: every engine line, a hanging opponent piece, a legal promotion and an existing threat.
 - End on a win: the close item cannot be skipped. A wrong move there runs the ladder until the user plays the move.
 - Next-game focus: one sentence from a fixed table, keyed by the kind with the most misses. Ties and no misses use the warm-up kind.
 - Board: a plain grid of buttons. Tap a piece, then a square. No board library. `react-chessboard` (MIT) stays an option for the C6b restyle.
