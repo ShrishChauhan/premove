@@ -366,6 +366,15 @@
         ],
         "type": "string"
       },
+      "Role": {
+        "enum": [
+          "warm_up",
+          "core",
+          "stretch",
+          "close"
+        ],
+        "type": "string"
+      },
       "SearchSettings": {
         "additionalProperties": false,
         "description": "The engine search behind every line. Only the fixed settings are accepted (ADR 0014).",
@@ -394,10 +403,137 @@
         "title": "SearchSettings",
         "type": "object"
       },
+      "Source": {
+        "enum": [
+          "user_game",
+          "lichess_puzzle"
+        ],
+        "type": "string"
+      },
+      "StoredKind": {
+        "enum": [
+          "better_move",
+          "which_blunder",
+          "anything_here",
+          "conversion",
+          "puzzle"
+        ],
+        "type": "string"
+      },
       "TimeUse": {
         "enum": [
           "rushed-critical",
           "slow-flexible"
+        ],
+        "type": "string"
+      },
+      "TodayItem": {
+        "description": "One item of today's session, in play order.",
+        "properties": {
+          "epd": {
+            "title": "Epd",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredKind"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "solution_uci": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Solution Uci",
+            "type": "array"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Themes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_id",
+          "role",
+          "kind",
+          "source",
+          "epd",
+          "solution_uci",
+          "themes",
+          "rating"
+        ],
+        "title": "TodayItem",
+        "type": "object"
+      },
+      "TodaySession": {
+        "description": "Answer of `GET /sessions/today`.\n\n`day` is the user's local date. An empty session has no id and no items.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TodayItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TodayStatus"
+          }
+        },
+        "required": [
+          "day",
+          "session_id",
+          "status",
+          "items"
+        ],
+        "title": "TodaySession",
+        "type": "object"
+      },
+      "TodayStatus": {
+        "enum": [
+          "scheduled",
+          "started",
+          "completed",
+          "missed",
+          "empty"
         ],
         "type": "string"
       },
@@ -980,6 +1116,31 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/sessions/today": {
+      "get": {
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "get_today_sessions_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodaySession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Today",
+        "tags": [
+          "sessions"
+        ]
       }
     },
     "/training-settings": {
