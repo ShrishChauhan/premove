@@ -1,5 +1,6 @@
 # D4 part 3b-2: Valkey cache for GET /sessions/today, plus the stale-read index
 
+- Status: done. Steps 1 to 14 finished. PR #82 open
 - Branch: `feat/session-today-cache` from main (#81 merged as 1472ffe)
 - Source plan: plans/d4-part-3b-feat-session-today-concurrent-spark-of-9e968b56-a568-458a-a58d-e3a164d8c1f4.md, steps 11 to 16, Cowork approved
 - Date: 2026-11-24

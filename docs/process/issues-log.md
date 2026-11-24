@@ -248,3 +248,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D4 part 3b-1 | `today_session` retries a lost race up to 3 times, then raises RuntimeError. Not in the plan text | open | A lost race reads the winner's row. Three tries bound a loop
 2026-11-24 | D4 part 3b-1 | Stale compares `analyzed_at` and `created_at`, both transaction start times. An upload whose transaction began before the build can be missed | open | Rare. The next analysis or day fixes it. D5 may revisit
 2026-11-24 | D4 part 3b-1 | pre-commit is not on PATH. Ran it with the hook's Python from .git/hooks/pre-commit | open | Workaround only
+2026-11-24 | D4 part 3b-2 | PR is 453 lines in api/ and uv.lock (about half tests), over the 330 estimate and the 400 split rule | open | Review by commit: index, cache, docs
+2026-11-24 | D4 part 3b-2 | Cache `put` also runs as a background task, after the commit. The plan named only the drops | open | Stops the cache holding a row whose commit failed. Cowork confirms
+2026-11-24 | D4 part 3b-2 | `today_session` now returns `TodayEntry` (session plus timezone). Response body unchanged | open | The route needs the timezone to check a hit's day
+2026-11-24 | D4 part 3b-2 | `test_a_started_session_stays` drops the cache entry by hand after setting `started` | open | D5 must drop the key when a session starts. Noted in phase-d-decisions
+2026-11-24 | D4 part 3b-2 | Background job cannot write .pytest_cache. Ran pytest with -p no:cacheprovider from the repo root | open | Workaround only

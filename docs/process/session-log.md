@@ -59,3 +59,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-24 | D4 part 3a-1 | Docs commit, owner rating parse, planner focus and `targets`. 129 pure tests passed, PR #79 open | Cowork reviews #79 diff, Shrish merges, then D4 part 3a-2
 2026-11-24 | D4 part 3a-2 | Migration e3a91c5f7b20, `sessions.store` (`load_inputs`, `save_session`), Cowork changes 1 and 2. 368 API tests passed, PR #80 open | Cowork reviews #80 diff, Shrish merges, then D4 part 3b
 2026-11-24 | D4 part 3b-1 | Ruff rev chore, 180-day used puzzles and `NOT EXISTS` pool, `GET /sessions/today` with read-time stale check. 387 API tests passed, PR #81 open | Cowork reviews #81 diff, Shrish merges, then D4 part 3b-2 (Valkey cache)
+2026-11-24 | D4 part 3b-2 | Migration f4b8c2d6e913 `ix_games_analyzed` with EXPLAIN test, Valkey today cache with drops on upload and settings. 396 API tests passed, PR #82 open | Cowork reviews #82 diff, Shrish merges, then D5
