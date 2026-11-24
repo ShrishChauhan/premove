@@ -121,6 +121,8 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - One attempt row per item, not one per try. Wrong tries show in `correct` and `hints_used`.
 - Correct move: for own-game items, the solution or any move within `INACCURACY_DROP` (5 points) of the best win chance. For puzzles, the stored line, and any mate on the last move. The opponent's replies play themselves.
 - Which blunder: the played move plus the engine's top 2 moves from one MultiPV 3 search. Duplicates drop.
+- Rules code (part 2): pure functions in `web/lib/session/`. They take engine `Line[]` results and start no engine.
+- Threat (part 2): the null-move search swaps the side to move and clears en passant. It is skipped when the mover is in check, so hint 1 falls to the next template. A threat is a null-move mate for the opponent, or a gain of `THREAT_CP` (200 cp) over the real eval. Mates are compared before centipawns. The mover's own mate means no threat.
 - Hint ladder, questions first. Hint 1 asks about a threat when a null-move search finds 2 pawns or mate. Else it asks about checks and captures for a forcing best move. Else it asks about the least active piece. Hint 2 asks what the piece to move can do. Hint 3 shows the engine line in SAN.
 - "Why not my move" steps the engine refutation one move per tap. Then the user retries.
 - "Why" check: after a correct first move on a `critical` or `obvious` position. One true fact from the best line and two false ones: gives mate, wins material, stops a threat, promotes. No true fact means no check. Answers are not saved in D5.

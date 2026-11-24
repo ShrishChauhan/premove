@@ -35,6 +35,7 @@ flowchart LR
 | `web/lib/setup/` | Training settings: read them on the server, save them from the browser, form defaults | `web/lib/setup/training-settings.ts` (`getTrainingSettings`, `saveTrainingSettings`) |
 | `web/lib/analysis/` | Analyze pending games on open: fetch them, run the engine pool, build and upload one body per game | `web/lib/analysis/run-pending.ts` (`runPending`) |
 | `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
+| `web/lib/session/` | Session player rules as pure functions: move judging, puzzle lines, threats, hints. No engine calls | `web/lib/session/judge.ts`, `web/lib/session/hints.ts` |
 | `packages/chess-core/` | Chess logic as pure TypeScript functions. Parses the Lichess games export into typed games and lists the moves to analyze | `packages/chess-core/src/index.ts` |
 | `packages/chess-core-py/` | Python port of `packages/chess-core` for the server: parser, win chance, tags and move facts. Reads the same fixtures | `packages/chess-core-py/src/premove_chess/__init__.py` |
 | `api/src/premove/` | FastAPI app. One folder per module | `api/src/premove/main.py` (`create_app`) |
