@@ -21,6 +21,8 @@ from premove.auth.sessions import SESSION_COOKIE, create_session
 from premove.db.engine import asyncpg_url
 from premove.db.session import get_db
 from premove.main import create_app
+from premove.sessions.cache import get_today_cache
+from premove.sessions.schemas import TodayEntry
 from premove.settings import Settings, get_settings
 
 # Nothing listens on port 1, so a connection attempt fails fast.
@@ -53,7 +55,32 @@ def app() -> FastAPI:
     app = create_app(broker=InMemoryBroker())
     app.dependency_overrides[get_settings] = make_test_settings
     app.dependency_overrides[get_db] = no_db
+    # An in-memory cache keeps route tests off Valkey.
+    cache = MemoryTodayCache()
+    app.dependency_overrides[get_today_cache] = lambda: cache
     return app
+
+
+class MemoryTodayCache:
+    """A `TodayCache` in a dict, for tests."""
+
+    def __init__(self) -> None:
+        self.entries: dict[UUID, TodayEntry] = {}
+
+    async def get(self, user_id: UUID) -> TodayEntry | None:
+        return self.entries.get(user_id)
+
+    async def put(self, user_id: UUID, entry: TodayEntry) -> None:
+        self.entries[user_id] = entry
+
+    async def drop(self, user_id: UUID) -> None:
+        self.entries.pop(user_id, None)
+
+
+@pytest.fixture
+def today_cache(app: FastAPI) -> MemoryTodayCache:
+    """The in-memory cache the `app` fixture installed."""
+    return cast(MemoryTodayCache, app.dependency_overrides[get_today_cache]())
 
 
 async def no_db() -> AsyncIterator[AsyncConnection]:

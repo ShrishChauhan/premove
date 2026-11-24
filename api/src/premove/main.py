@@ -17,6 +17,7 @@ from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
 from premove.profile.router import router as profile_router
 from premove.profile.training_settings import router as training_settings_router
+from premove.sessions.cache import connect
 from premove.sessions.router import router as sessions_router
 from premove.settings import get_settings
 
@@ -49,11 +50,14 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         app.state.broker = broker or RedisStreamBroker(str(get_settings().valkey_url))
         # The engine opens no connection until the first request needs one.
         app.state.db_engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
+        # The cache client connects on first use. Tests override `get_today_cache`.
+        app.state.today_cache = connect(str(get_settings().valkey_url))
         await app.state.broker.startup()
         try:
             yield
         finally:
             await app.state.broker.shutdown()
+            await app.state.today_cache.close()
             await app.state.db_engine.dispose()
 
     app = FastAPI(title="Premove API", lifespan=lifespan)

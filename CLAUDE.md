@@ -128,3 +128,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - pre-commit is not on PATH. Run it with the Python in .git/hooks/pre-commit.
 - Postgres checks constraints by name order. Break one field per check test.
 - SQLAlchemy 2.1 Select is typed per column. Annotate Select[str, int, ...].
+- Background jobs cannot write .pytest_cache. Pass -p no:cacheprovider.

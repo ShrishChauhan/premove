@@ -92,6 +92,12 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Empty case: no moves and no puzzles give 200 with status `empty`, no id and no items. Nothing is saved, so the next open retries.
   - Stale rule, checked on open: a saved row is `scheduled` and has no attempts. One of the user's games has `analyzed_at` after the row's `created_at`. Then the row is stale. One `EXISTS` query decides it. An upload writes nothing to sessions.
   - A stale row is deleted and rebuilt in one savepoint. The DELETE itself checks `scheduled` and no attempts, because attempts cascade. A parallel open whose DELETE finds nothing reads the other open's row. A rebuild that finds nothing to train keeps the old row.
+  - Index: `ix_games_analyzed` on games `(linked_account_id, analyzed_at)` where `analyzed_at` is set. It serves the stale `EXISTS`, so the check no longer scans every game of the user. A test checks the plan with `EXPLAIN`.
+  - Cache (part 3b-2, `premove.sessions.cache`): Valkey key `session-today:{user_id}` holds the answer plus the timezone, for 86,400 s. A hit whose day equals the local day now answers with no session query. Another day is a miss.
+  - The empty case is not cached. The cache write and every drop run as background tasks, after `get_db` commits.
+  - Drops: an analysis upload that stores, and `PUT /training-settings`. D5 must also drop the key when a session starts, or the cache shows `scheduled`.
+  - A Valkey error logs a warning and counts as a miss. One try, 0.5 s timeout. The route then reads the database.
+  - Known race: an open that read the row before an upload commits can write the old answer after the drop. The next upload or the TTL clears it. Accepted.
   - Note for D5: the first open of the day builds before that open's uploads finish. D5 decides whether the client calls `/sessions/today` again after the import, or shows the built session and rebuilds on the next open.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
 

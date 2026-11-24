@@ -1,6 +1,6 @@
 # D4 part 3b: GET /sessions/today
 
-- Status: in progress. 3b-1 (steps 1 to 10, with Cowork change 1 replacing step 7) done in PR #81. 3b-2 starts at step 11
+- Status: done. 3b-1 in PR #81. 3b-2 (steps 11 to 16, plus the Cowork #81 index) on feat/session-today-cache
 - Session: D4 part 3b (split in two: 3b-1 this session, 3b-2 next)
 - Task: `GET /sessions/today` with build on open, `SessionExists` handling, stale on upload, the empty case and the Valkey cache. Plus the two store fixes from the 3a-2 review.
 - Branch: 3b-1 `feat/session-today`. 3b-2 `feat/session-today-cache`.

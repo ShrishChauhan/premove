@@ -11,13 +11,13 @@ from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, and_, delete, exists, select
+from sqlalchemy import ColumnElement, Select, and_, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import Attempt, Game, Item, LinkedAccount, TrainingSettings, User
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import compose
-from premove.sessions.schemas import TodayItem, TodaySession
+from premove.sessions.schemas import TodayEntry, TodayItem, TodaySession
 from premove.sessions.store import SessionExists, load_inputs, save_session
 
 BUILD_TRIES = 3
@@ -51,7 +51,7 @@ def session_seed(user_id: UUID, day: date) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
-async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> TodaySession:
+async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> TodayEntry:
     """Returns the user's session for their local today. Builds and saves it on first open.
 
     A saved row comes back as stored, unless it is stale. A stale row is deleted and
@@ -64,6 +64,9 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
         user_id: The user.
         now: The current instant, with a timezone.
 
+    Returns:
+        The session plus the timezone that chose its day, for the cache.
+
     Raises:
         SetupMissing: The user has no training settings.
     """
@@ -72,10 +75,13 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
     for _ in range(BUILD_TRIES):
         saved = await _read(conn, Session.user_id == user_id, Session.scheduled_for == day)
         if saved is not None and not saved.stale:
-            return await _answer(conn, day, saved)
-        built = await _build(conn, user_id, day, minutes, saved)
-        if built is not None:
-            return built
+            session = await _answer(conn, day, saved)
+        else:
+            built = await _build(conn, user_id, day, minutes, saved)
+            if built is None:
+                continue
+            session = built
+        return TodayEntry(**dict(session), timezone=timezone)
     raise RuntimeError(f"Could not build or read the session of {day}.")
 
 
@@ -98,6 +104,14 @@ def _unstarted() -> ColumnElement[bool]:
 
 async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | None:
     """One session row and its stale flag, in one query."""
+    row = (await conn.execute(_read_statement(*where))).one_or_none()
+    if row is None:
+        return None
+    return _Saved(row.id, row.status, row.item_ids, row.item_roles, row.stale)
+
+
+def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID], list[str], bool]:
+    """The session read. `ix_games_analyzed` serves the stale check."""
     analyzed_since_build = (
         exists()
         .where(
@@ -107,17 +121,13 @@ async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | 
         )
         .correlate(Session)
     )
-    statement = select(
+    return select(
         Session.id,
         Session.status,
         Session.item_ids,
         Session.item_roles,
         and_(_unstarted(), analyzed_since_build).label("stale"),
     ).where(*where)
-    row = (await conn.execute(statement)).one_or_none()
-    if row is None:
-        return None
-    return _Saved(row.id, row.status, row.item_ids, row.item_roles, row.stale)
 
 
 async def _build(

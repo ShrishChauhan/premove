@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.28.1",
     "premove-chess",
     "pydantic-settings>=2.16.0",
+    "redis>=8.1.0",
     "sqlalchemy[asyncio]>=2.1.8",
     "taskiq>=0.13.0",
     "taskiq-redis>=1.2.4",
