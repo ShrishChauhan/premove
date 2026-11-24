@@ -235,12 +235,12 @@ def hours_ago(hours: int) -> datetime:
 
 
 @contextmanager
-def counted(db: AsyncConnection) -> Iterator[list[str]]:
-    """Records every SQL statement the connection sends."""
-    statements: list[str] = []
+def counted(db: AsyncConnection, *, parameters: bool = False) -> Iterator[list[Any]]:
+    """Records every SQL statement the connection sends, with its parameters if asked."""
+    statements: list[Any] = []
 
     def record(*args: Any) -> None:
-        statements.append(args[2])
+        statements.append((args[2], args[3]) if parameters else args[2])
 
     event.listen(db.sync_connection, "before_cursor_execute", record)
     try:
@@ -391,20 +391,21 @@ async def test_solved_items_keep_the_newest_correct_attempt(db: AsyncConnection)
     assert (item.epd, item.solution_uci) == (EPD_AFTER_E4, ("e7e5",))
 
 
-async def test_used_puzzles_are_from_every_session_of_the_user(db: AsyncConnection) -> None:
+async def test_used_puzzles_come_from_the_last_180_days(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     other_id, _ = await insert_user(db, "hikaru")
-    await insert_session(
-        db, user_id, DAY - timedelta(days=400), [await insert_puzzle_item(db, "old01")]
-    )
-    await insert_session(
-        db, user_id, DAY - timedelta(days=1), [await insert_puzzle_item(db, "new01")]
-    )
+    core = round(targets(rating_estimate((), ())).core)
+    for puzzle_id, days in (("old01", 181), ("mid01", 100), ("new01", 1)):
+        item_id = await insert_puzzle_item(db, puzzle_id, rating=core)
+        await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
     await insert_session(db, other_id, DAY, [await insert_puzzle_item(db, "other")])
 
     inputs = await load_inputs(db, user_id, DAY)
 
-    assert inputs.used_puzzle_ids == {"old01", "new01"}
+    assert inputs.used_puzzle_ids == {"mid01", "new01"}
+    pool_ids = {p.puzzle_id for p in inputs.puzzles}
+    assert "old01" in pool_ids
+    assert pool_ids.isdisjoint({"mid01", "new01"})
 
 
 async def test_another_users_history_on_a_shared_item_does_not_count(db: AsyncConnection) -> None:
@@ -449,6 +450,34 @@ async def test_pool_leaves_out_used_puzzles(db: AsyncConnection) -> None:
 
     assert "fresh" in pool_ids
     assert "used1" not in pool_ids
+
+
+async def test_pool_ignores_another_users_used_puzzles(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    core = round(targets(rating_estimate((), ())).core)
+    await insert_session(db, other_id, DAY, [await insert_puzzle_item(db, "their1", rating=core)])
+
+    pool_ids = {p.puzzle_id for p in (await load_inputs(db, user_id, DAY)).puzzles}
+
+    assert "their1" in pool_ids
+
+
+async def test_pool_query_does_not_grow_with_used_puzzles(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_puzzles(db, [puzzle(f"g{rating:04d}", rating) for rating in range(800, 2000, 20)])
+
+    async def pool_statement() -> tuple[str, int]:
+        with counted(db, parameters=True) as statements:
+            await load_inputs(db, user_id, DAY)
+        sql, params = next(s for s in statements if "lichess_puzzles" in s[0])
+        return sql, len(params)
+
+    before = await pool_statement()
+    item_ids = [await insert_puzzle_item(db, f"u{n:04d}") for n in range(40)]
+    await insert_session(db, user_id, DAY - timedelta(days=3), item_ids)
+
+    assert await pool_statement() == before
 
 
 async def test_pool_adds_themed_puzzles_beyond_the_nearest(db: AsyncConnection) -> None:
