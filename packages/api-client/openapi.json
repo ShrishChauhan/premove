@@ -1120,7 +1120,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {
@@ -1165,7 +1165,7 @@
         "summary": "Get Training Settings"
       },
       "put": {
-        "description": "Save the user's training settings and timezone. A second call replaces the first.\n\n`cue_time` is \"HH:MM\" in 24-hour form. A value with seconds gets a 422.",
+        "description": "Save the user's training settings and timezone. A second call replaces the first.\n\n`cue_time` is \"HH:MM\" in 24-hour form. A value with seconds gets a 422. The cached\nsession is dropped after the commit: a new timezone can change the local day.",
         "operationId": "put_training_settings_training_settings_put",
         "requestBody": {
           "content": {
