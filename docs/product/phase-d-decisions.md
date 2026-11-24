@@ -90,7 +90,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - Parallel opens: the build and save run in one savepoint. The second save raises `SessionExists`, rolls back its new item rows and reads the first build's row.
   - No training settings: 409 "Setup not done".
   - Empty case: no moves and no puzzles give 200 with status `empty`, no id and no items. Nothing is saved, so the next open retries.
-  - Stale rule, checked on open: a saved row is stale when it is `scheduled`, has no attempts, and one of the user's games has `analyzed_at` after the row's `created_at`. One `EXISTS` query decides it. An upload writes nothing to sessions.
+  - Stale rule, checked on open: a saved row is `scheduled` and has no attempts. One of the user's games has `analyzed_at` after the row's `created_at`. Then the row is stale. One `EXISTS` query decides it. An upload writes nothing to sessions.
   - A stale row is deleted and rebuilt in one savepoint. The DELETE itself checks `scheduled` and no attempts, because attempts cascade. A parallel open whose DELETE finds nothing reads the other open's row. A rebuild that finds nothing to train keeps the old row.
   - Note for D5: the first open of the day builds before that open's uploads finish. D5 decides whether the client calls `/sessions/today` again after the import, or shows the built session and rebuilds on the next open.
 - Deferred: the master-game story beat and micro-lessons. They need curated content. Later phase.
