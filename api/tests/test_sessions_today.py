@@ -23,8 +23,10 @@ from test_session_store import (
 )
 
 from premove.db.engine import asyncpg_url
+from premove.db.models import TrainingSession as Session
 from premove.sessions import local_day, session_seed, today_session
 from premove.sessions.router import utc_now
+from premove.sessions.today import _read_statement
 
 pytestmark = pytest.mark.anyio
 
@@ -308,6 +310,23 @@ async def test_another_users_upload_keeps_the_session(
     body = await today_session(db, user_id, NOW)
 
     assert str(body.session_id) == session_id
+
+
+async def test_stale_read_uses_the_analyzed_index(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await ready_user(db, api)
+    account_id = await account_of(db, user_id)
+    for days in range(1, 6):
+        await insert_game(db, account_id, NOW - timedelta(days=days))
+    await insert_session(db, user_id, DAY, [await insert_puzzle_item(db, "idx", rating=1500)])
+    # The test table is tiny, so the planner would pick a seq scan without this.
+    await db.execute(text("SET LOCAL enable_seqscan = off"))
+    compiled = _read_statement(Session.user_id == user_id, Session.scheduled_for == DAY).compile()
+
+    plan = await db.execute(text(f"EXPLAIN {compiled}"), compiled.params)
+
+    assert "ix_games_analyzed" in "\n".join(line for (line,) in plan)
 
 
 # Parallel opens. These commit, so they clean up in `finally`.

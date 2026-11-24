@@ -11,7 +11,7 @@ from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, and_, delete, exists, select
+from sqlalchemy import ColumnElement, Select, and_, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import Attempt, Game, Item, LinkedAccount, TrainingSettings, User
@@ -98,6 +98,14 @@ def _unstarted() -> ColumnElement[bool]:
 
 async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | None:
     """One session row and its stale flag, in one query."""
+    row = (await conn.execute(_read_statement(*where))).one_or_none()
+    if row is None:
+        return None
+    return _Saved(row.id, row.status, row.item_ids, row.item_roles, row.stale)
+
+
+def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID], list[str], bool]:
+    """The session read. `ix_games_analyzed` serves the stale check."""
     analyzed_since_build = (
         exists()
         .where(
@@ -107,17 +115,13 @@ async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | 
         )
         .correlate(Session)
     )
-    statement = select(
+    return select(
         Session.id,
         Session.status,
         Session.item_ids,
         Session.item_roles,
         and_(_unstarted(), analyzed_since_build).label("stale"),
     ).where(*where)
-    row = (await conn.execute(statement)).one_or_none()
-    if row is None:
-        return None
-    return _Saved(row.id, row.status, row.item_ids, row.item_roles, row.stale)
 
 
 async def _build(

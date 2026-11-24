@@ -183,6 +183,13 @@ class Game(Base):
             text("played_at DESC"),
             postgresql_where=text("analyzed_at IS NULL"),
         ),
+        # Serves the stale check in `sessions.today`: analyzed since the session build.
+        Index(
+            "ix_games_analyzed",
+            "linked_account_id",
+            "analyzed_at",
+            postgresql_where=text("analyzed_at IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = uuidv7_pk()
