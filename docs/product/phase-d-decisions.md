@@ -79,7 +79,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Session store (D4 part 3a-2, `premove.sessions.store`):
   - `load_inputs(conn, user_id, day)` runs six queries: game ratings, moves, rated attempts, solved items, used items and the puzzle pool. No Lichess calls.
   - Moves come from the newest 20 analyzed games. `eval_before` is the first engine line's eval. Both evals stay in White's view, as stored.
-  - Used-move rule: a move is left out when its item sat in one of the user's sessions in the 14 days before `day`, or the user ever solved it.
+  - Used-move rule: a move stays out when its item sat in a session of the user in the last 14 days. A move the user ever solved stays out too.
   - Item rows are shared, so solved, used and rated reads filter attempts and sessions by `user_id`.
   - Pool: per target, the 30 nearest puzzles at or above it, the 30 nearest below it and 20 with a preferred theme within 100. At most 320 rows. The user's used puzzles stay out.
   - `save_session(conn, user_id, day, items)` reuses an item row for a puzzle or own-game move that has one. A second save for the same day raises `SessionExists`. 3b catches it and reads the first build's row.
