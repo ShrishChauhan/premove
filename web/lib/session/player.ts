@@ -1,0 +1,303 @@
+import type { components } from "@premove/api-client";
+import { criticality, type Eval, type Line } from "@premove/chess-core";
+import { Chess } from "chess.js";
+
+import { blunderChoices, type Choice } from "@/lib/session/choices";
+import { hint1, hint2, hint3 } from "@/lib/session/hints";
+import { isOwnGameCorrect } from "@/lib/session/judge";
+import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
+import type { Threat } from "@/lib/session/null-move";
+import { playUci, toFen } from "@/lib/session/position";
+import type { Fact, WhyCheck } from "@/lib/session/why";
+
+type TodayItem = components["schemas"]["TodayItem"];
+
+/** The item search: MultiPV lines in the item position, best first. */
+export type ItemSearch = {
+  lines: Line[];
+  /** The threat in the item position, when it was already searched. */
+  threat?: Threat;
+};
+
+/** How the item is played: a stored puzzle line, an own-game move, or a which-blunder pick. */
+export type Mode = "puzzle" | "own" | "pick";
+
+/** Where the item is. Only actions that fit the phase change the state. */
+export type Phase =
+  | { name: "loading" }
+  | { name: "move" }
+  | { name: "threat-pending" }
+  | { name: "checking"; uci: string }
+  | { name: "refutation"; fen: string; pv: string[] }
+  | { name: "choose"; choices: Choice[]; wrong: string[] }
+  | { name: "why-pending" }
+  | { name: "why"; check: WhyCheck }
+  | { name: "done" };
+
+/** One item in play. */
+export type PlayerState = {
+  item: TodayItem;
+  phase: Phase;
+  mode: Mode;
+  /** The item position. */
+  startFen: string;
+  /** The position the user moves in now. */
+  fen: string;
+  /** The item search lines. */
+  lines: Line[];
+  /** The move to find in `fen`. Hints 2 and 3 point at it. */
+  target?: string;
+  /** The line shown by hint 3. It starts with `target`. */
+  targetPv: string[];
+  puzzle?: PuzzleState;
+  /** The opponent's last reply in a puzzle, in SAN. */
+  lastReply?: string;
+  /** The threat search result and the position it belongs to. */
+  threat?: { fen: string; threat?: Threat };
+  wrongTries: number;
+  hintsUsed: number;
+  skipped: boolean;
+  dropped: boolean;
+};
+
+/** Everything that can happen to an item: user input and engine answers. */
+export type PlayerAction =
+  | { type: "searched"; search: ItemSearch }
+  | { type: "threat-searched"; threat?: Threat }
+  | { type: "move"; uci: string }
+  | { type: "after-searched"; fen: string; uci: string; lines: Line[] }
+  | { type: "retry" }
+  | { type: "hint" }
+  | { type: "skip" }
+  | { type: "pick"; uci: string }
+  | { type: "why-ready"; check?: WhyCheck }
+  | { type: "answer"; fact: Fact };
+
+/** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
+export type AttemptResult = {
+  correct: boolean;
+  hints_used: number;
+  skipped: boolean;
+  /** True for a which-blunder item that no longer works. */
+  dropped: boolean;
+};
+
+const MAX_HINTS = 3;
+const DONE: Phase = { name: "done" };
+
+/**
+ * Starts an item. It waits in `loading` for the item search.
+ *
+ * @param item - The item from today's session.
+ * @returns The state before any move.
+ */
+export function initPlayer(item: TodayItem): PlayerState {
+  const fen = toFen(item.epd);
+  const mode: Mode =
+    item.kind === "puzzle" ? "puzzle" : item.kind === "which_blunder" ? "pick" : "own";
+  return {
+    item,
+    phase: { name: "loading" },
+    mode,
+    startFen: fen,
+    fen,
+    lines: [],
+    targetPv: [],
+    wrongTries: 0,
+    hintsUsed: 0,
+    skipped: false,
+    dropped: false,
+  };
+}
+
+// The line for hint 3: the search line that starts with the target, else the target alone.
+function lineFor(lines: Line[], target: string): string[] {
+  const match = lines.find((l) => l.uci === target);
+  return match ? (match.pv ?? [match.uci]) : [target];
+}
+
+function ownTarget(state: PlayerState, target: string | undefined): PlayerState {
+  if (!target) return { ...state, skipped: true, dropped: true, phase: DONE };
+  const targetPv = lineFor(state.lines, target);
+  return { ...state, mode: "own", target, targetPv, phase: { name: "move" } };
+}
+
+function onSearched(state: PlayerState, search: ItemSearch): PlayerState {
+  const { item } = state;
+  const lines = search.lines;
+  const threat = search.threat ? { fen: state.fen, threat: search.threat } : undefined;
+  const base = { ...state, lines, threat };
+  if (state.mode === "own") return ownTarget(base, item.solution_uci[0] ?? lines[0]?.uci);
+  if (state.mode === "puzzle") {
+    const puzzle = startPuzzle(item.epd, item.solution_uci);
+    return { ...base, puzzle, ...puzzleTarget(puzzle), phase: { name: "move" } };
+  }
+  const played = item.solution_uci[0] ?? "";
+  const result = blunderChoices(state.fen, played, lines, item.item_id, item.role);
+  if (result.drop) return { ...base, skipped: true, dropped: true, phase: DONE };
+  // Rule 7: a close item with one choice plays as "find the better move".
+  if (result.choices.length < 2) return ownTarget(base, lines[0]?.uci);
+  return { ...base, phase: { name: "choose", choices: result.choices, wrong: [] } };
+}
+
+function puzzleTarget(puzzle: PuzzleState) {
+  const rest = puzzle.solution.slice(puzzle.index);
+  return { fen: puzzle.fen, target: rest[0], targetPv: [...rest] };
+}
+
+// The item ends solved. A correct solve on a critical position goes to the why check first.
+function solve(state: PlayerState): PlayerState {
+  const why =
+    state.mode !== "pick" &&
+    attemptResult(state).correct &&
+    criticality(state.startFen, state.lines) === "critical";
+  return { ...state, phase: why ? { name: "why-pending" } : DONE };
+}
+
+function onMove(state: PlayerState, uci: string): PlayerState {
+  if (!playUci(new Chess(state.fen), uci)) return state;
+  if (state.mode === "puzzle" && state.puzzle) {
+    const step = playPuzzleMove(state.puzzle, uci);
+    if (step.result === "solved") return solve(state);
+    if (step.result === "correct") {
+      const puzzle = step.state;
+      const next = { ...state, puzzle, ...puzzleTarget(puzzle), lastReply: step.reply };
+      // Hint 1 carries to the new position, so it waits for that position's threat search.
+      return needsThreat(next, next.hintsUsed)
+        ? { ...next, phase: { name: "threat-pending" } }
+        : next;
+    }
+  } else if (uci === state.target) {
+    return solve(state);
+  }
+  return { ...state, phase: { name: "checking", uci } };
+}
+
+function wrongMove(state: PlayerState, fen: string, lines: Line[]): PlayerState {
+  const best = lines[0];
+  const pv = best ? (best.pv ?? [best.uci]) : [];
+  // Rule 11: on the close item, a wrong move counts as one hint.
+  const close = state.item.role === "close";
+  const hintsUsed = close ? Math.min(MAX_HINTS, state.hintsUsed + 1) : state.hintsUsed;
+  const wrongTries = state.wrongTries + 1;
+  return { ...state, wrongTries, hintsUsed, phase: { name: "refutation", fen, pv } };
+}
+
+function onAfterSearched(state: PlayerState, uci: string, lines: Line[]): PlayerState {
+  const chess = new Chess(state.fen);
+  playUci(chess, uci);
+  const fen = chess.fen();
+  // Rule 10: no engine line means no legal reply. Mate is correct, stalemate is 0 cp.
+  if (lines.length === 0 && chess.isCheckmate()) return solve(state);
+  if (state.mode === "puzzle") return wrongMove(state, fen, lines);
+  const after: Eval = lines[0]?.eval ?? { kind: "cp", cp: 0 };
+  const best = state.lines[0];
+  const target = state.target ?? "";
+  if (best && isOwnGameCorrect(state.fen, uci, target, best, after) === "correct") {
+    return solve(state);
+  }
+  return wrongMove(state, fen, lines);
+}
+
+// Hint 1 waits for the threat search in the current position.
+function needsThreat(state: PlayerState, hintsUsed: number): boolean {
+  return hintsUsed === 1 && state.threat?.fen !== state.fen;
+}
+
+function onHint(state: PlayerState): PlayerState {
+  if (state.hintsUsed >= MAX_HINTS) return state;
+  const hintsUsed = state.hintsUsed + 1;
+  if (needsThreat(state, hintsUsed)) return { ...state, phase: { name: "threat-pending" } };
+  return { ...state, hintsUsed };
+}
+
+type Choose = Extract<Phase, { name: "choose" }>;
+
+function onPick(state: PlayerState, phase: Choose, uci: string): PlayerState {
+  if (!phase.choices.some((c) => c.uci === uci) || phase.wrong.includes(uci)) return state;
+  if (uci === state.item.solution_uci[0]) return solve(state);
+  const wrong = [...phase.wrong, uci];
+  return { ...state, wrongTries: state.wrongTries + 1, phase: { ...phase, wrong } };
+}
+
+/**
+ * Plays one action on an item. Actions that do not fit the phase return the same state, so a
+ * late engine answer changes nothing.
+ *
+ * @param state - The item now.
+ * @param action - User input or an engine answer.
+ * @returns The next state.
+ */
+export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
+  const { phase } = state;
+  if (action.type === "skip") {
+    const open = ["move", "threat-pending", "checking", "refutation", "choose"];
+    if (state.item.role === "close" || !open.includes(phase.name)) return state;
+    return { ...state, skipped: true, phase: DONE };
+  }
+  switch (phase.name) {
+    case "loading":
+      return action.type === "searched" ? onSearched(state, action.search) : state;
+    case "move":
+      if (action.type === "move") return onMove(state, action.uci);
+      return action.type === "hint" ? onHint(state) : state;
+    case "threat-pending": {
+      if (action.type !== "threat-searched") return state;
+      const threat = { fen: state.fen, threat: action.threat };
+      return { ...state, threat, hintsUsed: Math.max(1, state.hintsUsed), phase: { name: "move" } };
+    }
+    case "checking": {
+      if (action.type !== "after-searched") return state;
+      if (action.fen !== state.fen || action.uci !== phase.uci) return state;
+      return onAfterSearched(state, action.uci, action.lines);
+    }
+    case "refutation": {
+      if (action.type !== "retry") return state;
+      const next: Phase = needsThreat(state, state.hintsUsed)
+        ? { name: "threat-pending" }
+        : { name: "move" };
+      return { ...state, phase: next };
+    }
+    case "choose":
+      return action.type === "pick" ? onPick(state, phase, action.uci) : state;
+    case "why-pending":
+      if (action.type !== "why-ready") return state;
+      return { ...state, phase: action.check ? { name: "why", check: action.check } : DONE };
+    case "why":
+      return action.type === "answer" ? { ...state, phase: DONE } : state;
+    case "done":
+      return state;
+  }
+}
+
+/**
+ * Builds the hint text for the hints used so far.
+ *
+ * @param state - The item now.
+ * @returns Hint 1, 2 or 3 for the current position, or undefined before any hint.
+ */
+export function hintText(state: PlayerState): string | undefined {
+  const { fen, target, hintsUsed } = state;
+  if (!target || hintsUsed === 0) return undefined;
+  if (hintsUsed === 1) {
+    const threat = state.threat?.fen === fen ? state.threat.threat : undefined;
+    return hint1(fen, target, threat);
+  }
+  return hintsUsed === 2 ? hint2(fen, target) : hint3(fen, state.targetPv);
+}
+
+/**
+ * Reads the attempt result fields.
+ *
+ * @param state - The item, normally in `done`.
+ * @returns `correct` only with no wrong try, no hint and no skip, as the API requires.
+ */
+export function attemptResult(state: PlayerState): AttemptResult {
+  const { wrongTries, hintsUsed, skipped, dropped } = state;
+  return {
+    correct: wrongTries === 0 && hintsUsed === 0 && !skipped,
+    hints_used: hintsUsed,
+    skipped,
+    dropped,
+  };
+}

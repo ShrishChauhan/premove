@@ -135,6 +135,17 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Board (part 3a, `web/app/session/board.tsx`): 64 buttons, each labeled with square and piece. Black orientation reverses ranks and files. A pawn move to the last rank opens a picker with queen, rook, bishop, knight and Cancel. The board is read-only when disabled or without a move handler.
 - Clock (part 3a, `web/lib/session/clock.ts`): pure start, pause, resume and read functions, plus `useItemClock`. The hook pauses on `visibilitychange` and updates its `m:ss` display once per second.
 - Refutation stepper (part 3a, `web/app/session/refutation.tsx`): a read-only board shows one more ply of the engine line per tap. "Try again" works at any step.
+- Item player (part 3b, `web/lib/session/player.ts`): a pure reducer per item. Engine answers come in as actions. An action that does not fit the phase changes nothing, so a late answer is dropped. An after-move answer must match the position and move it was asked for.
+- Move to find: puzzles use the stored line. Own-game items use the first solution move. Hints 2 and 3 point at it. Hint 3 shows the item search line that starts with it, or the move alone. So a hinted move is always correct.
+- Threat on demand: hint 1 waits in `threat-pending` for the threat search in the current position. A failed or skipped search sends no threat, so hint 1 uses the forcing or quiet question.
+- Which blunder in the player: a wrong pick is marked, and the user picks again until right. `correct` means the first pick was right. No hints and no why check.
+- Close which-blunder with fewer than 2 choices: it plays as "find the better move" with the browser's best move, judged like an own-game item.
+- Dropped item: it ends at once, skipped, with 0 hints and `time_ms = 0`.
+- Wrong move: own-game moves other than the target wait for the after-move search. Within `INACCURACY_DROP` counts as correct. Else the refutation shows, then the user retries. A wrong puzzle move gets the same search for its refutation.
+- No legal reply after a user move: checkmate is correct. Stalemate is judged at 0 cp.
+- Close item: each wrong move counts as one hint, up to 3. Three wrong moves show the line. Skip does nothing.
+- Why check in the player: only after an item ends correct on a critical item position, never mid-puzzle. The answer is not saved.
+- `correct` is true only with no wrong try, no hint and no skip.
 - Moved out of D5: "concept met" cards go to Concept cards. The guest first session goes to D5 guest.
 
 ### Web push
