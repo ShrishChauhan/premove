@@ -161,7 +161,11 @@ function onMove(state: PlayerState, uci: string): PlayerState {
     if (step.result === "solved") return solve(state);
     if (step.result === "correct") {
       const puzzle = step.state;
-      return { ...state, puzzle, ...puzzleTarget(puzzle), lastReply: step.reply };
+      const next = { ...state, puzzle, ...puzzleTarget(puzzle), lastReply: step.reply };
+      // Hint 1 carries to the new position, so it waits for that position's threat search.
+      return needsThreat(next, next.hintsUsed)
+        ? { ...next, phase: { name: "threat-pending" } }
+        : next;
     }
   } else if (uci === state.target) {
     return solve(state);

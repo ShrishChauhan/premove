@@ -184,6 +184,21 @@ describe("puzzle item", () => {
     expect(state.phase).toMatchObject({ name: "refutation", pv: ["d8d1", "e1d1"] });
     expect(state.wrongTries).toBe(1);
   });
+
+  it("stays in move after a right move with no hint used", () => {
+    const state = run(puzzle(), move("e2e8"));
+    expect(state.phase).toEqual({ name: "move" });
+  });
+
+  it("waits for the threat search of the new position when hint 1 carries over", () => {
+    let state = run(puzzle(), HINT, { type: "threat-searched", threat: THREAT }, move("e2e8"));
+    expect(state).toMatchObject({ hintsUsed: 1, phase: { name: "threat-pending" } });
+    state = run(state, { type: "threat-searched" });
+    expect(state.phase).toEqual({ name: "move" });
+    expect(state.threat?.fen).toBe(state.fen);
+    // Rxe8 is a capture, so the new position asks the forcing question.
+    expect(hintText(state)).toBe("Which checks and captures do you have?");
+  });
 });
 
 describe("hints", () => {
