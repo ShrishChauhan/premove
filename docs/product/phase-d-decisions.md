@@ -154,6 +154,13 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - After-move with no legal reply: no search. The player judges mate or stalemate.
 - Engine owner: the page that starts the engine ends it. The session page (part 4) calls `engine.quit()`, the worker's `terminate`, on unmount. `itemEngine` never starts or ends it.
 - Item player (part 3c, `web/app/session/item-player.tsx`): runs each search in an effect by phase and drops answers after unmount. A failed item or after-move search shows "Search again". A failed threat search sends `threat-searched` with no threat. A failed why search skips the why check.
+- Progress sync (part 4a, `web/lib/session/api.ts`, `web/lib/session/sync.ts`):
+  - One serial queue per session holds start, every attempt and complete. Calls run one at a time, in order.
+  - Adding a call never waits. The page shows the next item at once.
+  - A 5xx or network error retries after 1, 2 and 4 seconds. Then the queue pauses as `failed` until the user taps Retry.
+  - A 401 stops the queue as `signed-out`. A 404, 409 or 422 stops it as `refused`. Nothing after it runs.
+  - Complete runs only after every attempt is saved. All three calls are idempotent, so a retry is safe.
+  - A started session replays from item 1 when reopened. Saved items resend, and the API keeps the first row.
 - Phone check (part 3c): Samsung Galaxy F55, Chrome 158, `/lab/session` Measure, second run. USB debugging would not authorise, so the phone loaded the dev server over home Wi-Fi. Dev only: `next dev -H 0.0.0.0`, `allowedDevOrigins` for `192.168.*.*`, a firewall rule for port 3000 from the local subnet.
 - Phone medians: item search 421 ms, threat search 421 ms, after-move search 426 ms, all three per item 1,251 ms. Engine load was 1,188 ms. Slowest single search was 978 ms. All pass the mark (item 2 s, after-move 1 s, threat 1 s), so part 4 needs no prefetch for speed.
 

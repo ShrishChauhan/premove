@@ -59,7 +59,13 @@ describe("createSync", () => {
     sync.complete();
 
     await vi.waitFor(() => expect(last(states)).toBe("saved"));
-    expect(log).toEqual(["start", "attempt item-1", "attempt item-2", "attempt item-3", "complete"]);
+    expect(log).toEqual([
+      "start",
+      "attempt item-1",
+      "attempt item-2",
+      "attempt item-3",
+      "complete",
+    ]);
     expect(states).toEqual(["saving", "saved"]);
   });
 
