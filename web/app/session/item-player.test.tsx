@@ -1,0 +1,155 @@
+import type { components } from "@premove/api-client";
+import type { Eval, Line } from "@premove/chess-core";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { ItemPlayer } from "@/app/session/item-player";
+import type { ItemEngine } from "@/lib/session/engine";
+import type { Threat } from "@/lib/session/null-move";
+
+type TodayItem = components["schemas"]["TodayItem"];
+
+const cp = (value: number): Eval => ({ kind: "cp", cp: value });
+const line = (value: Eval, pv: string[]): Line => ({ uci: pv[0] ?? "", eval: value, pv });
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+// e4 and d4 are close, so the position is not critical and no why check follows.
+const START_LINES = [
+  line(cp(30), ["e2e4", "e7e5"]),
+  line(cp(25), ["d2d4", "d7d5"]),
+  line(cp(20), ["g1f3", "g8f6"]),
+];
+
+afterEach(cleanup);
+
+function item(fields: Partial<TodayItem>): TodayItem {
+  return {
+    item_id: "00000000-0000-0000-0000-000000000001",
+    epd: START,
+    kind: "better_move",
+    role: "core",
+    rating: null,
+    solution_uci: ["e2e4"],
+    source: "user_game",
+    themes: [],
+    ...fields,
+  };
+}
+
+function fakeEngine(lines: Line[] = START_LINES, threat?: Threat) {
+  const engine: ItemEngine = {
+    searchItem: vi.fn(async () => lines),
+    searchThreat: vi.fn(async () => threat),
+    searchAfter: vi.fn(async () => [line(cp(-200), ["e7e5"])]),
+    threatAfter: vi.fn(async () => undefined),
+    timings: [],
+  };
+  return engine;
+}
+
+function square(name: string): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${name}( |$)`) });
+}
+
+async function play(uci: string) {
+  await screen.findAllByRole("button", { name: /^[a-h][1-8]( |$)/ });
+  fireEvent.click(square(uci.slice(0, 2)));
+  fireEvent.click(square(uci.slice(2, 4)));
+}
+
+test("the solution move ends the item correct with no hints", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} />);
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({
+      item_id: "00000000-0000-0000-0000-000000000001",
+      correct: true,
+      hints_used: 0,
+      skipped: false,
+    }),
+  );
+});
+
+test("hint 1 runs the threat search, then shows the hint", async () => {
+  const engine = fakeEngine();
+  render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Hint" }));
+  expect(await screen.findByTestId("hint")).toBeTruthy();
+  expect(engine.searchThreat).toHaveBeenCalledWith(expect.stringMatching(/^rnbqkbnr\/pppppppp\//));
+});
+
+test("a failed threat search still shows hint 1", async () => {
+  const engine = fakeEngine();
+  engine.searchThreat = vi.fn(async () => {
+    throw new Error("engine failed");
+  });
+  render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Hint" }));
+  expect(await screen.findByTestId("hint")).toBeTruthy();
+});
+
+test("a wrong move shows the refutation, then the target ends the item not correct", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} />);
+  await play("a2a3");
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: false, hints_used: 0 }));
+});
+
+test("skip ends the item skipped, and the close item has no skip", async () => {
+  const onDone = vi.fn();
+  const { unmount } = render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+  await waitFor(() =>
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ skipped: true })),
+  );
+  unmount();
+
+  render(<ItemPlayer item={item({ role: "close" })} engine={fakeEngine()} onDone={() => {}} />);
+  await screen.findByRole("button", { name: "Hint" });
+  expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+});
+
+test("a dropped which-blunder ends at once with time_ms 0", async () => {
+  const onDone = vi.fn();
+  // The played move e2e4 is the browser's best move, so the item drops.
+  const blunder = item({ kind: "which_blunder" });
+  render(<ItemPlayer item={blunder} engine={fakeEngine()} onDone={onDone} />);
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith({
+    item_id: blunder.item_id,
+    correct: false,
+    hints_used: 0,
+    skipped: true,
+    time_ms: 0,
+  });
+});
+
+test("which blunder shows the choices and a right pick ends the item", async () => {
+  const onDone = vi.fn();
+  const blunder = item({ kind: "which_blunder", solution_uci: ["a2a3"] });
+  render(<ItemPlayer item={blunder} engine={fakeEngine()} onDone={onDone} />);
+  const choices = await screen.findByRole("group", { name: "Choices" });
+  fireEvent.click(within(choices).getByRole("button", { name: "a3" }));
+  await waitFor(() =>
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: true })),
+  );
+});
+
+test("an answer after unmount changes nothing", async () => {
+  let finish: (lines: Line[]) => void = () => {};
+  const engine = fakeEngine();
+  engine.searchItem = vi.fn(() => new Promise<Line[]>((resolve) => (finish = resolve)));
+  const onDone = vi.fn();
+  const { unmount } = render(
+    <ItemPlayer item={item({ kind: "which_blunder" })} engine={engine} onDone={onDone} />,
+  );
+  unmount();
+  finish(START_LINES);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(onDone).not.toHaveBeenCalled();
+});
