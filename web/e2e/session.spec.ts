@@ -99,11 +99,13 @@ async function mockApi(page: Page, today: unknown) {
     }
     const body = route.request().postDataJSON() as Attempt;
     let status = 201;
-    if (body.item_id === id(2) && ++item2Calls === 1) status = 500;
-    if (body.item_id === id(2) && item2Calls === 2) {
-      // The retry ends only once item 3 shows, so a save that blocked play would hang here.
-      await expect(page.getByText("Item 3 of 5")).toBeVisible({ timeout: 60_000 });
+    if (body.item_id === id(2) && ++item2Calls === 1) {
+      // The failed save ends only once item 3 or a later screen shows. A save that blocked
+      // play would hang here, and the retry comes after it.
+      const later = page.getByText(/^Item [345] of 5$/).or(page.getByText("Session done"));
+      await expect(later).toBeVisible({ timeout: 60_000 });
       state.item3BeforeRetry = true;
+      status = 500;
     }
     events.push({ call: "attempt", body, status });
     return json(route, status, { session_id: SESSION_ID, status: "started" });
