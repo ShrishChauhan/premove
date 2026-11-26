@@ -270,3 +270,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-26 | D5 part 3c | Lab fixture 2 (Ra8 mate) shows no why check: fewer than 2 false facts | open | Cowork: pick a lab fixture that shows the why check in part 4
 2026-11-26 | D5 part 4a | A started session replays from item 1. The today answer does not list attempted items | open | Fix: add the attempted item ids to the today answer. Revisit when reopen events show up
 2026-11-26 | D5 part 4a | PR is 668 lines, over the 600 rule. The plan file is 163 of them. Code, tests and docs about 500 | open | Cowork: accept. Review by commit
+2026-11-26 | D5 part 4b | PR is 703 changed lines, over the 600 rule. Unit tests 203 and the e2e spec 198 of them. Code about 270 | open | Cowork: accept. Review by commit
