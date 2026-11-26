@@ -8,6 +8,8 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const nextConfig: NextConfig = {
   // Hide the framework name from response headers.
   poweredByHeader: false,
+  // Dev only: the D5 phone check loads the dev server over Wi-Fi from a home LAN address.
+  allowedDevOrigins: process.env.NODE_ENV === "development" ? ["192.168.*.*"] : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   // The Dockerfile sets NEXT_OUTPUT=standalone. `next start` and Playwright use the normal build.
