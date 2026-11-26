@@ -19,7 +19,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - None. PR #90 waits on Cowork review.
 
 ## Decisions made
-- Plan decision 5 changed: phone check over home Wi-Fi, not USB. Laptop Chrome policy blocks `chrome://inspect`. Samsung USB debugging would not authorise.
+- Plan decision 5 changed: phone check over home Wi-Fi, not USB. Samsung USB debugging would not authorise.
 - Phone medians (Galaxy F55): item 421 ms, threat 421 ms, after-move 426 ms. All pass. No prefetch needed for speed.
 - `searchThreat` reuses the item search memo for the real eval. In check: no search.
 - `searchAfter` runs no search when the move leaves no legal reply.
