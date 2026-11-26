@@ -268,3 +268,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-26 | D5 part 3c | Laptop Chrome policy blocks chrome://inspect. Samsung USB debugging would not authorise | workaround | Phone check over home Wi-Fi with dev-only allowedDevOrigins and a port 3000 firewall rule
 2026-11-26 | D5 part 3c | Claude Code killed background dev servers twice on low memory | workaround | Shrish runs the dev server in his own terminal for phone checks
 2026-11-26 | D5 part 3c | Lab fixture 2 (Ra8 mate) shows no why check: fewer than 2 false facts | open | Cowork: pick a lab fixture that shows the why check in part 4
+2026-11-26 | D5 part 4a | A started session replays from item 1. The today answer does not list attempted items | open | Fix: add the attempted item ids to the today answer. Revisit when reopen events show up
+2026-11-26 | D5 part 4a | PR is 668 lines, over the 600 rule. The plan file is 163 of them. Code, tests and docs about 500 | open | Cowork: accept. Review by commit
