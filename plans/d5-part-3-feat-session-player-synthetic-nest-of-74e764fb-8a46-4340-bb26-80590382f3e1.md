@@ -1,6 +1,6 @@
 # D5 part 3: board, item player reducer, clock, engine adapter, refutation stepper
 
-- Status: 3a merged (#88), 3b merged (#89). 3c done on `feat/session-player-item`. The phone check ran over Wi-Fi, not USB: decision 5 changed (see phase-d-decisions)
+- Status: done. 3a merged (#88), 3b merged (#89). 3c done on `feat/session-player-item` (PR #90). The phone check ran over Wi-Fi, not USB: decision 5 changed (see phase-d-decisions)
 - Session: D5 part 3 of 4 (split into 3a, 3b, 3c, sequential PRs)
 - Task: part 3 row of plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md, under its "Player rules" and the "Session player (D5)" block of docs/product/phase-d-decisions.md
 - Branch: 3a `feat/session-player-board`, 3b `feat/session-player-reducer`, 3c `feat/session-player-item`. Each branches from main after the previous PR merges. No stacking.
