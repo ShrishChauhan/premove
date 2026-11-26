@@ -136,3 +136,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - SQLAlchemy 2.1 deprecates distinct(expr). Use postgresql distinct_on via .ext().
 - Web tsc checks indexed access. Guard array reads, tests included, before typecheck.
 - Deleting a merged PR's branch closes PRs stacked on it. Do not stack PRs.
+- Low RAM kills background dev servers. Shrish runs them in his terminal.
+- Laptop Chrome blocks chrome://inspect. Phone checks use Wi-Fi and allowedDevOrigins.

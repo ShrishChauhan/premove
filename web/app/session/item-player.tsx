@@ -1,0 +1,210 @@
+"use client";
+
+import type { components } from "@premove/api-client";
+import { useEffect, useReducer, useRef, useState } from "react";
+
+import { Board } from "@/app/session/board";
+import { Refutation } from "@/app/session/refutation";
+import { useItemClock } from "@/lib/session/clock";
+import type { ItemEngine } from "@/lib/session/engine";
+import { attemptResult, hintText, initPlayer, playerReducer } from "@/lib/session/player";
+import { sideToMove } from "@/lib/session/position";
+import { type Fact, whyCheck } from "@/lib/session/why";
+
+type TodayItem = components["schemas"]["TodayItem"];
+type AttemptBody = components["schemas"]["AttemptBody"];
+
+/** Props of {@link ItemPlayer}. Give it a new `key` per item. */
+export type ItemPlayerProps = {
+  item: TodayItem;
+  /** The session searches. The session page starts the engine and ends it. */
+  engine: ItemEngine;
+  /** Called once, with the attempt body, when the item ends. */
+  onDone: (body: AttemptBody) => void;
+};
+
+const FACT_TEXT: Record<Fact, string> = {
+  mate: "It gives mate",
+  promotes: "It promotes a pawn",
+  material: "It wins material",
+  "stops-threat": "It stops a threat",
+};
+
+// The clock counts in these phases: from the first move the board accepts to the solve.
+const TIMED = ["move", "threat-pending", "checking", "refutation", "choose"];
+const SKIPPABLE = TIMED;
+
+/**
+ * Plays one session item on a plain board, from the item search to the attempt body.
+ *
+ * Engine searches run in effects, by phase: the item search on mount, the threat search in
+ * `threat-pending` and `why-pending`, and the after-move search in `checking`. Each effect
+ * drops its answer after unmount. A failed item or after-move search shows "Search again".
+ * A failed threat search sends no threat, and a failed why search skips the why check.
+ *
+ * @param props - See {@link ItemPlayerProps}.
+ * @returns The item player.
+ */
+export function ItemPlayer(props: ItemPlayerProps) {
+  const { item, engine, onDone } = props;
+  const [state, dispatch] = useReducer(playerReducer, item, initPlayer);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { phase, fen, startFen, lines } = state;
+  const { display, read } = useItemClock(TIMED.includes(phase.name));
+  const checkingUci = phase.name === "checking" ? phase.uci : undefined;
+
+  useEffect(() => {
+    if (phase.name !== "loading") return;
+    let live = true;
+    engine.searchItem(startFen).then(
+      (found) => live && dispatch({ type: "searched", search: { lines: found } }),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [engine, phase.name, startFen, attempt]);
+
+  useEffect(() => {
+    if (phase.name !== "threat-pending") return;
+    let live = true;
+    engine.searchThreat(fen).then(
+      (threat) => live && dispatch({ type: "threat-searched", threat }),
+      () => live && dispatch({ type: "threat-searched" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [engine, phase.name, fen]);
+
+  useEffect(() => {
+    if (!checkingUci) return;
+    let live = true;
+    engine.searchAfter(fen, checkingUci).then(
+      (found) => live && dispatch({ type: "after-searched", fen, uci: checkingUci, lines: found }),
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [engine, fen, checkingUci, attempt]);
+
+  useEffect(() => {
+    if (phase.name !== "why-pending") return;
+    let live = true;
+    const best = lines[0];
+    const ask = async () => {
+      const threatBefore = await engine.searchThreat(startFen);
+      // Rule 4: the threat after the best move matters only when a threat existed before.
+      const threatAfter =
+        threatBefore && best ? await engine.threatAfter(startFen, best) : undefined;
+      return whyCheck({ fen: startFen, lines, threatBefore, threatAfter, seed: item.item_id });
+    };
+    ask().then(
+      (check) => live && dispatch({ type: "why-ready", check }),
+      () => live && dispatch({ type: "why-ready" }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [engine, phase.name, startFen, lines, item.item_id]);
+
+  // The latest handler and clock reader, so the done effect runs once per item.
+  const finish = useRef({ onDone, read });
+  useEffect(() => {
+    finish.current = { onDone, read };
+  });
+  const sent = useRef(false);
+  useEffect(() => {
+    if (phase.name !== "done" || sent.current) return;
+    sent.current = true;
+    const { correct, hints_used, skipped, dropped } = attemptResult(state);
+    const time_ms = dropped ? 0 : finish.current.read();
+    finish.current.onDone({ item_id: state.item.item_id, correct, hints_used, skipped, time_ms });
+  }, [phase.name, state]);
+
+  const orientation = sideToMove(startFen);
+  const hint = hintText(state);
+  const canHint = phase.name === "move" && state.mode !== "pick" && state.hintsUsed < 3;
+  const canSkip = item.role !== "close" && SKIPPABLE.includes(phase.name);
+
+  return (
+    <section aria-label="Item">
+      <p>Time {display}</p>
+      {state.lastReply && <p>Opponent played {state.lastReply}</p>}
+      {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
+      {failed && (
+        <p data-testid="engine-error">
+          The engine stopped.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Search again
+          </button>
+        </p>
+      )}
+      {phase.name === "refutation" ? (
+        <Refutation
+          key={state.wrongTries}
+          fen={phase.fen}
+          pv={phase.pv}
+          orientation={orientation}
+          onRetry={() => dispatch({ type: "retry" })}
+        />
+      ) : (
+        <Board
+          fen={fen}
+          orientation={orientation}
+          onMove={phase.name === "move" ? (uci) => dispatch({ type: "move", uci }) : undefined}
+        />
+      )}
+      {phase.name === "checking" && !failed && <p>Checking your move</p>}
+      {phase.name === "threat-pending" && <p>Finding a hint</p>}
+      {hint && <p data-testid="hint">{hint}</p>}
+      {phase.name === "choose" && (
+        <div role="group" aria-label="Choices">
+          <p>Which move lost the most?</p>
+          {phase.choices.map((choice) => {
+            const wrong = phase.wrong.includes(choice.uci);
+            return (
+              <button
+                key={choice.uci}
+                type="button"
+                disabled={wrong}
+                aria-label={wrong ? `${choice.san}, wrong` : choice.san}
+                onClick={() => dispatch({ type: "pick", uci: choice.uci })}
+              >
+                {choice.san}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {phase.name === "why" && (
+        <div role="group" aria-label="Why">
+          <p>Why is this move best?</p>
+          {phase.check.choices.map((fact) => (
+            <button key={fact} type="button" onClick={() => dispatch({ type: "answer", fact })}>
+              {FACT_TEXT[fact]}
+            </button>
+          ))}
+        </div>
+      )}
+      {canHint && (
+        <button type="button" onClick={() => dispatch({ type: "hint" })}>
+          Hint
+        </button>
+      )}
+      {canSkip && (
+        <button type="button" onClick={() => dispatch({ type: "skip" })}>
+          Skip
+        </button>
+      )}
+    </section>
+  );
+}

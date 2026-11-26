@@ -264,3 +264,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-24 | D5 part 2 | PR #86 is stacked on #85. Merge #85 first, then retarget #86 to main if GitHub does not | fixed | Merged main into the branch after #85. No rebase
 2026-11-25 | D5 part 3a | 3a code, tests and docs reached about 560 lines, over the 430 estimate. Tests are about half | open | Cowork: accept or ask for a split
 2026-11-25 | D5 part 3b | 3b reached about 640 lines, over the 490 estimate. Tests are about 330 of them | open | Cowork: accept or ask for a split
+2026-11-26 | D5 part 3c | 3c reached 893 added lines, over the 590 estimate. Tests 305, lab page 238 | open | Cowork: accept or ask for a split
+2026-11-26 | D5 part 3c | Laptop Chrome policy blocks chrome://inspect. Samsung USB debugging would not authorise | workaround | Phone check over home Wi-Fi with dev-only allowedDevOrigins and a port 3000 firewall rule
+2026-11-26 | D5 part 3c | Claude Code killed background dev servers twice on low memory | workaround | Shrish runs the dev server in his own terminal for phone checks
+2026-11-26 | D5 part 3c | Lab fixture 2 (Ra8 mate) shows no why check: fewer than 2 false facts | open | Cowork: pick a lab fixture that shows the why check in part 4

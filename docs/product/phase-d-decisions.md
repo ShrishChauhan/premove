@@ -146,6 +146,28 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - Close item: each wrong move counts as one hint, up to 3. Three wrong moves show the line. Skip does nothing.
 - Why check in the player: only after an item ends correct on a critical item position, never mid-puzzle. The answer is not saved.
 - `correct` is true only with no wrong try, no hint and no skip.
+- Engine adapter (part 3c, `web/lib/session/engine.ts`): every session search runs at 100,000 nodes. The item search is MultiPV 3 in the item position. The after-move and threat searches are MultiPV 1.
+- Each answer is kept for the session: item and threat per position, after-move per position and move. So a repeat search never changes an item mid-play. A failed search is not kept, so the next call searches again.
+- One search at a time: all searches share one promise queue. The worker engine has one listener, so parallel searches would mix lines.
+- Threat search on demand: only for hint 1 and before the why check. It reuses the item search for the real eval. In check it runs no search.
+- Threat after the best move (why check only): only when a threat existed before. One null-move search after the first two plies of the best line. The best line's eval is the real eval, so no second search.
+- After-move with no legal reply: no search. The player judges mate or stalemate.
+- Engine owner: the page that starts the engine ends it. The session page (part 4) calls `engine.quit()`, the worker's `terminate`, on unmount. `itemEngine` never starts or ends it.
+- Item player (part 3c, `web/app/session/item-player.tsx`): runs each search in an effect by phase and drops answers after unmount. A failed item or after-move search shows "Search again". A failed threat search sends `threat-searched` with no threat. A failed why search skips the why check.
+- Phone check (part 3c): Samsung Galaxy F55, Chrome 158, `/lab/session` Measure, second run. USB debugging would not authorise, so the phone loaded the dev server over home Wi-Fi. Dev only: `next dev -H 0.0.0.0`, `allowedDevOrigins` for `192.168.*.*`, a firewall rule for port 3000 from the local subnet.
+- Phone medians: item search 421 ms, threat search 421 ms, after-move search 426 ms, all three per item 1,251 ms. Engine load was 1,188 ms. Slowest single search was 978 ms. All pass the mark (item 2 s, after-move 1 s, threat 1 s), so part 4 needs no prefetch for speed.
+
+  | item | item_ms | threat_ms | after_ms | total_ms |
+  |---|---|---|---|---|
+  | 1 better_move | 522 | 545 | 560 | 1627 |
+  | 2 better_move | 368 | 379 | 393 | 1140 |
+  | 3 which_blunder | 478 | 917 | 978 | 2372 |
+  | 4 puzzle | 473 | 463 | 426 | 1362 |
+  | 5 anything_here | 369 | 27 | 397 | 792 |
+  | 6 better_move | 77 | 21 | 0 | 99 |
+  | median | 421 | 421 | 426 | 1251 |
+
+- The medians leave out searches that did not run (0 ms). Fixture 6's after-move test move mates, so it ran no search. Laptop medians for the same run were 377, 381 and 384 ms.
 - Moved out of D5: "concept met" cards go to Concept cards. The guest first session goes to D5 guest.
 
 ### Web push
