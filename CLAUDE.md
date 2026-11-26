@@ -138,3 +138,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Deleting a merged PR's branch closes PRs stacked on it. Do not stack PRs.
 - Low RAM kills background dev servers. Shrish runs them in his terminal.
 - Samsung USB debugging would not authorise. Phone checks use Wi-Fi and allowedDevOrigins.
+- E2E route holds: wait for a screen or any later one. Play may pass it.
