@@ -26,7 +26,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Issues: docs/process/issues-log.md, 2026-11-26 D5 part 4a, 2 lines.
 
 ## Tests
-- `npm run test -w @premove/web`: 27 files, 255 passed (24 new: api 15, sync 9).
+- `npm run test -w @premove/web`: 27 files, 255 passed (24 new: api 17, sync 7).
 - typecheck, lint, format:check in web: clean.
 
 ## Next step (first thing the next session does)
