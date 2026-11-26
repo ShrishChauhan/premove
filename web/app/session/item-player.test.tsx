@@ -69,6 +69,7 @@ test("the solution move ends the item correct with no hints", async () => {
       hints_used: 0,
       skipped: false,
     }),
+    { dropped: false },
   );
 });
 
@@ -97,7 +98,9 @@ test("a wrong move shows the refutation, then the target ends the item not corre
   fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
   await play("e2e4");
   await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: false, hints_used: 0 }));
+  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: false, hints_used: 0 }), {
+    dropped: false,
+  });
 });
 
 test("skip ends the item skipped, and the close item has no skip", async () => {
@@ -105,7 +108,9 @@ test("skip ends the item skipped, and the close item has no skip", async () => {
   const { unmount } = render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} />);
   fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
   await waitFor(() =>
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ skipped: true })),
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ skipped: true }), {
+      dropped: false,
+    }),
   );
   unmount();
 
@@ -120,13 +125,10 @@ test("a dropped which-blunder ends at once with time_ms 0", async () => {
   const blunder = item({ kind: "which_blunder" });
   render(<ItemPlayer item={blunder} engine={fakeEngine()} onDone={onDone} />);
   await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-  expect(onDone).toHaveBeenCalledWith({
-    item_id: blunder.item_id,
-    correct: false,
-    hints_used: 0,
-    skipped: true,
-    time_ms: 0,
-  });
+  expect(onDone).toHaveBeenCalledWith(
+    { item_id: blunder.item_id, correct: false, hints_used: 0, skipped: true, time_ms: 0 },
+    { dropped: true },
+  );
 });
 
 test("which blunder shows the choices and a right pick ends the item", async () => {
@@ -136,7 +138,9 @@ test("which blunder shows the choices and a right pick ends the item", async () 
   const choices = await screen.findByRole("group", { name: "Choices" });
   fireEvent.click(within(choices).getByRole("button", { name: "a3" }));
   await waitFor(() =>
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: true })),
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: true }), {
+      dropped: false,
+    }),
   );
 });
 
