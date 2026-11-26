@@ -1,6 +1,6 @@
 # D5 part 4: session page, progress sync, end screen
 
-- Status: approved with changes (Cowork, 2026-11-26)
+- Status: in progress. PR 4a done (step 8, PR #91). PR 4b not started
 - Session: D5 part 4, split into 4a and 4b (sequential PRs, never stacked)
 - Task: `/session` page per plans/refactored-frolicking-alpaca-of-1cc26f8c-2e47-4ca3-8ded-989dc46a263a.md (part 4 row) and phase-d-decisions.md "Session player (D5)"
 - Branch: 4a `feat/session-player-sync`, then 4b `feat/session-player-screen` (from main after 4a merges)

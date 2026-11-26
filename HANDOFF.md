@@ -4,35 +4,32 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-26
-- Task: D5 part 3c of 3a/3b/3c. Plan plans/d5-part-3-feat-session-player-synthetic-nest-of-74e764fb-8a46-4340-bb26-80590382f3e1.md
-- Branch: feat/session-player-item (PR #90, base main)
-- Status: 3c done. CI green on #90. D5 part 3 complete after merge.
+- Task: D5 part 4a of 4a/4b. Plan plans/pasted-content-id-6f99-pickup-zazzy-deer-of-f69446db-f449-4f7b-9d14-e29da003b819.md
+- Branch: feat/session-player-sync (PR #91, base main)
+- Status: 4a done. CI running on #91 at handoff. 4b not started.
 
 ## Done
-- `web/lib/session/engine.ts`: `itemEngine`, `ITEM_LIMIT`, `ITEM_LINES`, types `ItemEngine`, `Timing`, `SearchKind`. One queue, memo per FEN, threat on demand, `threatAfter`.
-- `web/app/session/item-player.tsx`: `ItemPlayer`. Effects per phase, `threat-searched` dispatch, `onDone` once.
-- `web/app/lab/session/page.tsx`, `lab-session-client.tsx`: six fixtures, Play, Measure (fresh adapter per fixture).
-- `web/next.config.ts`: dev-only `allowedDevOrigins: ["192.168.*.*"]` for the Wi-Fi phone check.
-- Docs: phase-d rules 1 to 4, engine owner (`engine.quit()` on session page unmount), phone numbers. ARCHITECTURE rows.
+- `web/lib/session/api.ts`: `fetchToday`, `startSession`, `saveAttempt`, `completeSession`. Types `TodaySession`, `AttemptBody`, `TodayResult`, `CallOutcome`.
+- `web/lib/session/sync.ts`: `createSync`, `RETRY_DELAYS_MS`, types `SyncState`, `SyncCalls`, `Sync`. Serial queue, retry 1/2/4 s, pause as `failed`, stop on `signed-out`/`refused`.
+- Lesson fix in CLAUDE.md. Plan file committed in the first commit.
+- Docs: phase-d "Progress sync (part 4a)", ARCHITECTURE `web/lib/session/` row, issues-log replay line, design-notes line.
 
 ## In progress (exact stopping point)
-- None. PR #90 waits on Cowork review.
+- None. PR #91 waits on CI and Cowork review.
 
 ## Decisions made
-- Plan decision 5 changed: phone check over home Wi-Fi, not USB. Samsung USB debugging would not authorise.
-- Phone medians (Galaxy F55): item 421 ms, threat 421 ms, after-move 426 ms. All pass. No prefetch needed for speed.
-- `searchThreat` reuses the item search memo for the real eval. In check: no search.
-- `searchAfter` runs no search when the move leaves no legal reply.
+- Cowork accepted: replay from item 1, pause after retries with Retry, leave the old issues-log line, split 4a then 4b.
+- `SyncCalls` take the session id already bound. The 4b page binds them.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-26, 4 lines.
+- Issues: docs/process/issues-log.md, 2026-11-26 D5 part 4a, 2 lines.
 
 ## Tests
-- `npm run test -w @premove/web`: 25 files, 231 passed (17 new: engine 9, item-player 8).
-- typecheck, lint, format:check in web: clean. CI on #90: all jobs pass.
+- `npm run test -w @premove/web`: 27 files, 255 passed (24 new: api 15, sync 9).
+- typecheck, lint, format:check in web: clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/session-player-item`. Shrish merges #90 with tools/merge-pr.ps1.
-2. Remove the firewall rule "Premove dev 3000 (LAN)" if still there.
-3. Then D5 part 4: `/session` page, API calls, end screen. The page owns `startEngine` and calls `quit()` on unmount.
+1. Confirm CI green on #91. Cowork reviews `git diff main...feat/session-player-sync`. Shrish merges #91.
+2. Then D5 part 4b on `feat/session-player-screen` from main, plan steps 4b 1 to 12.
+3. 4b must apply Cowork required change 1: which-blunder fixture that hangs the queen (no f2f3), own-game items play only the stored move, run the spec with `--repeat-each=3` and record it in the PR body.
