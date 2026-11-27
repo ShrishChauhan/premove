@@ -4,7 +4,11 @@ import type { Report } from "@premove/chess-core";
 export const STORE_VERSION = 1;
 
 const DB_NAME = "premove";
+/** The database version. Version 2 adds the `guest` store. */
+const DB_VERSION = 2;
 const STORE = "reports";
+/** Every object store. An upgrade creates the missing ones and keeps the rest. */
+const STORES = [STORE, "guest"];
 
 /** One saved report, on the visitor's device only (Phase C decision "Report storage"). */
 export type SavedReport = {
@@ -50,7 +54,7 @@ export function isCurrent(value: unknown): value is SavedReport {
  */
 export async function saveReport(record: SavedReport): Promise<boolean> {
   try {
-    const db = await open();
+    const db = await openDb();
     await request(
       db.transaction(STORE, "readwrite").objectStore(STORE).put(record, reportKey(record.username)),
     );
@@ -69,7 +73,7 @@ export async function saveReport(record: SavedReport): Promise<boolean> {
  */
 export async function loadReport(username: string): Promise<SavedReport | undefined> {
   try {
-    const db = await open();
+    const db = await openDb();
     const value = await request(
       db.transaction(STORE, "readonly").objectStore(STORE).get(reportKey(username)),
     );
@@ -80,13 +84,27 @@ export async function loadReport(username: string): Promise<SavedReport | undefi
   }
 }
 
-function open(): Promise<IDBDatabase> {
-  const opening = indexedDB.open(DB_NAME, 1);
-  opening.onupgradeneeded = () => opening.result.createObjectStore(STORE);
+/**
+ * Opens the `premove` database. A version 1 database keeps its reports on the upgrade.
+ *
+ * @returns The open database. The caller closes it.
+ */
+export function openDb(): Promise<IDBDatabase> {
+  const opening = indexedDB.open(DB_NAME, DB_VERSION);
+  opening.onupgradeneeded = () => {
+    const db = opening.result;
+    for (const name of STORES) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name);
+  };
   return request(opening);
 }
 
-function request<T>(req: IDBRequest<T>): Promise<T> {
+/**
+ * Waits for an IndexedDB request.
+ *
+ * @param req - The request.
+ * @returns Its result. Rejects with its error.
+ */
+export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

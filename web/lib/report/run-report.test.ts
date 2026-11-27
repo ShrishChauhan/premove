@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { type Game, parseGames } from "@premove/chess-core";
+import { analysisJobs, type Game, parseGames, userColor } from "@premove/chess-core";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
@@ -59,6 +59,18 @@ describe("runReport", () => {
     expect(sample.lichessMoves).toBeGreaterThan(0);
     // Lichess moves have lines, so every analyzed move has a criticality.
     expect(style.criticalShare.total).toBe(sample.positions);
+
+    // The planner's moves: user moves with an engine line, from the newest 20 games only.
+    const { guestMoves } = final;
+    expect(guestMoves.length).toBeGreaterThan(0);
+    // A game with no user move to analyze (one fixture game) has no analysis.
+    const played = games.filter((g) => analysisJobs(g, userColor(g, USER)!).length > 0);
+    const newest = played.sort((a, b) => b.createdAt - a.createdAt).slice(0, 20);
+    expect(new Set(guestMoves.map((m) => m.gameId))).toEqual(new Set(newest.map((g) => g.id)));
+    for (const move of guestMoves) {
+      expect(move.ply).toBeGreaterThanOrEqual(1);
+      expect(move.bestMoveUci).toMatch(/^[a-h][1-8][a-h][1-8][qrbn]?$/);
+    }
 
     const analyzing = states.filter((s) => s.kind === "analyzing");
     expect(analyzing.length).toBeGreaterThan(1);
