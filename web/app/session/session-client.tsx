@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Home, SessionRun, SIGN_IN } from "@/app/session/session-run";
+import { GuestSignIn, Home, SessionRun, SIGN_IN } from "@/app/session/session-run";
 import {
   completeSession,
   fetchToday,
@@ -12,6 +12,7 @@ import {
   type TodayResult,
   type TodaySession,
 } from "@/lib/session/api";
+import { guestCalls, type GuestRecord, loadGuest } from "@/lib/session/guest-store";
 
 // Only a scheduled or started session with an id has items to play.
 function playable(session: TodaySession): session is TodaySession & { session_id: string } {
@@ -22,16 +23,24 @@ function playable(session: TodaySession): session is TodaySession & { session_id
 /**
  * Loads today's session and plays it with `SessionRun`, or shows why there is none.
  *
- * The engine starts only when today's session has items. The API keeps the first saved
- * attempt per item.
+ * A signed-out visitor plays the guest session from IndexedDB instead, if the report built one.
+ * Its saves stay on the device. The engine starts only when a session has items. The API and
+ * the guest record keep the first saved attempt per item.
  */
 export function SessionClient() {
   const [today, setToday] = useState<TodayResult | "loading">("loading");
   const [loadTry, setLoadTry] = useState(0);
+  const [guest, setGuest] = useState<GuestRecord | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
-    fetchToday().then((result) => live && setToday(result));
+    fetchToday().then(async (result) => {
+      // A guest record is read only when signed out, so a signed-in user never plays it.
+      const record = result === "signed-out" ? await loadGuest() : undefined;
+      if (!live) return;
+      setGuest(record);
+      setToday(result);
+    });
     return () => {
       live = false;
     };
@@ -39,12 +48,34 @@ export function SessionClient() {
 
   if (today === "loading") return <p>Loading today&apos;s session</p>;
   if (today === "signed-out") {
+    if (guest?.status === "completed") {
+      return (
+        <>
+          <p>First session done</p>
+          <GuestSignIn />
+        </>
+      );
+    }
+    if (guest && guest.items.length > 0) {
+      return (
+        <SessionRun
+          key={guest.clientId}
+          items={guest.items}
+          started={guest.status === "started"}
+          calls={guestCalls()}
+          signedIn={false}
+        />
+      );
+    }
     return (
       <>
         <p>Sign in to train.</p>
         <a className="underline" href={SIGN_IN}>
           Sign in with Lichess
         </a>
+        <Link className="underline" href="/report">
+          Get your report
+        </Link>
       </>
     );
   }
@@ -101,6 +132,7 @@ export function SessionClient() {
         attempt: (body) => saveAttempt(id, body),
         complete: () => completeSession(id),
       }}
+      signedIn
     />
   );
 }

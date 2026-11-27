@@ -43,7 +43,18 @@ export type SessionRunProps = {
   started: boolean;
   /** Where start, each attempt and complete are saved. */
   calls: SyncCalls;
+  /** False for a guest. Saves then stay on this device until sign-in. */
+  signedIn: boolean;
 };
+
+/** The sign-in link a guest sees after the session. */
+export function GuestSignIn() {
+  return (
+    <a className="underline" href={SIGN_IN}>
+      Sign in with Lichess to save this session
+    </a>
+  );
+}
 
 /**
  * Plays one session: starts the engine, plays each item and shows the end screen.
@@ -56,8 +67,9 @@ export type SessionRunProps = {
  * @param props.items - The items in play order.
  * @param props.started - True when the session was started before.
  * @param props.calls - Where start, each attempt and complete are saved.
+ * @param props.signedIn - False for a guest.
  */
-export function SessionRun({ items, started, calls }: SessionRunProps) {
+export function SessionRun({ items, started, calls, signedIn }: SessionRunProps) {
   const [engine, setEngine] = useState<EngineState>({ status: "loading" });
   const [engineTry, setEngineTry] = useState(0);
   const [stage, setStage] = useState<Stage>("intro");
@@ -95,7 +107,9 @@ export function SessionRun({ items, started, calls }: SessionRunProps) {
       <>
         <h1>Session done</h1>
         <p data-testid="next-game-focus">{nextGameFocus(results)}</p>
-        <p data-testid="save-state">{SAVE_TEXT[save]}</p>
+        <p data-testid="save-state">
+          {!signedIn && save === "saved" ? "Saved on this device" : SAVE_TEXT[save]}
+        </p>
         {save === "failed" && (
           <button type="button" onClick={() => sync.current?.retry()}>
             Retry
@@ -106,6 +120,7 @@ export function SessionRun({ items, started, calls }: SessionRunProps) {
             Sign in with Lichess
           </a>
         )}
+        {!signedIn && <GuestSignIn />}
         <Home />
       </>
     );
