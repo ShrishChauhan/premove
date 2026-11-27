@@ -199,6 +199,15 @@ Part 1, the planner port (`web/lib/session/guest-plan.ts`, `guest-moves.ts`):
 - Its fields match the upload's `move_analysis` row: 1-based ply, the EPD, and the best move and eval from the first engine line. The only tag is criticality.
 - The guest session is 10 minutes.
 
+Part 2, guest play (`web/lib/session/guest-store.ts`, `web/app/session/session-run.tsx`):
+- The full report plans the session (`withGuestClose(planGuest(moves, 10))`) and saves one guest record in IndexedDB. The report page then links to `/session`.
+- The `premove` database moves to version 2 with a `guest` store. The upgrade creates missing stores, so version 1 reports stay.
+- Rebuild rule: a new report replaces the record when there is none, it is for another username, or it is still scheduled with no attempts. A started session never changes, as on the server.
+- The record holds the items as `TodayItem` plus `game_id` and `ply`, the status, the upload state (`pending`) and at most one attempt per item. The first attempt per item wins.
+- Status moves scheduled to started to completed, one step at a time.
+- `/session` reads the record only when `GET /sessions/today` gives 401. `SessionRun` plays it with guest calls that write IndexedDB. A storage failure gives `error`, so Retry works.
+- A completed record shows "First session done" and the sign-in link. No record or no items shows the sign-in screen and a link to `/report`.
+
 ### Web push
 - Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
 - iOS delivers web push only when the PWA is on the home screen, and the permission prompt needs a tap. Setup asks for push after the first session, never on first load.
