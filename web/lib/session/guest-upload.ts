@@ -3,10 +3,13 @@ import type { Report } from "@premove/chess-core";
 
 import type { GuestRecord } from "@/lib/session/guest-store";
 
+// The API's 422 detail for a report about another player. Other 422s are validation errors.
+const MISMATCH_DETAIL = "The report is for another Lichess player";
+
 /**
  * How a guest upload ended. `done` covers a first upload (201) and a repeat (200).
  * `refused` means the report is for another Lichess player (422), so it stays on the device.
- * `error` covers any other status or a network failure, so the next open retries.
+ * `error` covers any other status, any other 422 or a network failure, so the next open retries.
  */
 export type UploadOutcome = "done" | "refused" | "signed-out" | "error";
 
@@ -40,12 +43,14 @@ export async function uploadGuest(
     skipped: a.skipped,
   }));
   try {
-    const { response } = await client.POST("/guest-upload", {
+    const { response, error } = await client.POST("/guest-upload", {
       body: { client_id: record.clientId, report, attempts },
     });
     if (response.status === 200 || response.status === 201) return "done";
     if (response.status === 401) return "signed-out";
-    return response.status === 422 ? "refused" : "error";
+    // A validation 422 has a detail list. It may pass after a schema fix, so it retries.
+    const detail: unknown = (error as { detail?: unknown } | undefined)?.detail;
+    return response.status === 422 && detail === MISMATCH_DETAIL ? "refused" : "error";
   } catch {
     return "error";
   }

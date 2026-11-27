@@ -33,12 +33,12 @@ const RECORD: GuestRecord = {
   ],
 };
 
-// A fake fetch that answers with one status, and records the request.
-function answer(status: number) {
+// A fake fetch that answers with one status and body, and records the request.
+function answer(status: number, body: unknown = { client_id: CLIENT_ID, stored: status === 201 }) {
   const requests: Request[] = [];
   const fetch = async (input: Request) => {
     requests.push(input);
-    return new Response(JSON.stringify({ client_id: CLIENT_ID, stored: status === 201 }), {
+    return new Response(JSON.stringify(body), {
       status,
       headers: { "content-type": "application/json" },
     });
@@ -77,12 +77,25 @@ describe("uploadGuest", () => {
   it.each([
     [201, "done"],
     [200, "done"],
-    [422, "refused"],
     [401, "signed-out"],
     [500, "error"],
     [413, "error"],
   ])("maps status %i to %s", async (status, expected) => {
     expect(await uploadGuest(RECORD, REPORT, answer(status).fetch, BASE)).toBe(expected);
+  });
+
+  it("gives refused for the API's player mismatch 422", async () => {
+    const mismatch = { detail: "The report is for another Lichess player" };
+
+    expect(await uploadGuest(RECORD, REPORT, answer(422, mismatch).fetch, BASE)).toBe("refused");
+  });
+
+  it("gives error for a validation 422 with a detail list, so the next open retries", async () => {
+    const invalid = {
+      detail: [{ type: "missing", loc: ["body", "attempts", 0, "kind"], msg: "Field required" }],
+    };
+
+    expect(await uploadGuest(RECORD, REPORT, answer(422, invalid).fetch, BASE)).toBe("error");
   });
 
   it("gives error when the network fails", async () => {
