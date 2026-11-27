@@ -184,6 +184,21 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 - The medians leave out searches that did not run (0 ms). Fixture 6's after-move test move mates, so it ran no search. Laptop medians for the same run were 377, 381 and 384 ms.
 - Moved out of D5: "concept met" cards go to Concept cards. The guest first session goes to D5 guest.
 
+### Guest session (D5 guest)
+
+Plan: plans/d5-guest-per-docs-product-phas-wiggly-snail-of-ac0f2501-cabc-49c2-895b-bcebc220d6a9.md. Three PRs, each from main after the previous one merges.
+
+Part 1, the planner port (`web/lib/session/guest-plan.ts`, `guest-moves.ts`):
+- `planGuest` ports the Python planner for a user with no puzzles, attempts or solved items. That leaves the warm-up and own-game core items.
+- No random choice is left, so both ports must give the same plan. `api/tests/fixtures/sessions/guest_sessions.json` holds 5 cases. The Python test and the web test both read it.
+- A fixture change runs the web job in CI (`.github/scripts/ci-changes.sh`).
+- Not ported: puzzles, the rating estimate, targets, themes, focus, stretch and the Python close.
+- `withGuestClose` adds a guest-only close: a replay of the warm-up, so the first session ends on a likely win. No warm-up means no close. The Python planner has no such rule.
+- Item ids: `${gameId}:${ply}:${kind}`. The close item adds `:close`.
+- `guestMoves` uses the rule of `store.load_inputs`: the user's moves of the newest 20 analyzed games. A move without an engine line stays out.
+- Its fields match the upload's `move_analysis` row: 1-based ply, the EPD, and the best move and eval from the first engine line. The only tag is criticality.
+- The guest session is 10 minutes.
+
 ### Web push
 - Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
 - iOS delivers web push only when the PWA is on the home screen, and the permission prompt needs a tap. Setup asks for push after the first session, never on first load.
@@ -221,7 +236,7 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
 | D4 part 3b | feat/session-today | `GET /sessions/today`: build on open, cache, invalidation | API tests cover build, reuse and a parallel build |
 | D5 | feat/session-player | Session screen (unstyled): board, clock per item, hint ladder, "why not my move", skip, end on a win, next-game focus. Attempts saved. Four parts: API, logic, board, screen | Playwright plays a full session with a mocked API. Attempts rows match |
 | D5 guest | feat/session-player-guest | Guest first session built in the browser: planner port, IndexedDB storage, attempts path of `POST /guest-upload`. Before D6 | Playwright plays a guest session. The upload on sign-in stores its attempts |
-| D3 follow-up | feat/browser-import | Browser import on open, raw-lines upload endpoint, shared Lichess limiter. The nightly all-accounts cron goes. Before any public traffic | A second import stores nothing new |
+| D3 follow-up | feat/browser-import | Browser import on open, raw-lines upload endpoint, shared Lichess limiter. The nightly all-accounts cron goes. Convert guest attempts to `items` and `attempts` rows after the first import, from the stored `game_id`, `ply`, `kind` and `role`. Before any public traffic | A second import stores nothing new. A guest upload's attempts become rows once |
 | Coach gateway | feat/coach-gateway | LLM gateway with claim check, cache and budget. E7 follow-ups | Position-chat eval passes |
 | Position chat | feat/position-chat | Free-text questions inside session items, answered on the board | Eval and API tests pass |
 | Concept cards | feat/concept-cards | `concepts` and `user_concepts` tables, Collection tab, first verified cards. "Concept met" cards in session items | Cards show for tagged items |

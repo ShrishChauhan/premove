@@ -268,3 +268,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 26) D5 part 3c: phone check moved to Wi-Fi (USB blocked). Dev-only allowedDevOrigins added. Phone medians pass.
 - (Nov 26) D5 part 4 plan: a reopened started session replays from item 1. Saves pause after 3 retries with a Retry button.
 - (Nov 26) D5 part 4b: the which-blunder e2e fixture hangs the queen (1. e4 d5 Qg4). The 3 spec runs happen in CI reruns, not --repeat-each.
+- (Nov 27) D5 guest plan: Cowork added a guest close that replays the warm-up. Part 1 ports the planner with a shared golden file.
