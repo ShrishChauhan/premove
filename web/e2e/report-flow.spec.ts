@@ -37,6 +37,11 @@ test("reaches the full report after a partial report, and a reload keeps it", as
   });
   await expect(page.getByTestId("report-kind")).toHaveText("full", { timeout: 170_000 });
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
+  // The full report plans the first session in the browser (D5 guest).
+  await expect(page.getByRole("link", { name: "Play your first session" })).toHaveAttribute(
+    "href",
+    "/session",
+  );
   const json = await page.getByTestId("report-json").textContent();
   const report = JSON.parse(json ?? "{}");
   expect(report.username).toBe("thibault");
