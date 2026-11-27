@@ -55,6 +55,20 @@ MAX_ITEM_MS = 3_600_000
 """One hour. The item clock has no limit, but a longer time is a tab left open."""
 
 
+def check_unaided(*, correct: bool, skipped: bool, hints_used: int) -> None:
+    """Apply the rule that `correct` means solved with no skip and no hint.
+
+    `AttemptBody` and the guest upload's attempts share it.
+
+    Raises:
+        ValueError: When a skipped or hinted attempt is marked correct.
+    """
+    if correct and skipped:
+        raise ValueError("A skipped item cannot be correct.")
+    if correct and hints_used > 0:
+        raise ValueError("An item solved with a hint cannot be correct.")
+
+
 class AttemptBody(BaseModel):
     """The result of one item, sent when the item ends (solved or skipped).
 
@@ -72,10 +86,7 @@ class AttemptBody(BaseModel):
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
-        if self.correct and self.skipped:
-            raise ValueError("A skipped item cannot be correct.")
-        if self.correct and self.hints_used > 0:
-            raise ValueError("An item solved with a hint cannot be correct.")
+        check_unaided(correct=self.correct, skipped=self.skipped, hints_used=self.hints_used)
         return self
 
 

@@ -2,18 +2,26 @@
 
 import json
 from collections.abc import Callable, Coroutine
-from typing import Annotated, Any, ClassVar
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy.dialects.postgresql import insert
 
 from premove.auth.dependencies import CurrentUser
 from premove.db.models import UCI_MOVE, GuestUpload
 from premove.db.session import Db
+from premove.sessions.schemas import MAX_ITEM_MS, check_unaided
 
 # Checked from the header, before the body is read.
 MAX_BODY_BYTES = 256 * 1024
@@ -21,6 +29,7 @@ MAX_REPORT_BYTES = 64 * 1024
 MAX_ATTEMPTS = 30
 
 UciMove = Annotated[str, StringConstraints(pattern=f"^{UCI_MOVE}$")]
+LichessGameId = Annotated[str, StringConstraints(pattern="^[A-Za-z0-9]{8}$")]
 
 
 class LimitedBodyRoute(APIRoute):
@@ -56,16 +65,32 @@ router = APIRouter(route_class=LimitedBodyRoute)
 
 
 class GuestAttempt(BaseModel):
-    """One try at one item of the guest's first session. Built in the browser."""
+    """One try at one item of the guest's first session. Built in the browser.
+
+    `correct` follows the `AttemptBody` rule: solved with no skip and no hint.
+    `game_id` and `ply` name the item's origin, so a later task can turn it into rows.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    # The position, without move counters. D5 makes it an `items` row.
+    # A guest has own-game items only. No puzzles.
+    kind: Literal["better_move", "which_blunder", "anything_here", "conversion"]
+    # The guest session has no stretch item.
+    role: Literal["warm_up", "core", "close"]
+    game_id: LichessGameId
+    ply: int = Field(ge=1)
+    # The position, without move counters.
     epd: str = Field(min_length=1, max_length=100)
     solution_uci: list[UciMove] = Field(min_length=1, max_length=20)
     correct: bool
     hints_used: int = Field(ge=0, le=3)
-    time_ms: int = Field(ge=0)
+    time_ms: int = Field(ge=0, le=MAX_ITEM_MS)
+    skipped: bool = False
+
+    @model_validator(mode="after")
+    def _correct_means_unaided(self) -> "GuestAttempt":
+        check_unaided(correct=self.correct, skipped=self.skipped, hints_used=self.hints_used)
+        return self
 
 
 class GuestReport(BaseModel):

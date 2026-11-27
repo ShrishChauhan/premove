@@ -396,14 +396,36 @@ export interface components {
         /**
          * GuestAttempt
          * @description One try at one item of the guest's first session. Built in the browser.
+         *
+         *     `correct` follows the `AttemptBody` rule: solved with no skip and no hint.
+         *     `game_id` and `ply` name the item's origin, so a later task can turn it into rows.
          */
         GuestAttempt: {
             /** Correct */
             correct: boolean;
             /** Epd */
             epd: string;
+            /** Game Id */
+            game_id: string;
             /** Hints Used */
             hints_used: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "better_move" | "which_blunder" | "anything_here" | "conversion";
+            /** Ply */
+            ply: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "warm_up" | "core" | "close";
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
             /** Solution Uci */
             solution_uci: string[];
             /** Time Ms */

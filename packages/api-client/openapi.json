@@ -146,7 +146,7 @@
       },
       "GuestAttempt": {
         "additionalProperties": false,
-        "description": "One try at one item of the guest's first session. Built in the browser.",
+        "description": "One try at one item of the guest's first session. Built in the browser.\n\n`correct` follows the `AttemptBody` rule: solved with no skip and no hint.\n`game_id` and `ply` name the item's origin, so a later task can turn it into rows.",
         "properties": {
           "correct": {
             "title": "Correct",
@@ -158,11 +158,45 @@
             "title": "Epd",
             "type": "string"
           },
+          "game_id": {
+            "pattern": "^[A-Za-z0-9]{8}$",
+            "title": "Game Id",
+            "type": "string"
+          },
           "hints_used": {
             "maximum": 3.0,
             "minimum": 0.0,
             "title": "Hints Used",
             "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "better_move",
+              "which_blunder",
+              "anything_here",
+              "conversion"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ply": {
+            "minimum": 1.0,
+            "title": "Ply",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "warm_up",
+              "core",
+              "close"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "skipped": {
+            "default": false,
+            "title": "Skipped",
+            "type": "boolean"
           },
           "solution_uci": {
             "items": {
@@ -175,12 +209,17 @@
             "type": "array"
           },
           "time_ms": {
+            "maximum": 3600000.0,
             "minimum": 0.0,
             "title": "Time Ms",
             "type": "integer"
           }
         },
         "required": [
+          "kind",
+          "role",
+          "game_id",
+          "ply",
           "epd",
           "solution_uci",
           "correct",
