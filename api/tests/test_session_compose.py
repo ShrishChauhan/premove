@@ -338,3 +338,30 @@ def dump_item(item: PlannedItem) -> dict[str, Any]:
     for key in ("solution_uci", "themes"):
         raw[key] = list(raw[key])
     return raw
+
+
+# The web port (web/lib/session/guest-plan.test.ts) reads the same guest_sessions.json.
+GUEST_CASES = json.loads((FIXTURES / "guest_sessions.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", GUEST_CASES, ids=[case["name"] for case in GUEST_CASES])
+def test_guest_golden_sessions(case: dict[str, Any]) -> None:
+    for move in case["moves"]:
+        board = chess.Board(move["epd"])
+        assert board.is_valid()
+        for uci in (move["move_uci"], move["best_move_uci"]):
+            assert chess.Move.from_uci(uci) in board.legal_moves
+    inputs = PlannerInput(moves=tuple(load_move(move) for move in case["moves"]))
+    items = compose(inputs, case["minutes"], seed=0)
+    assert [guest_fields(item) for item in items] == case["expected"]
+
+
+def guest_fields(item: PlannedItem) -> dict[str, Any]:
+    return {
+        "role": item.role,
+        "kind": item.kind,
+        "epd": item.epd,
+        "solution_uci": list(item.solution_uci),
+        "game_id": str(item.game_id),
+        "ply": item.ply,
+    }

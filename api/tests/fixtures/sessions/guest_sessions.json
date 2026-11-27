@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "name": "ten-minutes",
+      "minutes": 10,
+      "moves": [
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 11, "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h4g5", "eval_before": {"cp": 50}, "eval_after": {"cp": -20}, "error": "inaccuracy", "tags": ["phase:opening", "motif:missed-capture"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 15, "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h3g5", "eval_before": {"cp": 80}, "eval_after": {"cp": -60}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 19, "epd": "rnb1kbnr/1pp4p/p2p1p2/4p1p1/1P4qP/2P4N/P2PPP1R/RNBQKB2 w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 20}, "eval_after": {"cp": -250}, "error": "blunder", "tags": ["phase:middlegame", "criticality:critical"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 25, "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "move_uci": "b3e6", "best_move_uci": "b3e6", "eval_before": {"cp": 30}, "eval_after": {"cp": 30}, "error": "good", "tags": ["phase:middlegame", "criticality:critical"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 21, "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "move_uci": "a1a2", "best_move_uci": "d5b6", "eval_before": {"cp": 400}, "eval_after": {"cp": 50}, "error": "blunder", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 27, "epd": "rnbk1bnr/6p1/pppppp1p/q2N2P1/4PP2/PP5P/2PP4/R1BQKBNR w Q -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 10}, "eval_after": {"cp": -50}, "error": "inaccuracy", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 9, "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "c4d5", "eval_before": {"cp": 0}, "eval_after": {"cp": -350}, "error": "blunder", "tags": ["phase:opening", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 17, "epd": "r1bNkbnr/ppp3p1/4p3/7p/2pn1P2/8/PP1PP1PP/RNBQKB1R w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 100}, "eval_after": {"cp": -30}, "error": "mistake", "tags": ["phase:middlegame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 23, "epd": "r1bNkb1r/p1p1n1p1/1p2p3/8/PPpn1P1p/N7/3PP1PP/R1BQKB1R w Qkq -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 200}, "eval_after": {"cp": -100}, "error": "blunder", "tags": ["phase:middlegame", "missed-mate"]}
+      ],
+      "expected": [
+        {"role": "warm_up", "kind": "better_move", "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "solution_uci": ["h3g5"], "game_id": "00000000-0000-0000-0000-000000000001", "ply": 15},
+        {"role": "core", "kind": "conversion", "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "solution_uci": ["d5b6"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 21},
+        {"role": "core", "kind": "better_move", "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "solution_uci": ["a3b4"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 13},
+        {"role": "core", "kind": "which_blunder", "epd": "rnb1kbnr/1pp4p/p2p1p2/4p1p1/1P4qP/2P4N/P2PPP1R/RNBQKB2 w Qkq -", "solution_uci": ["a2a4"], "game_id": "00000000-0000-0000-0000-000000000001", "ply": 19},
+        {"role": "core", "kind": "conversion", "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "solution_uci": ["c4d5"], "game_id": "00000000-0000-0000-0000-000000000003", "ply": 9}
+      ]
+    },
+    {
+      "name": "five-minutes",
+      "minutes": 5,
+      "moves": [
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 11, "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h4g5", "eval_before": {"cp": 50}, "eval_after": {"cp": -20}, "error": "inaccuracy", "tags": ["phase:opening", "motif:missed-capture"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 15, "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h3g5", "eval_before": {"cp": 80}, "eval_after": {"cp": -60}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 19, "epd": "rnb1kbnr/1pp4p/p2p1p2/4p1p1/1P4qP/2P4N/P2PPP1R/RNBQKB2 w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 20}, "eval_after": {"cp": -250}, "error": "blunder", "tags": ["phase:middlegame", "criticality:critical"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 25, "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "move_uci": "b3e6", "best_move_uci": "b3e6", "eval_before": {"cp": 30}, "eval_after": {"cp": 30}, "error": "good", "tags": ["phase:middlegame", "criticality:critical"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 21, "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "move_uci": "a1a2", "best_move_uci": "d5b6", "eval_before": {"cp": 400}, "eval_after": {"cp": 50}, "error": "blunder", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 27, "epd": "rnbk1bnr/6p1/pppppp1p/q2N2P1/4PP2/PP5P/2PP4/R1BQKBNR w Q -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 10}, "eval_after": {"cp": -50}, "error": "inaccuracy", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 9, "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "c4d5", "eval_before": {"cp": 0}, "eval_after": {"cp": -350}, "error": "blunder", "tags": ["phase:opening", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 17, "epd": "r1bNkbnr/ppp3p1/4p3/7p/2pn1P2/8/PP1PP1PP/RNBQKB1R w Qkq -", "move_uci": "a2a4", "best_move_uci": "a2a3", "eval_before": {"cp": 100}, "eval_after": {"cp": -30}, "error": "mistake", "tags": ["phase:middlegame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 23, "epd": "r1bNkb1r/p1p1n1p1/1p2p3/8/PPpn1P1p/N7/3PP1PP/R1BQKB1R w Qkq -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 200}, "eval_after": {"cp": -100}, "error": "blunder", "tags": ["phase:middlegame", "missed-mate"]}
+      ],
+      "expected": [
+        {"role": "warm_up", "kind": "better_move", "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "solution_uci": ["h3g5"], "game_id": "00000000-0000-0000-0000-000000000001", "ply": 15},
+        {"role": "core", "kind": "conversion", "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "solution_uci": ["d5b6"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 21},
+        {"role": "core", "kind": "conversion", "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "solution_uci": ["c4d5"], "game_id": "00000000-0000-0000-0000-000000000003", "ply": 9}
+      ]
+    },
+    {
+      "name": "core-reorder",
+      "minutes": 10,
+      "moves": [
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 15, "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h3g5", "eval_before": {"cp": 80}, "eval_after": {"cp": -60}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 21, "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "move_uci": "a1a2", "best_move_uci": "d5b6", "eval_before": {"cp": 300}, "eval_after": {"cp": 100}, "error": "mistake", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 9, "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "c4d5", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:opening", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000003", "minutes": 0, "ply": 11, "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h4g5", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:opening", "motif:missed-capture"]}
+      ],
+      "expected": [
+        {"role": "warm_up", "kind": "better_move", "epd": "rnb1kbnr/1ppqp2p/p2p1p2/6p1/1P4PP/7N/P1PPPPR1/RNBQKB2 w Qkq -", "solution_uci": ["h3g5"], "game_id": "00000000-0000-0000-0000-000000000001", "ply": 15},
+        {"role": "core", "kind": "better_move", "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "solution_uci": ["a3b4"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 13},
+        {"role": "core", "kind": "conversion", "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "solution_uci": ["d5b6"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 21},
+        {"role": "core", "kind": "better_move", "epd": "r2qkbnr/pppbpppp/8/3p4/2Pn1P2/7N/PP1PP1PP/RNBQKBR1 w Qkq -", "solution_uci": ["c4d5"], "game_id": "00000000-0000-0000-0000-000000000003", "ply": 9},
+        {"role": "core", "kind": "better_move", "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "solution_uci": ["h4g5"], "game_id": "00000000-0000-0000-0000-000000000003", "ply": 11}
+      ]
+    },
+    {
+      "name": "quiet-newest-game",
+      "minutes": 10,
+      "moves": [
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 25, "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "move_uci": "b3e6", "best_move_uci": "b3e6", "eval_before": {"cp": 30}, "eval_after": {"cp": 30}, "error": "good", "tags": ["phase:middlegame", "criticality:critical"]},
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 11, "epd": "rnb1kbnr/pppqpp1p/3p4/6p1/1P4PP/8/P1PPPP1R/RNBQKBN1 w Qkq -", "move_uci": "a2a3", "best_move_uci": "h4g5", "eval_before": {"cp": 50}, "eval_after": {"cp": 40}, "error": "good", "tags": ["phase:opening"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": -150}, "error": "mistake", "tags": ["phase:middlegame", "motif:hangs-piece"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 21, "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "move_uci": "a1a2", "best_move_uci": "d5b6", "eval_before": {"cp": 400}, "eval_after": {"cp": 50}, "error": "blunder", "tags": ["phase:endgame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 27, "epd": "rnbk1bnr/6p1/pppppp1p/q2N2P1/4PP2/PP5P/2PP4/R1BQKBNR w Q -", "move_uci": "a1b1", "best_move_uci": "a1a2", "eval_before": {"cp": 10}, "eval_after": {"cp": -50}, "error": "inaccuracy", "tags": ["phase:endgame"]}
+      ],
+      "expected": [
+        {"role": "warm_up", "kind": "better_move", "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "solution_uci": ["b3e6"], "game_id": "00000000-0000-0000-0000-000000000001", "ply": 25},
+        {"role": "core", "kind": "conversion", "epd": "rnb1kbnr/3p1pp1/ppp1p2p/q2N4/6P1/PP5P/2PPPP2/R1BQKBNR w Qkq -", "solution_uci": ["d5b6"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 21},
+        {"role": "core", "kind": "better_move", "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "solution_uci": ["a3b4"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 13},
+        {"role": "core", "kind": "anything_here", "epd": "rnbk1bnr/6p1/pppppp1p/q2N2P1/4PP2/PP5P/2PP4/R1BQKBNR w Q -", "solution_uci": ["a1a2"], "game_id": "00000000-0000-0000-0000-000000000002", "ply": 27}
+      ]
+    },
+    {
+      "name": "nothing-to-train",
+      "minutes": 10,
+      "moves": [
+        {"game_id": "00000000-0000-0000-0000-000000000001", "minutes": 2880, "ply": 25, "epd": "r1b1kbnr/1p1n3p/p2p1p2/2p1p3/1P4qp/1QP4N/P2PPP1R/RNBK1B2 w kq -", "move_uci": "b3e6", "best_move_uci": "b3e6", "eval_before": {"cp": 30}, "eval_after": {"cp": 30}, "error": "good", "tags": ["phase:middlegame"]},
+        {"game_id": "00000000-0000-0000-0000-000000000002", "minutes": 1440, "ply": 13, "epd": "rnbqk1nr/2pp1pp1/pp2p2p/8/1b4P1/PP5P/2PPPP2/RNBQKBNR w KQkq -", "move_uci": "a1a2", "best_move_uci": "a3b4", "eval_before": {"cp": 0}, "eval_after": {"cp": 0}, "error": "good", "tags": ["phase:middlegame"]}
+      ],
+      "expected": []
+    }
+  ]
+}
