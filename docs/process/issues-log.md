@@ -275,3 +275,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-26 | D5 part 4b | Cowork asked for --repeat-each=3. Shrish chose 3 CI runs (push plus 2 gh run rerun --job) instead | workaround | Results in the PR #92 body
 2026-11-27 | D5 guest part 1 | PR is about 940 lines, over the 600 rule. The plan is 149 and the fixture 92. Code about 330, tests about 330 | open | Cowork: accept. Review by commit
 2026-11-27 | D5 guest part 1 | guestMoves drops the planned color argument. Jobs hold only user moves and evals are White's view | open | Cowork: confirm
+2026-11-27 | D5 guest part 2 | PR is about 1,000 added lines, over the 600 estimate. About 190 move unchanged into session-run.tsx, about 450 are tests | open | Cowork: accept. Review by commit
+2026-11-27 | D5 guest part 2 | withAttempt(record, body) looks up the item in the record. The plan passed the item as a third argument | open | Cowork: confirm
+2026-11-27 | D5 guest part 2 | Guest items and attempts also hold game_id and ply for the part 3 upload. The plan named only TodayItem fields | open | Cowork: confirm
+2026-11-27 | D5 guest part 2 | Client id uses crypto.getRandomValues. randomUUID needs a secure origin, and Wi-Fi phone checks have none | workaround | newClientId in guest-store.ts
