@@ -1,6 +1,6 @@
 # D5 guest: first session in the browser
 
-- Status: in progress, part 2 done (step 16). Approved with changes (Cowork, 2026-11-27)
+- Status: done, part 3 done (step 24). Approved with changes (Cowork, 2026-11-27)
 - Session: D5 guest (phase-d-decisions.md session plan row "D5 guest")
 - Task: a guest plays a first session built in the browser from the report's analyzed games. Sign-in uploads its attempts once.
 - Branch: three sequential PRs, each from main after the previous one merges

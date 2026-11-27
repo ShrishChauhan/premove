@@ -279,3 +279,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-27 | D5 guest part 2 | withAttempt(record, body) looks up the item in the record. The plan passed the item as a third argument | open | Cowork: confirm
 2026-11-27 | D5 guest part 2 | Guest items and attempts also hold game_id and ply for the part 3 upload. The plan named only TodayItem fields | open | Cowork: confirm
 2026-11-27 | D5 guest part 2 | Client id uses crypto.getRandomValues. randomUUID needs a secure origin, and Wi-Fi phone checks have none | workaround | newClientId in guest-store.ts
+2026-11-27 | D5 guest part 3 | API pytest not run locally. The Claude desktop app was open with about 1 GB free RAM | workaround | Model rules checked without DB. CI runs pytest
+2026-11-27 | D5 guest part 3 | GuestUpload shows an error line too. The plan named only done and refused lines | open | Cowork: confirm
+2026-11-27 | D5 guest part 3 | PR is about 610 lines, over the 420 estimate. About 60 are generated, about 300 are tests | open | Cowork: accept
