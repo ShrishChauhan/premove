@@ -3,36 +3,35 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-11-26
-- Task: D5 part 4b of 4a/4b. Plan plans/pasted-content-id-6f99-pickup-zazzy-deer-of-f69446db-f449-4f7b-9d14-e29da003b819.md
-- Branch: feat/session-player-screen (PR #92, base main)
-- Status: 4b done. CI green on #92. Waits on Cowork review.
+- Date: 2026-11-27
+- Task: D5 guest part 1 of 3. Plan plans/d5-guest-per-docs-product-phas-wiggly-snail-of-ac0f2501-cabc-49c2-895b-bcebc220d6a9.md
+- Branch: feat/session-player-guest-plan (PR #93, base main)
+- Status: part 1 done. CI was running at handoff. Waits on Cowork review.
 
 ## Done
-- `web/app/session/page.tsx`: `/session` page, Suspense shell around `SessionClient`.
-- `web/app/session/session-client.tsx`: `SessionClient`. Load states, engine owner (`startEngine`, `itemEngine`, `quit()` on unmount, live flag), Start/Continue, item flow over `createSync`, end screen with `nextGameFocus` and Retry.
-- `ItemPlayer` `onDone(body, { dropped })`. `item-player.test.tsx`: 4 assertions take the second argument.
-- `web/app/page.tsx`: "Today's session" link. `web/e2e/sign-in.spec.ts` checks it.
-- `web/e2e/session.spec.ts`: five-item session with real Stockfish WASM and a mocked sessions API, plus the empty day.
-- Cowork change 1: the which-blunder fixture is 1. e4 d5 Qg4 (hangs the queen). Own-game items play stored moves only.
-- Docs: phase-d "Session page (part 4b)", ARCHITECTURE `web/app/session/` row, design-notes line, lesson in CLAUDE.md.
+- `api/tests/fixtures/sessions/guest_sessions.json`: 5 golden cases. `test_guest_golden_sessions` in `api/tests/test_session_compose.py` reads it.
+- `web/lib/session/guest-plan.ts`: `planGuest(moves, minutes)`, `withGuestClose(items)` (Cowork change 1), types `GuestMove`, `PlannedGuestItem` (with `id`).
+- `web/lib/session/guest-moves.ts`: `guestMoves(games, jobs, analyses)`. No `color` argument: jobs are user moves, evals are White's view.
+- `.github/scripts/ci-changes.sh`: the golden file runs the web job.
+- Docs: phase-d "Guest session (D5 guest)", D3 follow-up row (Cowork change 2), ARCHITECTURE, glossary "Guest session", design-notes.
 
 ## In progress (exact stopping point)
-- None. PR #92 waits on Cowork review and Shrish's merge.
+- None. Part 1 steps 1 to 8 done. Part 2 starts at step 9 after #93 merges.
 
 ## Decisions made
-- The 3 spec runs happened in CI: run 45836790748, attempts 1 to 3 (push plus 2 `gh run rerun --job`). All passed. Results are in the PR body.
-- Unit tests mock `@/lib/session/api` rather than `fetch`. The api module already has its own fetch tests.
+- Decisions 2 to 5 accepted as the review states. Decision 1 replaced by `withGuestClose`.
+- Added case `core-reorder` to cover the `_arrange` tie.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-26 D5 part 4b, 3 lines (PR size about 710 lines, first e2e spec bug fixed, CI reruns instead of --repeat-each).
+- Issues: docs/process/issues-log.md, 2026-11-27 D5 guest part 1, 2 lines.
 
 ## Tests
-- `npm run test -w @premove/web`: 28 files, 269 passed (14 new in `session-client.test.tsx`).
-- After the last change: `vitest run app/session lib/session`: 17 files, 161 passed.
-- typecheck, lint, format:check in web: clean. CI e2e: 15 passed, 3 times.
+- `uv run pytest -q tests/test_session_compose.py`: 36 passed.
+- `npx vitest run lib/session`: 15 files, 154 passed (29 new).
+- Hand edit of one expected item failed both ports. Reverted.
+- web typecheck, lint, format:check: clean.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/session-player-screen`. Shrish merges #92.
-2. Then the next roadmap task after D5 part 4. /pickup plans it.
+1. Check CI on #93. Cowork reviews `git diff main...feat/session-player-guest-plan`. Shrish merges.
+2. /pickup D5 guest part 2 (`feat/session-player-guest-play`). Part 2 calls `withGuestClose` after `planGuest` in the report hook.

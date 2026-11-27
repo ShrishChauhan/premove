@@ -273,3 +273,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-26 | D5 part 4b | PR is 703 changed lines, over the 600 rule. Unit tests 203 and the e2e spec 198 of them. Code about 270 | open | Cowork: accept. Review by commit
 2026-11-26 | D5 part 4b | First CI e2e failed: the spec held the item 2 retry until item 3 showed, but play had passed it | fixed | Hold the first failed save until item 3 or a later screen shows (commit 1b27eb3)
 2026-11-26 | D5 part 4b | Cowork asked for --repeat-each=3. Shrish chose 3 CI runs (push plus 2 gh run rerun --job) instead | workaround | Results in the PR #92 body
+2026-11-27 | D5 guest part 1 | PR is about 940 lines, over the 600 rule. The plan is 149 and the fixture 92. Code about 330, tests about 330 | open | Cowork: accept. Review by commit
+2026-11-27 | D5 guest part 1 | guestMoves drops the planned color argument. Jobs hold only user moves and evals are White's view | open | Cowork: confirm
