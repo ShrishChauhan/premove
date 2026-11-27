@@ -7,6 +7,8 @@ import { SessionClient } from "@/app/session/session-client";
 import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
 import * as api from "@/lib/session/api";
 import { FOCUS } from "@/lib/session/focus";
+import * as guest from "@/lib/session/guest-store";
+import type { SyncCalls } from "@/lib/session/sync";
 
 type TodayItem = components["schemas"]["TodayItem"];
 type TodaySession = components["schemas"]["TodaySession"];
@@ -38,6 +40,13 @@ vi.mock("@/lib/session/api", () => ({
   startSession: vi.fn(),
   saveAttempt: vi.fn(),
   completeSession: vi.fn(),
+}));
+
+// The real record helpers, with storage and the guest calls replaced.
+vi.mock("@/lib/session/guest-store", async (actual) => ({
+  ...(await actual<typeof import("@/lib/session/guest-store")>()),
+  loadGuest: vi.fn(),
+  guestCalls: vi.fn(),
 }));
 
 afterEach(cleanup);
@@ -200,4 +209,87 @@ test("an engine start that settles after unmount quits at once", async () => {
   unmount();
   resolve(fakeEngine());
   await waitFor(() => expect(quit).toHaveBeenCalledTimes(1));
+});
+
+function guestRecord(status: guest.GuestRecord["status"] = "scheduled"): guest.GuestRecord {
+  const plan = [1, 2].map((n) => ({
+    id: `game000${n}:${n}:better_move`,
+    role: n === 1 ? ("warm_up" as const) : ("core" as const),
+    kind: "better_move" as const,
+    epd: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -",
+    solutionUci: ["e2e4"],
+    gameId: `game000${n}`,
+    ply: n,
+  }));
+  const record = guest.newGuestRecord("FakeUser", plan, "client-1", new Date());
+  return { ...record, status };
+}
+
+function guestFakes(): SyncCalls {
+  const calls = {
+    start: vi.fn().mockResolvedValue("ok"),
+    attempt: vi.fn().mockResolvedValue("ok"),
+    complete: vi.fn().mockResolvedValue("ok"),
+  };
+  vi.mocked(guest.guestCalls).mockReturnValue(calls);
+  return calls;
+}
+
+test("a guest with a saved session plays it on this device", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue(guestRecord());
+  const calls = guestFakes();
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish game0001:1:better_move" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish game0002:2:better_move" }));
+
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  await waitFor(() => expect(calls.complete).toHaveBeenCalledTimes(1));
+  expect(calls.start).toHaveBeenCalledTimes(1);
+  expect(calls.attempt).toHaveBeenCalledTimes(2);
+  expect(api.startSession).not.toHaveBeenCalled();
+  expect(await screen.findByText("Saved on this device")).toBeTruthy();
+  const signIn = screen.getByRole("link", { name: "Sign in with Lichess to save this session" });
+  expect(signIn.getAttribute("href")).toBe("/api/auth/lichess/start");
+});
+
+test("a started guest session shows Continue", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue(guestRecord("started"));
+  guestFakes();
+  render(<SessionClient />);
+  expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
+});
+
+test("a completed guest session asks for sign-in and starts no engine", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue(guestRecord("completed"));
+  render(<SessionClient />);
+  expect(await screen.findByText("First session done")).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: "Sign in with Lichess to save this session" }),
+  ).toBeTruthy();
+  expect(startEngine).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["no guest record", undefined],
+  ["a guest record with no items", { ...guestRecord(), items: [] }],
+])("a visitor with %s gets sign-in and a report link", async (_, record) => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue(record);
+  render(<SessionClient />);
+  expect(await screen.findByText("Sign in to train.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Get your report" }).getAttribute("href")).toBe(
+    "/report",
+  );
+  expect(startEngine).not.toHaveBeenCalled();
+});
+
+test("a signed-in session reads no guest record", async () => {
+  answer(today());
+  render(<SessionClient />);
+  await screen.findByRole("button", { name: "Start" });
+  expect(guest.loadGuest).not.toHaveBeenCalled();
 });

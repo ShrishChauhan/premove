@@ -1,6 +1,7 @@
 "use client";
 
 import type { Report } from "@premove/chess-core";
+import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { poolSize } from "@/lib/engine/pool";
@@ -8,6 +9,14 @@ import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { fetchGames } from "@/lib/lichess/games";
 import { type ReportError, type ReportState, runReport } from "@/lib/report/run-report";
 import { loadReport, saveReport, STORE_VERSION } from "@/lib/report/store";
+import { type GuestMove, planGuest, withGuestClose } from "@/lib/session/guest-plan";
+import {
+  loadGuest,
+  newClientId,
+  newGuestRecord,
+  saveGuest,
+  shouldRebuild,
+} from "@/lib/session/guest-store";
 
 const MESSAGES: Record<ReportError, string> = {
   "unknown-user": "No Lichess player has this username.",
@@ -53,6 +62,7 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [partialAt, setPartialAt] = useState<string | null>(null);
   const [saveNote, setSaveNote] = useState<string | null>(null);
+  const [guestReady, setGuestReady] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   // Saves run one after another, so a slow partial save never replaces the full report.
   const savingRef = useRef<Promise<void>>(Promise.resolve());
@@ -85,6 +95,19 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
     });
   }
 
+  // Plans the first session from the full report. A started session is kept, as on the server.
+  function saveSession(name: string, moves: GuestMove[]) {
+    savingRef.current = savingRef.current.then(async () => {
+      let record = await loadGuest();
+      if (shouldRebuild(record, name)) {
+        const items = withGuestClose(planGuest(moves, 10));
+        const next = newGuestRecord(name, items, newClientId(), new Date());
+        record = (await saveGuest(next)) ? next : undefined;
+      }
+      setGuestReady(!!record && record.items.length > 0);
+    });
+  }
+
   async function onAnalyze(event: FormEvent) {
     event.preventDefault();
     const name = username.trim();
@@ -93,6 +116,7 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
     setShown(null);
     setPartialAt(null);
     setSaveNote(null);
+    setGuestReady(false);
     const controller = new AbortController();
     abortRef.current = controller;
     let partialShown = false;
@@ -116,6 +140,7 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
     if (final.kind === "done") {
       setShown({ kind: "full", report: final.report });
       save(name, "full", final.report);
+      saveSession(name, final.guestMoves);
     }
   }
 
@@ -152,6 +177,11 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
       )}
       {partialAt && <p data-testid="report-partial-at">{partialAt}</p>}
       {saveNote && <p data-testid="report-saved">{saveNote}</p>}
+      {guestReady && (
+        <Link className="underline" href="/session">
+          Play your first session
+        </Link>
+      )}
       {shown && (
         <>
           <p data-testid="report-kind">{shown.kind}</p>

@@ -15,6 +15,8 @@ import {
   TWO_PASS,
 } from "@/lib/engine/pool";
 import type { FetchResult } from "@/lib/lichess/games";
+import { guestMoves } from "@/lib/session/guest-moves";
+import type { GuestMove } from "@/lib/session/guest-plan";
 
 /** Why a report could not be made. The page shows one sentence for each. */
 export type ReportError =
@@ -30,7 +32,7 @@ export type ReportError =
 export type ReportState =
   | { kind: "fetching" }
   | { kind: "analyzing"; progress: Progress; partial?: Report }
-  | { kind: "done"; report: Report; failedMoves: number }
+  | { kind: "done"; report: Report; failedMoves: number; guestMoves: GuestMove[] }
   | { kind: "error"; error: ReportError }
   | { kind: "cancelled" };
 
@@ -51,7 +53,8 @@ export type ReportDeps = {
  *
  * The analysis uses the full limit of ADR 0011, two-pass from ADR 0012 and shallow lines on
  * Lichess-eval moves. The partial report is built once, when the first 20 games are done.
- * It holds only games whose moves are all analyzed.
+ * It holds only games whose moves are all analyzed. The done state also holds the planner's
+ * moves (`guestMoves`), since the move facts and engine lines are not kept after the report.
  *
  * @param username - The Lichess username, any case.
  * @param deps - The fetch, the engine factory, the cancel signal and the update callback.
@@ -114,7 +117,8 @@ export async function runReport(username: string, deps: ReportDeps): Promise<Rep
       },
     });
     const report = buildReport({ username, games, analyses });
-    return end({ kind: "done", report, failedMoves: failed.length });
+    const moves = guestMoves(games, jobs, analyses);
+    return end({ kind: "done", report, failedMoves: failed.length, guestMoves: moves });
   } catch {
     if (signal?.aborted) return end({ kind: "cancelled" });
     return end({ kind: "error", error: "engine-failed" });
