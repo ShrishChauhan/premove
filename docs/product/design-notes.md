@@ -267,3 +267,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 25) D5 part 3b: phone check settled as Android over USB port forwarding. Close-item wrong moves reach hint 1 through the threat search.
 - (Nov 26) D5 part 3c: phone check moved to Wi-Fi (USB blocked). Dev-only allowedDevOrigins added. Phone medians pass.
 - (Nov 26) D5 part 4 plan: a reopened started session replays from item 1. Saves pause after 3 retries with a Retry button.
+- (Nov 26) D5 part 4b: the which-blunder e2e fixture hangs the queen (1. e4 d5 Qg4). The 3 spec runs happen in CI reruns, not --repeat-each.

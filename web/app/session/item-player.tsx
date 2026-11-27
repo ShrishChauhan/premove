@@ -19,8 +19,11 @@ export type ItemPlayerProps = {
   item: TodayItem;
   /** The session searches. The session page starts the engine and ends it. */
   engine: ItemEngine;
-  /** Called once, with the attempt body, when the item ends. */
-  onDone: (body: AttemptBody) => void;
+  /**
+   * Called once, when the item ends, with the attempt body. `dropped` is true for a
+   * which-blunder item that no longer works. The end screen does not count it as a miss.
+   */
+  onDone: (body: AttemptBody, info: { dropped: boolean }) => void;
 };
 
 const FACT_TEXT: Record<Fact, string> = {
@@ -121,7 +124,8 @@ export function ItemPlayer(props: ItemPlayerProps) {
     sent.current = true;
     const { correct, hints_used, skipped, dropped } = attemptResult(state);
     const time_ms = dropped ? 0 : finish.current.read();
-    finish.current.onDone({ item_id: state.item.item_id, correct, hints_used, skipped, time_ms });
+    const body = { item_id: state.item.item_id, correct, hints_used, skipped, time_ms };
+    finish.current.onDone(body, { dropped });
   }, [phase.name, state]);
 
   const orientation = sideToMove(startFen);

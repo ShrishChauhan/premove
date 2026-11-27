@@ -4,32 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-26
-- Task: D5 part 4a of 4a/4b. Plan plans/pasted-content-id-6f99-pickup-zazzy-deer-of-f69446db-f449-4f7b-9d14-e29da003b819.md
-- Branch: feat/session-player-sync (PR #91, base main)
-- Status: 4a done. CI running on #91 at handoff. 4b not started.
+- Task: D5 part 4b of 4a/4b. Plan plans/pasted-content-id-6f99-pickup-zazzy-deer-of-f69446db-f449-4f7b-9d14-e29da003b819.md
+- Branch: feat/session-player-screen (PR #92, base main)
+- Status: 4b done. CI green on #92. Waits on Cowork review.
 
 ## Done
-- `web/lib/session/api.ts`: `fetchToday`, `startSession`, `saveAttempt`, `completeSession`. Types `TodaySession`, `AttemptBody`, `TodayResult`, `CallOutcome`.
-- `web/lib/session/sync.ts`: `createSync`, `RETRY_DELAYS_MS`, types `SyncState`, `SyncCalls`, `Sync`. Serial queue, retry 1/2/4 s, pause as `failed`, stop on `signed-out`/`refused`.
-- Lesson fix in CLAUDE.md. Plan file committed in the first commit.
-- Docs: phase-d "Progress sync (part 4a)", ARCHITECTURE `web/lib/session/` row, issues-log replay line, design-notes line.
+- `web/app/session/page.tsx`: `/session` page, Suspense shell around `SessionClient`.
+- `web/app/session/session-client.tsx`: `SessionClient`. Load states, engine owner (`startEngine`, `itemEngine`, `quit()` on unmount, live flag), Start/Continue, item flow over `createSync`, end screen with `nextGameFocus` and Retry.
+- `ItemPlayer` `onDone(body, { dropped })`. `item-player.test.tsx`: 4 assertions take the second argument.
+- `web/app/page.tsx`: "Today's session" link. `web/e2e/sign-in.spec.ts` checks it.
+- `web/e2e/session.spec.ts`: five-item session with real Stockfish WASM and a mocked sessions API, plus the empty day.
+- Cowork change 1: the which-blunder fixture is 1. e4 d5 Qg4 (hangs the queen). Own-game items play stored moves only.
+- Docs: phase-d "Session page (part 4b)", ARCHITECTURE `web/app/session/` row, design-notes line, lesson in CLAUDE.md.
 
 ## In progress (exact stopping point)
-- None. PR #91 waits on CI and Cowork review.
+- None. PR #92 waits on Cowork review and Shrish's merge.
 
 ## Decisions made
-- Cowork accepted: replay from item 1, pause after retries with Retry, leave the old issues-log line, split 4a then 4b.
-- `SyncCalls` take the session id already bound. The 4b page binds them.
+- The 3 spec runs happened in CI: run 45836790748, attempts 1 to 3 (push plus 2 `gh run rerun --job`). All passed. Results are in the PR body.
+- Unit tests mock `@/lib/session/api` rather than `fetch`. The api module already has its own fetch tests.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-11-26 D5 part 4a, 2 lines.
+- Issues: docs/process/issues-log.md, 2026-11-26 D5 part 4b, 3 lines (PR size about 710 lines, first e2e spec bug fixed, CI reruns instead of --repeat-each).
 
 ## Tests
-- `npm run test -w @premove/web`: 27 files, 255 passed (24 new: api 17, sync 7).
-- typecheck, lint, format:check in web: clean.
+- `npm run test -w @premove/web`: 28 files, 269 passed (14 new in `session-client.test.tsx`).
+- After the last change: `vitest run app/session lib/session`: 17 files, 161 passed.
+- typecheck, lint, format:check in web: clean. CI e2e: 15 passed, 3 times.
 
 ## Next step (first thing the next session does)
-1. Confirm CI green on #91. Cowork reviews `git diff main...feat/session-player-sync`. Shrish merges #91.
-2. Then D5 part 4b on `feat/session-player-screen` from main, plan steps 4b 1 to 12.
-3. 4b must apply Cowork required change 1: which-blunder fixture that hangs the queen (no f2f3), own-game items play only the stored move, run the spec with `--repeat-each=3` and record it in the PR body.
+1. Cowork reviews `git diff main...feat/session-player-screen`. Shrish merges #92.
+2. Then the next roadmap task after D5 part 4. /pickup plans it.

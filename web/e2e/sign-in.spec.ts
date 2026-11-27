@@ -8,6 +8,7 @@ test("sign in with Lichess, see the username, sign out", async ({ page }) => {
   await page.getByRole("link", { name: "Sign in with Lichess" }).click();
 
   await expect(page.getByText("Signed in as FakeUser")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Today's session" })).toBeVisible();
   await expect(page).toHaveURL("/");
 
   await page.getByRole("button", { name: "Sign out" }).click();

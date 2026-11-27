@@ -33,6 +33,9 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
     <>
       <p>Signed in as {me.username}</p>
       <AnalyzeOnOpen />
+      <a className="underline" href="/session">
+        Today&apos;s session
+      </a>
       <a className="underline" href="/setup">
         Training settings
       </a>

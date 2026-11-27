@@ -161,6 +161,13 @@ Written by Cowork on Oct 22, 2026, before C9. Scope: Phase D only. Phase D turns
   - A 401 stops the queue as `signed-out`. A 404, 409 or 422 stops it as `refused`. Nothing after it runs.
   - Complete runs only after every attempt is saved. All three calls are idempotent, so a retry is safe.
   - A started session replays from item 1 when reopened. Saved items resend, and the API keeps the first row.
+- Session page (part 4b, `web/app/session/page.tsx`, `web/app/session/session-client.tsx`):
+  - Load states: signed out (sign-in link), setup not done (settings link), load error (Try again), empty, completed and missed (home link).
+  - Only a scheduled or started session with items starts the engine. Unmount calls `quit()`. A start that settles after unmount quits at once.
+  - "Start" shows once the engine is ready. A failed load shows "The engine did not load." and Try again. A started session shows "Continue" and replays from item 1.
+  - "Start" creates the sync queue and posts start with item 1. Each item's result goes to the queue, and the next item shows at once.
+  - After the last item the queue posts complete, and the end screen shows the next-game focus and the save state. A paused queue shows Retry.
+  - The e2e spec plays stored moves only. Its which-blunder move hangs the queen, so no engine run ranks it in the top 2.
 - Phone check (part 3c): Samsung Galaxy F55, Chrome 158, `/lab/session` Measure, second run. USB debugging would not authorise, so the phone loaded the dev server over home Wi-Fi. Dev only: `next dev -H 0.0.0.0`, `allowedDevOrigins` for `192.168.*.*`, a firewall rule for port 3000 from the local subnet.
 - Phone medians: item search 421 ms, threat search 421 ms, after-move search 426 ms, all three per item 1,251 ms. Engine load was 1,188 ms. Slowest single search was 978 ms. All pass the mark (item 2 s, after-move 1 s, threat 1 s), so part 4 needs no prefetch for speed.
 
