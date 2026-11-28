@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
+import { GuestUpload } from "@/app/guest-upload";
 import { getMe } from "@/lib/auth/me";
 
 const SESSION_COOKIE = "premove_session";
@@ -32,6 +33,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <p>Signed in as {me.username}</p>
+      <GuestUpload />
       <AnalyzeOnOpen />
       <a className="underline" href="/session">
         Today&apos;s session

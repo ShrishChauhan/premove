@@ -4,35 +4,37 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-27
-- Task: D5 guest part 2 of 3. Plan plans/d5-guest-per-docs-product-phas-wiggly-snail-of-ac0f2501-cabc-49c2-895b-bcebc220d6a9.md
-- Branch: feat/session-player-guest-play (PR #94, base main)
-- Status: part 2 done. CI was running at handoff. Waits on Cowork review.
+- Task: D5 guest part 3 of 3. Plan plans/d5-guest-per-docs-product-phas-wiggly-snail-of-ac0f2501-cabc-49c2-895b-bcebc220d6a9.md
+- Branch: feat/session-player-guest-upload (PR #95, base main)
+- Status: part 3 done (steps 17 to 24). CI was running at handoff. Waits on Cowork review.
 
 ## Done
-- Commit 3e64506: `web/app/session/session-run.tsx` (`SessionRun`) takes the play part of `SessionClient`. No behavior change. The old 14 session-client tests passed unchanged.
-- `web/lib/session/guest-store.ts`: `newGuestRecord`, `withAttempt`, `withStatus`, `shouldRebuild`, `newClientId`, `guestCalls`, `isGuestRecord`, `loadGuest`, `saveGuest`. Store `guest`, key `current`.
-- `web/lib/report/store.ts`: `openDb` and `request` exported. DB version 2 creates the missing stores.
-- `web/lib/report/run-report.ts`: the done state carries `guestMoves`.
-- `web/app/report/report-client.tsx`: `saveSession` runs `withGuestClose(planGuest(moves, 10))` and saves when `shouldRebuild`. Shows the "Play your first session" link.
-- `SessionClient`: on 401 it reads `loadGuest()`. Plays it with `signedIn={false}`, shows "First session done", or shows sign-in plus "Get your report".
-- E2E: `web/e2e/guest-session.spec.ts` (new), link check in `report-flow.spec.ts`.
-- Docs: phase-d "Part 2" block, ARCHITECTURE rows, design-notes line.
+- `api/src/premove/sessions/schemas.py`: `check_unaided(correct, skipped, hints_used)`. `AttemptBody` calls it.
+- `api/src/premove/profile/router.py` `GuestAttempt`: adds `kind` (four own-game kinds), `role` (warm_up, core, close), `game_id` (8 letters and digits), `ply` >= 1, `skipped`. Caps `time_ms` at `MAX_ITEM_MS`. Calls `check_unaided`.
+- `api/tests/test_guest_upload.py`: 6 new tests from the plan, 3 new invalid cases (stretch role, short game id, ply 0).
+- Regenerated `packages/api-client/openapi.json` and `src/schema.d.ts`.
+- `web/lib/session/guest-upload.ts` `uploadGuest(record, report)`: drops `item_id`, maps 201/200 to done, 422 refused, 401 signed-out, else error.
+- `web/app/guest-upload.tsx` `GuestUpload` in the signed-in branch of `web/app/page.tsx`. Saves done or refused. Other outcomes retry next open.
+- E2E: `web/e2e/guest-upload.spec.ts` (new). Random client id per run.
+- Docs: phase-d "Part 3" block, schema-v1 `guest_uploads`, ARCHITECTURE row, design-notes line.
 
 ## In progress (exact stopping point)
-- None. Part 2 steps 9 to 16 done. Part 3 starts at step 17 after #94 merges.
+- None. D5 guest is complete once #95 merges.
 
 ## Decisions made
-- `withAttempt(record, body)` finds the item in the record.
-- Guest items are `TodayItem` plus `game_id` and `ply`. Attempts add kind, role, game_id, ply, epd, solution_uci.
+- The browser item id is not uploaded. `extra="forbid"` stays on `GuestAttempt`.
+- `GuestUpload` also shows an error line. The plan named only done and refused lines.
 
 ## Open problems / failing tests
-- No failing tests. Playwright not run locally. CI e2e on #94 was pending.
-- Issues: docs/process/issues-log.md, 2026-11-27 D5 guest part 2, 4 lines.
+- No known failing tests. The API pytest run did not happen locally: Claude desktop app open, about 1 GB free RAM. CI runs it.
+- Playwright not run locally. CI e2e on #95 was pending.
+- Issues: docs/process/issues-log.md, 2026-11-27 D5 guest part 3, 3 lines.
 
 ## Tests
-- `npx vitest run lib/session app/session lib/report`: 22 files, 230 passed.
+- `npx vitest run lib/session app/session app/guest-upload app/page lib/report`: 25 files, 244 passed.
+- API: ruff and mypy clean. GuestAttempt rules checked in Python without a database.
 - web typecheck, lint, format:check: clean.
 
 ## Next step (first thing the next session does)
-1. Check CI on #94. Cowork reviews `git diff main...feat/session-player-guest-play`. Shrish merges.
-2. /pickup D5 guest part 3 (`feat/session-player-guest-upload`). The upload reads `record.attempts` as stored. `role` accepts `close`.
+1. Check CI on #95, mainly python and e2e. Cowork reviews `git diff main...feat/session-player-guest-upload`. Shrish merges.
+2. /pickup the next row in docs/product/phase-d-decisions.md (D6).

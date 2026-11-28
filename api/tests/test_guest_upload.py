@@ -16,11 +16,16 @@ EPD = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -"
 
 def attempt(**overrides: Any) -> dict[str, Any]:
     return {
+        "kind": "better_move",
+        "role": "warm_up",
+        "game_id": "AbCd1234",
+        "ply": 2,
         "epd": EPD,
         "solution_uci": ["d7d5"],
         "correct": True,
         "hints_used": 0,
         "time_ms": 4200,
+        "skipped": False,
     } | overrides
 
 
@@ -92,6 +97,9 @@ async def test_report_of_another_player_is_rejected(
         upload(attempts=[attempt(solution_uci=["e2e9"])]),
         upload(report={"sample": {}}),
         upload(client_id="not-a-uuid"),
+        upload(attempts=[attempt(role="stretch")]),
+        upload(attempts=[attempt(game_id="abc")]),
+        upload(attempts=[attempt(ply=0)]),
     ],
     ids=[
         "report-over-64kb",
@@ -102,6 +110,9 @@ async def test_report_of_another_player_is_rejected(
         "bad-uci",
         "report-without-username",
         "bad-client-id",
+        "stretch-role",
+        "short-game-id",
+        "ply-0",
     ],
 )
 async def test_invalid_upload_is_rejected(
@@ -110,6 +121,84 @@ async def test_invalid_upload_is_rejected(
     await sign_in(db, api, "Magnus")
 
     response = await api.post(URL, json=body)
+
+    assert response.status_code == 422
+    assert await rows(db) == 0
+
+
+async def test_stored_attempts_keep_kind_role_and_origin(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api, "Magnus")
+    sent = [
+        attempt(),
+        attempt(kind="which_blunder", role="core", game_id="ZyXw9876", ply=31),
+        attempt(role="close", correct=False, hints_used=1),
+    ]
+
+    response = await api.post(URL, json=upload(attempts=sent))
+
+    assert response.status_code == 201
+    stored = (await db.execute(text("SELECT attempts FROM guest_uploads"))).scalar_one()
+    kept = [(a["kind"], a["role"], a["game_id"], a["ply"]) for a in stored]
+    assert kept == [
+        ("better_move", "warm_up", "AbCd1234", 2),
+        ("which_blunder", "core", "ZyXw9876", 31),
+        ("better_move", "close", "AbCd1234", 2),
+    ]
+
+
+async def test_skipped_attempt_cannot_be_correct(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api, "Magnus")
+
+    response = await api.post(URL, json=upload(attempts=[attempt(skipped=True)]))
+
+    assert response.status_code == 422
+    assert await rows(db) == 0
+
+
+async def test_hinted_attempt_cannot_be_correct(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api, "Magnus")
+
+    response = await api.post(URL, json=upload(attempts=[attempt(hints_used=1)]))
+
+    assert response.status_code == 422
+    assert await rows(db) == 0
+
+
+async def test_attempt_over_one_hour_is_rejected(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api, "Magnus")
+
+    response = await api.post(URL, json=upload(attempts=[attempt(time_ms=3_600_001)]))
+
+    assert response.status_code == 422
+    assert await rows(db) == 0
+
+
+@pytest.mark.parametrize("field", ["game_id", "ply"])
+async def test_attempt_without_origin_is_rejected(
+    db: AsyncConnection, api: httpx.AsyncClient, field: str
+) -> None:
+    await sign_in(db, api, "Magnus")
+    sent = attempt()
+    del sent[field]
+
+    response = await api.post(URL, json=upload(attempts=[sent]))
+
+    assert response.status_code == 422
+    assert await rows(db) == 0
+
+
+async def test_puzzle_kind_is_rejected(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    await sign_in(db, api, "Magnus")
+
+    response = await api.post(URL, json=upload(attempts=[attempt(kind="puzzle")]))
 
     assert response.status_code == 422
     assert await rows(db) == 0

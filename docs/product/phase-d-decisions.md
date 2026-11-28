@@ -208,6 +208,14 @@ Part 2, guest play (`web/lib/session/guest-store.ts`, `web/app/session/session-r
 - `/session` reads the record only when `GET /sessions/today` gives 401. `SessionRun` plays it with guest calls that write IndexedDB. A storage failure gives `error`, so Retry works.
 - A completed record shows "First session done" and the sign-in link. No record or no items shows the sign-in screen and a link to `/report`.
 
+Part 3, upload on sign-in (`web/lib/session/guest-upload.ts`, `web/app/guest-upload.tsx`):
+- Each guest attempt carries `kind`, `role`, `game_id` and `ply`, so the D3 follow-up can turn it into rows.
+- `kind` is one of the four own-game kinds. `role` is `warm_up`, `core` or `close`. `game_id` is a Lichess id of 8 letters and digits.
+- The attempt follows the `AttemptBody` rules: `time_ms` at most one hour, and a skipped or hinted attempt is never correct. `check_unaided` in `sessions/schemas.py` holds the rule for both.
+- Storage stays JSONB in `guest_uploads`. No migration. The browser item id stays on the device.
+- The signed-in home page uploads a `pending` record once, with the saved report for its username.
+- Upload states: 201 or 200 saves `done`. 422 saves `refused`, as the report is for another player, and it stays on the device. A 401, another status or a network failure keeps `pending`, so the next open retries.
+
 ### Web push
 - Standard Web Push with VAPID keys. A service worker in `web/` receives pushes. The worker sends them with pywebpush (MPL-2.0).
 - iOS delivers web push only when the PWA is on the home screen, and the permission prompt needs a tap. Setup asks for push after the first session, never on first load.

@@ -46,14 +46,14 @@ Signed-in browsers (D1). The cookie holds the raw token. Named so it does not cl
 | created_at | timestamptz | Default `now()` |
 
 ### guest_uploads
-What a guest made before sign-in (D1). The browser uploads it once. Session D5 turns the attempts into `items` and `attempts` rows.
+What a guest made before sign-in (D1). The browser uploads it once. The D3 follow-up turns the attempts into `items` and `attempts` rows after the first import.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key |
 | user_id | uuid | References `users`, cascade on delete |
 | client_id | uuid | Made in the browser. Unique together with `user_id`, so a repeat upload stores nothing |
 | report | jsonb | The instant report. Must be a JSON object |
-| attempts | jsonb | The first session's attempts. Must be a JSON array. Default `[]` |
+| attempts | jsonb | The first session's attempts. Must be a JSON array. Default `[]`. Each holds `kind`, `role`, `game_id`, `ply`, `epd`, `solution_uci`, `correct`, `hints_used`, `time_ms` and `skipped`. The API checks them (D5 guest part 3) |
 | created_at | timestamptz | Default `now()` |
 
 ### linked_accounts
