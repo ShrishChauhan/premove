@@ -178,6 +178,18 @@ The user's setup choices. One row per user. These values outlive a week, so they
 | weekly_target | smallint | Training days per week, 1 to 7 (`ck_training_settings_weekly_target_range`). The setup screen offers 3, 4 and 5 |
 | updated_at | timestamptz | Default `now()`. Set again on every save |
 
+### push_subscriptions
+One browser that accepted web push reminders. The browser's push service gives the endpoint and keys.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete. Indexed |
+| endpoint | text | The push service URL. Unique. Starts with `https://` (`ck_push_subscriptions_endpoint_https`). The API also checks the host |
+| p256dh | text | The browser's public key, base64url |
+| auth | text | The browser's auth secret, base64url |
+| last_cue_on | date, nullable | The user's local day of the last reminder. The cue job claims a send with it |
+| created_at | timestamptz | Default `now()` |
+
 ### sessions
 One daily session, built when the user opens the app. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
 | Column | Type | Rule |

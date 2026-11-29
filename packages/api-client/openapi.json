@@ -444,6 +444,64 @@
         ],
         "type": "string"
       },
+      "PushKey": {
+        "description": "Answer of `GET /push/key`.",
+        "properties": {
+          "public_key": {
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "title": "PushKey",
+        "type": "object"
+      },
+      "PushKeys": {
+        "additionalProperties": false,
+        "description": "The browser's encryption keys for one subscription.",
+        "properties": {
+          "auth": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_-]+={0,2}$",
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeys",
+        "type": "object"
+      },
+      "PushSubscriptionBody": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /push/subscription`: `endpoint` and `keys` of the browser subscription.",
+        "properties": {
+          "endpoint": {
+            "maxLength": 1024,
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushSubscriptionBody",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "warm_up",
@@ -1218,6 +1276,63 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/push/key": {
+      "get": {
+        "description": "Return the VAPID public key the browser subscribes with.\n\nRaises:\n    HTTPException: 404 while the server has no real VAPID keys. The web app then\n        hides the reminder prompt.",
+        "operationId": "get_push_key_push_key_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Push is off"
+          }
+        },
+        "summary": "Get Push Key"
+      }
+    },
+    "/push/subscription": {
+      "put": {
+        "description": "Save this browser's push subscription for the signed-in user.\n\nA known endpoint moves to this user and takes the new keys, so a repeat is safe.\n\nRaises:\n    HTTPException: 409 when the user has 5 other browsers subscribed.",
+        "operationId": "put_push_subscription_push_subscription_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Too many devices"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Push Subscription"
       }
     },
     "/sessions/today": {

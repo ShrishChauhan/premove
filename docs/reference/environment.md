@@ -17,6 +17,9 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `COOKIE_SECURE` | api | `false` | Marks the sign-in cookies Secure. Local http needs `false`. Production sets `true`. The code default is `true` |
 | `LICHESS_URL` | api | `https://lichess.org` | Lichess base URL for sign-in. The Playwright run points it at a fake Lichess |
 | `LICHESS_CLIENT_ID` | api | `premove-local` | A free string that names the app on the Lichess consent screen. No registration |
+| `VAPID_PUBLIC_KEY` | api | `changeme` | Web push public key, base64url. Push stays off while it is `changeme` |
+| `VAPID_PRIVATE_KEY` | api, worker | `changeme` | Web push private key. Push stays off while it is `changeme` |
+| `VAPID_SUBJECT` | worker | `mailto:changeme@example.com` | Contact the push services see in the VAPID claim |
 
 Variables that only tools set:
 
@@ -30,4 +33,5 @@ Before production:
 - Write a unique Postgres user and password.
 - Add a Valkey password.
 - Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
+- Put a real VAPID key pair and subject into `.env`. D6 part 2 adds the command that makes one.
 - Phase F adds a startup check that rejects the placeholder values.

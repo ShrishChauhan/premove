@@ -223,6 +223,18 @@ Part 3, upload on sign-in (`web/lib/session/guest-upload.ts`, `web/app/guest-upl
 - Scheduling: a Taskiq cron job every 15 minutes sends pushes whose cue time falls in that window, in each user's timezone. taskiq-redis `ListRedisScheduleSource` supports cron.
 - Fallback: no push permission means no reminder. The app shows the streak on open. No email in Phase 1.
 
+Part 1 (`feat/web-push`), collect subscriptions:
+- Table `push_subscriptions`: one row per browser endpoint, with its keys and `last_cue_on`. Part 2 claims each day's send with that column.
+- `GET /push/key` returns the VAPID public key. It answers 404 while the keys are placeholders, so the prompt hides itself.
+- `PUT /push/subscription` upserts on the endpoint. A known endpoint moves to the user who sent it.
+- Only browser push hosts pass: FCM, Mozilla autopush, `*.push.apple.com` and `*.notify.windows.com`. The worker POSTs to stored endpoints, so other hosts get a 422. This blocks blind SSRF.
+- Apple's docs name `*.push.apple.com`, wider than `web.push.apple.com`. The list follows Apple.
+- At most 5 subscriptions per user. A sixth new endpoint gets 409 "Too many devices".
+- `web/public/sw.js` shows the push and opens its `url` only for a path on this site. Anything else opens `/session`.
+- The end screen shows "Remind me at my cue time" to signed-in users only. The tap asks for permission. With permission granted, each end screen saves the subscription again.
+
+Part 2 (`feat/web-push-cues`), send and prewarm: see the plan file. It records review changes 4 to 7.
+
 ### Nightly sync
 - Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build.
 - One Taskiq cron job per night. For each linked account, call the games export with `since=last_synced_at`.

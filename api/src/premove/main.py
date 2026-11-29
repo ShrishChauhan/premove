@@ -17,6 +17,7 @@ from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
 from premove.profile.router import router as profile_router
 from premove.profile.training_settings import router as training_settings_router
+from premove.push.router import router as push_router
 from premove.sessions.cache import connect
 from premove.sessions.router import router as sessions_router
 from premove.settings import get_settings
@@ -27,6 +28,7 @@ MODULE_ROUTERS: list[APIRouter] = [
     games_router,
     jobs_router,
     profile_router,
+    push_router,
     sessions_router,
     training_settings_router,
 ]
