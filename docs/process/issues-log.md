@@ -282,3 +282,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-27 | D5 guest part 3 | API pytest not run locally. The Claude desktop app was open with about 1 GB free RAM | workaround | Model rules checked without DB. CI runs pytest
 2026-11-27 | D5 guest part 3 | GuestUpload shows an error line too. The plan named only done and refused lines | open | Cowork: confirm
 2026-11-27 | D5 guest part 3 | PR is about 610 lines, over the 420 estimate. About 60 are generated, about 300 are tests | open | Cowork: accept
+2026-11-29 | D6 part 1 | Allowlist uses *.push.apple.com from Apple's docs, wider than the review's web.push.apple.com | open | Cowork: confirm
+2026-11-29 | D6 part 1 | Microsoft WNS docs page returned 404. *.notify.windows.com is unchecked against vendor docs | open | Cowork: verify host
+2026-11-29 | D6 part 1 | Manual desktop Chrome check not run. Dev servers die in background jobs on low RAM | open | Shrish: run dev server and check
+2026-11-29 | D6 part 1 | PR is about 1,600 lines: 585 source, 525 tests, 256 generated, 232 plan | open | Cowork: accept

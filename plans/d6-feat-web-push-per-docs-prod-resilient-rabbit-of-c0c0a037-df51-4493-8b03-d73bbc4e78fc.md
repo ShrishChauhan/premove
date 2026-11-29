@@ -1,6 +1,6 @@
 # D6 web push: subscriptions, cue job and prewarm
 
-- Status: part 1 built on `feat/web-push` (2026-11-29) with review changes 1 to 3. Part 2 not started.
+- Status: in progress. Part 1 done (steps 1 to 16, PR #96, CI green). Part 2 next, from step 17.
 - Session: D6
 - Task: Web push reminder at the cue time, and a prewarm build of today's session before it
 - Branch: part 1 `feat/web-push`, part 2 `feat/web-push-cues` (from main after part 1 merges)
