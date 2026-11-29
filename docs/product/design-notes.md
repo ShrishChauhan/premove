@@ -271,3 +271,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 27) D5 guest plan: Cowork added a guest close that replays the warm-up. Part 1 ports the planner with a shared golden file.
 - (Nov 27) D5 guest part 2: the guest record lives in IndexedDB. `/session` plays it when signed out. Saves stay on the device.
 - (Nov 27) D5 guest part 3: sign-in uploads the guest attempts once, with kind, role and origin. They stay JSONB until the D3 follow-up.
+- (Nov 29) D6 part 1: push endpoints must be on a browser push host. Max 5 per user. Part 2 review items R4 to R7 live in the plan.

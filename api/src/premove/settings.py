@@ -5,6 +5,9 @@ from functools import lru_cache
 from pydantic import PostgresDsn, RedisDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The `.env.example` value of a secret that has no real value yet.
+PLACEHOLDER = "changeme"
+
 
 class Settings(BaseSettings):
     """Settings from the environment and `.env`.
@@ -24,6 +27,15 @@ class Settings(BaseSettings):
     lichess_url: str = "https://lichess.org"
     # A free string that names the app on the Lichess consent screen. No registration.
     lichess_client_id: str = "premove"
+    # Web push (VAPID) keys. Push stays off while either key is the placeholder.
+    vapid_public_key: str = PLACEHOLDER
+    vapid_private_key: str = PLACEHOLDER
+    vapid_subject: str = "mailto:changeme@example.com"
+
+    @property
+    def push_enabled(self) -> bool:
+        """True when both VAPID keys hold real values."""
+        return PLACEHOLDER not in (self.vapid_public_key, self.vapid_private_key)
 
 
 @lru_cache

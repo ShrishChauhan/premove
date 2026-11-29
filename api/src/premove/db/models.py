@@ -534,3 +534,24 @@ class Event(Base):
     name: Mapped[str]
     props: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
     created_at: Mapped[datetime] = created_at()
+
+
+class PushSubscription(Base):
+    """One browser that accepted web push reminders.
+
+    The browser's push service gives the endpoint and the keys. Part 2 of D6 sends to it.
+    """
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (CheckConstraint("endpoint LIKE 'https://%'", name="endpoint_https"),)
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # The push service URL. It identifies one browser, so one row per endpoint.
+    endpoint: Mapped[str] = mapped_column(unique=True)
+    # The browser's encryption keys, base64url as the browser sends them.
+    p256dh: Mapped[str]
+    auth: Mapped[str]
+    # The user's local day of the last reminder. The cue job claims a send with it.
+    last_cue_on: Mapped[date | None]
+    created_at: Mapped[datetime] = created_at()

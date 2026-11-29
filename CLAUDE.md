@@ -139,3 +139,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Low RAM kills background dev servers. Shrish runs them in his terminal.
 - Samsung USB debugging would not authorise. Phone checks use Wi-Fi and allowedDevOrigins.
 - E2E route holds: wait for a screen or any later one. Play may pass it.
+- Bash heredocs collapse double backslashes. Write files with escapes via Write.

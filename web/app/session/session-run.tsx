@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ItemPlayer } from "@/app/session/item-player";
+import { PushPrompt } from "@/app/session/push-prompt";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
 import { type ItemResult, nextGameFocus } from "@/lib/session/focus";
@@ -121,6 +122,7 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
           </a>
         )}
         {!signedIn && <GuestSignIn />}
+        <PushPrompt signedIn={signedIn} />
         <Home />
       </>
     );
