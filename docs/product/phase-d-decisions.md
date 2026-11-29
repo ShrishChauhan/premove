@@ -233,7 +233,15 @@ Part 1 (`feat/web-push`), collect subscriptions:
 - `web/public/sw.js` shows the push and opens its `url` only for a path on this site. Anything else opens `/session`.
 - The end screen shows "Remind me at my cue time" to signed-in users only. The tap asks for permission. With permission granted, each end screen saves the subscription again.
 
-Part 2 (`feat/web-push-cues`), send and prewarm: see the plan file. It records review changes 4 to 7.
+Part 2a (`feat/web-push-sender`), browser fixes and the sender:
+- `enablePush` asks for permission before any network call. Safari drops the user gesture across an await. The prompt button shows only after `pushAvailable()`, so push off still shows no ask.
+- A stored subscription whose `applicationServerKey` differs from the server key is unsubscribed and made again. A missing stored key keeps the subscription, so endpoints do not fill the cap of 5.
+- `WebPusher` in `api/src/premove/push/sender.py` sends with pywebpush, a TTL of 1 hour and a 10 second timeout. 2xx is `sent`, 404 or 410 is `gone`, anything else is `failed`.
+- The sender session follows no redirects. A 3xx is `failed`. The sender checks the host allowlist again before each send.
+- Logs carry the subscription id and the result, never the endpoint or the keys. An endpoint works as a secret.
+- `uv run python -m premove.push.keys` prints a new VAPID pair as `.env` lines.
+
+Part 2b (`feat/web-push-cues`), cue job and prewarm: see the plan file. It records review changes 4 to 7 and the 30 minute reminder window.
 
 ### Nightly sync
 - Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build.

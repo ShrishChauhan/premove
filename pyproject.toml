@@ -50,6 +50,11 @@ ignore_missing_imports = true
 module = ["pyarrow", "pyarrow.*"]
 ignore_missing_imports = true
 
+# pywebpush and py_vapid ship no type hints.
+[[tool.mypy.overrides]]
+module = ["pywebpush", "py_vapid", "py_vapid.*"]
+ignore_missing_imports = true
+
 # onnxruntime and onnxmltools ship no type hints.
 [[tool.mypy.overrides]]
 module = ["onnxruntime", "onnxruntime.*", "onnxmltools", "onnxmltools.*"]
