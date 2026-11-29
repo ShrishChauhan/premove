@@ -4,35 +4,38 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-11-29
-- Task: D6 part 1 of 2. Plan plans/d6-feat-web-push-per-docs-prod-resilient-rabbit-of-c0c0a037-df51-4493-8b03-d73bbc4e78fc.md
-- Branch: feat/web-push (PR #96, base main)
-- Status: part 1 done (steps 1 to 16) with review changes 1 to 3. CI green. Waits on Cowork review.
+- Task: D6 part 2a of 2. Plan plans/d6-part-2-feat-web-push-cues-stateless-eclipse-of-52a0f306-7292-4cec-9a21-da4af4d81f65.md, sections A to C
+- Branch: feat/web-push-sender (PR #97, base main)
+- Status: part 2a done (steps 1 to 8) with review change 3. CI green. Waits on Cowork review.
 
 ## Done
-- `api/src/premove/push/`: `router.py` (`GET /push/key`, `PUT /push/subscription`, 4 KB body limit), `store.py` (`PUSH_HOSTS`, `is_push_endpoint`, `save_subscription`, `MAX_SUBSCRIPTIONS = 5`, 409 over the cap).
-- `PushSubscription` model and migration `c2f7a9d14e60`. `Settings.push_enabled`, `vapid_*` placeholders, `.env.example`.
-- Web: `web/public/sw.js` (`notificationUrl` guard), `web/lib/push/push.ts` (`pushSupport`, `enablePush`, `refreshPush`, `pushAvailable`), `web/app/session/push-prompt.tsx` on the end screen, `web/app/manifest.ts`, `web/app/icon.svg`, `/sw.js` headers in `next.config.ts`.
-- Docs: phase-d "Part 1" block, schema-v1, environment, ARCHITECTURE. Plan Status and part 2 review items R4 to R7.
+- R8: `enablePush` in `web/lib/push/push.ts` asks `Notification.requestPermission()` before any fetch.
+- R9: `sameKey` (exported) and `subscribeAndSave` replace a stored subscription made with another key. A null key keeps it.
+- `api/src/premove/push/sender.py`: `Subscription`, `Pusher`, `WebPusher.send` -> `sent`/`gone`/`failed`. `max_redirects = 0`, host recheck, push-off refusal, id-only logs.
+- `api/src/premove/push/keys.py`: `new_key_lines()`, run as `uv run python -m premove.push.keys`.
+- pywebpush in `api/pyproject.toml`. `uv.lock` adds pywebpush, py-vapid, http-ece only. mypy override in `pyproject.toml`.
+- Docs: versions.md, ARCHITECTURE push row, environment.md, phase-d "Part 2a" block, issues-log spring-forward line.
 
 ## In progress (exact stopping point)
-- None. Part 2 (`feat/web-push-cues`, steps 17 to 25 plus R4 to R7) starts after #96 merges.
+- None. Part 2b (sections D to F, `feat/web-push-cues`) starts from main after #97 merges.
 
 ## Decisions made
-- Apple host is `*.push.apple.com`, per Apple's docs. Wider than the review's `web.push.apple.com`.
-- `enablePush` adds a `dismissed` result. The button stays when the user closes the prompt.
-- Migration written by hand. The test_migrations drift check passes.
+- `WebPusher` forces `max_redirects = 0` on a passed session too.
+- A new `vapid_claims` dict per send. pywebpush writes `aud` into it.
+- Requests errors log the class name only. Their message can hold the URL.
 
 ## Open problems / failing tests
 - No failing tests.
-- Manual desktop Chrome check not done: `/sw.js` no-cache, `/manifest.webmanifest`, no prompt with placeholder keys. Shrish runs the dev server.
-- Android and installed iOS checks wait for the first https deploy.
-- Issues: docs/process/issues-log.md, 2026-11-29 D6 part 1, 4 lines.
+- Full API pytest not run locally against Postgres. Desktop app open, 1.4 GB free. CI ran it green.
+- Optional desktop push check after Shrish makes real keys (review change 2).
+- Issues: docs/process/issues-log.md, 2026-11-29 D6 part 2a, 3 lines.
 
 ## Tests
-- `pytest api/tests`: 479 passed (Docker Postgres, 3 GB cap). ruff, mypy clean.
-- `npx vitest run lib/push app/session`: 74 passed. typecheck, lint, format:check clean.
-- API client drift clean. CI on #96: all jobs pass.
+- `pytest api/tests/test_push_sender.py`: 12 passed. Without DB: 149 passed, 342 DB-fixture errors.
+- `pytest workers/tests`: 3 passed. ruff, mypy clean. API client drift clean.
+- `npx vitest run lib/push app/session`: 82 passed. typecheck, lint, format:check clean.
+- CI on #97: all jobs pass.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/web-push`. Shrish merges #96.
-2. /pickup D6 part 2 from the same plan file. Read "Review changes for part 2" first.
+1. Cowork reviews `git diff main...feat/web-push-sender`. Shrish merges #97.
+2. /pickup D6 part 2b from the same plan file. Apply review change 1: reminder window `(tick - 30, tick]`.

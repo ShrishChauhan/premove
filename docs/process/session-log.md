@@ -71,3 +71,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-11-27 | D5 guest part 2 | Guest record in IndexedDB, report hook, guest play on /session. 230 web tests passed, PR #94 open, CI running | Cowork reviews #94 diff, Shrish merges, then D5 guest part 3
 2026-11-27 | D5 guest part 3 | Guest attempt fields, upload on sign-in. 244 web tests passed, API pytest left to CI, PR #95 open | Cowork reviews #95 diff, Shrish merges, then D6
 2026-11-29 | D6 part 1 | Push subscriptions, host allowlist, 5-device cap, sw.js url guard, end-screen prompt. 479 API and 74 web tests passed, PR #96 CI green | Cowork reviews #96 diff, Shrish merges, then D6 part 2
+2026-11-29 | D6 part 2a | R8 and R9 browser fixes, pywebpush sender with no redirects and id-only logs, VAPID key script. 12 sender and 82 web tests passed, PR #97 CI green | Cowork reviews #97 diff, Shrish merges, then D6 part 2b
