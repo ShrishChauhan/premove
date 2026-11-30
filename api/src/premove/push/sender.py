@@ -81,6 +81,10 @@ class WebPusher:
             # TooManyRedirects lands here for any 3xx. Log the class name only: the message
             # of a requests error can hold the URL.
             return self._log(subscription, "failed", type(error).__name__)
+        except Exception as error:  # noqa: BLE001
+            # A corrupted stored key raises a bare ValueError inside pywebpush. One bad row
+            # must not crash the task. The class name only: a message may echo a key.
+            return self._log(subscription, "failed", type(error).__name__)
         return self._log(subscription, "sent", f"status {response.status_code}")
 
     def _post(self, subscription: Subscription, payload: dict[str, str]) -> requests.Response:
