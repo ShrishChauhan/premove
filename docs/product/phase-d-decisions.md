@@ -241,7 +241,18 @@ Part 2a (`feat/web-push-sender`), browser fixes and the sender:
 - Logs carry the subscription id and the result, never the endpoint or the keys. An endpoint works as a secret.
 - `uv run python -m premove.push.keys` prints a new VAPID pair as `.env` lines.
 
-Part 2b (`feat/web-push-cues`), cue job and prewarm: see the plan file. It records review changes 4 to 7 and the 30 minute reminder window.
+Part 2b (`feat/web-push-cues`), cue job and prewarm:
+- The scheduler sends `premove.cue_tick` every 15 minutes. A tick is `floor(now, 15 min)` in UTC.
+- A reminder is due when the cue instant lies in `(tick - 30 min, tick]`. Each cue is eligible in two ticks.
+- The claim sets `last_cue_on` to the local day of the cue. Only the first claim sends, so the second tick and a redelivered job send nothing.
+- A lost tick sends at most 30 minutes late. A send that fails after the claim is not retried that day.
+- The cue instant is the local date plus `cue_time` in the user's zone. Midnight and daylight saving changes need no minute math.
+- A prewarm is due when the cue lies in `[tick + 30 min, tick + 45 min)`. It builds and caches the session of the cue's local day.
+- The tick kicks one `premove.prewarm_session` per prewarm and one `premove.send_reminder` per subscription. Each send runs as its own job.
+- Only active users count: a `started` or `completed` session in the last 14 local days. A prewarmed row stays `scheduled`, so a prewarm alone never keeps a user active.
+- A completed session for the cue day means no reminder. A prewarm needs at least one subscription.
+- The queries skip a user whose timezone Postgres cannot read. The tick logs the count, with `push_enabled`.
+- `WebPusher.send` ends with a catch-all. Any other error is `failed` and logs only the error class.
 
 ### Nightly sync
 - Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build.

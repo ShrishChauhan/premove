@@ -1,6 +1,6 @@
 # D6 part 2: push sender, cue job and prewarm
 
-- Status: in progress. Part 2a done (steps 1 to 8, PR #97). Part 2b (steps 9 to 16) next
+- Status: done. Part 2a (steps 1 to 8, PR #97). Part 2b (steps 9 to 16) on `feat/web-push-cues`
 - Session: D6 part 2
 - Task: Send the reminder push at the cue time and prewarm today's session before it. Two part 1 follow-ups first.
 - Branch: `feat/web-push-cues` from main (#96 is merged, main at f30e9e6)

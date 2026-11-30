@@ -38,6 +38,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
 | Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
 | Focus cue | One short instruction for the user's next real game | `focus_cue` |
+| Active user | A user with a `started` or `completed` session in the last 14 local days. Only active users get reminders and prewarms | `ACTIVE_DAYS` |
 | Focus | The training focus the user agreed to, one per week. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus` |
 
 ## Chess and analysis terms
@@ -88,6 +89,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Pending game | A stored game with no analysis yet. `games.analyzed_at` is NULL | `list_pending`, `ix_games_pending` |
 | Job | A unit of slow work that the worker runs from the queue | |
 | Task name | The string that names a job. The API sends jobs by task name | `premove.jobs.names` |
+| Cue tick | The worker job every 15 minutes, at `floor(now, 15 min)` UTC. It sends a reminder for each cue in `(tick - 30 min, tick]` that is not claimed yet. One lost tick sends at most 30 minutes late | `cue_tick`, `tick_of`, `due_reminders` |
+| Prewarm | Building and caching today's session 30 to 45 minutes before the cue, so the first open is fast. The row stays `scheduled` | `prewarm`, `due_prewarms` |
 | ONNX | A file format for trained models. The worker runs the served LightGBM models as ONNX files with ONNX Runtime (ADR 0014) | `premove_ml.onnx_export` |
 | Theme source | The method that names one theme in the product: LightGBM or the rules | `THEME_SOURCES` |
 | Broker | The Taskiq object that puts jobs on Valkey and takes them off | `broker` |
