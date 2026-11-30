@@ -6,7 +6,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Date: 2026-11-30
 - Task: D6 part 2b of 2. Plan plans/d6-part-2-feat-web-push-cues-stateless-eclipse-of-52a0f306-7292-4cec-9a21-da4af4d81f65.md, sections D to F
 - Branch: feat/web-push-cues (PR #98, base main)
-- Status: code, tests and docs done. 25 DB cue tests still not run. CI blocked by GitHub billing.
+- Status: done. Local API pytest green with 1 strict xfail. CI blocked by GitHub billing.
 
 ## Done
 - `api/src/premove/push/cues.py`: `tick_of`, `due_reminders` `(tick - 30, tick]`, `due_prewarms` `[tick + 30, tick + 45)`, `unreadable_zones`, `claim`, `send_reminder`, `prewarm`. Review change 1 applied.
@@ -17,7 +17,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Docs: phase-d "Part 2b", glossary (cue tick, prewarm, active user), ARCHITECTURE push and worker rows, issues log.
 
 ## In progress (exact stopping point)
-- Test session stopped before Docker: desktop app open, about 930 MB RAM free.
+- Local DB run: 517 passed, 1 xfailed. Zone test xfail is new, see below.
 - PR #98 open. Every CI job failed before start: "recent account payments have failed or your spending limit needs to be increased". Main run 46374324802 failed the same way.
 
 ## Decisions made
@@ -25,16 +25,17 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Tick kicks jobs by name with string args, typed `AsyncKicker[[str, str], None]`.
 
 ## Open problems / failing tests
-- Unverified: 25 DB tests in `api/tests/test_push_cues.py`, and full API pytest. Not run anywhere.
-- Spring gap: Postgres docs (B.1) map 02:30 Berlin to 01:30 UTC. Test expects that.
-- Issues: docs/process/issues-log.md, 2026-11-30 D6 part 2b, 2 lines.
+- `test_postgres_reads_every_zone_the_api_accepts`: strict xfail. postgres:18 lacks tzdata-legacy.
+- 113 alias zones (Asia/Calcutta, US/Eastern) get no reminder. Follow-up PR maps aliases to canonical.
+- Spring-gap test passed. Postgres maps 02:30 Berlin to 01:30 UTC, per docs B.1.
+- Issues: docs/process/issues-log.md, 2026-11-30 D6 part 2b, 4 lines.
 
 ## Tests
 - `pytest api/tests/test_push_sender.py`: 13 passed. `pytest workers/tests`: 5 passed.
-- `test_push_cues.py`: 26 collected, 1 non-DB passed. ruff, format, mypy clean.
+- `pytest api/tests`: 517 passed, 1 xfailed. `test_push_cues.py`: 25 passed, 1 xfailed. mypy clean.
 - `npx vitest run lib/push app/session`: 82 passed. Keys script prints both lines. API client clean.
 
 ## Next step (first thing the next session does)
 1. Shrish fixes GitHub billing, then re-runs CI on #98: `gh run rerun 46375816870`.
-2. Or quit the desktop app first, then start Docker, run `uv run pytest api/tests -q -p no:cacheprovider`.
-3. Fix any cue test failures on feat/web-push-cues. Then Cowork reviews `git diff main...feat/web-push-cues`.
+2. Cowork reviews `git diff main...feat/web-push-cues` and the zone xfail.
+3. After #98 merges: plan the alias-zone follow-up on a new branch from main.

@@ -342,6 +342,11 @@ async def test_a_prewarmed_row_does_not_make_a_user_active(db: AsyncConnection) 
 # R7b: unreadable zones are skipped and counted
 
 
+# The postgres:18 image (Debian 13) ships legacy alias zones such as Asia/Calcutta in
+# tzdata-legacy, which it does not install. strict makes the fix flip this to a failure.
+@pytest.mark.xfail(
+    reason="Postgres lacks legacy alias zones (tzdata-legacy). Follow-up PR.", strict=True
+)
 async def test_postgres_reads_every_zone_the_api_accepts(db: AsyncConnection) -> None:
     names = sorted(known_timezones())
     result = await db.execute(
