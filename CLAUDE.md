@@ -140,3 +140,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Samsung USB debugging would not authorise. Phone checks use Wi-Fi and allowedDevOrigins.
 - E2E route holds: wait for a screen or any later one. Play may pass it.
 - Bash heredocs collapse double backslashes. Write files with escapes via Write.
+- pywebpush writes aud into vapid_claims. Pass a new dict per send.

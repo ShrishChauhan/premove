@@ -45,6 +45,20 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
+/**
+ * Compares a stored subscription's server key with the current one, byte by byte.
+ *
+ * @param stored - `subscription.options.applicationServerKey`. Some browsers leave it out.
+ * @param key - The current server key as bytes.
+ * @returns True when the bytes match, or when `stored` is null. A null key keeps the
+ *   subscription: resubscribing on every end screen would fill the 5-device cap with endpoints.
+ */
+export function sameKey(stored: ArrayBuffer | null, key: Uint8Array): boolean {
+  if (stored === null) return true;
+  const bytes = new Uint8Array(stored);
+  return bytes.length === key.length && bytes.every((byte, i) => byte === key[i]);
+}
+
 // Registers the worker, subscribes (or reuses the subscription) and saves it on the server.
 async function subscribeAndSave(
   key: string,
@@ -54,9 +68,15 @@ async function subscribeAndSave(
   await navigator.serviceWorker.register(SERVICE_WORKER_URL);
   // subscribe needs an active worker. `ready` waits for it.
   const { pushManager } = await navigator.serviceWorker.ready;
-  const subscription =
-    (await pushManager.getSubscription()) ??
-    (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
+  const applicationServerKey = keyBytes(key);
+  let subscription = await pushManager.getSubscription();
+  // A subscription made with an old server key fails every send. The server deletes the old
+  // endpoint row when its next send answers 404 or 410.
+  if (subscription && !sameKey(subscription.options.applicationServerKey, applicationServerKey)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+  subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) return "error";
   const { response } = await createApiClient(baseUrl, fetch).PUT("/push/subscription", {
@@ -69,7 +89,9 @@ async function subscribeAndSave(
 /**
  * Turns on reminders for this browser. Call it from a tap: iOS asks only on a user gesture.
  *
- * Fetches the server key first, so a server with push off never shows the browser prompt.
+ * Asks for permission before any network call. Safari drops the user gesture across an await,
+ * so a fetch first can make the ask fail. The button shows only after `pushAvailable()` is true,
+ * so a server with push off still never shows the browser prompt.
  *
  * @param fetch - Replaces the global fetch, for example in tests.
  * @param baseUrl - API base URL. The `/api` rewrite by default.
@@ -80,10 +102,10 @@ export async function enablePush(
   baseUrl = "/api",
 ): Promise<PushResult> {
   try {
-    const key = await fetchKey(fetch, baseUrl);
-    if (key === "off" || key === "error") return key;
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return permission === "denied" ? "denied" : "dismissed";
+    const key = await fetchKey(fetch, baseUrl);
+    if (key === "off" || key === "error") return key;
     return await subscribeAndSave(key, fetch, baseUrl);
   } catch {
     return "error";

@@ -33,5 +33,6 @@ Before production:
 - Write a unique Postgres user and password.
 - Add a Valkey password.
 - Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
-- Put a real VAPID key pair and subject into `.env`. D6 part 2 adds the command that makes one.
+- Put a real VAPID key pair and subject into `.env`. Make the pair once in a terminal with `uv run python -m premove.push.keys`. It prints a `VAPID_PUBLIC_KEY=` and a `VAPID_PRIVATE_KEY=` line. Copy both into `.env`. Keep the private key out of chat and out of git.
+- A new key pair makes every stored subscription fail. Browsers resubscribe on their next end screen. The worker deletes the old rows when their sends answer 404 or 410.
 - Phase F adds a startup check that rejects the placeholder values.

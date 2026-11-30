@@ -286,3 +286,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-29 | D6 part 1 | Microsoft WNS docs page returned 404. *.notify.windows.com is unchecked against vendor docs | open | Cowork: verify host
 2026-11-29 | D6 part 1 | Manual desktop Chrome check not run. Dev servers die in background jobs on low RAM | open | Shrish: run dev server and check
 2026-11-29 | D6 part 1 | PR is about 1,600 lines: 585 source, 525 tests, 256 generated, 232 plan | open | Cowork: accept
+2026-11-29 | D6 part 2a | A cue in the spring-forward gap, such as 02:30 in Berlin on 2026-03-29, never matches. No reminder that day | open | Fall-back overlap matches twice. The claim stops a double send. Cowork review note
+2026-11-29 | D6 part 2a | Full API pytest not run locally. The Claude desktop app was open with about 1.4 GB free RAM | workaround | Sender tests need no DB. CI ran the full suite green
+2026-11-29 | D6 part 2a | PR is about 500 lines without uv.lock and the plan, over the 350 estimate. 286 are tests | open | Cowork: accept
+2026-11-29 | D6 part 2a | urllib3 DEBUG logs print the endpoint host and path. The sender logs none | open | Production logs at INFO. Phase F: confirm the log level
