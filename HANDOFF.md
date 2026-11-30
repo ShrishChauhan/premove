@@ -17,7 +17,6 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Docs: phase-d "Part 2b", glossary (cue tick, prewarm, active user), ARCHITECTURE push and worker rows, issues log.
 
 ## In progress (exact stopping point)
-- Local DB run: 517 passed, 1 xfailed. Zone test xfail is new, see below.
 - PR #98 open. Every CI job failed before start: "recent account payments have failed or your spending limit needs to be increased". Main run 46374324802 failed the same way.
 
 ## Decisions made
