@@ -1,4 +1,5 @@
 from typing import Any, cast
+from uuid import UUID
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -8,8 +9,10 @@ from premove.importer.store import PostgresGameStore, game_key
 pytestmark = pytest.mark.anyio
 
 
-def test_game_key_names_provider_and_game() -> None:
-    assert game_key("lichess", "abcd1234") == "lichess/abcd1234"
+def test_game_key_names_provider_account_and_game() -> None:
+    account_id = UUID("12345678-1234-5678-1234-567812345678")
+
+    assert game_key("lichess", "abcd1234", account_id) == f"lichess/{account_id}/abcd1234"
 
 
 async def test_put_many_stores_new_keys_and_counts_them(db: AsyncConnection) -> None:

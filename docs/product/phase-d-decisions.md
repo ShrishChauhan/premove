@@ -255,7 +255,7 @@ Part 2b (`feat/web-push-cues`), cue job and prewarm:
 - `WebPusher.send` ends with a catch-all. Any other error is `failed` and logs only the error class.
 
 ### Nightly sync
-- Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build.
+- Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build. The D3 follow-up notes under the session plan record the change.
 - One Taskiq cron job per night. For each linked account, call the games export with `since=last_synced_at`.
 - Lichess asks for one request at a time. The job runs accounts one by one with a short pause, and backs off on 429 for a full minute.
 - Bulk inserts with `INSERT ... ON CONFLICT DO NOTHING` (issues log scaling item). Imports stay idempotent on `provider_game_id`.
@@ -317,6 +317,8 @@ D3 part 3a done on Nov 23: the live check imported 100 games, then 0 on the seco
 D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move facts and engine lines of one game, once. The server replays the stored export with `premove_chess` for position, move and clock. It rejects a line whose first move is illegal. `web/lib/engine/engine.json` holds the engine hashes, checked by the copy script and an API test. `GET /games/pending` leaves out a game whose export is missing.
 
 D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open and uploads one game per request. Lines come from the 10,000-node pass with their PV. A game with no moves from the middlegame uploads an empty list and leaves the pending list. D3 is done.
+
+D3 follow-up part 1 done on Dec 1: `GET /games/import` gives the browser its export window. It asks for 100 games at first, then 200 from the last import minus 24 hours. `POST /games/import` stores up to 200 raw lines through `import_lines`, which the server sync now shares. Both refuse with 429 within 5 minutes of the last import. New store keys carry the account id, so a forged line changes only its sender's copy. Rows stored before keep their shared key. A re-uploaded game writes no new row or line.
 
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 

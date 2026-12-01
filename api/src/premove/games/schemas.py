@@ -103,3 +103,37 @@ class UploadResult(BaseModel):
     game_id: UUID
     stored: bool
     moves: int
+
+
+MAX_IMPORT_LINES = 200
+# One export line can reach about 50 KB with clocks and evals.
+MAX_LINE_CHARS = 64 * 1024
+
+
+class ImportPlan(BaseModel):
+    """What the browser asks Lichess for before an import upload."""
+
+    # The Lichess username for the export URL.
+    username: str
+    # Export games created from this instant, in Unix ms. Null on the first import.
+    since_ms: int | None
+    # Export at most this many games: 100 on the first import, 200 later.
+    max: int
+
+
+class ImportUpload(_Strict):
+    """Raw Lichess export lines (NDJSON, one game per line) fetched by the browser."""
+
+    lines: Annotated[
+        list[Annotated[str, Field(max_length=MAX_LINE_CHARS)]],
+        Field(max_length=MAX_IMPORT_LINES),
+    ]
+
+
+class ImportResult(BaseModel):
+    """What one import upload stored."""
+
+    # Games the account did not have before.
+    new_games: int
+    # Lines the server could not use: bad JSON, unfinished, not the owner's, or repeated.
+    skipped: int

@@ -1,4 +1,6 @@
-"""Nightly Lichess sync: new export lines become `game_exports` and `games` rows.
+"""Lichess import: new export lines become `game_exports` and `games` rows.
+
+The lines come from the browser (`POST /games/import`) or from the nightly server export.
 
 The server reads only the JSON fields a `games` row needs. The browser replays the moves later.
 """
@@ -33,6 +35,8 @@ PROVIDER = "lichess"
 # One export line can reach about 50 KB with clocks and evals. 200 lines stay near 10 MB.
 CHUNK_SIZE = 200
 FIRST_SYNC_MAX_GAMES = 100
+# Later imports cap at 200 games, one request. Training needs recent games, not all of them.
+NEXT_SYNC_MAX_GAMES = 200
 # Lichess sets createdAt at the game start. The overlap catches games still running at sync time.
 SINCE_OVERLAP = timedelta(hours=24)
 # Lichess asks for one request at a time. A short pause between accounts keeps the run polite.
@@ -169,6 +173,18 @@ async def chunks(lines: AsyncIterator[str], size: int) -> AsyncIterator[list[str
         yield chunk
 
 
+def since_for(account: AccountToSync) -> datetime | None:
+    """The export start for an account: `last_synced_at` minus the overlap, or None at first."""
+    if account.last_synced_at is None:
+        return None
+    return account.last_synced_at - SINCE_OVERLAP
+
+
+def max_for(account: AccountToSync) -> int:
+    """The export cap for an account: 100 games at first, 200 later."""
+    return FIRST_SYNC_MAX_GAMES if account.last_synced_at is None else NEXT_SYNC_MAX_GAMES
+
+
 async def sync_account(
     conn: AsyncConnection,
     client: httpx.AsyncClient,
@@ -178,10 +194,9 @@ async def sync_account(
     chunk_size: int = CHUNK_SIZE,
     sleep: Sleep = asyncio.sleep,
 ) -> SyncResult:
-    """Import one account's new games inside the caller's transaction.
+    """Export one account's new games from Lichess and import them in the caller's transaction.
 
-    The first sync takes the last 100 games. Later syncs ask from `last_synced_at` minus 24 h.
-    A game already stored is skipped, so a second run imports nothing new.
+    `since_for` and `max_for` set the export window, as for a browser import.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -198,32 +213,69 @@ async def sync_account(
         LichessExportError: The export failed. Subclasses name 404 and 429.
         httpx.HTTPError: The connection dropped or timed out.
     """
-    first_sync = account.last_synced_at is None
-    since = None if account.last_synced_at is None else account.last_synced_at - SINCE_OVERLAP
     lines = export_lines(
         client,
         account.username,
-        since=since,
-        max_games=FIRST_SYNC_MAX_GAMES if first_sync else None,
+        since=since_for(account),
+        max_games=max_for(account),
         sleep=sleep,
     )
+    return await import_lines(conn, account, lines, now=now, chunk_size=chunk_size)
+
+
+async def import_lines(
+    conn: AsyncConnection,
+    account: AccountToSync,
+    lines: AsyncIterator[str],
+    *,
+    now: datetime,
+    chunk_size: int = CHUNK_SIZE,
+) -> SyncResult:
+    """Store an account's export lines as `games` and `game_exports` rows, then set `last_synced_at`.
+
+    Runs in the caller's transaction. A game the account already has is not new: its row and
+    its stored line stay as they are, whatever key the row holds. A game id repeated within
+    one chunk keeps its first line and counts the rest as skipped.
+
+    Args:
+        conn: A connection in a transaction. The caller commits or rolls back.
+        account: The owner of the lines.
+        lines: Export lines from the server export or from a browser upload.
+        now: The new `last_synced_at`.
+        chunk_size: Lines per insert statement.
+
+    Returns:
+        The count of new `games` rows and of skipped lines.
+    """
     store = PostgresGameStore(conn)
     new_games = 0
     skipped = 0
     async for chunk in chunks(lines, chunk_size):
-        rows = [game_row(line, account.provider_user_id) for line in chunk]
-        kept = [row for row in rows if row is not None]
-        skipped += len(rows) - len(kept)
+        kept: dict[str, GameRow] = {}
+        for line in chunk:
+            row = game_row(line, account.provider_user_id)
+            if row is None or row.provider_game_id in kept:
+                skipped += 1
+            else:
+                kept[row.provider_game_id] = row
         if not kept:
             continue
-        await store.put_many({game_key(PROVIDER, row.provider_game_id): row.line for row in kept})
         statement = (
             insert(Game)
-            .values([_game_values(account.id, row) for row in kept])
+            .values([_game_values(account.id, row) for row in kept.values()])
             .on_conflict_do_nothing(index_elements=[Game.linked_account_id, Game.provider_game_id])
-            .returning(Game.id)
+            .returning(Game.provider_game_id)
         )
-        new_games += len((await conn.execute(statement)).all())
+        new_ids = set((await conn.execute(statement)).scalars())
+        # Only new games get a line. An old row may point to the shared key of before Dec 2026.
+        await store.put_many(
+            {
+                game_key(PROVIDER, row.provider_game_id, account.id): row.line
+                for row in kept.values()
+                if row.provider_game_id in new_ids
+            }
+        )
+        new_games += len(new_ids)
     await conn.execute(
         update(LinkedAccount).where(LinkedAccount.id == account.id).values(last_synced_at=now)
     )
@@ -239,7 +291,7 @@ def _game_values(linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
         "color": row.color,
         "result": row.result,
         "rating": row.rating,
-        "game_key": game_key(PROVIDER, row.provider_game_id),
+        "game_key": game_key(PROVIDER, row.provider_game_id, linked_account_id),
     }
 
 

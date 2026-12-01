@@ -6,6 +6,7 @@ Postgres holds them until deploy. An R2 class with the same methods replaces
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol
+from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -14,12 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from premove.db.models import GameExport
 
 
-def game_key(provider: str, game_id: str) -> str:
-    """Build the store key of a game.
+def game_key(provider: str, game_id: str, account_id: UUID) -> str:
+    """Build the store key of a game for one linked account.
 
-    The key has no account in it, so a game two of our users share is stored once.
+    The browser uploads export lines, so a line may be forged. With the account in the key,
+    a forged line changes only its sender's copy. A game two of our users share is stored twice.
+    Rows stored before Dec 2026 keep their shared key `{provider}/{game_id}` in `games.game_key`.
     """
-    return f"{provider}/{game_id}"
+    return f"{provider}/{account_id}/{game_id}"
 
 
 class GameStore(Protocol):
