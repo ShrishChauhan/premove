@@ -30,6 +30,12 @@ from premove_chess.coach_facts import Fact
 
 logger = logging.getLogger(__name__)
 
+CHECK_VERSION = 1
+"""The claim check's version in the cache key.
+
+Bump it whenever `premove_chess.coach_check.claim_check` changes. A cached answer holds only
+the sentences that passed the old check, so a new check must not read it.
+"""
 QUESTION = "explain_move"
 """The question type in the cache key. Position chat adds more."""
 TOKEN_RESERVE = 2_000
@@ -69,8 +75,11 @@ class CoachStore(Protocol):
         """Today's counters."""
         ...
 
-    async def charge(self, user_id: UUID, tokens: int) -> None:
-        """Counts one live call for the user and for all users, and the tokens it used."""
+    async def charge(self, user_id: UUID | None, tokens: int) -> None:
+        """Counts one live call and its tokens for the day.
+
+        It also counts one answer for `user_id`. None counts only the day.
+        """
         ...
 
 
@@ -85,7 +94,7 @@ class CoachDeps:
 
 def cache_key(model: str, request: ExplainRequest, found: Sequence[Fact]) -> str:
     """The cache key. It holds the facts, so false engine output reaches only its own entry."""
-    parts = [GROUNDED_PROMPT, model, QUESTION, request.fen, request.move_uci]
+    parts = [GROUNDED_PROMPT, str(CHECK_VERSION), model, QUESTION, request.fen, request.move_uci]
     parts += [f.text for f in found]
     digest = hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
     return f"coach:v1:{digest}"
@@ -192,7 +201,8 @@ async def explain(request: ExplainRequest, user_id: UUID, deps: CoachDeps) -> Ex
         reply = await chat(deps.client, settings, _prompt(request, found))
     except ProviderError as err:
         logger.warning("%s Answering with the template.", err)
-        await _charge(store, user_id, 0)
+        # The user got no answer, so only the day's request count grows.
+        await _charge(store, None, 0)
         return _template(found, "provider")
 
     sentences = _checked(reply.text, found)
@@ -204,7 +214,7 @@ async def explain(request: ExplainRequest, user_id: UUID, deps: CoachDeps) -> Ex
     return _answer(found, sentences, "llm")
 
 
-async def _charge(store: CoachStore, user_id: UUID, tokens: int) -> None:
+async def _charge(store: CoachStore, user_id: UUID | None, tokens: int) -> None:
     try:
         await store.charge(user_id, tokens)
     except StoreError:

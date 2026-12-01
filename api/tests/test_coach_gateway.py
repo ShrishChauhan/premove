@@ -7,6 +7,7 @@ import httpx
 import pytest
 from conftest import make_test_settings
 
+from premove.coach import gateway
 from premove.coach.facts import build_facts
 from premove.coach.gateway import (
     TOKEN_RESERVE,
@@ -61,7 +62,7 @@ class FakeStore:
         self.cache: dict[str, str] = {}
         self.user_answers: dict[UUID, int] = {}
         self.tokens = self.requests = 0
-        self.charges: list[tuple[UUID, int]] = []
+        self.charges: list[tuple[UUID | None, int]] = []
 
     def _check(self, name: str) -> None:
         if name in self.fail:
@@ -79,10 +80,11 @@ class FakeStore:
         self._check("usage")
         return Usage(self.user_answers.get(user_id, 0), self.tokens, self.requests)
 
-    async def charge(self, user_id: UUID, tokens: int) -> None:
+    async def charge(self, user_id: UUID | None, tokens: int) -> None:
         self._check("charge")
         self.charges.append((user_id, tokens))
-        self.user_answers[user_id] = self.user_answers.get(user_id, 0) + 1
+        if user_id is not None:
+            self.user_answers[user_id] = self.user_answers.get(user_id, 0) + 1
         self.tokens += tokens
         self.requests += 1
 
@@ -182,7 +184,9 @@ async def test_provider_error_gives_template_provider(status: int) -> None:
     answer = await explain(REQUEST, USER, deps(llm, store))
     assert (answer.source, answer.reason) == ("template", "provider")
     assert len(llm.requests) == 1  # no retry
-    assert store.charges == [(USER, 0)]
+    # A failed call counts against the day's requests, never the user's answers.
+    assert store.charges == [(None, 0)]
+    assert (store.requests, store.user_answers) == (1, {})
     assert not store.cache
 
 
@@ -240,6 +244,12 @@ async def test_cache_key_holds_the_facts() -> None:
     assert cache_key(MODEL, REQUEST, FACTS) != cache_key(MODEL, other, build_facts(other))
     assert cache_key(MODEL, REQUEST, FACTS) != cache_key("other/model", REQUEST, FACTS)
     assert cache_key(MODEL, REQUEST, FACTS).startswith("coach:v1:")
+
+
+async def test_cache_key_holds_the_check_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = cache_key(MODEL, REQUEST, FACTS)
+    monkeypatch.setattr(gateway, "CHECK_VERSION", gateway.CHECK_VERSION + 1)
+    assert cache_key(MODEL, REQUEST, FACTS) != old
 
 
 async def test_unreadable_cache_entry_is_a_miss() -> None:

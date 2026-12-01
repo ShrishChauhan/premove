@@ -79,6 +79,97 @@
         ],
         "type": "string"
       },
+      "CoachEngineLine": {
+        "additionalProperties": false,
+        "description": "The browser engine's answer for one position: the best eval and the best line.\n\nThe eval is from White's view: `cp` in centipawns or `mate` in moves, never both. A\nnegative `mate` means Black mates.",
+        "properties": {
+          "cp": {
+            "anyOf": [
+              {
+                "maximum": 32000.0,
+                "minimum": -32000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cp"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "maximum": 128.0,
+                "minimum": -128.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          },
+          "pv": {
+            "items": {
+              "$ref": "#/components/schemas/Uci"
+            },
+            "maxItems": 12,
+            "title": "Pv",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pv"
+        ],
+        "title": "CoachEngineLine",
+        "type": "object"
+      },
+      "CoachFact": {
+        "description": "One engine fact the answer may cite.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text"
+        ],
+        "title": "CoachFact",
+        "type": "object"
+      },
+      "CoachSentence": {
+        "description": "One sentence of the answer and the ids of the facts it cites.",
+        "properties": {
+          "fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "fact_ids"
+        ],
+        "title": "CoachSentence",
+        "type": "object"
+      },
       "CpEval": {
         "additionalProperties": false,
         "description": "An eval in centipawns, from White's view.",
@@ -143,6 +234,90 @@
           "blunder"
         ],
         "type": "string"
+      },
+      "ExplainAnswer": {
+        "description": "The coach's answer.\n\n`source` says where the sentences come from: the LLM, the cache of an earlier LLM answer,\nor the template (the facts as they are). `reason` says why the template answered: the LLM\nis off, a budget is spent, the provider failed, or the claim check dropped every sentence.",
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/CoachFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "budget",
+                  "provider",
+                  "check"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sentences": {
+            "items": {
+              "$ref": "#/components/schemas/CoachSentence"
+            },
+            "title": "Sentences",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "llm",
+              "cache",
+              "template"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentences",
+          "facts",
+          "source"
+        ],
+        "title": "ExplainAnswer",
+        "type": "object"
+      },
+      "ExplainRequest": {
+        "additionalProperties": false,
+        "description": "One move to explain, with the browser engine's output before and after it.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/CoachEngineLine",
+            "description": "Best eval and line of the position after the move."
+          },
+          "before": {
+            "$ref": "#/components/schemas/CoachEngineLine",
+            "description": "Best eval and line of the position before the move."
+          },
+          "fen": {
+            "description": "The position before the move.",
+            "maxLength": 100,
+            "title": "Fen",
+            "type": "string"
+          },
+          "move_uci": {
+            "$ref": "#/components/schemas/Uci",
+            "description": "The played move."
+          }
+        },
+        "required": [
+          "fen",
+          "move_uci",
+          "before",
+          "after"
+        ],
+        "title": "ExplainRequest",
+        "type": "object"
       },
       "GuestAttempt": {
         "additionalProperties": false,
@@ -804,6 +979,10 @@
         "title": "TrainingSettingsBody",
         "type": "object"
       },
+      "Uci": {
+        "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$",
+        "type": "string"
+      },
       "UploadEval": {
         "discriminator": {
           "mapping": {
@@ -1110,6 +1289,48 @@
           }
         },
         "summary": "Sign Out"
+      }
+    },
+    "/coach/explain": {
+      "post": {
+        "description": "Explain one move from the browser engine's output.\n\nThe server rebuilds the board facts and trusts the browser only for evals and lines. The\nanswer cites the facts it uses. When the LLM is off, a budget is spent, the provider fails\nor the claim check drops every sentence, the answer is the facts as template text.\nReturns 422 when the FEN, the move or an engine line is not legal.",
+        "operationId": "explain_move_coach_explain_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplainAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explain Move",
+        "tags": [
+          "coach"
+        ]
       }
     },
     "/games/import": {

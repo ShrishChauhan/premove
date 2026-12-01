@@ -17,7 +17,7 @@ _UCI = r"^[a-h][1-8][a-h][1-8][qrbn]?$"
 type Uci = Annotated[str, StringConstraints(pattern=_UCI)]
 
 
-class EngineLine(BaseModel):
+class CoachEngineLine(BaseModel):
     """The browser engine's answer for one position: the best eval and the best line.
 
     The eval is from White's view: `cp` in centipawns or `mate` in moves, never both. A
@@ -31,7 +31,7 @@ class EngineLine(BaseModel):
     pv: list[Uci] = Field(max_length=MAX_PV_PLIES)
 
     @model_validator(mode="after")
-    def _one_eval(self) -> "EngineLine":
+    def _one_eval(self) -> "CoachEngineLine":
         if (self.cp is None) == (self.mate is None):
             raise ValueError("send cp or mate, not both")
         if self.mate == 0:
@@ -51,8 +51,10 @@ class ExplainRequest(BaseModel):
 
     fen: str = Field(max_length=100, description="The position before the move.")
     move_uci: Uci = Field(description="The played move.")
-    before: EngineLine = Field(description="Best eval and line of the position before the move.")
-    after: EngineLine = Field(description="Best eval and line of the position after the move.")
+    before: CoachEngineLine = Field(
+        description="Best eval and line of the position before the move."
+    )
+    after: CoachEngineLine = Field(description="Best eval and line of the position after the move.")
 
 
 class CoachFact(BaseModel):

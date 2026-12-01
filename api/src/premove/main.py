@@ -3,6 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy.ext.asyncio import create_async_engine
 from taskiq import AsyncBroker
@@ -11,6 +12,8 @@ from taskiq_redis import RedisStreamBroker
 from premove.auth.dependencies import require_user
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
+from premove.coach import store as coach_store
+from premove.coach.router import router as coach_router
 from premove.db.engine import asyncpg_url
 from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
@@ -26,6 +29,7 @@ from premove.settings import get_settings
 # Module routers. Each one needs auth on every route. Add new modules here.
 MODULE_ROUTERS: list[APIRouter] = [
     auth_router,
+    coach_router,
     games_router,
     games_import_router,
     jobs_router,
@@ -56,12 +60,17 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         app.state.db_engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
         # The cache client connects on first use. Tests override `get_today_cache`.
         app.state.today_cache = connect(str(get_settings().valkey_url))
+        # The coach store and LLM client also connect on first use.
+        app.state.coach_store = coach_store.connect(str(get_settings().valkey_url))
+        app.state.coach_client = httpx.AsyncClient()
         await app.state.broker.startup()
         try:
             yield
         finally:
             await app.state.broker.shutdown()
             await app.state.today_cache.close()
+            await app.state.coach_store.close()
+            await app.state.coach_client.aclose()
             await app.state.db_engine.dispose()
 
     app = FastAPI(title="Premove API", lifespan=lifespan)
