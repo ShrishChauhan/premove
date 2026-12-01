@@ -1,6 +1,6 @@
 # Focus check-in
 
-- Status: draft
+- Status: in progress, PR 1 done (step 11 of PR 1, PR #120)
 - Session: Focus check-in (phase-d-decisions.md session plan row, coach-and-scale-design.md sections 2, 3 and 4)
 - Task: `user_focus` table, the check-in state machine (propose, ask, confirm) from engine facts and templates, the weekly proposal, and the planner reading the agreed focus
 - Branch: three sequential PRs, each from main after the previous one merges: `feat/focus-check-in`, `feat/focus-check-in-api`, `feat/focus-check-in-web`
