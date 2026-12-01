@@ -148,3 +148,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Ruff sorts imports in moved files. Renames-only commits need SKIP=ruff-check.
 - Base unmerged PR work locally. Cherry-pick onto main after merge, then push.
 - Same-named Pydantic models get module-path OpenAPI names. Keep schema names unique.
+- Core conn.execute(select(Model)) yields columns, not entities. Select columns explicitly.
+- A new defaulted response field is required in TS. Update web item fixtures.

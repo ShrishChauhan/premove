@@ -28,6 +28,9 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Guest session | The first session a visitor plays before sign-in. The browser plans it from the report and keeps it. Once its games are stored, it becomes a completed `sessions` row with `guest_upload_id` | `planGuest`, `withGuestClose`, `convert_guest_uploads` |
 | Client id | A UUID the browser makes for a guest upload. A repeat with the same id stores nothing | `client_id` |
 | Item | One position to solve in a training session | `Item`, `items` |
+| Concept card | One verified chess idea, such as a fork or an open center. The user collects it by playing an item that shows it. A skip unlocks nothing | `Concept`, `concepts`, `concepts_for` |
+| Collection | The user's concept cards: unlocked over available per category. Available counts only verified cards | `ConceptCollection`, `GET /concepts` |
+| Concept category | One of four card groups: tactics, middlegame, endgame, practical | `ConceptCategory` |
 | Warm-up item | The first item: a moment from the user's newest game. A forcing best move first, so the session starts with a likely win | `last_game_moment` |
 | Stretch item | One puzzle at about 50 % success in 10-minute sessions. Core index 2, never last | `"stretch"` |
 | Stale session | Today's saved training session when a game was analyzed after it was built, and the user has not started it. The next open rebuilds it | `today_session` |

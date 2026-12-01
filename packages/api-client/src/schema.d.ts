@@ -91,6 +91,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Concepts
+         * @description Return every card in the library, the user's unlocks and counts per category.
+         *
+         *     A card unlocks when the user plays an item that shows it. Endgame has no cards yet,
+         *     so it counts 0 of 0.
+         */
+        get: operations["get_concepts_concepts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/import": {
         parameters: {
             query?: never;
@@ -461,6 +484,17 @@ export interface components {
             /** Time Ms */
             time_ms: number;
         };
+        /**
+         * CategoryCount
+         * @description Unlocked over available cards in one category. Every library card is verified.
+         */
+        CategoryCount: {
+            /** Available */
+            available: number;
+            category: components["schemas"]["ConceptCategory"];
+            /** Unlocked */
+            unlocked: number;
+        };
         /** @enum {string} */
         Center: "open" | "closed" | "mixed";
         /** @enum {string} */
@@ -501,6 +535,37 @@ export interface components {
             fact_ids: string[];
             /** Text */
             text: string;
+        };
+        /**
+         * ConceptCard
+         * @description One card of the library, with the user's unlock.
+         */
+        ConceptCard: {
+            category: components["schemas"]["ConceptCategory"];
+            /** Example San */
+            example_san: string[] | null;
+            /** First Met At */
+            first_met_at: string | null;
+            /** Key */
+            key: string;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+            /** Unlocked */
+            unlocked: boolean;
+        };
+        /** @enum {string} */
+        ConceptCategory: "tactics" | "middlegame" | "endgame" | "practical";
+        /**
+         * ConceptCollection
+         * @description Answer of `GET /concepts`: counts per category, then every card in library order.
+         */
+        ConceptCollection: {
+            /** Cards */
+            cards: components["schemas"]["ConceptCard"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryCount"][];
         };
         /**
          * CpEval
@@ -830,6 +895,11 @@ export interface components {
          * @description One item of today's session, in play order.
          */
         TodayItem: {
+            /**
+             * Concepts
+             * @default []
+             */
+            concepts: string[];
             /** Epd */
             epd: string;
             /**
@@ -1055,6 +1125,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_concepts_concepts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptCollection"];
                 };
             };
         };

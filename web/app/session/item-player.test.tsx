@@ -32,6 +32,7 @@ function item(fields: Partial<TodayItem>): TodayItem {
     solution_uci: ["e2e4"],
     source: "user_game",
     themes: [],
+    concepts: [],
     ...fields,
   };
 }

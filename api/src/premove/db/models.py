@@ -507,6 +507,49 @@ class Attempt(Base):
     created_at: Mapped[datetime] = created_at()
 
 
+class Concept(Base):
+    """A verified concept card in the library. Migrations seed and edit every row.
+
+    Tactics cards carry a Lichess puzzle as their example, in raw Lichess form: `example_fen`
+    is the position before the opponent's move, and `example_uci` starts with that move.
+    """
+
+    __tablename__ = "concepts"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('tactics', 'middlegame', 'endgame', 'practical')",
+            name="category_known",
+        ),
+    )
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    category: Mapped[str]
+    title: Mapped[str]
+    # A general definition of 1 to 2 sentences. It names no square, move or eval.
+    summary: Mapped[str]
+    example_fen: Mapped[str | None]
+    example_uci: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # Where the example comes from, such as `lichess-puzzle:<id>`, or `principle`.
+    source: Mapped[str]
+    created_at: Mapped[datetime] = created_at()
+
+
+class UserConcept(Base):
+    """A concept card a user has met in a played attempt. One row per user and card."""
+
+    __tablename__ = "user_concepts"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    concept_key: Mapped[str] = mapped_column(ForeignKey("concepts.key"), primary_key=True)
+    # The item that unlocked the card. Kept as NULL when the item goes with its game.
+    item_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("items.id", ondelete="SET NULL"), index=True
+    )
+    first_met_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class SkillMastery(Base):
     """A user's score for one skill."""
 

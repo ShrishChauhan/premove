@@ -77,6 +77,8 @@ export function newGuestRecord(
       solution_uci: item.solutionUci,
       source: "user_game",
       themes: [],
+      // Guest sessions unlock no concept cards.
+      concepts: [],
       game_id: item.gameId,
       ply: item.ply,
     })),

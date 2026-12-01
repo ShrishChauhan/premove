@@ -218,6 +218,28 @@ One answer to one item inside a session.
 | time_ms | integer | Not negative |
 | created_at | timestamptz | Default `now()` |
 
+### concepts
+The verified concept card library. Migrations seed and edit every row.
+| Column | Type | Rule |
+|---|---|---|
+| key | text | Primary key, such as `fork` |
+| category | text | `tactics`, `middlegame`, `endgame` or `practical` (`ck_concepts_category_known`) |
+| title | text | |
+| summary | text | A general definition of 1 to 2 sentences. Names no square, move or eval |
+| example_fen | text, nullable | Raw Lichess puzzle FEN, before the opponent's move. Tactics cards only |
+| example_uci | text[], nullable | Raw Lichess puzzle moves, the opponent's move first |
+| source | text | `lichess-puzzle:<id>` or `principle` |
+| created_at | timestamptz | Default `now()` |
+
+### user_concepts
+The concept cards a user has met. A played attempt adds them. A skip adds nothing.
+| Column | Type | Rule |
+|---|---|---|
+| user_id | uuid | References `users`, cascade on delete. Primary key with `concept_key` |
+| concept_key | text | References `concepts` |
+| item_id | uuid, nullable | The item that unlocked the card. References `items`, set NULL on delete. Indexed |
+| first_met_at | timestamptz | Default `now()` |
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|

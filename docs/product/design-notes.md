@@ -281,3 +281,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 1) D3 follow-up PR 3: the nightly sync is removed. Shrish took option A. The server import fallback and the shared limiter wait until server-side analysis exists.
 - (Dec 1) Coach gateway PR 3: the claim check reason words are "because" and "so that". "which" opened only plain relative clauses on validation.
 - (Dec 1) Coach gateway PR 3 splits. 3a merges the eval tooling now. 3b writes the card after both test runs reach 100. Coach modules stay frozen until then.
+- (Dec 1) Concept cards: a card unlocks on a played attempt, solved or failed. A skip unlocks nothing (Cowork review).

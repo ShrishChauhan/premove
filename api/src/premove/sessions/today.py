@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import ColumnElement, Select, and_, delete, exists, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.concepts.match import concepts_for
 from premove.db.models import Attempt, Game, Item, LinkedAccount, TrainingSettings, User
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import compose
@@ -177,7 +178,10 @@ async def _build(
 
 
 async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySession:
-    """Reads the session's items in one query and returns them in play order."""
+    """Reads the session's items in one query and returns them in play order.
+
+    Each item carries its concept cards. Our detector and the item's tags decide them.
+    """
     statement = select(
         Item.id,
         Item.kind,
@@ -199,6 +203,12 @@ async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySessi
                 "solution_uci": rows[item_id].solution_uci,
                 "themes": rows[item_id].themes,
                 "rating": rows[item_id].rating,
+                "concepts": concepts_for(
+                    rows[item_id].epd,
+                    rows[item_id].solution_uci,
+                    rows[item_id].themes,
+                    rows[item_id].kind,
+                ),
             }
         )
         for item_id, role in zip(saved.item_ids, saved.item_roles, strict=True)

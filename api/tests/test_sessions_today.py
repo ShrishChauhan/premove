@@ -402,3 +402,22 @@ async def test_parallel_opens_return_one_session(engine: AsyncEngine, stale: boo
             await conn.execute(text("SELECT id FROM sessions WHERE user_id = :id"), {"id": user_id})
         ).scalars()
         assert list(ids) == [first]
+
+
+async def test_items_carry_their_concept_cards(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    built = await today_session(db, user_id, NOW)
+    tagged = built.items[0].item_id
+    await db.execute(
+        text("UPDATE items SET themes = ARRAY['center:open', 'fork'] WHERE id = :id"),
+        {"id": tagged},
+    )
+
+    session = await today_session(db, user_id, NOW)
+
+    # The Lichess label `fork` alone gives no card. The detector finds none in the line.
+    assert session.items[0].concepts == ["open-center"]
+    # The close item may review the tagged item, so it shares the row.
+    assert all(item.concepts == [] for item in session.items if item.item_id != tagged)

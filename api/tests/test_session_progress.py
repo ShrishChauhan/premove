@@ -345,3 +345,104 @@ async def test_today_after_start_shows_started_and_a_later_upload_keeps_it(
     body = (await api.get("/sessions/today")).json()
 
     assert (body["session_id"], body["status"]) == (session_id, "started")
+
+
+# Concept cards
+
+
+async def tag_item(db: AsyncConnection, item_id: str, *tags: str) -> None:
+    """Gives a puzzle item own-game tags, so it shows their concept cards."""
+    await db.execute(
+        text("UPDATE items SET themes = :tags WHERE id = :id"), {"tags": list(tags), "id": item_id}
+    )
+
+
+async def cards_of(db: AsyncConnection, user_id: UUID) -> list[tuple[str, UUID | None]]:
+    result = await db.execute(
+        text(
+            "SELECT concept_key, item_id FROM user_concepts WHERE user_id = :id"
+            " ORDER BY concept_key"
+        ),
+        {"id": user_id},
+    )
+    return [(row.concept_key, row.item_id) for row in result]
+
+
+async def test_a_solved_attempt_unlocks_the_items_cards(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0], "center:open", "time:slow-flexible")
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    item = UUID(items[0])
+    assert await cards_of(db, user_id) == [("open-center", item), ("save-time-easy", item)]
+
+
+async def test_a_failed_attempt_unlocks_the_card(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0], "center:closed")
+    body = attempt(items[0], correct=False, hints_used=3)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=body)
+
+    assert await cards_of(db, user_id) == [("closed-center", UUID(items[0]))]
+
+
+async def test_a_skipped_attempt_unlocks_nothing(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0], "center:open")
+    body = attempt(items[0], correct=False, skipped=True)
+
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 201
+
+    assert await cards_of(db, user_id) == []
+
+
+async def test_a_known_card_keeps_its_first_item(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0], "center:open")
+    await tag_item(db, items[1], "center:open")
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[1]))
+
+    assert await cards_of(db, user_id) == [("open-center", UUID(items[0]))]
+
+
+async def test_a_repeat_attempt_after_a_skip_unlocks_nothing(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0], "center:open")
+    skip = attempt(items[0], correct=False, skipped=True)
+    await api.post(f"/sessions/{session_id}/attempts", json=skip)
+
+    repeat = await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert repeat.status_code == 200
+    assert await cards_of(db, user_id) == []
+
+
+async def test_an_item_with_no_cards_writes_no_row(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await tag_item(db, items[0])
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert await cards_of(db, user_id) == []

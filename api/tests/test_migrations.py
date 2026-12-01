@@ -36,6 +36,8 @@ TABLES = {
     "game_exports",
     "lichess_puzzles",
     "push_subscriptions",
+    "concepts",
+    "user_concepts",
 }
 
 

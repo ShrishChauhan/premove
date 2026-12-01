@@ -28,6 +28,9 @@ class TodayItem(BaseModel):
     themes: list[str]
     # The puzzle rating. None for own-game items.
     rating: int | None
+    # Concept card keys from `concepts_for`, in library order. The default keeps entries
+    # cached before cards existed valid.
+    concepts: list[str] = []
 
 
 class TodaySession(BaseModel):
