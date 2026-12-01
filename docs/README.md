@@ -11,4 +11,6 @@ Start with `README.md` (what Premove is, how to run it), then `ARCHITECTURE.md` 
 | [product/](product/) | Read product plans and research | `roadmap.md` |
 | [process/](process/) | See how work is planned, reviewed and logged | `review-checklist.md` |
 
+Open proposals: `product/skill-tree-design.md` (skill tree, lessons and player types, not decided).
+
 Writing rules for all docs: `reference/documentation-style.md`.
