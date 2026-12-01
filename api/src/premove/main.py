@@ -12,6 +12,7 @@ from premove.auth.dependencies import require_user
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
 from premove.db.engine import asyncpg_url
+from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
@@ -26,6 +27,7 @@ from premove.settings import get_settings
 MODULE_ROUTERS: list[APIRouter] = [
     auth_router,
     games_router,
+    games_import_router,
     jobs_router,
     profile_router,
     push_router,

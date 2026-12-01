@@ -13,6 +13,7 @@ from premove.importer.lichess import RATE_LIMIT_PAUSE_S
 from premove.importer.sync import (
     ACCOUNT_PAUSE_S,
     FIRST_SYNC_MAX_GAMES,
+    NEXT_SYNC_MAX_GAMES,
     AccountToSync,
     sync_account,
     sync_all,
@@ -172,7 +173,7 @@ async def test_second_run_imports_nothing_new(db: AsyncConnection) -> None:
 
     params = dict(lichess.requests[1].url.params)
     assert params["since"] == str(int((NOW - timedelta(hours=24)).timestamp() * 1000))
-    assert "max" not in params
+    assert params["max"] == str(NEXT_SYNC_MAX_GAMES)
     assert await count(db, "games") == 2
     assert await count(db, "game_exports") == 2
     assert (await account(db, account_id)).last_synced_at == LATER
@@ -208,7 +209,7 @@ async def test_a_skipped_line_stores_nothing(db: AsyncConnection) -> None:
     assert await count(db, "game_exports") == 1
 
 
-async def test_a_shared_game_is_stored_once(db: AsyncConnection) -> None:
+async def test_a_shared_game_is_stored_per_account(db: AsyncConnection) -> None:
     magnus = await insert_account(db, "magnus")
     hikaru = await insert_account(db, "hikaru")
     shared = game("g1")
@@ -217,7 +218,8 @@ async def test_a_shared_game_is_stored_once(db: AsyncConnection) -> None:
     await run_account(db, lichess, magnus, NOW)
     await run_account(db, lichess, hikaru, NOW)
 
-    assert await count(db, "game_exports") == 1
+    # Decision 1: each account keeps its own copy, so a forged line fools only its sender.
+    assert await count(db, "game_exports") == 2
     assert await count(db, "games") == 2
 
 

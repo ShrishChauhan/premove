@@ -66,6 +66,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan a browser import
+         * @description Returns the Lichess export window for the browser's next import.
+         */
+        get: operations["import_plan_games_import_get"];
+        put?: never;
+        /**
+         * Upload Lichess export lines
+         * @description Stores the new games among the uploaded export lines and moves the last import time, also for an empty list.
+         */
+        post: operations["upload_lines_games_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/pending": {
         parameters: {
             query?: never;
@@ -539,6 +563,36 @@ export interface components {
             status: "ok" | "unavailable";
         };
         /**
+         * ImportPlan
+         * @description What the browser asks Lichess for before an import upload.
+         */
+        ImportPlan: {
+            /** Max */
+            max: number;
+            /** Since Ms */
+            since_ms: number | null;
+            /** Username */
+            username: string;
+        };
+        /**
+         * ImportResult
+         * @description What one import upload stored.
+         */
+        ImportResult: {
+            /** New Games */
+            new_games: number;
+            /** Skipped */
+            skipped: number;
+        };
+        /**
+         * ImportUpload
+         * @description Raw Lichess export lines (NDJSON, one game per line) fetched by the browser.
+         */
+        ImportUpload: {
+            /** Lines */
+            lines: string[];
+        };
+        /**
          * JobQueued
          * @description Body of a 202 answer: the ID of the queued job.
          */
@@ -868,6 +922,87 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    import_plan_games_import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPlan"];
+                };
+            };
+            /** @description The user has no linked Lichess account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The last import is under 5 minutes old. Retry-After gives seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_lines_games_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description The user has no linked Lichess account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The last import is under 5 minutes old. Retry-After gives seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

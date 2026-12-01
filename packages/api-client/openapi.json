@@ -332,6 +332,76 @@
         "title": "HealthStatus",
         "type": "object"
       },
+      "ImportPlan": {
+        "description": "What the browser asks Lichess for before an import upload.",
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "since_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Ms"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "since_ms",
+          "max"
+        ],
+        "title": "ImportPlan",
+        "type": "object"
+      },
+      "ImportResult": {
+        "description": "What one import upload stored.",
+        "properties": {
+          "new_games": {
+            "title": "New Games",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new_games",
+          "skipped"
+        ],
+        "title": "ImportResult",
+        "type": "object"
+      },
+      "ImportUpload": {
+        "additionalProperties": false,
+        "description": "Raw Lichess export lines (NDJSON, one game per line) fetched by the browser.",
+        "properties": {
+          "lines": {
+            "items": {
+              "maxLength": 65536,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "ImportUpload",
+        "type": "object"
+      },
       "JobQueued": {
         "description": "Body of a 202 answer: the ID of the queued job.",
         "properties": {
@@ -1040,6 +1110,80 @@
           }
         },
         "summary": "Sign Out"
+      }
+    },
+    "/games/import": {
+      "get": {
+        "description": "Returns the Lichess export window for the browser's next import.",
+        "operationId": "import_plan_games_import_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The user has no linked Lichess account"
+          },
+          "429": {
+            "description": "The last import is under 5 minutes old. Retry-After gives seconds."
+          }
+        },
+        "summary": "Plan a browser import",
+        "tags": [
+          "games"
+        ]
+      },
+      "post": {
+        "description": "Stores the new games among the uploaded export lines and moves the last import time, also for an empty list.",
+        "operationId": "upload_lines_games_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The user has no linked Lichess account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The last import is under 5 minutes old. Retry-After gives seconds."
+          }
+        },
+        "summary": "Upload Lichess export lines",
+        "tags": [
+          "games"
+        ]
       }
     },
     "/games/pending": {
