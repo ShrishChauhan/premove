@@ -338,3 +338,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Concept cards PR 2 | A skipped item shows no card and is not listed as met, to match the API unlock rule | open | Cowork: accept
 2026-12-01 | Concept cards PR 2 | The collection read is async. If it lands after an item, that item shows no card | open | Cowork: accept
 2026-12-01 | Concept cards PR 2 | About 650 changed lines with tests, near 330 without. Plan estimate was 280 | open | Cowork: accept
+2026-12-01 | Focus check-in PR 1 | 425 source lines incl. 60-line migration, over the 400 split rule. Store and today kept in PR 1 per task scope | open | Cowork: accept or split
+2026-12-01 | Focus check-in PR 1 | Test agreed_at must use the wall clock. sessions.created_at is now(), later than the fixed NOW | open | Cowork: accept

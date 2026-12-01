@@ -240,6 +240,21 @@ The concept cards a user has met. A played attempt adds them. A skip adds nothin
 | item_id | uuid, nullable | The item that unlocked the card. References `items`, set NULL on delete. Indexed |
 | first_met_at | timestamptz | Default `now()` |
 
+### user_focus
+The training focus a user agreed to for 7 local days. A change mid-week adds a row. The newest row by `agreed_at` that covers a day is that day's focus. Old rows stay as history for the transfer check.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, default `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete |
+| focus | text | `conversion`, `better_move`, `which_blunder` or `anything_here` (`ck_user_focus_focus_known`) |
+| source | text | `proposed` (the top kind), `alternative` (another ranked kind) or `chosen` (no proposal) (`ck_user_focus_source_known`) |
+| misses | integer | The kind's misses when the user agreed. Not negative (`ck_user_focus_misses_not_negative`) |
+| starts_on | date | The user's local day of the agreement |
+| ends_on | date | `starts_on` plus 6. Not before `starts_on` (`ck_user_focus_ends_after_starts`) |
+| agreed_at | timestamptz | Default `now()` |
+
+Index `ix_user_focus_user_agreed` on `(user_id, agreed_at)` serves the active focus read and the stale check of today's session.
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|
