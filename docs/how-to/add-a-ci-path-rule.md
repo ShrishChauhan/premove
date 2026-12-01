@@ -29,6 +29,7 @@ Add a rule when you add a top-level code folder or a config file that a job read
 - Web changes also run the docker job.
 - `pyproject.toml`, `uv.lock` and `.python-version` run both the python and the ml job.
 - `ml/pyproject.toml` and `packages/chess-core-py/pyproject.toml` also run the docker job, because both images copy them.
-- `packages/chess-core-py/`, `packages/chess-core/fixtures/` and the Python lock files run the `chess-core-py` job. A fixture change also runs the web job, which tests the TypeScript port.
+- `packages/chess-core-py/`, `packages/chess-core/fixtures/` and the Python lock files run the `chess-core-py` job.
+- `packages/chess-core-py/` also runs the `ml` job, because `premove_ml` imports `premove_chess`. A fixture change also runs the web job, which tests the TypeScript port.
 - A change to `ci.yml` or to the script runs every job.
 - Main runs every job on every push.
