@@ -42,7 +42,9 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
 | Focus cue | One short instruction for the user's next real game | `focus_cue` |
 | Active user | A user with a `started` or `completed` session in the last 14 local days. Only active users get reminders and prewarms | `ACTIVE_DAYS` |
-| Focus | The training focus the user agreed to, one per week. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus` |
+| Focus | The training focus the user agreed to for 7 local days. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus`, `user_focus` |
+| Focus proposal | The focus kind that cost the user the most win chance in their newest 20 analyzed games. It needs at least 2 misses | `KindEvidence`, `rank` |
+| Check-in | The short exchange where the coach proposes a focus with evidence and the user agrees or picks another. Every line comes from a template | `check_in`, `CheckIn` |
 
 ## Chess and analysis terms
 

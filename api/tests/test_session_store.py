@@ -13,7 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from premove.sessions import SessionExists, compose, load_inputs, save_session, targets
 from premove.sessions.candidates import is_conversion_miss
 from premove.sessions.difficulty import rating_estimate
-from premove.sessions.store import POOL_ABOVE, POOL_BELOW, POOL_THEMED
+from premove.sessions.store import (
+    POOL_ABOVE,
+    POOL_BELOW,
+    POOL_THEMED,
+    active_focus,
+    recent_moves,
+)
 from premove.sessions.types import PlannedItem, PuzzleRow, Role
 from premove_chess import Cp, Mate, mover_drop
 
@@ -525,13 +531,80 @@ async def test_pool_adds_themed_puzzles_beyond_the_nearest(db: AsyncConnection) 
     assert "fork1" not in pool_ids
 
 
-async def test_store_leaves_focus_empty(db: AsyncConnection) -> None:
+async def insert_focus(
+    db: AsyncConnection,
+    user_id: UUID,
+    focus: str,
+    starts_on: date,
+    agreed_at: datetime,
+) -> None:
+    """One agreed focus for 7 days from `starts_on`."""
+    await db.execute(
+        text(
+            "INSERT INTO user_focus (user_id, focus, source, misses, starts_on, ends_on,"
+            " agreed_at) VALUES (:user_id, :focus, 'proposed', 2, :starts_on, :ends_on,"
+            " :agreed_at)"
+        ),
+        {
+            "user_id": user_id,
+            "focus": focus,
+            "starts_on": starts_on,
+            "ends_on": starts_on + timedelta(days=6),
+            "agreed_at": agreed_at,
+        },
+    )
+
+
+async def test_store_leaves_focus_empty_without_a_row(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
 
     assert (await load_inputs(db, user_id, DAY)).focus is None
 
 
-async def test_load_inputs_runs_six_queries(db: AsyncConnection) -> None:
+async def test_load_inputs_carries_the_active_focus(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_focus(db, user_id, "which_blunder", DAY - timedelta(days=2), hours_ago(48))
+
+    assert (await load_inputs(db, user_id, DAY)).focus == "which_blunder"
+
+
+async def test_active_focus_covers_seven_days(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_focus(db, user_id, "conversion", DAY, hours_ago(1))
+
+    assert await active_focus(db, user_id, DAY - timedelta(days=1)) is None
+    assert await active_focus(db, user_id, DAY) == "conversion"
+    assert await active_focus(db, user_id, DAY + timedelta(days=6)) == "conversion"
+    assert await active_focus(db, user_id, DAY + timedelta(days=7)) is None
+
+
+async def test_the_newest_agreed_focus_wins(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    await insert_focus(db, user_id, "conversion", DAY - timedelta(days=3), hours_ago(72))
+    await insert_focus(db, user_id, "anything_here", DAY - timedelta(days=1), hours_ago(24))
+
+    assert await active_focus(db, user_id, DAY) == "anything_here"
+
+
+async def test_another_users_focus_is_ignored(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other, _ = await insert_user(db, "hikaru")
+    await insert_focus(db, other, "conversion", DAY, hours_ago(1))
+
+    assert await active_focus(db, user_id, DAY) is None
+
+
+async def test_recent_moves_keep_used_and_solved_moves(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON)
+    await insert_move(db, game_id, 1)
+    await solve(db, user_id, await insert_game_item(db, game_id, 1), DAY - timedelta(days=1))
+
+    assert [move.ply for move in await recent_moves(db, user_id)] == [1]
+    assert (await load_inputs(db, user_id, DAY)).moves == ()
+
+
+async def test_load_inputs_runs_seven_queries(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON, rating=1500)
     await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
@@ -540,7 +613,7 @@ async def test_load_inputs_runs_six_queries(db: AsyncConnection) -> None:
     with counted(db) as statements:
         await load_inputs(db, user_id, DAY)
 
-    assert len(statements) == 6
+    assert len(statements) == 7
 
 
 # save_session

@@ -265,6 +265,15 @@ Part 2b (`feat/web-push-cues`), cue job and prewarm:
 - Show a change only if it beats the noise floor (C6) and the sample has at least 5 games (design notes).
 - Monday recap: one process metric and one performance metric for the week, built by a Monday morning job. Push plus an in-app card.
 
+### Focus check-in
+- The proposal reads the owner's moves of the newest 20 analyzed games. No used or solved filter applies.
+- Each move counts with the item source rules, so the proposal names what the focus trains.
+- Kinds rank by win chance lost. Ties follow the round order. A kind needs 2 misses to be proposed.
+- The evidence sentence shows the count. It names moves, not the person.
+- With no proposal, the check-in starts on the pick list. The user picks one of the four kinds. Free text waits for the LLM.
+- An agreed focus covers 7 local days. The newest agreed row that covers a day wins.
+- A focus agreed after today's build makes an unstarted session stale. A started session never changes.
+
 ### Capacity governor and waitlist
 - Tables and config only: `capacity_config` (seat limit, mode) and `waitlist` (user, joined_at, released_at).
 - Mode is `open` and stays there. The signup path reads the mode, so the switch exists before it is needed.
@@ -333,6 +342,8 @@ D4 part 3a-2 done on Nov 24: `games.rating` with a backfill, item kinds and orig
 Concept cards PR 1 done on Dec 1: `concepts` and `user_concepts`, with 15 cards seeded by migration. Categories follow the four skill-tree branches: tactics, middlegame, endgame, practical. Tactics cards come only from our detector on the item's line. Each has a Lichess puzzle example that a test replays. Center tags give the middlegame cards. Time tags and the conversion kind give the practical cards. Endgame has no detector yet, so it has no cards. A played attempt unlocks the item's cards, solved or not. A skip unlocks nothing. Today's items carry their card keys. `GET /concepts` returns the library with the user's unlocks.
 
 Concept cards done on Dec 1 (PR 2, web): the Concept cards row is done. A signed-in session reads `GET /concepts` once. After a played item, it shows a card only for concepts new to the player. Known concepts show nothing after items. The end screen names the concepts met in the session, once each. Guests and a failed read show no card, and the session still runs. `/collection` lists unlocked over available per category. Home and the end screen link to it. The screens stay plain until the Phase F design pass.
+
+Focus check-in PR 1 done on Dec 1: `user_focus` table, the proposal, its templates and the `check_in` turns. `load_inputs` reads the active focus in a seventh query. A focus agreed after the build rebuilds an unstarted session. Routes come in PR 2, the page in PR 3.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 

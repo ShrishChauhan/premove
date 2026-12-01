@@ -550,6 +550,39 @@ class UserConcept(Base):
     first_met_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class UserFocus(Base):
+    """A training focus the user agreed to for 7 local days.
+
+    A change mid-week adds a row. The newest row by `agreed_at` that covers a day is that
+    day's focus. Old rows stay as history for the transfer check (D7).
+    """
+
+    __tablename__ = "user_focus"
+    __table_args__ = (
+        CheckConstraint(
+            "focus IN ('conversion', 'better_move', 'which_blunder', 'anything_here')",
+            name="focus_known",
+        ),
+        # proposed: the top kind. alternative: another ranked kind. chosen: no proposal.
+        CheckConstraint("source IN ('proposed', 'alternative', 'chosen')", name="source_known"),
+        CheckConstraint("misses >= 0", name="misses_not_negative"),
+        CheckConstraint("ends_on >= starts_on", name="ends_after_starts"),
+        # Serves the active focus read and the stale check in `sessions.today`.
+        Index("ix_user_focus_user_agreed", "user_id", "agreed_at"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    focus: Mapped[str]
+    source: Mapped[str]
+    # The kind's misses in the evidence window when the user agreed.
+    misses: Mapped[int]
+    # The user's local days. `ends_on` is `starts_on` plus 6.
+    starts_on: Mapped[date]
+    ends_on: Mapped[date]
+    agreed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class SkillMastery(Base):
     """A user's score for one skill."""
 

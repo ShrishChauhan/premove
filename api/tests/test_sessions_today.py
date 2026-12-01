@@ -16,6 +16,7 @@ from sqlalchemy.pool import NullPool
 from test_games import account_of, add_game, upload_body
 from test_session_store import (
     insert_attempt,
+    insert_focus,
     insert_game,
     insert_puzzle_item,
     insert_puzzles,
@@ -314,7 +315,60 @@ async def test_another_users_upload_keeps_the_session(
     assert str(body.session_id) == session_id
 
 
-async def test_stale_read_uses_the_analyzed_index(
+async def test_a_focus_agreed_after_the_build_gives_a_new_session(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await today_session(db, user_id, NOW)).session_id
+    assert first is not None
+    await age_session(db, first)
+
+    await insert_focus(db, user_id, "conversion", DAY, datetime.now(UTC))
+
+    second = (await today_session(db, user_id, NOW)).session_id
+    assert second not in (None, first)
+    assert [r.id for r in await session_rows(db, user_id)] == [second]
+
+
+async def test_a_focus_agreed_before_the_build_keeps_the_session(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await ready_user(db, api)
+    # Built after the focus: `created_at` is the wall clock, later than `NOW`.
+    await insert_focus(db, user_id, "conversion", DAY, NOW - timedelta(days=1))
+    first = (await today_session(db, user_id, NOW)).session_id
+
+    assert (await today_session(db, user_id, NOW)).session_id == first
+
+
+async def test_a_focus_keeps_a_started_session(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    user_id = await ready_user(db, api)
+    first = (await today_session(db, user_id, NOW)).session_id
+    assert first is not None
+    await db.execute(text("UPDATE sessions SET status = 'started' WHERE id = :id"), {"id": first})
+    await age_session(db, first)
+
+    await insert_focus(db, user_id, "conversion", DAY, datetime.now(UTC))
+
+    body = await today_session(db, user_id, NOW)
+    assert (body.session_id, body.status) == (first, "started")
+
+
+async def test_another_users_focus_keeps_the_session(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await today_session(db, user_id, NOW)).session_id
+    assert first is not None
+    await age_session(db, first)
+    other = await sign_in(db, api, "Hikaru")
+
+    await insert_focus(db, other, "conversion", DAY, datetime.now(UTC))
+
+    assert (await today_session(db, user_id, NOW)).session_id == first
+
+
+async def test_stale_read_uses_the_analyzed_and_focus_indexes(
     db: AsyncConnection, api: httpx.AsyncClient
 ) -> None:
     user_id = await ready_user(db, api)
@@ -328,7 +382,9 @@ async def test_stale_read_uses_the_analyzed_index(
 
     plan = await db.execute(text(f"EXPLAIN {compiled}"), compiled.params)
 
-    assert "ix_games_analyzed" in "\n".join(line for (line,) in plan)
+    lines = "\n".join(line for (line,) in plan)
+    assert "ix_games_analyzed" in lines
+    assert "ix_user_focus_user_agreed" in lines
 
 
 # Parallel opens. These commit, so they clean up in `finally`.

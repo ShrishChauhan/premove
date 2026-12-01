@@ -38,6 +38,7 @@ TABLES = {
     "push_subscriptions",
     "concepts",
     "user_concepts",
+    "user_focus",
 }
 
 

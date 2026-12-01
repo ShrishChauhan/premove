@@ -1,7 +1,7 @@
 """Today's session: read the saved row, or build one when the user opens the app (D4 part 3b).
 
-A saved row goes stale when one of the user's games was analyzed after the build, and the
-row is still `scheduled` with no attempts. The next open deletes it and builds again. A
+A saved row goes stale when one of the user's games was analyzed after the build, or the
+user agreed to a focus after it, and the row is still `scheduled` with no attempts. The next open deletes it and builds again. A
 started row never changes.
 """
 
@@ -11,11 +11,19 @@ from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Select, and_, delete, exists, select
+from sqlalchemy import ColumnElement, Select, and_, delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
-from premove.db.models import Attempt, Game, Item, LinkedAccount, TrainingSettings, User
+from premove.db.models import (
+    Attempt,
+    Game,
+    Item,
+    LinkedAccount,
+    TrainingSettings,
+    User,
+    UserFocus,
+)
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import compose
 from premove.sessions.schemas import TodayEntry, TodayItem, TodaySession
@@ -118,7 +126,7 @@ async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | 
 
 
 def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID], list[str], bool]:
-    """The session read. `ix_games_analyzed` serves the stale check."""
+    """The session read. `ix_games_analyzed` and `ix_user_focus_user_agreed` serve stale."""
     analyzed_since_build = (
         exists()
         .where(
@@ -128,12 +136,17 @@ def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID]
         )
         .correlate(Session)
     )
+    focus_since_build = (
+        exists()
+        .where(UserFocus.user_id == Session.user_id, UserFocus.agreed_at > Session.created_at)
+        .correlate(Session)
+    )
     return select(
         Session.id,
         Session.status,
         Session.item_ids,
         Session.item_roles,
-        and_(_unstarted(), analyzed_since_build).label("stale"),
+        and_(_unstarted(), or_(analyzed_since_build, focus_since_build)).label("stale"),
     ).where(*where)
 
 

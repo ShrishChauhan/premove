@@ -2,11 +2,12 @@
 
 Each function runs inside the caller's transaction and a fixed number of queries. Item rows
 are shared between users, so every attempt and session read filters by `user_id`.
+`recent_moves` and `active_focus` also serve the focus check-in.
 """
 
 from collections.abc import Sequence
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import (
@@ -25,12 +26,21 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.db.models import Attempt, Game, Item, LichessPuzzle, LinkedAccount, MoveAnalysis
+from premove.db.models import (
+    Attempt,
+    Game,
+    Item,
+    LichessPuzzle,
+    LinkedAccount,
+    MoveAnalysis,
+    UserFocus,
+)
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
+    Focus,
     MoveRow,
     PlannedItem,
     PlannerInput,
@@ -68,12 +78,12 @@ class SessionExists(Exception):
 
 
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
-    """Reads everything the planner needs for one user, in six queries.
+    """Reads everything the planner needs for one user, in seven queries.
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
     puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
-    user's sessions of the 180 days before `day`.
+    user's sessions of the 180 days before `day`. The focus is the one active on `day`.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -81,22 +91,23 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         day: The session date, the user's local today.
 
     Returns:
-        The planner input. `focus` is None: no table holds a focus yet.
+        The planner input. `focus` is None when no agreed focus covers `day`.
     """
     ratings = await _game_ratings(conn, user_id)
-    moves = await _moves(conn, user_id)
+    moves = await recent_moves(conn, user_id)
     attempts = await _rated_attempts(conn, user_id)
     solved, solved_moves = await _solved(conn, user_id)
     puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
-    used_puzzles, recent_moves = await _used(
+    used_puzzles, used_moves = await _used(
         conn, user_id, puzzles_since, day - timedelta(days=USED_DAYS)
     )
-    left_out = solved_moves | recent_moves
+    left_out = solved_moves | used_moves
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
+    focus = await active_focus(conn, user_id, day)
     puzzles = await _pool(
         conn,
         rating_estimate(ratings, attempts),
-        puzzle_themes(moves, None),
+        puzzle_themes(moves, focus),
         _recent_entries(user_id, puzzles_since),
     )
     return PlannerInput(
@@ -106,7 +117,28 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         attempts=attempts,
         solved=solved,
         used_puzzle_ids=used_puzzles,
+        focus=focus,
     )
+
+
+async def active_focus(conn: AsyncConnection, user_id: UUID, day: date) -> Focus | None:
+    """The user's focus on `day`: the newest agreed row that covers it, or None.
+
+    `ix_user_focus_user_agreed` serves the read.
+    """
+    statement = (
+        select(UserFocus.focus)
+        .where(
+            UserFocus.user_id == user_id,
+            UserFocus.starts_on <= day,
+            UserFocus.ends_on >= day,
+        )
+        .order_by(UserFocus.agreed_at.desc(), UserFocus.id.desc())
+        .limit(1)
+    )
+    focus = (await conn.execute(statement)).scalar_one_or_none()
+    # The `focus_known` check keeps the value one of the four kinds.
+    return cast(Focus | None, focus)
 
 
 async def save_session(
@@ -183,9 +215,10 @@ async def _game_ratings(conn: AsyncConnection, user_id: UUID) -> tuple[int, ...]
     return tuple(r for r in (await conn.execute(statement)).scalars() if r is not None)
 
 
-async def _moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, ...]:
+async def recent_moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, ...]:
     """The owner's analyzed moves in the newest 20 analyzed games, newest game first.
 
+    No used or solved filter applies, so the focus check-in reads the same moves.
     `eval_before` is the first engine line's eval and `eval_after` the stored eval. Both
     are from White's view, as the upload stores them.
     """
