@@ -325,3 +325,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Coach gateway PR 3 | Validation: "which" dropped 6 plain relative clauses holding 12 correct claims. Removed from the reason words | resolved | Cowork: accept
 2026-12-01 | Coach gateway PR 3 | Validation: no sentence dropped on a rounded number. Facts state whole numbers, the writer copies them | answered | none
 2026-12-01 | Coach gateway PR 3 | Judge uses about 4,400 tokens per pair on prompts v2, E7 used 3,800. Both test runs need about 4.5 days | open | Cowork: accept or drop the v1 comparison
+2026-12-01 | Coach gateway PR 3a | Freeze rule: a coach_check bug found while building PR 4 waits for the 3b card, or restarts the test runs | open | Cowork: accept
