@@ -81,6 +81,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Noise floor | How much two runs with the same search limit disagree. Only the engine hash state differs between them | |
 | Reasoning fact | A coach fact that says why a move helps: it saves a hanging piece, attacks a piece, develops, allows castling or connects the rooks. Code computes it from the board, with no engine call | `REASON_KINDS` |
 | Reasoning claim | A judge claim that gives a reason: a `defends`, `threat`, `prevents` or `purpose` claim, or any claim with `reason: true`. The coach eval scores them in their own column | `REASON_TYPES`, `is_reason` |
+| Claim check | The product check on an LLM answer. It keeps a sentence only when its cited facts hold every square, move, number, quality word and reason it states | `claim_check` |
+| Coach gateway | The API code that answers a coach question. It builds facts from the browser's engine output, asks the LLM, runs the claim check and falls back to the template text | `explain`, `ExplainAnswer` |
 
 ## Engineering terms
 
