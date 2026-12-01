@@ -1,6 +1,6 @@
 # Timezone alias fix
 
-- Status: draft
+- Status: done (PR #99, CI green)
 - Session: D6 follow-up (alias zones)
 - Task: store only canonical IANA zone names, so Postgres can read every stored zone
 - Branch: `feat/timezone-aliases`, created from main after PR #98 merges

@@ -274,3 +274,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 29) D6 part 1: push endpoints must be on a browser push host. Max 5 per user. Part 2 review items R4 to R7 live in the plan.
 - (Nov 29) D6 part 2 split into 2a (sender, browser fixes, PR #97) and 2b (cue job, prewarm). Review widens the reminder window to 30 minutes.
 - (Nov 30) D6 part 2b: the cue instant is the local date plus `cue_time` in Postgres. No minute math. A spring-forward gap cue still sends.
+- (Dec 1) Timezone aliases: `users.timezone` holds only canonical zones. Four System V names map as in tzdata 2024b.
