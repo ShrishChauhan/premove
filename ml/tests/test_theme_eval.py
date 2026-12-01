@@ -5,8 +5,8 @@ import duckdb
 import mlflow
 import pytest
 
+from premove_chess.themes import RULES_VERSION
 from premove_ml.theme_eval import Counts, evaluate, macro_f1, main, micro_f1, score
-from premove_ml.themes import RULES_VERSION
 from premove_ml.tracking import tracking_uri
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"

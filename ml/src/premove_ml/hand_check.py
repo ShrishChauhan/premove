@@ -29,6 +29,7 @@ import chess
 import numpy as np
 import numpy.typing as npt
 
+from premove_chess.themes import THEMES, Theme, tag_line
 from premove_ml.features import line_features
 from premove_ml.paths import DATA_DIR, ML_ROOT
 from premove_ml.theme_eval import Counts, macro_f1, micro_f1
@@ -39,7 +40,6 @@ from premove_ml.theme_lgbm import (
     ThemeModels,
     served_tags,
 )
-from premove_ml.themes import THEMES, Theme, tag_line
 
 USER = "thibault"
 """The fixture user. `packages/chess-core/fixtures/README.md` describes the games."""

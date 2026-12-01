@@ -9,11 +9,11 @@ import mlflow
 import pyarrow.parquet as pq
 import pytest
 
+from premove_chess.themes import THEMES
 from premove_ml import theme_features
 from premove_ml.features import FEATURE_COLUMNS, FEATURES_VERSION
 from premove_ml.split import Split
 from premove_ml.theme_features import SHARD_SQL, main, run, shard_of
-from premove_ml.themes import THEMES
 from premove_ml.tracking import tracking_uri
 
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"

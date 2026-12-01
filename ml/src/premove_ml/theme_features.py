@@ -28,10 +28,10 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from premove_chess.themes import RULES_VERSION, THEMES, tag_puzzle
 from premove_ml.features import FEATURE_COLUMNS, FEATURES_VERSION, puzzle_features
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, Split
-from premove_ml.themes import RULES_VERSION, THEMES, tag_puzzle
 
 CHESS_CORE_SRC = ML_ROOT.parent / "packages" / "chess-core-py" / "src"
 """Source of premove-chess. The rules import it, so the job's code includes it."""

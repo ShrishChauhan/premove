@@ -8,7 +8,7 @@ Verdicts: correct, incorrect, or unverifiable. A claim is unverifiable when its 
 `other` or unknown, or a field is missing or malformed. Claims that leave out `when` or
 `move` are checked against both boards or the played move, so the check is lenient.
 
-The grounded claim check (`coach_eval.claim_check`) and this judge share the facts code.
+The grounded claim check (`premove_chess.coach_check`) and this judge share the facts code.
 So the grounded arm after the claim check scores optimistically. The card says so.
 """
 
@@ -21,15 +21,15 @@ from typing import Any, Literal
 import chess
 
 from premove_chess import INACCURACY_DROP, Mate
-from premove_chess.win_chance import mover_drop, win_chance
-from premove_ml.coach_facts import (
+from premove_chess.coach_facts import (
     BEST_DROP,
     LINE_PLIES,
     Oracle,
     evaluate,
     material_gain,
 )
-from premove_ml.themes import THEMES, tag_line
+from premove_chess.themes import THEMES, tag_line
+from premove_chess.win_chance import mover_drop, win_chance
 
 type Verdict = Literal["correct", "incorrect", "unverifiable"]
 

@@ -9,6 +9,7 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
+from premove_chess.themes import Theme
 from premove_ml.hand_check import (
     SHEET_COLUMNS,
     Candidate,
@@ -22,7 +23,6 @@ from premove_ml.hand_check import (
     write_sheet,
 )
 from premove_ml.theme_lgbm import INPUT_COLUMNS, PATTERN_THEMES
-from premove_ml.themes import Theme
 
 # White to move. The h5 rook can take the undefended c5 knight.
 FREE_KNIGHT = "4k3/8/8/2n4R/8/8/8/4K3 w - - 0 1"

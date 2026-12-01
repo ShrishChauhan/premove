@@ -8,7 +8,7 @@ Code here runs on a laptop, on Kaggle or on the Oracle VM. Nothing here ships to
 
 | Path | What it holds | In git |
 |---|---|---|
-| `src/premove_ml/` | Code for every Phase E step: data builds, split rule, MLflow helpers, theme rules, models, ONNX export, coach eval | Yes |
+| `src/premove_ml/` | Code for every Phase E step: data builds, split rule, MLflow helpers, models, ONNX export, coach eval. Theme rules and coach facts live in `packages/chess-core-py` | Yes |
 | `tests/` | Unit tests on small synthetic files | Yes |
 | `model-cards/` | One card per model. Copy `TEMPLATE.md` | Yes |
 | `kaggle/` | `kernel.py`, the script the Kaggle kernel runs | Yes |
@@ -98,7 +98,7 @@ uv run --package premove-ml python -m premove_ml.theme_eval --limit 20000
 uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 ```
 
-1. The rules in `src/premove_ml/themes.py` tag every puzzle of the validation split. `--split` picks another split.
+1. The rules in `packages/chess-core-py/src/premove_chess/themes.py` tag every puzzle of the validation split. `--split` picks another split.
 2. Each of the 10 themes gets precision, recall and F1 against the Lichess themes. Every puzzle counts, also those with none of the 10 themes.
 3. `--limit N` scores a fixed sample: the first N puzzles by md5 of PuzzleId. Use it while you change a rule. A full validation run takes about 20 minutes.
 4. The script prints a progress line every 50,000 puzzles, then the F1 table.
@@ -106,7 +106,7 @@ uv run --package premove-ml python -m premove_ml.theme_eval --misses 20
 6. `--misses N` writes up to N puzzle ids per theme for false positives and false negatives to `ml/data/eval/theme-rules-misses.json`. Open an id at `https://lichess.org/training/<id>`. Never print those puzzles into a Claude Code session.
 7. It logs one MLflow run in the `theme-rules` experiment.
 
-Change a rule after a full run, and bump `RULES_VERSION` in `themes.py`. Read the test split only for the final number in a model card.
+Change a rule after a full run, and bump `RULES_VERSION` in `premove_chess/themes.py`. Read the test split only for the final number in a model card.
 
 ## Features v1
 
@@ -298,6 +298,7 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 ```
 
 The coach eval measures the share of incorrect claims in move explanations. It compares a raw LLM with the engine-grounded pipeline. It copies the ACT-Eval method on our own CC0 positions.
+The facts, the grounded prompt and the claim check live in `premove_chess` (`coach_facts.py`, `coach_check.py`). The API can then run the same code.
 
 - `pairs` picks the fixed pairs: puzzle positions from the puzzle split and dump positions from the blunder labels. Validation has 10 and test has 100. It needs the puzzle Parquet, the line search sample and the blunder labels.
 - `run --dry-run` uses a fake LLM and the real engine. It needs no key.
