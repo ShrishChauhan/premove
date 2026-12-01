@@ -16,6 +16,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `sessions/progress.py` `save_attempt` calls `_unlock_concepts` on a new, not skipped attempt (Cowork required change 1).
 - Regenerated API client. Web fixtures and `lib/session/guest-store.ts` set `concepts: []`.
 - Docs: ARCHITECTURE concepts row, glossary, schema-v1, phase-d note, design-notes.
+- Follow-up commit: reworded Pin and Back-rank mate summaries in the migration `CARDS`. CI green.
 
 ## In progress (exact stopping point)
 - PR 1 complete. PR 2 `feat/concept-cards-web` not started. Plan steps PR 2 1 to 8.
