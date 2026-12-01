@@ -340,3 +340,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Concept cards PR 2 | About 650 changed lines with tests, near 330 without. Plan estimate was 280 | open | Cowork: accept
 2026-12-01 | Focus check-in PR 1 | 425 source lines incl. 60-line migration, over the 400 split rule. Store and today kept in PR 1 per task scope | open | Cowork: accept or split
 2026-12-01 | Focus check-in PR 1 | Test agreed_at must use the wall clock. sessions.created_at is now(), later than the fixed NOW | open | Cowork: accept
+2026-12-01 | Focus check-in PR 2 | 427 added lines in api/src, over the 400 guide. Plan estimate was 250. Routes need store and schemas | open | Cowork: accept or split
+2026-12-01 | Focus check-in PR 2 | Check-in state literal is named State in OpenAPI. Vague but unique. Renaming needs checkin.py | open | Cowork: accept or rename in PR 3

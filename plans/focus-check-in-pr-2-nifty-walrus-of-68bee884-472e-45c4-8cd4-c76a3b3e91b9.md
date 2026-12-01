@@ -1,6 +1,6 @@
 # Focus check-in PR 2: routes and client
 
-- Status: approved (Cowork review folded in, Decisions 1 and 2 approved as recommended)
+- Status: done (PR #121, CI green). Cowork review folded in, Decisions 1 and 2 approved as recommended.
 - Session: Focus check-in PR 2 (parent plan `plans/the-focus-check-in-row-delegated-whistle-of-edfa812b-53cd-4978-8ba9-0628f5efec55.md`, its Cowork review applies)
 - Task: `GET /focus`, `GET /focus/check-in`, `PUT /focus`, the API client, plus four review fixes
 - Branch: `feat/focus-check-in-api` from main (PR #120 merged as 828b39d)
