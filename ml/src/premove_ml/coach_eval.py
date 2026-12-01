@@ -20,6 +20,7 @@ Run from the repo root. Try a dry run first (fake LLM, real engine, no key):
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import random
@@ -43,6 +44,9 @@ from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 PROMPTS_VERSION = "v2"
 """v2 adds the reasoning facts, claim types and checks. Cache keys change with it."""
 PAIRS_VERSION = "v1"
+"""The default pairs version. v1 is the E7 pairs, also used for validation."""
+PAIR_SETS = ("v1", "v2")
+"""v2: fresh test pairs for the gate (Cowork review, Dec 1, 2026)."""
 ARMS = ("raw", "grounded_pre", "grounded_post", "template")
 JUDGED_ARMS = ("raw", "grounded_pre", "template")
 """Arms with their own judge call. `grounded_post` reuses the `grounded_pre` claims."""
@@ -372,15 +376,60 @@ def _connect() -> Any:
     return connect(OUT_DIR / "tmp-spill")
 
 
-def build_pairs(split: str, data_dir: Path = DATA_DIR, month: str = MONTH) -> list[Pair]:
-    """The fixed pairs of a split, by md5 order. Puzzles first, then dump positions."""
+def position_key(fen: str) -> str:
+    """A position without its move counters: board, side to move, castling, en passant."""
+    return " ".join(fen.split()[:4])
+
+
+def pick_pairs(
+    candidates: Sequence[Pair], quotas: Mapping[tuple[str, str], int], used: set[str]
+) -> list[Pair]:
+    """The first pairs in candidate order that fill each (source, label) quota.
+
+    A pair whose position is in `used`, or repeats an earlier pick, is skipped.
+
+    Raises:
+        ValueError: The candidates fill a quota only partly.
+    """
+    taken: dict[tuple[str, str], int] = {}
+    seen = set(used)
+    out = []
+    for pair in candidates:
+        group, key = (pair.source, pair.label), position_key(pair.fen)
+        if key in seen or taken.get(group, 0) >= quotas.get(group, 0):
+            continue
+        seen.add(key)
+        taken[group] = taken.get(group, 0) + 1
+        out.append(pair)
+    short = [f"{s}/{lb}" for (s, lb), n in quotas.items() if taken.get((s, lb), 0) < n]
+    if short:
+        raise ValueError(f"Too few candidate pairs for {', '.join(short)}.")
+    return out
+
+
+def build_pairs(
+    split: str,
+    data_dir: Path = DATA_DIR,
+    month: str = MONTH,
+    used: set[str] | None = None,
+    window: int = 1,
+) -> list[Pair]:
+    """The fixed pairs of a split, by md5 order. Puzzles first, then dump positions.
+
+    Args:
+        split: The split.
+        data_dir: The data folder.
+        month: The dump month.
+        used: Positions (`position_key`) to skip. Pairs v2 skips every v1 position.
+        window: Candidates read per quota slot. Pairs v1 used 1. A skip needs more.
+    """
     n_puzzle, n_dump = SIZES[split]
     con = _connect()
     try:
         puzzles = con.execute(
             f"""SELECT PuzzleId, FEN, Moves FROM read_parquet('{(data_dir / "puzzles" / "puzzles.parquet").as_posix()}')
                 WHERE split = ? ORDER BY md5(PuzzleId) LIMIT ?""",
-            [split, n_puzzle],
+            [split, n_puzzle * window],
         ).fetchall()
         labels = (data_dir / "blunder" / "labels-v1" / month / f"{split}.parquet").as_posix()
         lines = (data_dir / "think" / "lines-v1" / month / split / "*.parquet").as_posix()
@@ -391,7 +440,7 @@ def build_pairs(split: str, data_dir: Path = DATA_DIR, month: str = MONTH) -> li
                     SELECT *, row_number() OVER (PARTITION BY blunder
                         ORDER BY md5(game_id || ':' || ply)) AS k
                     FROM read_parquet('{labels}')) WHERE k <= ?""",
-            [n_dump // 2],
+            [n_dump // 2 * window],
         )
         dumped = con.execute(
             f"""SELECT p.game_id, p.ply, p.blunder, l.fen_before, d.uci
@@ -409,17 +458,60 @@ def build_pairs(split: str, data_dir: Path = DATA_DIR, month: str = MONTH) -> li
         out.append(Pair(f"pz:{pid}", "puzzle", "good", pos, move))
     for game_id, ply, blunder, fen, uci in dumped:
         out.append(Pair(f"gm:{game_id}:{ply}", "dump", "blunder" if blunder else "other", fen, uci))
-    return out
+    quotas = {
+        ("puzzle", "good"): n_puzzle,
+        ("dump", "blunder"): n_dump // 2,
+        ("dump", "other"): n_dump // 2,
+    }
+    return pick_pairs(out, quotas, used or set())
 
 
-def load_pairs(split: str, out_dir: Path = OUT_DIR) -> list[Pair]:
-    """The pairs file of a split. Built once, then read."""
-    path = out_dir / f"pairs-{PAIRS_VERSION}-{split}.jsonl"
+def write_pairs(path: Path, pairs: Sequence[Pair]) -> None:
+    """Write a pairs file, one JSON line per pair, LF endings."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(asdict(p)) + "\n" for p in pairs), "utf-8", newline="\n")
+
+
+def pairs_sha256(path: Path) -> str:
+    """The sha256 of a pairs file. The card records it, so a rebuild shows any change."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def pairs_path(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION) -> Path:
+    """The pairs file of a split and pairs version."""
+    return out_dir / f"pairs-{version}-{split}.jsonl"
+
+
+def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION) -> list[Pair]:
+    """The pairs file of a split. Built once, then read.
+
+    Pairs v2 holds fresh test pairs only: the same rule and sources as v1, with no position
+    from the v1 validation or test pairs. Prompt work read v1 errors, so v2 carries the gate.
+    """
+    if version not in PAIR_SETS:
+        raise ValueError(f"Unknown pairs version {version}.")
+    if version == "v2" and split != "test":
+        raise ValueError("Pairs v2 exists for the test split only.")
+    path = pairs_path(split, out_dir, version)
     if not path.exists():
-        pairs = build_pairs(split)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("".join(json.dumps(asdict(p)) + "\n" for p in pairs), "utf-8", newline="\n")
+        if version == "v1":
+            pairs = build_pairs(split)
+        else:
+            used = {
+                position_key(p.fen) for s in ("validation", "test") for p in load_pairs(s, out_dir)
+            }
+            pairs = build_pairs(split, used=used, window=4)
+        write_pairs(path, pairs)
     return [Pair(**json.loads(line)) for line in path.read_text("utf-8").splitlines()]
+
+
+def file_stem(split: str, pairs: str) -> str:
+    """The name part of the results, run, summary and audit files of one run.
+
+    Pairs v1 keeps the E7 names. Other pairs versions add their name.
+    """
+    stem = f"{PROMPTS_VERSION}-{split}"
+    return stem if pairs == "v1" else f"{stem}-pairs-{pairs}"
 
 
 # Dry run
@@ -623,7 +715,9 @@ def _print_summary(summary: Mapping[str, Any], manifest: Mapping[str, Any] | Non
         )
 
 
-def _log_mlflow(summary: Mapping[str, Any], manifest: Mapping[str, Any], split: str) -> str:
+def _log_mlflow(
+    summary: Mapping[str, Any], manifest: Mapping[str, Any], split: str, pairs: str
+) -> str:
     import mlflow
 
     from premove_ml.tracking import start_run
@@ -633,7 +727,8 @@ def _log_mlflow(summary: Mapping[str, Any], manifest: Mapping[str, Any], split: 
             {
                 "split": split,
                 "prompts_version": PROMPTS_VERSION,
-                "pairs_version": PAIRS_VERSION,
+                "pairs_version": pairs,
+                "pairs_sha256": manifest.get("pairs_sha256"),
                 "gen_model": manifest.get("gen_model"),
                 "judge_model": manifest.get("judge_model"),
                 "facts_nodes": manifest.get("facts_nodes"),
@@ -666,6 +761,12 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     for name in ("pairs", "run", "score", "audit", "audit-score"):
         s = sub.add_parser(name)
         s.add_argument("--split", choices=sorted(SIZES), default="validation")
+        s.add_argument(
+            "--pairs",
+            choices=PAIR_SETS,
+            default=PAIRS_VERSION,
+            help="Pairs version. v2: test only.",
+        )
         if name == "run":
             s.add_argument("--limit", type=int, default=None)
             s.add_argument("--max-calls", type=int, default=None)
@@ -687,18 +788,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
     from premove_ml.think_lines import open_engine
     from premove_ml.tracking import git_commit
 
-    pairs = load_pairs(args.split)[: args.limit]
+    pairs = load_pairs(args.split, version=args.pairs)[: args.limit]
+    stem = file_stem(args.split, args.pairs)
     llm: Llm
     if args.dry_run:
         config = Config("https://dry.run/", "dry-run", "fake-gen", "fake-judge")
         llm = FakeLlm()
-        out = OUT_DIR / f"results-dry-{args.split}.jsonl"
+        out = OUT_DIR / f"results-dry-{stem}.jsonl"
     else:
         config = load_config(os.environ)
         llm = LlmClient(
             config, OUT_DIR / "cache", max_calls=args.max_calls, min_interval=args.min_interval
         )
-        out = OUT_DIR / f"results-{PROMPTS_VERSION}-{args.split}.jsonl"
+        out = OUT_DIR / f"results-{stem}.jsonl"
     start = time.monotonic()
     facts_engine, verify_engine = open_engine(), open_engine()
     status = 0
@@ -722,6 +824,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     previous = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
     manifest = {
         "split": args.split,
+        "pairs_version": args.pairs,
+        "pairs_sha256": pairs_sha256(pairs_path(args.split, version=args.pairs)),
         "pairs": len(pairs),
         "done": done,
         "live_calls_total": previous.get("live_calls_total", 0) + (0 if args.dry_run else llm.live),
@@ -760,35 +864,40 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(model)
         return 0
     if args.command == "pairs":
-        pairs = load_pairs(args.split)
+        pairs = load_pairs(args.split, version=args.pairs)
         counts: dict[str, int] = {}
         for p in pairs:
             counts[f"{p.source}/{p.label}"] = counts.get(f"{p.source}/{p.label}", 0) + 1
         print(f"{len(pairs)} pairs: {counts}")
+        print(f"sha256: {pairs_sha256(pairs_path(args.split, version=args.pairs))}")
         return 0
     if args.command == "run":
         return _cmd_run(args)
-    results = OUT_DIR / f"results-{PROMPTS_VERSION}-{args.split}.jsonl"
+    stem = file_stem(args.split, args.pairs)
+    results = OUT_DIR / f"results-{stem}.jsonl"
+    # Each run keeps its own audit folder, so a new audit never overwrites a filled one.
+    audit_dir = OUT_DIR / f"audit-{stem}"
     if args.command == "score":
         rows = _read_rows(results)
         summary = score(rows)
-        manifest_path = OUT_DIR / f"run-{PROMPTS_VERSION}-{args.split}.json"
+        manifest_path = OUT_DIR / f"run-{stem}.json"
         manifest = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
-        summary["mlflow_run_id"] = _log_mlflow(summary, manifest, args.split)
-        (OUT_DIR / f"summary-{PROMPTS_VERSION}-{args.split}.json").write_text(
+        summary["mlflow_run_id"] = _log_mlflow(summary, manifest, args.split, args.pairs)
+        (OUT_DIR / f"summary-{stem}.json").write_text(
             json.dumps(summary, indent=2) + "\n", "utf-8", newline="\n"
         )
         _print_summary(summary, manifest)
         print(f"MLflow run: {summary['mlflow_run_id']}")
         return 0
     if args.command == "audit":
-        claims_csv, answers_csv = write_audit(_read_rows(results), OUT_DIR)
+        audit_dir.mkdir(parents=True, exist_ok=True)
+        claims_csv, answers_csv = write_audit(_read_rows(results), audit_dir)
         print(f"Fill your_verdict in {claims_csv} and missed_claims in {answers_csv}.")
         return 0
-    audit = read_audit(OUT_DIR)
-    summary_path = OUT_DIR / f"summary-{PROMPTS_VERSION}-{args.split}.json"
+    audit = read_audit(audit_dir)
+    summary_path = OUT_DIR / f"summary-{stem}.json"
     summary = json.loads(summary_path.read_text("utf-8"))
-    (OUT_DIR / f"audit-{PROMPTS_VERSION}-{args.split}.json").write_text(
+    (OUT_DIR / f"audit-{stem}.json").write_text(
         json.dumps(audit, indent=2) + "\n", "utf-8", newline="\n"
     )
     print(json.dumps(audit))
