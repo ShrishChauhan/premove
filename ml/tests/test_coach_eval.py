@@ -1,5 +1,6 @@
 """Tests for the coach eval: LLM client, run, score and noise test. No network."""
 
+import csv
 import json
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from premove_ml.coach_eval import (
     puzzle_pair,
     run,
     score,
+    write_audit,
 )
 from premove_ml.coach_llm import CallCapError, Config, ConfigError, LlmClient, LlmError, load_config
 
@@ -178,6 +180,56 @@ def test_dry_run_end_to_end(tmp_path: Path) -> None:
     summary = score(rows)
     assert summary["arms"]["raw"]["incorrect"] >= 1
     assert summary["arms"]["template"]["incorrect"] == 0
+    template = summary["arms"]["template"]
+    assert template["reason_correct"] >= 1
+    assert template["reason_error_rate"] == 0
+    post = summary["arms"]["grounded_post"]
+    assert 0 <= post["fallback_share"] <= 1
+    assert 0 <= post["dropped_sentence_share"] <= 1
+    assert summary["arms"]["raw"]["dropped_sentence_share"] is None
+
+
+def rows_of(path: Path) -> list[dict[str, object]]:
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def test_run_merges_new_rows_and_keeps_the_others(tmp_path: Path) -> None:
+    out = tmp_path / "results.jsonl"
+    out.write_text(
+        json.dumps({"pair_id": "old"}) + "\n" + json.dumps({"pair_id": "p1", "stale": 1}) + "\n",
+        "utf-8",
+    )
+    run([Pair("p1", "puzzle", "good", FORK, "e4d6")], FakeLlm(), CONFIG, ORACLE, ORACLE, out)
+    rows = rows_of(out)
+    assert [r["pair_id"] for r in rows] == ["old", "p1"]
+    assert "stale" not in rows[1]
+
+
+class BrokenLlm(FakeLlm):
+    def chat(self, model: str, prompt: str) -> str:
+        raise LlmError("down")
+
+
+def test_a_failed_rerun_keeps_the_results_file(tmp_path: Path) -> None:
+    out = tmp_path / "results.jsonl"
+    out.write_text(json.dumps({"pair_id": "old"}) + "\n", "utf-8")
+    with pytest.raises(LlmError):
+        run([Pair("p1", "puzzle", "good", FORK, "e4d6")], BrokenLlm(), CONFIG, ORACLE, ORACLE, out)
+    assert [r["pair_id"] for r in rows_of(out)] == ["old"]
+
+
+def test_write_audit_groups_claims_by_position(tmp_path: Path) -> None:
+    pairs = [
+        Pair("p1", "puzzle", "good", FORK, "e4d6"),
+        Pair("d1", "dump", "blunder", HANG, "c1g5"),
+    ]
+    out = tmp_path / "results.jsonl"
+    run(pairs, FakeLlm(), CONFIG, ORACLE, ORACLE, out)
+    claims_csv, _ = write_audit(rows_of(out), tmp_path)
+    with claims_csv.open(encoding="utf-8") as fh:
+        urls = [row["analysis_url"] for row in csv.DictReader(fh)]
+    groups = [u for i, u in enumerate(urls) if i == 0 or urls[i - 1] != u]
+    assert len(groups) == len(set(urls)) == 2
 
 
 def arm(
@@ -190,6 +242,24 @@ def arm(
         + [{"type": "other", "verdict": "unverifiable"}] * unverifiable
     )
     return {"claims": claims, "parse_ok": True}
+
+
+def test_score_counts_reasons_fallbacks_and_dropped_sentences() -> None:
+    reason = {"type": "purpose", "fields": {"reason": True}, "verdict": "incorrect"}
+    pre = {"claims": [reason], "parse_ok": True, "sentences": ["a", "b", "c", "d"]}
+    rows = [
+        {"arms": {**{a: arm(1, 0, 0) for a in coach_eval.ARMS}, "grounded_pre": pre}},
+        {"arms": {**{a: arm(1, 0, 0) for a in coach_eval.ARMS}, "grounded_pre": pre}},
+    ]
+    rows[0]["arms"]["grounded_post"] |= {"kept": [0, 1, 2], "fallback": False}
+    rows[1]["arms"]["grounded_post"] |= {"kept": [], "fallback": True}
+    arms = score(rows, resamples=10)["arms"]
+    assert arms["grounded_pre"]["reason_incorrect"] == 2
+    assert arms["grounded_pre"]["reason_error_rate"] == 1
+    assert arms["raw"]["reason_error_rate"] is None
+    assert arms["grounded_post"]["fallback_share"] == 0.5
+    assert arms["grounded_post"]["dropped_sentence_share"] == 5 / 8
+    assert arms["template"]["fallback_share"] == 0
 
 
 def test_score_on_fixed_numbers() -> None:

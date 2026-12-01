@@ -36,11 +36,12 @@ import chess
 from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
 from premove_chess.coach_facts import EngineOracle, Oracle, facts, template_text
 from premove_chess.themes import puzzle_start
-from premove_ml.coach_claims import parse_claims, verify_all
+from premove_ml.coach_claims import is_reason, parse_claims, verify_all
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 
-PROMPTS_VERSION = "v1"
+PROMPTS_VERSION = "v2"
+"""v2 adds the reasoning facts, claim types and checks. Cache keys change with it."""
 PAIRS_VERSION = "v1"
 ARMS = ("raw", "grounded_pre", "grounded_post", "template")
 JUDGED_ARMS = ("raw", "grounded_pre", "template")
@@ -48,6 +49,9 @@ JUDGED_ARMS = ("raw", "grounded_pre", "template")
 SIZES = {"validation": (6, 4), "test": (50, 50)}
 """Puzzle pairs and dump pairs per split."""
 MONTH = "2026-10"
+FACTS_NODES = 100_000
+"""Nodes per facts search: the session player's item depth (`ITEM_LIMIT` in
+web/lib/session/engine.ts), so the eval scores the facts the product shows."""
 VERIFY_FACTOR = 10
 """The verifier searches this many times more nodes than the facts engine."""
 OUT_DIR = DATA_DIR / "coach-eval"
@@ -77,8 +81,13 @@ Claim types, with their JSON fields:
 - line: moves (a list of SAN moves, in order, from the position before or after the played move)
 - material: color, change (wins or loses), amount (pawns, optional)
 - theme: name (fork, pin, skewer, discoveredAttack, doubleCheck, hangingPiece, trappedPiece, backRankMate, mateIn1, mateIn2, or another name)
+- defends: square (the defending piece), target (the defended square), when
+- threat: color (the side that threatens), move (SAN of the threatened move, as if that side moved next)
+- prevents: threat (SAN of the other side's move that the played move stops)
+- purpose: move (leave out for the played move), purpose (develops, connects_rooks, prepares_castling, controls, or another purpose), square (for controls)
 - other: text (any statement no type fits, such as a plan or an opinion)
 
+Add "reason": true to any claim the text gives as a reason, with words such as because, so, to, as or which.
 Write moves in SAN exactly as the text writes them. Leave out a field you do not know.
 When a sentence names no side, use the side that played the move.
 Answer with JSON only, in this form:
@@ -192,7 +201,7 @@ def run(
     out: Path,
     max_tokens: int | None = None,
 ) -> int:
-    """Evaluate pairs in order and write one JSON line per finished pair.
+    """Evaluate pairs in order and merge one JSON line per finished pair into the results.
 
     Args:
         pairs: The pairs, in order.
@@ -200,7 +209,8 @@ def run(
         config: The model names.
         facts_oracle: The facts engine.
         verify_oracle: The deeper verifier engine.
-        out: The results file. It is rewritten with the finished pairs.
+        out: The results file. A finished pair replaces its old row. Rows of other pairs
+            stay, so a failed rerun never empties the file (issue 174).
         max_tokens: Live tokens any one model may use in this run. The run stops before a
             pair when the largest pair so far could pass it.
 
@@ -220,9 +230,13 @@ def run(
             now = getattr(llm, "tokens", {})
             worst = max([worst, *(now.get(m, 0) - used.get(m, 0) for m in now)])
     finally:
+        merged = {r["pair_id"]: r for r in (_read_rows(out) if out.exists() else [])}
+        merged |= {r["pair_id"]: r for r in rows}
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(
-            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8", newline="\n"
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in merged.values()),
+            "utf-8",
+            newline="\n",
         )
     return len(rows)
 
@@ -241,6 +255,20 @@ def _counts(arm: Mapping[str, Any]) -> tuple[int, int, int, int, int]:
         tv += theme and v != "unverifiable"
         ti += theme and v == "incorrect"
     return c, i, u, tv, ti
+
+
+def _reason_counts(arm: Mapping[str, Any]) -> tuple[int, int]:
+    """Correct and incorrect reasoning claims (`is_reason`)."""
+    verdicts = [c["verdict"] for c in arm["claims"] if is_reason(c)]
+    return verdicts.count("correct"), verdicts.count("incorrect")
+
+
+def _dropped(rows: Sequence[Mapping[str, Any]], a: str) -> float | None:
+    """Share of `grounded_pre` sentences the claim check dropped. None for an unchecked arm."""
+    checked = [r for r in rows if "kept" in r["arms"][a]]
+    total = sum(len(r["arms"]["grounded_pre"]["sentences"]) for r in checked)
+    kept = sum(len(r["arms"][a]["kept"]) for r in checked)
+    return (total - kept) / total if checked and total else None
 
 
 def _rate(per_pair: Sequence[tuple[int, ...]]) -> float | None:
@@ -265,7 +293,9 @@ def score(
     """Score the judged answers.
 
     Returns:
-        Per-arm counts, error rate and 95% bootstrap interval over pairs. Also the raw minus
+        Per-arm counts, error rate and 95% bootstrap interval over pairs. Reasoning claims
+        also get their own counts and error rate. Per arm, the share of answers that fell back
+        to the template and the share of sentences the claim check dropped. Also the raw minus
         grounded_pre gap in points, and the share of invalid judge answers.
     """
     per = {a: [_counts(r["arms"][a]) for r in rows] for a in ARMS}
@@ -275,6 +305,9 @@ def score(
     for a in ARMS:
         c, i, u, tv, ti = (sum(p[k] for p in per[a]) for k in range(5))
         boot = [r for d in draws if (r := _rate([per[a][j] for j in d])) is not None]
+        reasons = [_reason_counts(r["arms"][a]) for r in rows]
+        rc, ri = sum(x[0] for x in reasons), sum(x[1] for x in reasons)
+        fallbacks = sum(bool(r["arms"][a].get("fallback")) for r in rows)
         arms[a] = {
             "answers": len(rows),
             "correct": c,
@@ -287,7 +320,12 @@ def score(
             "theme_error_rate": ti / tv if tv else None,
             "error_rate_without_theme": (i - ti) / (c + i - tv) if c + i - tv else None,
             "parse_failures": sum(not r["arms"][a]["parse_ok"] for r in rows),
-            "fallbacks": sum(bool(r["arms"][a].get("fallback")) for r in rows),
+            "fallbacks": fallbacks,
+            "reason_correct": rc,
+            "reason_incorrect": ri,
+            "reason_error_rate": ri / (rc + ri) if rc + ri else None,
+            "fallback_share": fallbacks / len(rows) if rows else None,
+            "dropped_sentence_share": _dropped(rows, a),
         }
     diffs = []
     for d in draws:
@@ -391,7 +429,8 @@ class FakeLlm:
     """A stand-in LLM for dry runs and tests. No network, no key.
 
     Raw answers name a bishop on d4, which no fixture position has. The grounded answer
-    repeats the facts with their ids. The judge finds `piece_on` and `check` claims by regex.
+    repeats the facts with their ids. The judge finds `piece_on` and `check` claims by regex,
+    and an `attacks` reason claim in each `attacks` fact.
     """
 
     def __init__(self) -> None:
@@ -414,6 +453,18 @@ class FakeLlm:
                     )
                 if "gives check" in text or "checkmate" in text:
                     claims.append({"sentence": int(n), "type": "check"})
+                for square, target in re.findall(
+                    r"on ([a-h][1-8]) attacks \S+ \w+ on ([a-h][1-8])", text
+                ):
+                    claims.append(
+                        {
+                            "sentence": int(n),
+                            "type": "attacks",
+                            "square": square,
+                            "target": target,
+                            "reason": True,
+                        }
+                    )
             return json.dumps({"claims": claims})
         if "Facts:" in prompt:
             listing = prompt.split("Facts:", 1)[1].strip().splitlines()
@@ -435,7 +486,8 @@ def write_audit(
 ) -> tuple[Path, Path]:
     """Two blind CSV files for Shrish: 30 judged claims, and 10 answers for completeness.
 
-    The judge's verdicts go to a separate key file, so the audit stays blind.
+    Rows are grouped by position, so each board is set up once. The judge's verdicts go to a
+    separate key file, so the audit stays blind.
     """
     rng = random.Random(seed)
     pool = [
@@ -446,11 +498,18 @@ def write_audit(
         if c["verdict"] != "unverifiable"
     ]
     picked = rng.sample(pool, min(30, len(pool)))
+    # Group by position, so Shrish sets up each board once. The order shows no verdict.
+    position = {r["pair_id"]: i for i, r in enumerate(rows, 1)}
+    picked.sort(
+        key=lambda p: (position[p[0]["pair_id"]], JUDGED_ARMS.index(p[1]), p[2]["sentence"])
+    )
     claims_csv, answers_csv = out_dir / "audit-claims.csv", out_dir / "audit-completeness.csv"
     key = []
     with claims_csv.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["audit_id", "analysis_url", "move", "sentence", "claim", "your_verdict"])
+        w.writerow(
+            ["audit_id", "position", "analysis_url", "move", "sentence", "claim", "your_verdict"]
+        )
         for n, (r, a, c) in enumerate(picked, 1):
             board = chess.Board(r["fen"])
             sentence = (
@@ -462,6 +521,7 @@ def write_audit(
             w.writerow(
                 [
                     n,
+                    position[r["pair_id"]],
                     _url(r["fen"]),
                     board.san(chess.Move.from_uci(r["move_uci"])),
                     sentence,
@@ -472,6 +532,7 @@ def write_audit(
             key.append({"audit_id": n, "arm": a, "verdict": c["verdict"]})
     answers = [(r, "raw") for r in rng.sample(list(rows), min(5, len(rows)))]
     answers += [(r, "grounded_pre") for r in rng.sample(list(rows), min(5, len(rows)))]
+    answers.sort(key=lambda p: position[p[0]["pair_id"]])
     with answers_csv.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(
@@ -541,14 +602,17 @@ def _pct(value: float | None) -> str:
 def _print_summary(summary: Mapping[str, Any], manifest: Mapping[str, Any] | None) -> None:
     print(f"pairs: {summary['pairs']}")
     print(
-        "arm            error   95% interval    verifiable/answer  unverifiable  theme err  parse fails"
+        "arm            error   95% interval    verifiable/answer  unverifiable  theme err"
+        "  reason err  fallback  dropped  parse fails"
     )
     for a, s in summary["arms"].items():
         low, high = s["interval"] or (None, None)
         vpa = "-" if s["verifiable_per_answer"] is None else f"{s['verifiable_per_answer']:.2f}"
         print(
             f"{a:<14} {_pct(s['error_rate']):>6}  {_pct(low):>6} - {_pct(high):<6}  {vpa:>17}  "
-            f"{_pct(s['unverifiable_share']):>12}  {_pct(s['theme_error_rate']):>9}  {s['parse_failures']:>11}"
+            f"{_pct(s['unverifiable_share']):>12}  {_pct(s['theme_error_rate']):>9}  "
+            f"{_pct(s['reason_error_rate']):>10}  {_pct(s['fallback_share']):>8}  "
+            f"{_pct(s['dropped_sentence_share']):>7}  {s['parse_failures']:>11}"
         )
     diff = summary["diff_interval"]
     print(f"raw minus grounded_pre, 95% interval in points: {diff}")
@@ -581,7 +645,14 @@ def _log_mlflow(summary: Mapping[str, Any], manifest: Mapping[str, Any], split: 
             "live_calls": float(manifest.get("live_calls_total", 0)),
         }
         for a, s in summary["arms"].items():
-            for k in ("error_rate", "verifiable_per_answer", "unverifiable_share"):
+            for k in (
+                "error_rate",
+                "verifiable_per_answer",
+                "unverifiable_share",
+                "reason_error_rate",
+                "fallback_share",
+                "dropped_sentence_share",
+            ):
                 if s[k] is not None:
                     metrics[f"{a}_{k}"] = float(s[k])
         mlflow.log_metrics(metrics)
@@ -603,11 +674,17 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
                 "--min-interval", type=float, default=6.0, help="Seconds between live calls."
             )
             s.add_argument("--dry-run", action="store_true", help="Fake LLM, no key, real engine.")
+            s.add_argument(
+                "--facts-nodes",
+                type=int,
+                default=FACTS_NODES,
+                help="Nodes per facts search. Lower it only for a quick laptop check.",
+            )
     return p.parse_args(argv)
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    from premove_ml.think_lines import NODES, open_engine
+    from premove_ml.think_lines import open_engine
     from premove_ml.tracking import git_commit
 
     pairs = load_pairs(args.split)[: args.limit]
@@ -630,8 +707,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
             pairs,
             llm,
             config,
-            EngineOracle(facts_engine, NODES),
-            EngineOracle(verify_engine, NODES * VERIFY_FACTOR),
+            EngineOracle(facts_engine, args.facts_nodes),
+            EngineOracle(verify_engine, args.facts_nodes * VERIFY_FACTOR),
             out,
             max_tokens=args.max_tokens,
         )
@@ -662,8 +739,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "gen_model": config.gen_model,
         "judge_model": config.judge_model,
         "prompts_version": PROMPTS_VERSION,
-        "facts_nodes": NODES,
-        "verify_nodes": NODES * VERIFY_FACTOR,
+        "facts_nodes": args.facts_nodes,
+        "verify_nodes": args.facts_nodes * VERIFY_FACTOR,
         "commit": git_commit(),
         "seconds_last_run": round(time.monotonic() - start, 1),
     }

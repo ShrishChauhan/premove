@@ -8,13 +8,18 @@ Verdicts: correct, incorrect, or unverifiable. A claim is unverifiable when its 
 `other` or unknown, or a field is missing or malformed. Claims that leave out `when` or
 `move` are checked against both boards or the played move, so the check is lenient.
 
+Reasoning claims (v2) say why a move helps: `defends`, `threat`, `prevents` and `purpose`.
+Any claim also takes `reason: true` when the text gives it as a reason. A `threat` gives the
+threatening side the move with a null move, so it is unverifiable when the side that passes
+is in check.
+
 The grounded claim check (`premove_chess.coach_check`) and this judge share the facts code.
 So the grounded arm after the claim check scores optimistically. The card says so.
 """
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -25,6 +30,9 @@ from premove_chess.coach_facts import (
     BEST_DROP,
     LINE_PLIES,
     Oracle,
+    castling_gained,
+    connects,
+    develops,
     evaluate,
     material_gain,
 )
@@ -46,8 +54,16 @@ CLAIM_TYPES = (
     "line",
     "material",
     "theme",
+    "defends",
+    "threat",
+    "prevents",
+    "purpose",
     "other",
 )
+REASON_TYPES = ("defends", "threat", "prevents", "purpose")
+"""Claim types that say why a move helps. Any claim with `reason: true` is a reason too."""
+PURPOSES = ("develops", "connects_rooks", "prepares_castling", "controls")
+"""Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
 BETTER, WORSE = 55.0, 45.0
@@ -169,9 +185,88 @@ def _verdict(ok: bool) -> Verdict:
     return "correct" if ok else "incorrect"
 
 
+def is_reason(claim: Mapping[str, Any]) -> bool:
+    """A stored claim says why: its type is a reason type or it carries `reason: true`."""
+    return claim["type"] in REASON_TYPES or claim.get("fields", {}).get("reason") is True
+
+
+def _threat_wins(board: chess.Board, san: Any, oracle: Oracle) -> bool | None:
+    """Whether the side to move wins material or mates with `san`. None when it is illegal.
+
+    Material counts over the move and the verifier's reply line.
+    """
+    try:
+        move = board.parse_san(clean_san(san))
+    except ValueError:
+        return None
+    nxt = board.copy(stack=False)
+    nxt.push(move)
+    value, reply = evaluate(oracle, nxt.fen())
+    if isinstance(value, Mate) and _mate_winner(value, nxt) == board.turn:
+        return True
+    return material_gain(board.fen(), [move.uci(), *reply[:LINE_PLIES]]) > 0
+
+
+def _passed(board: chess.Board) -> chess.Board:
+    """The board with the other side to move. Malformed when the side to move is in check."""
+    if board.is_check():
+        raise _Malformed
+    board = board.copy(stack=False)
+    board.push(chess.Move.null())
+    return board
+
+
+def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+    f = claim.fields
+    before = chess.Board(fen)
+    after = before.copy(stack=False)
+    after.push(played)
+    if claim.type == "defends":
+        square, target = _square(f.get("square")), _square(f.get("target"))
+        return _verdict(
+            any(
+                (p := b.piece_at(square)) is not None
+                and (t := b.piece_at(target)) is not None
+                and t.color == p.color
+                and target in b.attacks(square)
+                for b in _boards(fen, played, f.get("when"))
+            )
+        )
+    if claim.type == "threat":
+        # The threat of the side to move on neither board: it gets the move by a null move.
+        color = _color(f.get("color"))
+        board = _passed(after if color == before.turn else before)
+        return _verdict(bool(_threat_wins(board, f.get("move"), oracle)))
+    if claim.type == "prevents":
+        threat = f.get("threat")
+        if not _threat_wins(_passed(before), threat, oracle):
+            return "incorrect"
+        return _verdict(not _threat_wins(after, threat, oracle))
+    purpose = str(f.get("purpose", "")).lower()
+    named = _named_move(fen, played, f.get("move"))
+    if purpose not in PURPOSES:
+        return "unverifiable"
+    if named is None:
+        return "incorrect"
+    board, move = named
+    if purpose == "develops":
+        return _verdict(develops(board, move))
+    if purpose == "connects_rooks":
+        return _verdict(bool(connects(board, move)))
+    if purpose == "prepares_castling":
+        return _verdict(bool(castling_gained(board, move)))
+    if "square" not in f:
+        raise _Malformed
+    nxt = board.copy(stack=False)
+    nxt.push(move)
+    return _verdict(_square(f["square"]) in nxt.attacks(move.to_square))
+
+
 def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
     f = claim.fields
     kind = claim.type
+    if kind in REASON_TYPES:
+        return _check_reason(claim, fen, played, oracle)
     if kind in ("piece_on", "attacks", "hanging"):
         if "square" not in f:
             raise _Malformed
