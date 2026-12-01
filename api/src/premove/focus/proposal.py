@@ -7,6 +7,7 @@ move is forcing. Each proposal shows one kind, so no sentence counts it twice.
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from premove.sessions.candidates import (
@@ -23,6 +24,9 @@ MIN_MISSES = 2
 
 ROUND_ORDER: tuple[Focus, ...] = ("conversion", "better_move", "which_blunder", "anything_here")
 """The own-game round order of the planner. It breaks ranking ties."""
+
+type FocusSource = Literal["proposed", "alternative", "chosen"]
+"""How the user reached a focus: the top proposal, another ranked kind, or no proposal."""
 
 _SOURCES: dict[Focus, Callable[[Iterable[MoveRow]], list[PlannedItem]]] = {
     "conversion": conversion_misses,
@@ -75,7 +79,28 @@ def rank(entries: Iterable[KindEvidence]) -> list[KindEvidence]:
     return sorted(kept, key=lambda entry: (-entry.lost, ROUND_ORDER.index(entry.kind)))
 
 
+def source_for(kind: Focus, entries: Sequence[KindEvidence]) -> tuple[FocusSource, int]:
+    """How the user reached `kind`, and its misses in the evidence window.
+
+    Args:
+        kind: The focus the user agreed to.
+        entries: The `evidence` of the user's moves.
+
+    Returns:
+        `proposed` for the top ranked kind, `alternative` for another ranked kind, and
+        `chosen` for a kind that is not ranked. The misses count even when not ranked.
+    """
+    ranked = [entry.kind for entry in rank(entries)]
+    misses = next((entry.misses for entry in entries if entry.kind == kind), 0)
+    if ranked and ranked[0] == kind:
+        return "proposed", misses
+    if kind in ranked:
+        return "alternative", misses
+    return "chosen", misses
+
+
 def _key(item: PlannedItem) -> tuple[UUID, int]:
-    # Own-game items always carry their origin.
-    assert item.game_id is not None and item.ply is not None
+    # Own-game items always carry their origin. A raise, not an assert: `python -O` strips asserts.
+    if item.game_id is None or item.ply is None:
+        raise ValueError("An own-game item needs game_id and ply.")
     return item.game_id, item.ply

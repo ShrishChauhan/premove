@@ -6,6 +6,7 @@ are shared between users, so every attempt and session read filters by `user_id`
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, cast
 from uuid import UUID
@@ -77,6 +78,17 @@ class SessionExists(Exception):
     """The user already has a session for that day. The caller rolls back and reads it."""
 
 
+@dataclass(frozen=True, slots=True)
+class RecentMoves:
+    """The owner's analyzed moves of the newest analyzed games, and how many games.
+
+    `games` comes from the same query as the moves, so both read one set of games.
+    """
+
+    games: int
+    moves: tuple[MoveRow, ...]
+
+
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
     """Reads everything the planner needs for one user, in seven queries.
 
@@ -94,7 +106,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         The planner input. `focus` is None when no agreed focus covers `day`.
     """
     ratings = await _game_ratings(conn, user_id)
-    moves = await recent_moves(conn, user_id)
+    moves = (await recent_moves(conn, user_id)).moves
     attempts = await _rated_attempts(conn, user_id)
     solved, solved_moves = await _solved(conn, user_id)
     puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
@@ -215,15 +227,25 @@ async def _game_ratings(conn: AsyncConnection, user_id: UUID) -> tuple[int, ...]
     return tuple(r for r in (await conn.execute(statement)).scalars() if r is not None)
 
 
-async def recent_moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, ...]:
+async def recent_moves(conn: AsyncConnection, user_id: UUID) -> RecentMoves:
     """The owner's analyzed moves in the newest 20 analyzed games, newest game first.
 
     No used or solved filter applies, so the focus check-in reads the same moves.
     `eval_before` is the first engine line's eval and `eval_after` the stored eval. Both
     are from White's view, as the upload stores them.
+
+    `games` counts the analyzed games, at most 20. It is 0 when no row comes back, even
+    if games were analyzed with no owner move rows. The check-in then asks for games.
     """
     recent = (
-        select(Game.id, Game.played_at, Game.color)
+        select(
+            Game.id,
+            Game.played_at,
+            Game.color,
+            # Window functions run before LIMIT, so the count sees every analyzed game.
+            # `least` caps it at the games the moves come from.
+            func.least(func.count().over(), RECENT_GAMES).label("games"),
+        )
         .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
         .where(LinkedAccount.user_id == user_id, Game.analyzed_at.is_not(None))
         .order_by(Game.played_at.desc(), Game.id)
@@ -243,14 +265,17 @@ async def recent_moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, .
             MoveAnalysis.mate,
             MoveAnalysis.classification,
             MoveAnalysis.tags,
+            recent.c.games,
         )
         .join(recent, recent.c.id == MoveAnalysis.game_id)
         # Only the owner's moves: the side to move in `epd` is the owner's colour.
         .where(func.split_part(MoveAnalysis.epd, " ", 2) == func.left(recent.c.color, 1))
         .order_by(recent.c.played_at.desc(), MoveAnalysis.game_id, MoveAnalysis.ply)
     )
+    games = 0
     moves: list[MoveRow] = []
     for row in await conn.execute(statement):
+        games = row.games
         before = _eval(row.eval_before)
         after = _stored_eval(row.eval_cp, row.mate)
         if before is None:
@@ -269,7 +294,7 @@ async def recent_moves(conn: AsyncConnection, user_id: UUID) -> tuple[MoveRow, .
                 tags=tuple(row.tags),
             )
         )
-    return tuple(moves)
+    return RecentMoves(games=games, moves=tuple(moves))
 
 
 async def _rated_attempts(conn: AsyncConnection, user_id: UUID) -> tuple[RatedAttempt, ...]:

@@ -16,6 +16,7 @@ from premove.coach import store as coach_store
 from premove.coach.router import router as coach_router
 from premove.concepts.router import router as concepts_router
 from premove.db.engine import asyncpg_url
+from premove.focus.router import router as focus_router
 from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
 from premove.health.router import router as health_router
@@ -32,6 +33,7 @@ MODULE_ROUTERS: list[APIRouter] = [
     auth_router,
     coach_router,
     concepts_router,
+    focus_router,
     games_router,
     games_import_router,
     jobs_router,

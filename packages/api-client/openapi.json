@@ -94,6 +94,72 @@
         ],
         "type": "string"
       },
+      "CheckInAnswer": {
+        "description": "Answer of `GET /focus/check-in`: the status plus both check-in turns.\n\n`state` is the first turn. `propose_text` is empty in `ask`. Every sentence comes\nfrom a template filled with counts from stored engine facts.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FocusActive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ask_text": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ask Text",
+            "type": "array"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/FocusChoice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "due": {
+            "title": "Due",
+            "type": "boolean"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/FocusProposal"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "propose_text": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Propose Text",
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "due",
+          "active",
+          "state",
+          "games",
+          "proposals",
+          "choices",
+          "propose_text",
+          "ask_text"
+        ],
+        "title": "CheckInAnswer",
+        "type": "object"
+      },
       "ClockBucket": {
         "enum": [
           "under-30s",
@@ -435,6 +501,171 @@
           "after"
         ],
         "title": "ExplainRequest",
+        "type": "object"
+      },
+      "Focus": {
+        "enum": [
+          "conversion",
+          "better_move",
+          "which_blunder",
+          "anything_here"
+        ],
+        "type": "string"
+      },
+      "FocusActive": {
+        "description": "The focus that covers the user's local today.",
+        "properties": {
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Focus"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "ends_on"
+        ],
+        "title": "FocusActive",
+        "type": "object"
+      },
+      "FocusBody": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /focus`.",
+        "properties": {
+          "focus": {
+            "$ref": "#/components/schemas/Focus"
+          }
+        },
+        "required": [
+          "focus"
+        ],
+        "title": "FocusBody",
+        "type": "object"
+      },
+      "FocusChoice": {
+        "description": "One focus the user can pick.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Focus"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "FocusChoice",
+        "type": "object"
+      },
+      "FocusProposal": {
+        "description": "One ranked focus with its evidence sentence.",
+        "properties": {
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Focus"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "misses": {
+            "title": "Misses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "misses",
+          "evidence"
+        ],
+        "title": "FocusProposal",
+        "type": "object"
+      },
+      "FocusSaved": {
+        "description": "Answer of `PUT /focus`: the agreed focus and the confirm line.",
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "string"
+          },
+          "ends_on": {
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Focus"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/FocusSource"
+          },
+          "starts_on": {
+            "format": "date",
+            "title": "Starts On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "source",
+          "starts_on",
+          "ends_on",
+          "confirm"
+        ],
+        "title": "FocusSaved",
+        "type": "object"
+      },
+      "FocusSource": {
+        "enum": [
+          "proposed",
+          "alternative",
+          "chosen"
+        ],
+        "type": "string"
+      },
+      "FocusStatus": {
+        "description": "Answer of `GET /focus`. `due` is true when no focus covers today.",
+        "properties": {
+          "active": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FocusActive"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due": {
+            "title": "Due",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "due",
+          "active"
+        ],
+        "title": "FocusStatus",
         "type": "object"
       },
       "GuestAttempt": {
@@ -930,6 +1161,13 @@
         "enum": [
           "user_game",
           "lichess_puzzle"
+        ],
+        "type": "string"
+      },
+      "State": {
+        "enum": [
+          "propose",
+          "ask"
         ],
         "type": "string"
       },
@@ -1476,6 +1714,102 @@
           }
         },
         "summary": "Get Concepts"
+      }
+    },
+    "/focus": {
+      "get": {
+        "description": "Return the focus that covers the user's local today, or `due` when none does.\n\nOne query. No moves load, so the home page can call it on every open.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "get_focus_focus_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Focus",
+        "tags": [
+          "focus"
+        ]
+      },
+      "put": {
+        "description": "Save the focus the user agreed to, for 7 local days from today.\n\nWhen the active focus is already this kind, nothing is saved and the answer is 200\nwith the active row. A repeat tap, even days later, keeps the week. A new save drops\nthe cached session after the commit, so the next open builds with the focus.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "put_focus_focus_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "That focus is already active"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Focus",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/focus/check-in": {
+      "get": {
+        "description": "Return the focus status and both check-in turns, built from the newest 20 games.\n\nEvery sentence comes from a template filled with counts from stored engine facts.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "get_check_in_focus_check_in_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Check In",
+        "tags": [
+          "focus"
+        ]
       }
     },
     "/games/import": {

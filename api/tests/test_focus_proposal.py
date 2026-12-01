@@ -2,7 +2,8 @@
 
 from datetime import date
 
-from session_builders import GAME_A, GAME_B, row
+import pytest
+from session_builders import CAPTURE, GAME_A, GAME_B, row
 
 from premove.focus import (
     MIN_MISSES,
@@ -14,8 +15,9 @@ from premove.focus import (
     offer_text,
     rank,
 )
+from premove.focus.proposal import _key, source_for
 from premove.focus.templates import ASK, LABELS, NO_GAMES, no_pattern_text
-from premove.sessions.types import MoveRow
+from premove.sessions.types import MoveRow, PlannedItem
 from premove_chess import Cp, mover_drop
 
 # Win chance for White: Cp(300) is 75, Cp(100) is 59, Cp(0) is 50.
@@ -216,3 +218,34 @@ def test_no_pattern_starts_in_ask() -> None:
     assert turn.ask_text == (no_pattern_text(20), ASK)
     assert no_pattern_text(20) == "No clear pattern in your last 20 games."
     assert no_pattern_text(1) == "No clear pattern in your last game."
+
+
+# source_for
+
+
+def test_the_top_ranked_kind_is_proposed() -> None:
+    assert source_for("better_move", evidence(blunders(3))) == ("proposed", 3)
+
+
+def test_another_ranked_kind_is_an_alternative() -> None:
+    assert source_for("which_blunder", evidence(blunders(3))) == ("alternative", 3)
+
+
+def test_an_unranked_kind_is_chosen_with_its_count() -> None:
+    entries = evidence(blunders(1))
+
+    assert counts(entries)["better_move"] == 1
+    assert source_for("better_move", entries) == ("chosen", 1)
+
+
+def test_no_moves_give_chosen_with_zero() -> None:
+    assert source_for("conversion", evidence([])) == ("chosen", 0)
+
+
+def test_an_own_game_item_without_origin_raises() -> None:
+    item = PlannedItem(
+        role="core", kind="better_move", source="user_game", epd=CAPTURE, solution_uci=("f3e5",)
+    )
+
+    with pytest.raises(ValueError, match="needs game_id and ply"):
+        _key(item)

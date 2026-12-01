@@ -114,6 +114,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Focus
+         * @description Return the focus that covers the user's local today, or `due` when none does.
+         *
+         *     One query. No moves load, so the home page can call it on every open.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        get: operations["get_focus_focus_get"];
+        /**
+         * Put Focus
+         * @description Save the focus the user agreed to, for 7 local days from today.
+         *
+         *     When the active focus is already this kind, nothing is saved and the answer is 200
+         *     with the active row. A repeat tap, even days later, keeps the week. A new save drops
+         *     the cached session after the commit, so the next open builds with the focus.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        put: operations["put_focus_focus_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Check In
+         * @description Return the focus status and both check-in turns, built from the newest 20 games.
+         *
+         *     Every sentence comes from a template filled with counts from stored engine facts.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        get: operations["get_check_in_focus_check_in_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/import": {
         parameters: {
             query?: never;
@@ -497,6 +558,29 @@ export interface components {
         };
         /** @enum {string} */
         Center: "open" | "closed" | "mixed";
+        /**
+         * CheckInAnswer
+         * @description Answer of `GET /focus/check-in`: the status plus both check-in turns.
+         *
+         *     `state` is the first turn. `propose_text` is empty in `ask`. Every sentence comes
+         *     from a template filled with counts from stored engine facts.
+         */
+        CheckInAnswer: {
+            active: components["schemas"]["FocusActive"] | null;
+            /** Ask Text */
+            ask_text: string[];
+            /** Choices */
+            choices: components["schemas"]["FocusChoice"][];
+            /** Due */
+            due: boolean;
+            /** Games */
+            games: number;
+            /** Proposals */
+            proposals: components["schemas"]["FocusProposal"][];
+            /** Propose Text */
+            propose_text: string[];
+            state: components["schemas"]["State"];
+        };
         /** @enum {string} */
         ClockBucket: "under-30s" | "30-120s" | "over-120s";
         /**
@@ -630,6 +714,84 @@ export interface components {
             fen: string;
             /** @description The played move. */
             move_uci: components["schemas"]["Uci"];
+        };
+        /** @enum {string} */
+        Focus: "conversion" | "better_move" | "which_blunder" | "anything_here";
+        /**
+         * FocusActive
+         * @description The focus that covers the user's local today.
+         */
+        FocusActive: {
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            kind: components["schemas"]["Focus"];
+            /** Label */
+            label: string;
+        };
+        /**
+         * FocusBody
+         * @description Body of `PUT /focus`.
+         */
+        FocusBody: {
+            focus: components["schemas"]["Focus"];
+        };
+        /**
+         * FocusChoice
+         * @description One focus the user can pick.
+         */
+        FocusChoice: {
+            kind: components["schemas"]["Focus"];
+            /** Label */
+            label: string;
+        };
+        /**
+         * FocusProposal
+         * @description One ranked focus with its evidence sentence.
+         */
+        FocusProposal: {
+            /** Evidence */
+            evidence: string;
+            kind: components["schemas"]["Focus"];
+            /** Label */
+            label: string;
+            /** Misses */
+            misses: number;
+        };
+        /**
+         * FocusSaved
+         * @description Answer of `PUT /focus`: the agreed focus and the confirm line.
+         */
+        FocusSaved: {
+            /** Confirm */
+            confirm: string;
+            /**
+             * Ends On
+             * Format: date
+             */
+            ends_on: string;
+            kind: components["schemas"]["Focus"];
+            /** Label */
+            label: string;
+            source: components["schemas"]["FocusSource"];
+            /**
+             * Starts On
+             * Format: date
+             */
+            starts_on: string;
+        };
+        /** @enum {string} */
+        FocusSource: "proposed" | "alternative" | "chosen";
+        /**
+         * FocusStatus
+         * @description Answer of `GET /focus`. `due` is true when no focus covers today.
+         */
+        FocusStatus: {
+            active: components["schemas"]["FocusActive"] | null;
+            /** Due */
+            due: boolean;
         };
         /**
          * GuestAttempt
@@ -886,6 +1048,8 @@ export interface components {
         };
         /** @enum {string} */
         Source: "user_game" | "lichess_puzzle";
+        /** @enum {string} */
+        State: "propose" | "ask";
         /** @enum {string} */
         StoredKind: "better_move" | "which_blunder" | "anything_here" | "conversion" | "puzzle";
         /** @enum {string} */
@@ -1146,6 +1310,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConceptCollection"];
                 };
+            };
+        };
+    };
+    get_focus_focus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusStatus"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_focus_focus_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBody"];
+            };
+        };
+        responses: {
+            /** @description That focus is already active */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSaved"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_check_in_focus_check_in_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInAnswer"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

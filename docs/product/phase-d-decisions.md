@@ -273,6 +273,11 @@ Part 2b (`feat/web-push-cues`), cue job and prewarm:
 - With no proposal, the check-in starts on the pick list. The user picks one of the four kinds. Free text waits for the LLM.
 - An agreed focus covers 7 local days. The newest agreed row that covers a day wins.
 - A focus agreed after today's build makes an unstarted session stale. A started session never changes.
+- `GET /focus` returns the active focus or `due` in one query. Postgres computes the local day. No moves load.
+- `GET /focus/check-in` returns the status and both turns in one call. The `/focus` page calls it.
+- `PUT /focus` saves the agreed focus and drops the today cache. A new save answers 201.
+- A repeat save of the active kind writes nothing and answers 200 with the active row, on any day of its week.
+- A lock on the user row makes parallel saves run one after the other. A, B, A on one day adds three rows.
 
 ### Capacity governor and waitlist
 - Tables and config only: `capacity_config` (seat limit, mode) and `waitlist` (user, joined_at, released_at).
@@ -344,6 +349,8 @@ Concept cards PR 1 done on Dec 1: `concepts` and `user_concepts`, with 15 cards 
 Concept cards done on Dec 1 (PR 2, web): the Concept cards row is done. A signed-in session reads `GET /concepts` once. After a played item, it shows a card only for concepts new to the player. Known concepts show nothing after items. The end screen names the concepts met in the session, once each. Guests and a failed read show no card, and the session still runs. `/collection` lists unlocked over available per category. Home and the end screen link to it. The screens stay plain until the Phase F design pass.
 
 Focus check-in PR 1 done on Dec 1: `user_focus` table, the proposal, its templates and the `check_in` turns. `load_inputs` reads the active focus in a seventh query. A focus agreed after the build rebuilds an unstarted session. Routes come in PR 2, the page in PR 3.
+
+Focus check-in PR 2 done on Dec 1: `GET /focus`, `GET /focus/check-in` and `PUT /focus`, with the API client. The source column records proposed, alternative or chosen. A repeat save of the active kind keeps its week. A test guards that every stored timezone exists in Postgres. The page comes in PR 3.
 
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
