@@ -309,3 +309,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | D3 follow-up PR 3 | `Connect` stays in `importer/sync.py`, not moved to `db/engine.py`. Option A drops that move | open | Cowork: accept
 2026-12-01 | D3 follow-up PR 3 | Not in the brief: `importer/lichess.py` docstring edited to drop "nightly" | open | Cowork: accept
 2026-12-01 | D3 follow-up PR 3 | The check grep matches stale `__pycache__` and `.mypy_cache` files locally. Source files have no match | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 4 | merge-pr.ps1 for #103 checked out main mid-session. The commit landed on local main. Moved it to the feature branch, reset main to origin/main. Nothing pushed to main | resolved | Cowork: note
+2026-12-01 | D3 follow-up PR 4 | Plan silent on attempt time. Guest attempts take the upload's created_at, as the session's completed_at does | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 4 | Item epd and solution come from the guest JSONB, not checked against move_analysis. Harm stays with the user's own game items | open | Cowork: accept or ask for a check
+2026-12-01 | D3 follow-up PR 4 | Not in the plan's file list: schema-v1.md, glossary.md and ARCHITECTURE.md updated. The guest-upload route docstring kept, so openapi.json does not change | open | Cowork: accept

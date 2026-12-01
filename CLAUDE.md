@@ -144,3 +144,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - CI jobs failing in seconds with no steps: read check-run annotations for billing.
 - pywebpush raises a bare ValueError for an off-curve p256dh key.
 - API DB tests read .env from the working directory. Run pytest from the repo root.
+- merge-pr.ps1 checks out main. Check the branch before committing in a parallel session.
