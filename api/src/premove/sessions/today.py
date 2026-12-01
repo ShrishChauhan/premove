@@ -73,7 +73,13 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
     timezone, minutes = await _settings(conn, user_id)
     day = local_day(timezone, now)
     for _ in range(BUILD_TRIES):
-        saved = await _read(conn, Session.user_id == user_id, Session.scheduled_for == day)
+        saved = await _read(
+            conn,
+            Session.user_id == user_id,
+            Session.scheduled_for == day,
+            # A converted guest session may share the day. Today is the daily row.
+            Session.guest_upload_id.is_(None),
+        )
         if saved is not None and not saved.stale:
             session = await _answer(conn, day, saved)
         else:

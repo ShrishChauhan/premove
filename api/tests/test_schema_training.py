@@ -70,13 +70,14 @@ async def insert_session(db: AsyncConnection, user_id: UUID, **overrides: Any) -
         "item_ids": [uuid4()],
         "item_roles": ["core"],
         "completed_at": None,
+        "guest_upload_id": None,
     } | overrides
     result = await db.execute(
         text(
-            "INSERT INTO sessions"
-            " (user_id, plan_id, scheduled_for, status, item_ids, item_roles, completed_at)"
+            "INSERT INTO sessions (user_id, plan_id, scheduled_for, status, item_ids,"
+            " item_roles, completed_at, guest_upload_id)"
             " VALUES (:user_id, :plan_id, :scheduled_for, :status, :item_ids, :item_roles,"
-            " :completed_at) RETURNING id"
+            " :completed_at, :guest_upload_id) RETURNING id"
         ),
         row,
     )
@@ -148,8 +149,57 @@ async def test_session_unique_per_user_and_day(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
     await insert_session(db, user_id)
 
-    with pytest.raises(IntegrityError, match="uq_sessions_user_id_scheduled_for"):
+    with pytest.raises(IntegrityError, match="uq_sessions_user_id_scheduled_for_guest_upload_id"):
         await insert_session(db, user_id)
+
+
+async def insert_guest_upload(db: AsyncConnection, user_id: UUID) -> UUID:
+    result = await db.execute(
+        text(
+            "INSERT INTO guest_uploads (user_id, client_id, report)"
+            " VALUES (:user_id, :client_id, '{}') RETURNING id"
+        ),
+        {"user_id": user_id, "client_id": uuid4()},
+    )
+    upload_id: UUID = result.scalar_one()
+    return upload_id
+
+
+async def test_guest_session_shares_the_day_of_the_daily_session(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_session(db, user_id)
+    first = await insert_guest_upload(db, user_id)
+    second = await insert_guest_upload(db, user_id)
+
+    await insert_session(db, user_id, guest_upload_id=first)
+    await insert_session(db, user_id, guest_upload_id=second)
+
+    result = await db.execute(text("SELECT count(*) FROM sessions"))
+    assert result.scalar_one() == 3
+
+
+async def test_one_session_per_guest_upload(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    upload_id = await insert_guest_upload(db, user_id)
+    await insert_session(db, user_id, guest_upload_id=upload_id)
+
+    with pytest.raises(IntegrityError, match="uq_sessions_guest_upload_id"):
+        await insert_session(
+            db, user_id, guest_upload_id=upload_id, scheduled_for=date(2026, 10, 20)
+        )
+
+
+async def test_deleting_a_guest_upload_deletes_its_session(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    upload_id = await insert_guest_upload(db, user_id)
+    session_id = await insert_session(db, user_id, guest_upload_id=upload_id)
+    await insert_attempt(db, user_id, session_id, await insert_item(db))
+
+    await db.execute(text("DELETE FROM guest_uploads"))
+
+    for table in ("sessions", "attempts"):
+        result = await db.execute(text(f"SELECT count(*) FROM {table}"))
+        assert result.scalar_one() == 0, table
 
 
 async def test_session_accepts_no_plan(db: AsyncConnection) -> None:

@@ -324,6 +324,8 @@ D3 follow-up part 2 done on Dec 1: the home page imports new games from the brow
 
 D3 follow-up part 3 done on Dec 1: the nightly sync is gone. The worker no longer registers `premove.nightly_sync`, and the cue tick is the only cron. `sync_all` and its pause are deleted. `sync_account`, `import_lines` and `export_lines` stay. Shrish took option A: the server import fallback and the shared limiter wait until server-side analysis exists (coach-and-scale-design.md 5.3). A leftover `premove.nightly_sync` message after deploy logs "unknown task" once.
 
+D3 follow-up part 4 done on Dec 1: a guest upload's attempts become one completed session with `items` and `attempts` rows. `POST /games/import` and `POST /guest-upload` both call `convert_guest_uploads`, so whichever lands second converts. Attempts without a stored game drop. An upload with no stored game waits for the next import. `sessions.guest_upload_id` marks the row. The daily unique is now `(user_id, scheduled_for, guest_upload_id)` with NULLS NOT DISTINCT, so a guest row may share a day. Today's reads skip guest rows. As decision 2 accepted, a guest session suppresses that day's reminder and counts under the 14-day active rule. The D3 follow-up is done.
+
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 
 D4 part 3a-2 done on Nov 24: `games.rating` with a backfill, item kinds and origins, `sessions.item_roles`, and the store that fills `PlannerInput` and saves a session.

@@ -46,7 +46,7 @@ Signed-in browsers (D1). The cookie holds the raw token. Named so it does not cl
 | created_at | timestamptz | Default `now()` |
 
 ### guest_uploads
-What a guest made before sign-in (D1). The browser uploads it once. The D3 follow-up turns the attempts into `items` and `attempts` rows after the first import.
+What a guest made before sign-in (D1). The browser uploads it once. Once the games behind the attempts are stored, they become one completed session with `items` and `attempts` rows (D3 follow-up part 4). The JSONB stays as the raw record.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key |
@@ -191,17 +191,18 @@ One browser that accepted web push reminders. The browser's push service gives t
 | created_at | timestamptz | Default `now()` |
 
 ### sessions
-One daily session, built when the user opens the app. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
+One daily session, built when the user opens the app, or one converted guest session. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key. Unique together with `user_id`, the target of the `attempts` FK |
 | user_id | uuid | References `users`, cascade on delete |
 | plan_id | uuid, nullable | References `plans`. Set to NULL when the plan is deleted. Indexed. NULL before the first plan exists |
-| scheduled_for | date | The user's local date. Unique together with `user_id` |
+| scheduled_for | date | The user's local date. Unique together with `user_id` and `guest_upload_id`, with NULLS NOT DISTINCT: one daily row per day, and a guest row may share its day |
 | status | text | `scheduled`, `started`, `completed` or `missed` |
 | item_ids | uuid[] | Items in order. At least one. No FK on array elements |
 | item_roles | text[] | The role of each item, in the same order: `warm_up`, `core`, `stretch` or `close`. Same length as `item_ids` |
 | completed_at | timestamptz, nullable | Set exactly when `status` is `completed` |
+| guest_upload_id | uuid, nullable | References `guest_uploads`, cascade on delete. Unique. Set on a converted guest session. NULL on daily sessions |
 | created_at | timestamptz | Default `now()` |
 
 ### attempts
@@ -240,6 +241,7 @@ Product analytics for signed-in users. PostHog covers pre-signup events.
 ## Training conventions
 - A week starts on Monday in the user's timezone.
 - `sessions.scheduled_for` is the user's local date, not a timestamp.
+- Today's session is the daily row: `guest_upload_id IS NULL`. A guest session counts as activity and as seen items.
 - An attempt's `user_id` always matches its session's `user_id`. The composite FK enforces it.
 - Deleting a plan keeps its sessions and attempts. They hold training history.
 

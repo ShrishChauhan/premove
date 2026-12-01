@@ -25,7 +25,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Training session | One daily practice of about 10 minutes. Not a login session | `TrainingSession`, `sessions` |
 | Auth session | A signed-in browser. A random token in the `premove_session` cookie, its hash in the database. Lasts 30 days from last use | `AuthSession`, `auth_sessions` |
 | Guest upload | The report and first-session attempts a visitor made before sign-in. Sent once after sign-in | `GuestUpload`, `guest_uploads` |
-| Guest session | The first session a visitor plays before sign-in. The browser plans it from the report and keeps it | `planGuest`, `withGuestClose` |
+| Guest session | The first session a visitor plays before sign-in. The browser plans it from the report and keeps it. Once its games are stored, it becomes a completed `sessions` row with `guest_upload_id` | `planGuest`, `withGuestClose`, `convert_guest_uploads` |
 | Client id | A UUID the browser makes for a guest upload. A repeat with the same id stores nothing | `client_id` |
 | Item | One position to solve in a training session | `Item`, `items` |
 | Warm-up item | The first item: a moment from the user's newest game. A forcing best move first, so the session starts with a likely win | `last_game_moment` |

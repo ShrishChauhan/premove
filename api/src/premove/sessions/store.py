@@ -155,7 +155,10 @@ async def save_session(
             item_ids=item_ids,
             item_roles=[item.role for item in items],
         )
-        .on_conflict_do_nothing(index_elements=[Session.user_id, Session.scheduled_for])
+        # NULLS NOT DISTINCT: a second daily row conflicts. A guest row on the day does not.
+        .on_conflict_do_nothing(
+            index_elements=[Session.user_id, Session.scheduled_for, Session.guest_upload_id]
+        )
         .returning(Session.id)
     )
     session_id = (await conn.execute(statement)).scalar_one_or_none()
@@ -302,8 +305,9 @@ async def _solved(
 def _recent_entries(user_id: UUID, since: date) -> CTE:
     """The user's sessions since `since`, one row per (scheduled_for, item_id).
 
-    The `(user_id, scheduled_for)` unique index serves the range, so the cost grows with
-    the window, not with the account's age.
+    Guest sessions count: their items were seen. The leading `(user_id, scheduled_for)`
+    columns of the sessions unique index serve the range, so the cost grows with the
+    window, not with the account's age.
     """
     return (
         select(Session.scheduled_for, func.unnest(Session.item_ids).label("item_id"))

@@ -339,6 +339,55 @@ async def test_a_prewarmed_row_does_not_make_a_user_active(db: AsyncConnection) 
     assert await prewarm_users(db, utc(13, 30)) == set()
 
 
+# A converted guest session counts as a completed session (D3 follow-up, decision 2)
+
+
+async def add_guest_session(db: AsyncConnection, user_id: UUID, day: date) -> None:
+    upload_id = (
+        await db.execute(
+            text(
+                "INSERT INTO guest_uploads (user_id, client_id, report)"
+                " VALUES (:user_id, :client_id, '{}') RETURNING id"
+            ),
+            {"user_id": user_id, "client_id": uuid4()},
+        )
+    ).scalar_one()
+    await db.execute(
+        text(
+            "INSERT INTO sessions (user_id, scheduled_for, status, item_ids, item_roles,"
+            " completed_at, guest_upload_id)"
+            " VALUES (:user_id, :day, 'completed', :items, ARRAY['core'], :done, :upload_id)"
+        ),
+        {
+            "user_id": user_id,
+            "day": day,
+            "items": [uuid4()],
+            "done": utc(12, day=day),
+            "upload_id": upload_id,
+        },
+    )
+
+
+async def test_a_guest_session_on_the_cue_day_means_no_reminder(db: AsyncConnection) -> None:
+    user_id = await add_user(db)
+    # The prewarmed daily row stays scheduled next to the guest row.
+    await add_session(db, user_id, DAY, "scheduled")
+    await add_guest_session(db, user_id, DAY)
+
+    assert await due_users(db, utc(14)) == set()
+
+
+@pytest.mark.parametrize(("days_ago", "active"), [(14, True), (15, False)])
+async def test_a_guest_session_counts_under_the_14_day_rule(
+    db: AsyncConnection, days_ago: int, active: bool
+) -> None:
+    user_id = await add_user(db, active_on=None)
+    await add_guest_session(db, user_id, DAY - timedelta(days=days_ago))
+
+    assert (user_id in await due_users(db, utc(14))) is active
+    assert (user_id in await prewarm_users(db, utc(13, 30))) is active
+
+
 # R7b: unreadable zones are skipped and counted
 
 
