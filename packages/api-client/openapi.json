@@ -63,6 +63,29 @@
         "title": "AttemptBody",
         "type": "object"
       },
+      "CategoryCount": {
+        "description": "Unlocked over available cards in one category. Every library card is verified.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ConceptCategory"
+          },
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "unlocked",
+          "available"
+        ],
+        "title": "CategoryCount",
+        "type": "object"
+      },
       "Center": {
         "enum": [
           "open",
@@ -168,6 +191,101 @@
           "fact_ids"
         ],
         "title": "CoachSentence",
+        "type": "object"
+      },
+      "ConceptCard": {
+        "description": "One card of the library, with the user's unlock.",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/ConceptCategory"
+          },
+          "example_san": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Example San"
+          },
+          "first_met_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Met At"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unlocked": {
+            "title": "Unlocked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "category",
+          "title",
+          "summary",
+          "example_san",
+          "unlocked",
+          "first_met_at"
+        ],
+        "title": "ConceptCard",
+        "type": "object"
+      },
+      "ConceptCategory": {
+        "enum": [
+          "tactics",
+          "middlegame",
+          "endgame",
+          "practical"
+        ],
+        "type": "string"
+      },
+      "ConceptCollection": {
+        "description": "Answer of `GET /concepts`: counts per category, then every card in library order.",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptCard"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCount"
+            },
+            "title": "Categories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "categories",
+          "cards"
+        ],
+        "title": "ConceptCollection",
         "type": "object"
       },
       "CpEval": {
@@ -835,6 +953,14 @@
       "TodayItem": {
         "description": "One item of today's session, in play order.",
         "properties": {
+          "concepts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
           "epd": {
             "title": "Epd",
             "type": "string"
@@ -1331,6 +1457,25 @@
         "tags": [
           "coach"
         ]
+      }
+    },
+    "/concepts": {
+      "get": {
+        "description": "Return every card in the library, the user's unlocks and counts per category.\n\nA card unlocks when the user plays an item that shows it. Endgame has no cards yet,\nso it counts 0 of 0.",
+        "operationId": "get_concepts_concepts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Concepts"
       }
     },
     "/games/import": {

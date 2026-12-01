@@ -330,6 +330,8 @@ D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync r
 
 D4 part 3a-2 done on Nov 24: `games.rating` with a backfill, item kinds and origins, `sessions.item_roles`, and the store that fills `PlannerInput` and saves a session.
 
+Concept cards PR 1 done on Dec 1: `concepts` and `user_concepts`, with 15 cards seeded by migration. Categories follow the four skill-tree branches: tactics, middlegame, endgame, practical. Tactics cards come only from our detector on the item's line. Each has a Lichess puzzle example that a test replays. Center tags give the middlegame cards. Time tags and the conversion kind give the practical cards. Endgame has no detector yet, so it has no cards. A played attempt unlocks the item's cards, solved or not. A skip unlocks nothing. Today's items carry their card keys. `GET /concepts` returns the library with the user's unlocks.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish

@@ -1,6 +1,7 @@
 """Session progress (D5 part 1): start a session, save item results, complete it.
 
-Each function runs inside the caller's transaction. Every query filters by `user_id`, so
+A played attempt, solved or not, unlocks the item's concept cards. A skip unlocks nothing,
+so skipping cannot fill the Collection. Each function runs inside the caller's transaction. Every query filters by `user_id`, so
 another user's session reads as missing. Start, save and complete are safe to retry: a
 repeat call changes nothing and answers as the first one did.
 """
@@ -13,7 +14,8 @@ from sqlalchemy import Uuid, any_, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.db.models import Attempt
+from premove.concepts.match import concepts_for
+from premove.db.models import Attempt, Item, UserConcept
 from premove.db.models import TrainingSession as Session
 from premove.sessions.schemas import AttemptBody
 
@@ -60,6 +62,9 @@ async def save_attempt(
 ) -> bool:
     """Saves the result of one item. A second save for the same item keeps the first.
 
+    A new attempt that is not skipped also unlocks the item's concept cards. A card the user
+    already has keeps its first item and time.
+
     Returns:
         True when the row is new, False when the item already had one.
 
@@ -86,7 +91,28 @@ async def save_attempt(
         .on_conflict_do_nothing(index_elements=[Attempt.session_id, Attempt.item_id])
         .returning(Attempt.id)
     )
-    return saved.scalar_one_or_none() is not None
+    is_new = saved.scalar_one_or_none() is not None
+    if is_new and not body.skipped:
+        await _unlock_concepts(conn, user_id, body.item_id)
+    return is_new
+
+
+async def _unlock_concepts(conn: AsyncConnection, user_id: UUID, item_id: UUID) -> None:
+    """Records the item's concept cards as met by the user. Known cards stay as they are."""
+    item = (
+        await conn.execute(
+            select(Item.epd, Item.solution_uci, Item.themes, Item.kind).where(Item.id == item_id)
+        )
+    ).one()
+    keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
+    # An insert with no rows would write one row of defaults.
+    if not keys:
+        return
+    await conn.execute(
+        insert(UserConcept)
+        .values([{"user_id": user_id, "concept_key": key, "item_id": item_id} for key in keys])
+        .on_conflict_do_nothing(index_elements=[UserConcept.user_id, UserConcept.concept_key])
+    )
 
 
 async def complete_session(
