@@ -40,7 +40,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 | API, workers, Postgres, Valkey | One Oracle Always Free ARM VM (Docker Compose) | 2 OCPU / 12 GB since June 2026 (Oracle cut limits without notice; keep backups and stay portable to a ~$5 VPS) |
 | Errors, analytics | Sentry free, PostHog free | 5k errors/month, 1 user; 1M events/month |
 | Email | Resend free + web push as main channel | 3,000 emails/month |
-| Coach explanations | Templates from engine facts first. The coach gateway calls one OpenAI-compatible free tier (Groq by default) under daily budgets: 20 answers per user, 150,000 tokens and 900 requests for all users. Answers cache in Valkey for 30 days | $0 on the free tier. Paid later: ~$0.001/session (Haiku 5.5 at $0.10 / $0.50 per M tokens) |
+| Coach explanations | Templates from engine facts first. The coach gateway calls one OpenAI-compatible free tier, Groq by default. Daily budgets: 20 answers per user. For all users, 150,000 tokens and 900 requests. Answers cache in Valkey for 30 days | $0 on the free tier. Paid later: ~$0.001/session (Haiku 5.5 at $0.10 / $0.50 per M tokens) |
 | CI | Private GitHub repo | 2,000 Actions minutes/month on GitHub Free; arm64 runners count against them. Branch protection on private repos needs GitHub Pro (free with the Student Developer Pack) |
 | Domain | the only unavoidable cost | needed for AdSense |
 
