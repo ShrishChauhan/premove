@@ -94,3 +94,58 @@ def test_illegal_move_raises_without_position() -> None:
     with pytest.raises(ValueError, match="illegal move") as err:
         facts(QUIET, "e2e5", oracle({}))
     assert QUIET not in str(err.value)
+
+
+# Reasoning facts: computed from the board, with no engine call.
+
+START = chess.STARTING_FEN
+SAVE = "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1"
+CHALLENGE = "4k3/8/8/6n1/8/8/7P/4K3 w - - 0 1"
+CASTLE = "4k3/8/8/8/8/8/8/4KB1R w K - 0 1"
+CONNECT = "4k3/8/8/8/8/8/6K1/R2Q3R w - - 0 1"
+
+
+class Flat:
+    """An engine that sees nothing: every position is level with no line."""
+
+    def analyse(self, fen: str) -> tuple[Eval, list[str]]:
+        return Cp(20), []
+
+
+def facts_of(fen: str, move: str, kind: str) -> list[str]:
+    return [f.text for f in facts(fen, move, Flat()) if f.kind == kind]
+
+
+@pytest.mark.parametrize(
+    ("fen", "move", "kind", "want"),
+    [
+        (SAVE, "e4c3", "saves", ["Nc3 saves White's knight on e4, which was hanging."]),
+        (SAVE, "e1e2", "saves", []),
+        (CHALLENGE, "h2h4", "attacks", ["After h4, the pawn on h4 attacks Black's knight on g5."]),
+        (CHALLENGE, "e1e2", "attacks", []),
+        (START, "g1f3", "develops", ["Nf3 develops the knight from g1."]),
+        (START, "e2e4", "develops", []),
+        (CASTLE, "f1e2", "castling", ["After Be2, White can castle kingside next move."]),
+        (CASTLE, "e1d1", "castling", []),
+        (CONNECT, "d1d3", "connects", ["After Qd3, White's rooks on a1 and h1 are connected."]),
+        (CONNECT, "d1c1", "connects", []),
+    ],
+)
+def test_reasoning_fact(fen: str, move: str, kind: str, want: list[str]) -> None:
+    assert facts_of(fen, move, kind) == want
+
+
+def test_attacks_names_a_hanging_target_of_lower_value() -> None:
+    fen = "4k3/8/8/8/3p4/8/8/3RK3 w - - 0 1"
+    assert facts_of(fen, "d1d2", "attacks") == []
+    hang = "4k3/8/8/8/8/2n5/8/3RK3 w - - 0 1"
+    assert facts_of(hang, "d1c1", "attacks") == [
+        "After Rc1, the rook on c1 attacks Black's knight on c3."
+    ]
+
+
+def test_tactical_reasoning_facts_end_the_quiet_fact() -> None:
+    assert kinds(facts(SAVE, "e4c3", Flat()))[-1] != "quiet"
+    found = facts(START, "g1f3", Flat())
+    assert kinds(found)[-1] == "quiet"
+    assert "develops" in kinds(found)

@@ -4,10 +4,15 @@ The engine is the source of truth. This module turns one position and one move i
 facts, each with an id (F1, F2, ...). The grounded pipeline gives only these facts to the
 LLM. The template arm joins them as they are, with no LLM.
 
+Reasoning facts (`REASON_KINDS`) say why a move helps: it saves a piece, attacks one,
+develops, allows castling or connects the rooks. Code computes them from the board alone, with
+no engine call, so the API builds the same facts as the eval.
+
 An `Oracle` answers one question: the best eval and line of a position. `EngineOracle` asks
 the product's Node Stockfish build. `DictOracle` answers from a dict, for tests.
 """
 
+import itertools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -24,6 +29,14 @@ LINE_PLIES = 4
 """Plies of the engine line that the facts show and the material count follows."""
 BEST_DROP = 2
 """A move that loses under this many points counts as the engine's best (`FLEXIBLE_GAP`)."""
+
+REASON_KINDS = ("saves", "attacks", "develops", "castling", "connects")
+"""Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
+`mate` and `theme` as reasons."""
+_START_MINORS = {
+    chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
+    chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
+}
 
 type Analysis = tuple[Eval, list[str]]
 """The best eval from White's view and the best line in UCI."""
@@ -152,6 +165,149 @@ def _piece_name(board: chess.Board, square: chess.Square) -> str:
     return chess.piece_name(board.piece_type_at(square) or chess.PAWN)
 
 
+def _side(turn: chess.Color) -> Color:
+    return "white" if turn == chess.WHITE else "black"
+
+
+def saved(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """Squares of the mover's pieces that hang before the move and not after it."""
+    after = board.copy(stack=False)
+    after.push(move)
+    side = _side(board.turn)
+    still = set(_hanging(after.fen(), side))
+    out = []
+    for name in _hanging(board.fen(), side):
+        square = chess.parse_square(name)
+        now = move.to_square if square == move.from_square else square
+        piece = after.piece_at(now)
+        if piece is None or piece.color != board.turn or chess.square_name(now) in still:
+            continue
+        out.append(square)
+    return out
+
+
+def new_attacks(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """Enemy pieces, not the king, that the moved piece attacks after the move.
+
+    Only targets that hang or are worth more than the moved piece count.
+    """
+    if board.is_castling(move):
+        return []
+    after = board.copy(stack=False)
+    after.push(move)
+    mover = after.piece_type_at(move.to_square) or chess.PAWN
+    hanging = set(_hanging(after.fen(), _side(not board.turn)))
+    out = []
+    for target in after.attacks(move.to_square):
+        piece = after.piece_at(target)
+        if piece is None or piece.color == board.turn or piece.piece_type == chess.KING:
+            continue
+        if chess.square_name(target) in hanging or (
+            PIECE_VALUES[piece.piece_type] > PIECE_VALUES[mover]
+        ):
+            out.append(target)
+    return out
+
+
+def develops(board: chess.Board, move: chess.Move) -> bool:
+    """A knight or bishop leaves its start square and its first rank."""
+    first_rank = 0 if board.turn == chess.WHITE else 7
+    return (
+        board.piece_type_at(move.from_square) in (chess.KNIGHT, chess.BISHOP)
+        and bool(_START_MINORS[board.turn] & chess.BB_SQUARES[move.from_square])
+        and chess.square_rank(move.to_square) != first_rank
+    )
+
+
+def _castles(board: chess.Board, color: chess.Color) -> set[str]:
+    """The castling sides `color` could play now, as kingside and queenside."""
+    if board.turn != color:
+        if board.is_check():
+            return set()
+        board = board.copy(stack=False)
+        board.push(chess.Move.null())
+    return {
+        "kingside"
+        if chess.square_file(m.to_square) > chess.square_file(m.from_square)
+        else "queenside"
+        for m in board.legal_moves
+        if board.is_castling(m)
+    }
+
+
+def castling_gained(board: chess.Board, move: chess.Move) -> list[str]:
+    """Castling sides the mover can play next move and could not play before it."""
+    after = board.copy(stack=False)
+    after.push(move)
+    return sorted(_castles(after, board.turn) - _castles(board, board.turn))
+
+
+def _connected_rooks(board: chess.Board, color: chess.Color) -> tuple[chess.Square, ...]:
+    """Two rooks on their first rank with no piece between them, or ()."""
+    rank = chess.BB_RANK_1 if color == chess.WHITE else chess.BB_RANK_8
+    rooks = sorted(board.pieces(chess.ROOK, color) & chess.SquareSet(rank))
+    for a, b in itertools.pairwise(rooks):
+        if not chess.SquareSet(chess.between(a, b)) & board.occupied:
+            return a, b
+    return ()
+
+
+def connects(board: chess.Board, move: chess.Move) -> tuple[chess.Square, ...]:
+    """The mover's back-rank rooks that see each other after the move and not before."""
+    after = board.copy(stack=False)
+    after.push(move)
+    if _connected_rooks(board, board.turn):
+        return ()
+    return _connected_rooks(after, board.turn)
+
+
+def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, str]]:
+    """The reasoning facts of one move, in `REASON_KINDS` order."""
+    side, other = _color(board.turn), _color(not board.turn)
+    after = board.copy(stack=False)
+    after.push(move)
+    out = [
+        (
+            "saves",
+            (
+                f"{san} saves {side}'s {_piece_name(board, s)} on {chess.square_name(s)}, "
+                "which was hanging."
+            ),
+        )
+        for s in saved(board, move)
+    ]
+    to = chess.square_name(move.to_square)
+    out += [
+        (
+            "attacks",
+            (
+                f"After {san}, the {_piece_name(after, move.to_square)} on {to} attacks "
+                f"{other}'s {_piece_name(after, t)} on {chess.square_name(t)}."
+            ),
+        )
+        for t in new_attacks(board, move)
+    ]
+    if develops(board, move):
+        out.append(
+            (
+                "develops",
+                (
+                    f"{san} develops the {_piece_name(board, move.from_square)} "
+                    f"from {chess.square_name(move.from_square)}."
+                ),
+            )
+        )
+    out += [
+        ("castling", f"After {san}, {side} can castle {way} next move.")
+        for way in castling_gained(board, move)
+    ]
+    rooks = connects(board, move)
+    if rooks:
+        a, b = (chess.square_name(s) for s in rooks)
+        out.append(("connects", f"After {san}, {side}'s rooks on {a} and {b} are connected."))
+    return out
+
+
 def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
     """The facts for one move.
 
@@ -161,8 +317,9 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
         oracle: The engine.
 
     Returns:
-        Facts in a fixed order, with ids F1, F2, ... The last one says the position is quiet
-        when no tactic, material change or error stands out.
+        Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
+        facts. The last one says the position is quiet when no tactic, material change or
+        error stands out. A saved or attacked piece counts as a tactic.
 
     Raises:
         ValueError: The move is not legal. The message holds no position.
@@ -246,6 +403,10 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
                 )
             )
             tactic = True
+
+    reasons = _reasons(board, move, san)
+    texts += reasons
+    tactic = tactic or any(kind in ("saves", "attacks") for kind, _ in reasons)
 
     try:
         themes = sorted(tag_line(board, line))
