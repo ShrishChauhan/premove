@@ -334,3 +334,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Coach gateway PR 5 | mypy over ml/tests and api/tests together fails on two conftest modules. Each run alone is clean | open | Cowork: accept, CI runs them apart
 2026-12-01 | Concept cards PR 1 | First CI run failed typecheck: required TodayItem.concepts broke 5 web item builders. Added concepts: [] | fixed | none
 2026-12-01 | Concept cards PR 1 | About 290 hand-written lines plus a 241-line migration (mostly card text), over the 330 estimate | open | Cowork: accept
+2026-12-01 | Concept cards PR 2 | Collection logic sits in app/collection/collection-client.tsx, not page.tsx. A Next page file may only export the page | open | Cowork: accept
+2026-12-01 | Concept cards PR 2 | A skipped item shows no card and is not listed as met, to match the API unlock rule | open | Cowork: accept
+2026-12-01 | Concept cards PR 2 | The collection read is async. If it lands after an item, that item shows no card | open | Cowork: accept
+2026-12-01 | Concept cards PR 2 | About 650 changed lines with tests, near 330 without. Plan estimate was 280 | open | Cowork: accept

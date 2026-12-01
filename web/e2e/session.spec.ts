@@ -19,6 +19,7 @@ const ITEMS = [
     solution_uci: ["e2e8", "d8e8", "e1e8"],
     source: "lichess_puzzle",
     themes: [],
+    concepts: ["back-rank-mate"],
   },
   {
     item_id: id(2),
@@ -29,6 +30,7 @@ const ITEMS = [
     solution_uci: ["e2e4"],
     source: "user_game",
     themes: [],
+    concepts: [],
   },
   // After 1. e4 d5, the game move Qg4 hangs the queen to Bxg4.
   {
@@ -40,6 +42,7 @@ const ITEMS = [
     solution_uci: ["d1g4"],
     source: "user_game",
     themes: [],
+    concepts: [],
   },
   // Rxd8+ takes a hanging queen.
   {
@@ -51,6 +54,7 @@ const ITEMS = [
     solution_uci: ["d1d8"],
     source: "user_game",
     themes: [],
+    concepts: [],
   },
   // Qc8 mates.
   {
@@ -62,6 +66,7 @@ const ITEMS = [
     solution_uci: ["c5c8"],
     source: "user_game",
     themes: [],
+    concepts: [],
   },
 ];
 
@@ -97,9 +102,26 @@ async function mockGames(page: Page) {
   return calls;
 }
 
-// Mocks the sessions and games APIs. The first save of item 2 fails with 500.
+// The player's collection: back-rank mate is new. Item 1 shows its card.
+const COLLECTION = {
+  categories: [{ category: "tactics", unlocked: 0, available: 1 }],
+  cards: [
+    {
+      key: "back-rank-mate",
+      category: "tactics",
+      title: "Back-rank mate",
+      summary: "A rook or queen mates a king trapped behind its own pawns.",
+      example_san: null,
+      unlocked: false,
+      first_met_at: null,
+    },
+  ],
+};
+
+// Mocks the sessions, concepts and games APIs. The first save of item 2 fails with 500.
 async function mockApi(page: Page, today: unknown) {
   const games = await mockGames(page);
+  await page.route("**/api/concepts", (route) => json(route, 200, COLLECTION));
   const events: Event[] = [];
   const state = { item3BeforeRetry: false };
   let item2Calls = 0;
@@ -162,7 +184,12 @@ test("plays a full session and saves every attempt in order", async ({ page }) =
   await expect(page.getByText("Item 1 of 5")).toBeVisible();
   await play(page, "e2e8");
   await play(page, "e1e8");
-  await answerWhy(page, page.getByText("Item 2 of 5"));
+  // Item 1 carries a new concept, so its card shows before item 2.
+  const card = page.getByRole("region", { name: "Concept met" });
+  await answerWhy(page, card);
+  await expect(card.getByRole("heading", { name: "Back-rank mate" })).toBeVisible();
+  await card.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Item 2 of 5")).toBeVisible();
 
   await page.getByRole("button", { name: "Hint" }).click({ timeout: 60_000 });
   await expect(page.getByTestId("hint")).toBeVisible({ timeout: 60_000 });
@@ -182,6 +209,7 @@ test("plays a full session and saves every attempt in order", async ({ page }) =
   // Misses: one better_move and one anything_here. The tie goes to the warm-up kind.
   await expect(page.getByTestId("next-game-focus")).toHaveText(PUZZLE_FOCUS);
   await expect(page.getByTestId("save-state")).toHaveText("Results saved", { timeout: 30_000 });
+  await expect(page.getByTestId("concepts-met")).toHaveText("Concepts met: Back-rank mate");
 
   // The open imported once (429, quiet). The end screen asked for pending games once.
   await expect.poll(() => games.filter((c) => c.endsWith("/games/pending"))).toHaveLength(1);

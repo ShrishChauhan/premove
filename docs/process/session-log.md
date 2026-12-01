@@ -86,3 +86,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-01 | Coach gateway PR 4 | Settings, schemas, server facts, provider call, explain with template fallback. 45 tests passed, PR #116 CI green | Cowork reviews #116 diff, Shrish merges, then PR 5 feat/coach-gateway-route
 2026-12-01 | Coach gateway PR 5 | Valkey CoachStore, POST /coach/explain, PR 4 review fixes, regenerated client. 625 API tests passed, PR #117 CI green | Cowork reviews #117 diff, Shrish merges, then PR 3b when both test runs reach 100
 2026-12-01 | Concept cards PR 1 | Tables, 15 seeded cards, concepts_for, unlock on played attempts, GET /concepts, client. 661 API tests passed, PR #118 CI green | Cowork reviews #118 diff, Shrish merges, then PR 2 feat/concept-cards-web
+2026-12-01 | Concept cards PR 2 | Session card for new concepts only, end screen line, /collection, home link. 445 web tests passed, PR #119 CI green | Cowork reviews #119 diff, Shrish merges

@@ -38,6 +38,9 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       <a className="underline" href="/session">
         Today&apos;s session
       </a>
+      <a className="underline" href="/collection">
+        Collection
+      </a>
       <a className="underline" href="/setup">
         Training settings
       </a>

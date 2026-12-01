@@ -6,6 +6,7 @@ import type { ItemPlayerProps } from "@/app/session/item-player";
 import { SessionClient } from "@/app/session/session-client";
 import { runPending } from "@/lib/analysis/run-pending";
 import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
+import { type Card, getCollection } from "@/lib/concepts/api";
 import { browserImport } from "@/lib/import/run-import";
 import * as api from "@/lib/session/api";
 import { FOCUS } from "@/lib/session/focus";
@@ -15,21 +16,25 @@ import type { SyncCalls } from "@/lib/session/sync";
 type TodayItem = components["schemas"]["TodayItem"];
 type TodaySession = components["schemas"]["TodaySession"];
 
-// The item player stands in as one button that ends the item.
+// The item player stands in as two buttons that end the item: Finish skips it, Play plays it.
 vi.mock("@/app/session/item-player", () => ({
-  ItemPlayer: ({ item, onDone }: ItemPlayerProps) => (
-    <button
-      type="button"
-      onClick={() =>
-        onDone(
-          { item_id: item.item_id, correct: false, hints_used: 0, skipped: true, time_ms: 5 },
-          { dropped: false },
-        )
-      }
-    >
-      Finish {item.item_id}
-    </button>
-  ),
+  ItemPlayer: ({ item, onDone }: ItemPlayerProps) => {
+    const end = (skipped: boolean) =>
+      onDone(
+        { item_id: item.item_id, correct: false, hints_used: 0, skipped, time_ms: 5 },
+        { dropped: false },
+      );
+    return (
+      <>
+        <button type="button" onClick={() => end(true)}>
+          Finish {item.item_id}
+        </button>
+        <button type="button" onClick={() => end(false)}>
+          Play {item.item_id}
+        </button>
+      </>
+    );
+  },
 }));
 
 vi.mock("@/lib/engine/worker-engine", () => ({
@@ -39,6 +44,11 @@ vi.mock("@/lib/engine/worker-engine", () => ({
 
 vi.mock("@/lib/import/run-import", () => ({ browserImport: vi.fn() }));
 vi.mock("@/lib/analysis/run-pending", () => ({ runPending: vi.fn() }));
+
+vi.mock("@/lib/concepts/api", async (actual) => ({
+  ...(await actual<typeof import("@/lib/concepts/api")>()),
+  getCollection: vi.fn(),
+}));
 
 vi.mock("@/lib/session/api", () => ({
   fetchToday: vi.fn(),
@@ -67,6 +77,7 @@ beforeEach(() => {
   vi.mocked(api.completeSession).mockResolvedValue("ok");
   vi.mocked(browserImport).mockResolvedValue({ kind: "done", newGames: 0 });
   vi.mocked(runPending).mockResolvedValue({ kind: "done", done: 0, skipped: 0 });
+  vi.mocked(getCollection).mockResolvedValue("error");
 });
 
 function fakeEngine(): WorkerEngine {
@@ -369,4 +380,114 @@ test("a guest end screen analyzes nothing", async () => {
   expect(await screen.findByText("Session done")).toBeTruthy();
   expect(runPending).not.toHaveBeenCalled();
   expect(browserImport).not.toHaveBeenCalled();
+});
+
+function card(key: string, unlocked: boolean): Card {
+  const fields = { category: "tactics", summary: `Summary ${key}.`, example_san: null } as const;
+  return { key, title: `Title ${key}`, unlocked, first_met_at: null, ...fields };
+}
+
+// The player knows open-center. Fork and pin are new.
+function library() {
+  const cards = [card("open-center", true), card("fork", false), card("pin", false)];
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: { categories: [], cards } });
+}
+
+function conceptToday(first: string[], second: string[]) {
+  answer(today({ items: [item(1, { concepts: first }), item(2, { concepts: second })] }));
+}
+
+async function startPlaying() {
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  await waitFor(() => expect(getCollection).toHaveBeenCalledTimes(1));
+}
+
+test("a new concept shows its card after the item, then Continue goes on", async () => {
+  library();
+  conceptToday(["fork"], ["pin"]);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+
+  expect(await screen.findByRole("heading", { name: "Title fork" })).toBeTruthy();
+  expect(screen.getByText("New card")).toBeTruthy();
+  expect(screen.queryByText("Item 2 of 2")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-2" }));
+  expect(await screen.findByRole("heading", { name: "Title pin" })).toBeTruthy();
+  expect(screen.queryByText("Session done")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+});
+
+test("a known concept shows no card after its item", async () => {
+  library();
+  conceptToday(["open-center"], []);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+  expect(await screen.findByText("Item 2 of 2")).toBeTruthy();
+  expect(screen.queryByText("New card")).toBeNull();
+});
+
+test("a concept shown once is known for the rest of the session", async () => {
+  library();
+  conceptToday(["fork"], ["fork"]);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-2" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+});
+
+test("the end screen lists each concept met once", async () => {
+  library();
+  conceptToday(["open-center", "fork"], ["fork", "open-center"]);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-2" }));
+
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(screen.getByTestId("concepts-met").textContent).toBe(
+    "Concepts met: Title open-center, Title fork",
+  );
+  expect(screen.getByRole("link", { name: "Collection" }).getAttribute("href")).toBe("/collection");
+});
+
+test("a skipped item shows no card and meets no concept", async () => {
+  library();
+  conceptToday(["fork"], []);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-2" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(screen.queryByText("New card")).toBeNull();
+  expect(screen.queryByTestId("concepts-met")).toBeNull();
+});
+
+test("a failed collection fetch shows no card and the session still runs", async () => {
+  conceptToday(["fork"], ["pin"]);
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-2" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(screen.queryByText("New card")).toBeNull();
+  expect(screen.queryByTestId("concepts-met")).toBeNull();
+});
+
+test("a guest session fetches no collection and shows no card", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  const record = guestRecord();
+  record.items = record.items.map((i) => ({ ...i, concepts: ["fork"] }));
+  vi.mocked(guest.loadGuest).mockResolvedValue(record);
+  guestFakes();
+  library();
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Play game0001:1:better_move" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Play game0002:2:better_move" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(getCollection).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link", { name: "Collection" })).toBeNull();
 });
