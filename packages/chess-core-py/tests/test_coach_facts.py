@@ -4,7 +4,7 @@ import chess
 import pytest
 
 from premove_chess import Cp, Eval, Mate
-from premove_ml.coach_facts import DictOracle, Fact, facts, material_gain, template_text
+from premove_chess.coach_facts import DictOracle, Fact, facts, material_gain, template_text
 
 FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
 HANG = "4k3/8/7p/8/8/8/8/2B1K3 w - - 0 1"

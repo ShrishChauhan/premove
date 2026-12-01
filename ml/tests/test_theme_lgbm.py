@@ -9,6 +9,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
+from premove_chess.themes import THEMES
 from premove_ml.features import FEATURE_COLUMNS
 from premove_ml.theme_eval import Counts
 from premove_ml.theme_lgbm import (
@@ -22,7 +23,6 @@ from premove_ml.theme_lgbm import (
     main,
     train,
 )
-from premove_ml.themes import THEMES
 
 ROWS = 400
 

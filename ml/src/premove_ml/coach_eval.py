@@ -33,11 +33,12 @@ from typing import Any, Protocol
 
 import chess
 
+from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
+from premove_chess.coach_facts import EngineOracle, Oracle, facts, template_text
+from premove_chess.themes import puzzle_start
 from premove_ml.coach_claims import parse_claims, verify_all
-from premove_ml.coach_facts import EngineOracle, Fact, Oracle, facts, template_text
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
-from premove_ml.themes import puzzle_start
 
 PROMPTS_VERSION = "v1"
 PAIRS_VERSION = "v1"
@@ -56,14 +57,6 @@ Position (FEN): {fen}
 {side} to move plays {san}.
 Explain in 2 to 4 short sentences why this move is good or bad. Name concrete pieces, squares and moves.
 Write plain text, with no markdown and no move numbers."""
-
-GROUNDED_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player in 2 to 4 short sentences.
-Use only the facts below. Add no chess claim that the facts do not state.
-If a fact says the position is quiet, say you are not sure there is a tactic.
-End every sentence with the ids of the facts it uses, in brackets, like this: White wins a knight [F2, F5].
-
-Facts:
-{facts}"""
 
 JUDGE_PROMPT = """You turn chess commentary into typed claims. You never judge whether a claim is true.
 Keep every factual statement, even one you think is false. Split a sentence into several claims when it says several things.
@@ -94,12 +87,6 @@ Answer with JSON only, in this form:
 Sentences:
 {sentences}"""
 
-_CITE = re.compile(r"\s*\[(F\d+(?:\s*,\s*F\d+)*)\]")
-_SQUARE = re.compile(r"\b[a-h][1-8]\b")
-_SAN = re.compile(
-    r"\b(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?|O-O(?:-O)?"
-)
-
 
 class Llm(Protocol):
     """What the run needs from an LLM client: a chat call and call counts."""
@@ -125,49 +112,6 @@ class Pair:
 
 class BudgetError(Exception):
     """The next pair could pass the token budget. Rerun with a new budget later."""
-
-
-@dataclass(frozen=True)
-class CheckResult:
-    """The claim check result: sentences without citations, the kept indices, and the fallback flag."""
-
-    sentences: list[str]
-    kept: list[int]
-    fallback: bool
-
-
-def split_sentences(text: str) -> list[str]:
-    """Sentences of an answer. A citation after the period moves in front of it."""
-    text = re.sub(r"\*{2,}|_{2,}|`|^\s*(?:#+|[-*])\s+", "", text, flags=re.MULTILINE)
-    text = re.sub(r"([.!?])\s*(\[F\d+(?:\s*,\s*F\d+)*\])", r" \2\1", text.strip())
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text)
-    return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]
-
-
-def _strip(sentence: str) -> str:
-    return re.sub(r"\s+([.!?])", r"\1", _CITE.sub("", sentence)).strip()
-
-
-def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
-    """The product's claim check. Keeps a sentence only when its citations support it.
-
-    A sentence drops when it cites no fact or an unknown id, or when it names a square or a
-    SAN move that its cited facts do not hold. When every sentence drops, the template text
-    replaces the answer (`fallback`).
-    """
-    by_id = {f.id: f.text for f in found}
-    raw = split_sentences(text)
-    kept = []
-    for i, sentence in enumerate(raw):
-        ids = [x.strip() for m in _CITE.finditer(sentence) for x in m.group(1).split(",")]
-        if not ids or any(x not in by_id for x in ids):
-            continue
-        cited = " ".join(by_id[x] for x in ids)
-        body = _strip(sentence)
-        tokens = _SAN.findall(body) + _SQUARE.findall(_SAN.sub(" ", body))
-        if all(t.rstrip("+#") in cited for t in tokens):
-            kept.append(i)
-    return CheckResult([_strip(s) for s in raw], kept, not kept)
 
 
 def puzzle_pair(fen: str, moves: str) -> tuple[str, str]:

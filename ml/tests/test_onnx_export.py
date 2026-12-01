@@ -6,6 +6,7 @@ import numpy as np
 import numpy.typing as npt
 import onnx
 
+from premove_chess.themes import Theme
 from premove_ml.onnx_export import (
     MEASURE_KEYS,
     export_booster,
@@ -16,7 +17,6 @@ from premove_ml.onnx_export import (
     write_manifest,
 )
 from premove_ml.theme_lgbm import PATTERN_THEMES, THEME_SOURCES, served_tags
-from premove_ml.themes import Theme
 
 
 def _data() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:

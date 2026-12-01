@@ -3,7 +3,7 @@
 import chess
 import pytest
 
-from premove_ml.themes import (
+from premove_chess.themes import (
     PIECES_THAT_HANG,
     RULES_VERSION,
     THEMES,

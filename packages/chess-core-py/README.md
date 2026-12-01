@@ -25,6 +25,14 @@ The port uses python-chess (GPL-3.0). It runs on the server only and never ships
 | `board_tags.py` | `board-tags.ts` | `center`, `hanging_pieces`, `hangs_piece`, `missed_capture`, `split_obvious` |
 | `report_facts.py` | `report-facts.ts` | `move_facts` |
 
+Three modules have no TypeScript twin. They live here so `ml/` and the API can share them. The eval then measures the code the product runs.
+
+| Python module | Functions |
+|---|---|
+| `themes.py` | `tag_line`, `tag_puzzle`, `puzzle_start` |
+| `coach_facts.py` | `facts`, `template_text`, `EngineOracle`, `DictOracle` |
+| `coach_check.py` | `GROUNDED_PROMPT`, `split_sentences`, `claim_check` |
+
 The report cards stay in TypeScript. Port `rate` and `MIN_SAMPLE` when a server job needs them.
 
 ## Port rules

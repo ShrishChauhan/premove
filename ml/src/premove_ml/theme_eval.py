@@ -20,9 +20,9 @@ from pathlib import Path
 import duckdb
 import mlflow
 
+from premove_chess.themes import RULES_VERSION, THEMES, Theme, tag_puzzle
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, Split
-from premove_ml.themes import RULES_VERSION, THEMES, Theme, tag_puzzle
 from premove_ml.tracking import git_commit, start_run
 
 BATCH_ROWS = 10_000

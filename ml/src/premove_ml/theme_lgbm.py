@@ -30,11 +30,11 @@ import numpy as np
 import numpy.typing as npt
 import pyarrow as pa
 
+from premove_chess.themes import THEMES, Theme
 from premove_ml.features import FEATURE_COLUMNS, FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, Split
 from premove_ml.theme_eval import Counts, macro_f1, micro_f1
-from premove_ml.themes import THEMES, Theme
 
 MODEL_VERSION = "v1"
 """Bump on any change to the inputs, parameters or threshold rule."""

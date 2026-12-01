@@ -17,8 +17,8 @@ import chess.engine
 
 from premove_chess import BLUNDER_DROP, INACCURACY_DROP, MISTAKE_DROP, Color, Cp, Eval, Mate
 from premove_chess import hanging_pieces as _hanging
+from premove_chess.themes import PIECE_VALUES, tag_line
 from premove_chess.win_chance import mover_drop, win_chance
-from premove_ml.themes import PIECE_VALUES, tag_line
 
 LINE_PLIES = 4
 """Plies of the engine line that the facts show and the material count follows."""
