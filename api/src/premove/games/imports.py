@@ -17,6 +17,7 @@ from premove.db.session import Db
 from premove.games.schemas import ImportPlan, ImportResult, ImportUpload
 from premove.importer.sync import PROVIDER, AccountToSync, import_lines, max_for, since_for
 from premove.profile.router import LimitedBodyRoute
+from premove.sessions.guest import convert_guest_uploads
 from premove.sessions.router import Now
 
 # A second import this soon after the last one is refused. Every app open asks for one.
@@ -94,13 +95,14 @@ async def import_plan(user: CurrentUser, db: Db, now: Now) -> ImportPlan:
     responses=ERRORS,
 )
 async def upload_lines(body: ImportUpload, user: CurrentUser, db: Db, now: Now) -> ImportResult:
-    """Import the lines in the request transaction.
+    """Import the lines in the request transaction, then convert waiting guest uploads.
 
     The today cache stays. New games change no session until their analysis upload,
-    which drops the cache.
+    which drops the cache. A converted guest session is never today's session.
     """
     account = await _ready_account(db, user, now, lock=True)
     done = await import_lines(db, account, _stream(body.lines), now=now)
+    await convert_guest_uploads(db, user.user_id)
     return ImportResult(new_games=done.new_games, skipped=done.skipped)
 
 

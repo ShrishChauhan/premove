@@ -118,8 +118,9 @@ class AuthSession(Base):
 class GuestUpload(Base):
     """What a guest made before sign-in: the report and the first session's attempts.
 
-    Stored once per `client_id`, the id the browser made. Session D5 turns the
-    attempts into `items` and `attempts` rows.
+    Stored once per `client_id`, the id the browser made. `sessions.guest.convert_guest_uploads`
+    turns the attempts into one completed session with `items` and `attempts` rows, once the
+    games they came from are stored. `attempts` stays as the raw record.
     """
 
     __tablename__ = "guest_uploads"
@@ -426,14 +427,17 @@ class TrainingSettings(Base):
 
 
 class TrainingSession(Base):
-    """One daily training session, built when the user opens the app.
+    """One daily training session, built when the user opens the app, or a converted guest session.
 
     Named to avoid a clash with SQLAlchemy's `Session`.
     """
 
     __tablename__ = "sessions"
     __table_args__ = (
-        UniqueConstraint("user_id", "scheduled_for"),
+        # One daily row per day. A guest row may share its day. Also serves the history range.
+        UniqueConstraint(
+            "user_id", "scheduled_for", "guest_upload_id", postgresql_nulls_not_distinct=True
+        ),
         # Target of the attempts FK, so an attempt's user matches its session's user.
         UniqueConstraint("id", "user_id"),
         CheckConstraint(
@@ -466,6 +470,10 @@ class TrainingSession(Base):
     # The role of each item, in the same order: warm_up, core, stretch or close.
     item_roles: Mapped[list[str]] = mapped_column(ARRAY(Text))
     completed_at: Mapped[datetime | None]
+    # Set on the session made from a guest upload. NULL on daily sessions, which today reads.
+    guest_upload_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("guest_uploads.id", ondelete="CASCADE"), unique=True
+    )
     created_at: Mapped[datetime] = created_at()
 
 

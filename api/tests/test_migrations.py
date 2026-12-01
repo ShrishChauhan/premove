@@ -156,3 +156,54 @@ def test_migration_backfills_game_ratings(migrated_db: str) -> None:
     command.upgrade(config, "head")
 
     assert asyncio.run(ratings_and_clean_up()) == [case[2] for case in BACKFILL_CASES]
+
+
+# The revision before guest sessions. Its unique allows one session per user and day.
+BEFORE_GUEST_SESSIONS = "d8e5a3f17c42"
+
+
+def test_downgrade_deletes_guest_sessions_and_keeps_daily_ones(migrated_db: str) -> None:
+    config = alembic_config(migrated_db)
+
+    async def insert() -> None:
+        conn = await asyncpg.connect(migrated_db)
+        try:
+            user_id = await conn.fetchval(
+                "INSERT INTO users (display_name) VALUES ('guest-downgrade') RETURNING id"
+            )
+            upload_id = await conn.fetchval(
+                "INSERT INTO guest_uploads (user_id, client_id, report)"
+                " VALUES ($1, gen_random_uuid(), '{}') RETURNING id",
+                user_id,
+            )
+            for status, guest in (("scheduled", None), ("completed", upload_id)):
+                await conn.execute(
+                    "INSERT INTO sessions (user_id, scheduled_for, status, item_ids, item_roles,"
+                    " completed_at, guest_upload_id) VALUES ($1, '2026-12-01', $2,"
+                    " ARRAY[gen_random_uuid()], ARRAY['core'],"
+                    " CASE WHEN $2 = 'completed' THEN now() END, $3)",
+                    user_id,
+                    status,
+                    guest,
+                )
+        finally:
+            await conn.close()
+
+    async def statuses_and_clean_up() -> list[str]:
+        conn = await asyncpg.connect(migrated_db)
+        try:
+            rows = await conn.fetch(
+                "SELECT s.status FROM sessions s JOIN users u ON u.id = s.user_id"
+                " WHERE u.display_name = 'guest-downgrade'"
+            )
+            await conn.execute("DELETE FROM users WHERE display_name = 'guest-downgrade'")
+        finally:
+            await conn.close()
+        return [row["status"] for row in rows]
+
+    asyncio.run(insert())
+    try:
+        command.downgrade(config, BEFORE_GUEST_SESSIONS)
+        assert asyncio.run(statuses_and_clean_up()) == ["scheduled"]
+    finally:
+        command.upgrade(config, "head")

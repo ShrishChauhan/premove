@@ -21,6 +21,7 @@ from sqlalchemy.dialects.postgresql import insert
 from premove.auth.dependencies import CurrentUser
 from premove.db.models import UCI_MOVE, GuestUpload
 from premove.db.session import Db
+from premove.sessions.guest import convert_guest_uploads
 from premove.sessions.schemas import MAX_ITEM_MS, check_unaided
 
 # Checked from the header, before the body is read.
@@ -152,6 +153,8 @@ async def guest_upload(
         .returning(GuestUpload.id)
     )
     stored = result.scalar_one_or_none() is not None
+    # Rows need the stored games. Without them the next import converts the attempts.
+    await convert_guest_uploads(db, user.user_id)
     if not stored:
         response.status_code = status.HTTP_200_OK
     return GuestUploadSaved(client_id=body.client_id, stored=stored)
