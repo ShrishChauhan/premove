@@ -1,5 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { emptyExport } from "./lichess-export";
+
+// A signed-in home page imports games. The export is mocked, never the real Lichess.
+test.beforeEach(({ page }) => emptyExport(page));
+
 type Values = { cue: string; minutes: number; days: number; timezone: string };
 
 async function save(page: Page, values: Values) {

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { ItemPlayerProps } from "@/app/session/item-player";
 import { SessionClient } from "@/app/session/session-client";
+import { runPending } from "@/lib/analysis/run-pending";
 import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
+import { browserImport } from "@/lib/import/run-import";
 import * as api from "@/lib/session/api";
 import { FOCUS } from "@/lib/session/focus";
 import * as guest from "@/lib/session/guest-store";
@@ -35,6 +37,9 @@ vi.mock("@/lib/engine/worker-engine", () => ({
   startEngine: vi.fn(),
 }));
 
+vi.mock("@/lib/import/run-import", () => ({ browserImport: vi.fn() }));
+vi.mock("@/lib/analysis/run-pending", () => ({ runPending: vi.fn() }));
+
 vi.mock("@/lib/session/api", () => ({
   fetchToday: vi.fn(),
   startSession: vi.fn(),
@@ -60,6 +65,8 @@ beforeEach(() => {
   vi.mocked(api.startSession).mockResolvedValue("ok");
   vi.mocked(api.saveAttempt).mockResolvedValue("ok");
   vi.mocked(api.completeSession).mockResolvedValue("ok");
+  vi.mocked(browserImport).mockResolvedValue({ kind: "done", newGames: 0 });
+  vi.mocked(runPending).mockResolvedValue({ kind: "done", done: 0, skipped: 0 });
 });
 
 function fakeEngine(): WorkerEngine {
@@ -292,4 +299,73 @@ test("a signed-in session reads no guest record", async () => {
   render(<SessionClient />);
   await screen.findByRole("button", { name: "Start" });
   expect(guest.loadGuest).not.toHaveBeenCalled();
+});
+
+async function playToEnd() {
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-2" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+}
+
+test("a signed-in open imports once and starts no engine for it", async () => {
+  answer(today({ status: "empty", items: [] }));
+  render(<SessionClient />);
+  await screen.findByText(/No session today yet/);
+  await waitFor(() => expect(browserImport).toHaveBeenCalledTimes(1));
+  expect(startEngine).not.toHaveBeenCalled();
+  expect(runPending).not.toHaveBeenCalled();
+});
+
+test("a signed-out open imports nothing", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  render(<SessionClient />);
+  await screen.findByText("Sign in to train.");
+  expect(browserImport).not.toHaveBeenCalled();
+});
+
+test("the end screen quits the session engine, then analyzes pending games once", async () => {
+  vi.mocked(runPending).mockImplementation(async () => {
+    expect(quit).toHaveBeenCalledTimes(1);
+    return { kind: "done", done: 0, skipped: 0 };
+  });
+  answer(today());
+  render(<SessionClient />);
+  await playToEnd();
+
+  await waitFor(() => expect(runPending).toHaveBeenCalledTimes(1));
+  expect(await screen.findByText("Results saved")).toBeTruthy();
+  expect(runPending).toHaveBeenCalledTimes(1);
+  expect(browserImport).toHaveBeenCalledTimes(1);
+});
+
+test("a failed import never blocks the session", async () => {
+  vi.mocked(browserImport).mockRejectedValue(new Error("boom"));
+  answer(today());
+  render(<SessionClient />);
+  await playToEnd();
+  expect(await screen.findByText("Results saved")).toBeTruthy();
+});
+
+test("a failed analysis never blocks the end screen", async () => {
+  vi.mocked(runPending).mockRejectedValue(new Error("boom"));
+  answer(today());
+  render(<SessionClient />);
+  await playToEnd();
+  expect(await screen.findByText("Results saved")).toBeTruthy();
+  expect(screen.getByTestId("next-game-focus")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Home" })).toBeTruthy();
+});
+
+test("a guest end screen analyzes nothing", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue(guestRecord());
+  guestFakes();
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish game0001:1:better_move" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish game0002:2:better_move" }));
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(runPending).not.toHaveBeenCalled();
+  expect(browserImport).not.toHaveBeenCalled();
 });

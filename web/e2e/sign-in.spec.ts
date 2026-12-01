@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import { emptyExport } from "./lichess-export";
+
+// A signed-in home page imports games. The export is mocked, never the real Lichess.
+test.beforeEach(({ page }) => emptyExport(page));
+
 // Lichess sign-in against the fake Lichess in fake-lichess.mjs. The API, the web
 // app and the fake run as Playwright web servers. The cookie crosses the /api rewrite.
 test("sign in with Lichess, see the username, sign out", async ({ page }) => {

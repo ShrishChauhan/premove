@@ -6,9 +6,14 @@ import { fetchPending, uploadAnalysis } from "@/lib/analysis/api";
 import { type PendingState, runPending } from "@/lib/analysis/run-pending";
 import { poolSize } from "@/lib/engine/pool";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
+import { browserImport } from "@/lib/import/run-import";
 
-function message(state: PendingState): string | null {
+type View = PendingState | { kind: "importing" };
+
+function message(state: View): string | null {
   switch (state.kind) {
+    case "importing":
+      return "Importing new games";
     case "running":
       return `Analyzing new games: ${state.done} done`;
     case "done":
@@ -23,25 +28,40 @@ function message(state: PendingState): string | null {
 }
 
 /**
- * Analyzes the signed-in user's pending games in the browser and uploads the results.
+ * Imports the signed-in user's new Lichess games, then analyzes pending games in the browser
+ * and uploads the results.
  *
- * Runs once per page open. Leaving the page stops the engine.
+ * Runs once per mount. An import failure never blocks the analysis. Unmounting stops the
+ * import and the engine.
+ *
+ * @param props - The component props.
+ * @param props.importFirst - False skips the import, for a page that imported on open.
  */
-export function AnalyzeOnOpen() {
-  const [state, setState] = useState<PendingState | null>(null);
+export function AnalyzeOnOpen({ importFirst = true }: { importFirst?: boolean }) {
+  const [state, setState] = useState<View | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
-    void runPending({
-      fetchPending: (limit, options) => fetchPending(limit, options),
-      upload: (gameId, body, options) => uploadAnalysis(gameId, body, options),
-      createEngine: () => startEngine(ENGINE_URL),
-      size: poolSize(navigator.hardwareConcurrency),
-      signal: controller.signal,
-      onUpdate: setState,
-    }).catch(() => setState({ kind: "error" }));
+    const { signal } = controller;
+    async function run() {
+      if (importFirst) {
+        setState({ kind: "importing" });
+        // browserImport never throws. The catch guards the analysis anyway.
+        await browserImport(signal).catch(() => undefined);
+        if (signal.aborted) return;
+      }
+      await runPending({
+        fetchPending: (limit, options) => fetchPending(limit, options),
+        upload: (gameId, body, options) => uploadAnalysis(gameId, body, options),
+        createEngine: () => startEngine(ENGINE_URL),
+        size: poolSize(navigator.hardwareConcurrency),
+        signal,
+        onUpdate: setState,
+      });
+    }
+    run().catch(() => setState({ kind: "error" }));
     return () => controller.abort();
-  }, []);
+  }, [importFirst]);
 
   const text = state && message(state);
   if (!text) return null;

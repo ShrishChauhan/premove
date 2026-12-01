@@ -320,6 +320,8 @@ D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open
 
 D3 follow-up part 1 done on Dec 1: `GET /games/import` gives the browser its export window. It asks for 100 games at first, then 200 from the last import minus 24 hours. `POST /games/import` stores up to 200 raw lines through `import_lines`, which the server sync now shares. Both refuse with 429 within 5 minutes of the last import. New store keys carry the account id, so a forged line changes only its sender's copy. Rows stored before keep their shared key. A re-uploaded game writes no new row or line.
 
+D3 follow-up part 2 done on Dec 1: the home page imports new games from the browser, then analyzes them. `/session` imports on open with no engine. Its signed-in end screen quits the session engine, then analyzes pending games once. A 429 or 404 from the import endpoint skips quietly. An import or analysis failure blocks no page. E2E specs mock the Lichess export.
+
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 
 D4 part 3a-2 done on Nov 24: `games.rating` with a backfill, item kinds and origins, `sessions.item_roles`, and the store that fills `PlannerInput` and saves a session.

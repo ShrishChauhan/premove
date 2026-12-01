@@ -1,6 +1,6 @@
 # D3 follow-up: browser import, shared Lichess limiter, guest attempts as rows
 
-- Status: in progress. PR 1 done (steps 1 to 8, PR #101 CI green). PRs 2 to 4 not started.
+- Status: in progress. PR 1 merged (#101). PR 2 built on `feat/browser-import-web` with review change 1 (`/session` import on open, end-screen analysis). PRs 3 and 4 not started.
 - Session: D3 follow-up
 - Task: browser import on open, raw-lines upload endpoint, one shared Lichess limiter, server import fallback from the prewarm step, removal of the nightly all-accounts sync, guest attempts converted to `items` and `attempts` rows.
 - Branch: four sequential PRs, each from main after the previous one merges. `feat/browser-import-api`, `feat/browser-import-web`, `feat/browser-import-fallback`, `feat/browser-import-guest`.
