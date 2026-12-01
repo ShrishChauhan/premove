@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
+import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
+import { type Card, getCollection } from "@/lib/concepts/api";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
 import { type ItemResult, nextGameFocus } from "@/lib/session/focus";
@@ -66,6 +68,10 @@ export function GuestSignIn() {
  * item 1. The end screen quits the engine first. A signed-in end screen then analyzes the
  * pending games once, with the engine pool.
  *
+ * A signed-in run reads the collection once. After a played item, it shows a card for each
+ * concept new to the player. The end screen names the concepts met, once each. A guest or a
+ * failed read shows no card.
+ *
  * @param props - The component props.
  * @param props.items - The items in play order.
  * @param props.started - True when the session was started before.
@@ -81,6 +87,25 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
   const [save, setSave] = useState<SyncState>("saved");
   const sync = useRef<Sync | null>(null);
   const stopEngine = useRef(() => {});
+  const [library, setLibrary] = useState<Map<string, Card> | null>(null);
+  // Keys the player knows: unlocked before this run, or shown as new in it.
+  const known = useRef(new Set<string>());
+  const [met, setMet] = useState<string[]>([]);
+  const [shown, setShown] = useState<Card[]>([]);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    getCollection().then((result) => {
+      if (!live || typeof result !== "object") return;
+      const { cards } = result.collection;
+      known.current = new Set(cards.filter((card) => card.unlocked).map((card) => card.key));
+      setLibrary(new Map(cards.map((card) => [card.key, card])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     let live = true;
@@ -105,6 +130,24 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
     };
   }, [engineTry]);
 
+  // Plays the next item, or completes the session after the last one.
+  function advance() {
+    if (index + 1 < items.length) return setIndex(index + 1);
+    sync.current?.complete();
+    // Frees the worker before the end screen starts the analysis pool.
+    stopEngine.current();
+    setStage("end");
+  }
+
+  // Records the concepts of a played item and returns its new cards. A skip meets nothing.
+  function meet(keys: string[]): Card[] {
+    if (!library) return [];
+    const fresh = newCards(keys, library, known.current);
+    for (const card of fresh) known.current.add(card.key);
+    setMet((list) => [...new Set([...list, ...keys.filter((key) => library.has(key))])]);
+    return fresh;
+  }
+
   function begin() {
     sync.current = createSync(calls, { onChange: setSave });
     sync.current.start();
@@ -124,6 +167,7 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
             Retry
           </button>
         )}
+        {library && <ConceptsMet cards={met.flatMap((key) => library.get(key) ?? [])} />}
         {save === "signed-out" && (
           <a className="underline" href={SIGN_IN}>
             Sign in with Lichess
@@ -133,12 +177,28 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
         {/* The import ran on open. Only the analysis runs here. */}
         {signedIn && <AnalyzeOnOpen importFirst={false} />}
         <PushPrompt signedIn={signedIn} />
+        {signedIn && (
+          <Link className="underline" href="/collection">
+            Collection
+          </Link>
+        )}
         <Home />
       </>
     );
   }
 
   const item = items[index];
+  if (stage === "playing" && shown.length > 0) {
+    return (
+      <ConceptCard
+        cards={shown}
+        onContinue={() => {
+          setShown([]);
+          advance();
+        }}
+      />
+    );
+  }
   if (stage === "playing" && engine.status === "ready" && item) {
     return (
       <>
@@ -154,11 +214,9 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
             const { kind, role } = item;
             const { correct, skipped } = body;
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);
-            if (index + 1 < items.length) return setIndex(index + 1);
-            sync.current?.complete();
-            // Frees the worker before the end screen starts the analysis pool.
-            stopEngine.current();
-            setStage("end");
+            const fresh = skipped ? [] : meet(item.concepts);
+            if (fresh.length > 0) return setShown(fresh);
+            advance();
           }}
         />
       </>
