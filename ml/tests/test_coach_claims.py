@@ -5,7 +5,7 @@ from typing import Any
 import chess
 import pytest
 
-from premove_chess import Cp, Mate
+from premove_chess import Cp, Eval, Mate
 from premove_chess.coach_facts import DictOracle
 from premove_ml.coach_claims import Claim, parse_claims, verify
 
@@ -21,7 +21,22 @@ def after(fen: str, *ucis: str) -> str:
     return board.fen()
 
 
-ORACLE = DictOracle(
+SAVE = "4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1"
+THREAT = "4k3/8/8/8/7r/8/8/4K1N1 w - - 0 1"
+DEFEND = "4k3/8/8/8/8/8/3N4/R3K3 w - - 0 1"
+START = chess.STARTING_FEN
+CASTLE = "4k3/8/8/8/8/8/8/4KB1R w K - 0 1"
+CONNECT = "4k3/8/8/8/8/8/6K1/R2Q3R w - - 0 1"
+
+
+class Rows(DictOracle):
+    """A dict oracle that sees a level position with no line where it has no row."""
+
+    def analyse(self, fen: str) -> tuple[Eval, list[str]]:
+        return self.rows.get(fen, (Cp(0), []))
+
+
+ORACLE = Rows(
     {
         HANG: (Cp(300), ["e1e2"]),
         after(HANG, "c1g5"): (Cp(0), ["h6g5"]),
@@ -34,7 +49,15 @@ ORACLE = DictOracle(
     }
 )
 
-MOVES = {HANG: "c1g5", FORK: "e4d6", MATE: "a1a8"}
+MOVES = {
+    HANG: "c1g5",
+    FORK: "e4d6",
+    MATE: "a1a8",
+    SAVE: "e4c3",
+    THREAT: "g1f3",
+    DEFEND: "e1e2",
+    START: "g1f3",
+}
 
 
 def check(fen: str, kind: str, **fields: Any) -> str:
@@ -84,6 +107,21 @@ CASES = [
     (FORK, "other", {"text": "White plays with energy."}, "unverifiable"),
     (FORK, "nonsense", {}, "unverifiable"),
     (HANG, "hanging", {}, "unverifiable"),
+    (DEFEND, "defends", {"square": "e2", "target": "d2", "when": "after"}, "correct"),
+    (DEFEND, "defends", {"square": "a1", "target": "d2"}, "incorrect"),
+    (DEFEND, "defends", {"square": "a1", "target": "e1", "when": "after"}, "incorrect"),
+    (THREAT, "threat", {"color": "white", "move": "Nxh4"}, "correct"),
+    (THREAT, "threat", {"color": "white", "move": "Ng5"}, "incorrect"),
+    (THREAT, "threat", {"color": "white", "move": "Nd5"}, "incorrect"),
+    (FORK, "threat", {"color": "white", "move": "Nxc8"}, "unverifiable"),
+    (SAVE, "prevents", {"threat": "dxe4"}, "correct"),
+    (SAVE, "prevents", {"threat": "Kd7"}, "incorrect"),
+    (START, "purpose", {"purpose": "develops", "reason": True}, "correct"),
+    (START, "purpose", {"purpose": "connects_rooks"}, "incorrect"),
+    (START, "purpose", {"purpose": "controls", "square": "e5"}, "correct"),
+    (START, "purpose", {"purpose": "controls", "square": "e4"}, "incorrect"),
+    (START, "purpose", {"purpose": "controls"}, "unverifiable"),
+    (START, "purpose", {"purpose": "attacks the centre"}, "unverifiable"),
 ]
 
 
@@ -118,3 +156,45 @@ def test_parse_claims_skips_items_without_a_type() -> None:
     claims, ok = parse_claims('{"claims": [{"sentence": 0}, {"sentence": 0, "type": "other"}]}')
     assert ok
     assert [c.type for c in claims] == ["other"]
+
+
+@pytest.mark.parametrize(
+    ("fen", "move", "kind", "fields", "verdict"),
+    [
+        (START, "e2e4", "purpose", {"purpose": "develops"}, "incorrect"),
+        (CASTLE, "f1e2", "purpose", {"purpose": "prepares_castling"}, "correct"),
+        (CASTLE, "e1d1", "purpose", {"purpose": "prepares_castling"}, "incorrect"),
+        (CONNECT, "d1d3", "purpose", {"purpose": "connects_rooks"}, "correct"),
+        (SAVE, "e1e2", "prevents", {"threat": "dxe4"}, "incorrect"),
+        (FORK, "e4d6", "defends", {"square": "d6", "target": "c8"}, "incorrect"),
+    ],
+)
+def test_verify_reasoning_with_other_moves(
+    fen: str, move: str, kind: str, fields: dict[str, Any], verdict: str
+) -> None:
+    assert verify(Claim(0, kind, fields), fen, move, ORACLE) == verdict
+
+
+# The three false reasons from the E7 hand audit (model card, Limit 2).
+ROOK = "8/8/8/6K1/8/8/2k5/4R3 b - - 0 1"
+CHALLENGE = "4k3/8/8/7p/8/6N1/8/4K3 b - - 0 1"
+CASTLED = "4k3/8/8/8/8/3B4/8/R4RK1 w - - 0 1"
+AUDIT = Rows({CHALLENGE: (Cp(-300), ["e8e7"]), after(CHALLENGE, "h5h4"): (Cp(100), ["g3e4"])})
+
+
+@pytest.mark.parametrize(
+    ("fen", "move", "kind", "fields"),
+    [
+        # "White cannot save the rook." Black cannot take it.
+        (ROOK, "c2d3", "threat", {"color": "black", "move": "Kxe1", "reason": True}),
+        # "h4 is a strong pawn break." The engine rates it a mistake.
+        (CHALLENGE, "h5h4", "move_quality", {"quality": "good", "reason": True}),
+        # "Be2 connects the rooks and prepares to castle." Both were done already.
+        (CASTLED, "d3e2", "purpose", {"purpose": "connects_rooks", "reason": True}),
+        (CASTLED, "d3e2", "purpose", {"purpose": "prepares_castling", "reason": True}),
+    ],
+)
+def test_audit_false_reasons_score_incorrect(
+    fen: str, move: str, kind: str, fields: dict[str, Any]
+) -> None:
+    assert verify(Claim(1, kind, fields), fen, move, AUDIT) == "incorrect"

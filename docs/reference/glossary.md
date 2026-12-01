@@ -79,6 +79,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Rate | A share of positions with a trait, with its sample size | `Rate`, `rate` |
 | Minimum sample | A card states a rate only when it rests on at least 20 positions. Otherwise it says "not enough data" | `MIN_SAMPLE` |
 | Noise floor | How much two runs with the same search limit disagree. Only the engine hash state differs between them | |
+| Reasoning fact | A coach fact that says why a move helps: it saves a hanging piece, attacks a piece, develops, allows castling or connects the rooks. Code computes it from the board, with no engine call | `REASON_KINDS` |
+| Reasoning claim | A judge claim that gives a reason: a `defends`, `threat`, `prevents` or `purpose` claim, or any claim with `reason: true`. The coach eval scores them in their own column | `REASON_TYPES`, `is_reason` |
 
 ## Engineering terms
 

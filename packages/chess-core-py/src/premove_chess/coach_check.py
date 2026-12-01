@@ -9,7 +9,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from premove_chess.coach_facts import Fact
+from premove_chess.coach_facts import REASON_KINDS, Fact
 
 GROUNDED_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player in 2 to 4 short sentences.
 Use only the facts below. Add no chess claim that the facts do not state.
@@ -24,6 +24,34 @@ _SQUARE = re.compile(r"\b[a-h][1-8]\b")
 _SAN = re.compile(
     r"\b(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8](?:=[QRBN])?)[+#]?|O-O(?:-O)?"
 )
+
+
+_NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*(%|percent|points?|pawns?)(?!\w)", re.IGNORECASE)
+_QUALITY = re.compile(
+    r"\b(best|good|inaccura(?:cy|cies|te)|mistakes?|blunder(?:s|ed)?)\b", re.IGNORECASE
+)
+_REASON = re.compile(r"\b(because|so that|which)\b", re.IGNORECASE)
+REASON_FACTS = (*REASON_KINDS, "hanging", "material", "mate", "theme")
+"""Fact kinds that support a reason word."""
+
+
+def _numbers(text: str) -> set[tuple[float, str]]:
+    """Each number with its unit: %, point or pawn."""
+    out = set()
+    for m in _NUMBER.finditer(text):
+        unit = m.group(2).lower()
+        out.add((float(m.group(1)), "%" if unit in ("%", "percent") else unit.rstrip("s")))
+    return out
+
+
+def _qualities(text: str) -> set[str]:
+    """Quality words, as best, good, inaccuracy, mistake or blunder."""
+    stems = {"inaccura": "inaccuracy", "mistake": "mistake", "blunder": "blunder"}
+    out = set()
+    for word in _QUALITY.findall(text):
+        word = word.lower()
+        out.add(next((v for k, v in stems.items() if word.startswith(k)), word))
+    return out
 
 
 @dataclass(frozen=True)
@@ -50,11 +78,14 @@ def _strip(sentence: str) -> str:
 def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
     """The product's claim check. Keeps a sentence only when its citations support it.
 
-    A sentence drops when it cites no fact or an unknown id, or when it names a square or a
-    SAN move that its cited facts do not hold. When every sentence drops, the template text
-    replaces the answer (`fallback`).
+    A sentence drops when it cites no fact or an unknown id. It also drops when it names
+    something its cited facts do not hold: a square, a SAN move, a number of percent, points
+    or pawns, or a quality word (best, good, inaccuracy, mistake, blunder). A reason word
+    (because, so that, which) needs a cited fact of a `REASON_FACTS` kind. When every
+    sentence drops, the template text replaces the answer (`fallback`).
     """
     by_id = {f.id: f.text for f in found}
+    kinds = {f.id: f.kind for f in found}
     raw = split_sentences(text)
     kept = []
     for i, sentence in enumerate(raw):
@@ -64,6 +95,11 @@ def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
         cited = " ".join(by_id[x] for x in ids)
         body = _strip(sentence)
         tokens = _SAN.findall(body) + _SQUARE.findall(_SAN.sub(" ", body))
-        if all(t.rstrip("+#") in cited for t in tokens):
-            kept.append(i)
+        if not all(t.rstrip("+#") in cited for t in tokens):
+            continue
+        if not _numbers(body) <= _numbers(cited) or not _qualities(body) <= _qualities(cited):
+            continue
+        if _REASON.search(body) and not any(kinds[x] in REASON_FACTS for x in ids):
+            continue
+        kept.append(i)
     return CheckResult([_strip(s) for s in raw], kept, not kept)

@@ -13,7 +13,8 @@ matches() {
 all=$(matches '^\.github/(workflows/ci\.yml|scripts/ci-changes\.sh)$')
 # The API replays uploaded games with chess-core-py, so its changes run the API tests.
 python=$(matches '^(api/|workers/|packages/chess-core-py/|pyproject\.toml$|uv\.lock$|\.python-version$)')
-ml=$(matches '^(ml/|pyproject\.toml$|uv\.lock$|\.python-version$)')
+# premove_ml imports premove_chess, so chess-core-py changes run the ml tests too.
+ml=$(matches '^(ml/|packages/chess-core-py/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 # The Python chess-core port reads the TypeScript package's fixtures.
 chess_py=$(matches '^(packages/chess-core-py/|packages/chess-core/fixtures/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 # The web guest planner reads the API's guest session cases.

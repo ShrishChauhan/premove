@@ -1,5 +1,7 @@
 """Tests for the claim check: sentence splitting, citations and the template fallback."""
 
+import pytest
+
 from premove_chess.coach_check import claim_check, split_sentences
 from premove_chess.coach_facts import Fact
 
@@ -44,5 +46,52 @@ def test_claim_check_drops_a_move_absent_from_its_facts() -> None:
 
 def test_claim_check_falls_back_when_every_sentence_drops() -> None:
     result = claim_check("Black is fine. White is lost.", FACTS)
+    assert result.kept == []
+    assert result.fallback
+
+
+# The stricter product check: numbers, quality words and reasons.
+
+GRADED = [
+    Fact("F1", "move", "White plays Bg5."),
+    Fact("F2", "quality", "Bg5 is a blunder. It costs White 25 points of win chance."),
+    Fact("F3", "eval", "After Bg5, White's win chance is 50%."),
+    Fact("F4", "hanging", "After Bg5, White's bishop on g5 is hanging."),
+    Fact("F5", "material", "In that line, White loses 3 pawns of material."),
+]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "After Bg5, White's win chance is 70% [F3].",
+        "Bg5 costs White 40 points of win chance [F2].",
+        "White loses 5 pawns [F5].",
+        "Bg5 is a mistake [F2].",
+        "Bg5 is the best move [F1].",
+        "Bg5 is a blunder because the bishop is weak [F2].",
+        "White plays Bg5, which loses the game [F1, F3].",
+    ],
+)
+def test_claim_check_drops_unheld_numbers_qualities_and_reasons(sentence: str) -> None:
+    assert claim_check(sentence, GRADED).kept == []
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "After Bg5, White's win chance is 50% [F3].",
+        "Bg5 is a blunder that costs 25 points [F2].",
+        "Bg5 is a blunder because the bishop on g5 is hanging [F2, F4].",
+        "White loses 3 pawns [F5].",
+    ],
+)
+def test_claim_check_keeps_held_numbers_qualities_and_reasons(sentence: str) -> None:
+    assert claim_check(sentence, GRADED).kept == [0]
+
+
+def test_claim_check_falls_back_when_every_strict_rule_fails() -> None:
+    text = "Bg5 is a mistake [F2]. White wins 9 pawns [F5]. It loses, so that Black wins [F1]."
+    result = claim_check(text, GRADED)
     assert result.kept == []
     assert result.fallback
