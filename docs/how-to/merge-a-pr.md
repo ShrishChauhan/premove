@@ -17,8 +17,9 @@ Do this after Cowork approves the branch diff. The script refuses to merge unles
    powershell -ExecutionPolicy Bypass -File tools/merge-pr.ps1 feat/<task>
    ```
 
-2. The script waits for CI. A failed check stops it before the merge. Send the output to Cowork.
-3. On success it squashes, deletes the branch, switches to main and pulls.
+2. The script refuses when the folder has a branch other than main or the merged branch checked out. That means a session is working here. Wait for its handoff.
+3. The script waits for CI. A failed check stops it before the merge. Send the output to Cowork.
+4. On success it squashes, deletes the branch, switches to main and pulls.
 
 ## Check
 
