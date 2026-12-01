@@ -75,8 +75,8 @@ CARDS = [
     _puzzle(
         "back-rank-mate",
         "Back-rank mate",
-        "A rook or queen checkmates a king on its first rank. The king's own pawns block"
-        " every escape square.",
+        "A rook or queen checkmates a king on its first rank. The king's own pawns usually"
+        " block its escape squares.",
         "SVu6R",
         "6Q1/pp1kr3/5p2/2qp1Pp1/2P5/1P1R4/P4nPP/5R1K w - - 1 36",
         "f1f2 e7e1 f2f1 e1f1",
@@ -110,8 +110,8 @@ CARDS = [
     _puzzle(
         "pin",
         "Pin",
-        "A piece cannot move because the king stands behind it. Attack the pinned piece,"
-        " since it cannot escape.",
+        "A piece cannot move without exposing a more valuable piece, often the king,"
+        " behind it. Attack the pinned piece, since it cannot safely escape.",
         "H5Rxx",
         "7r/8/2q3k1/p4p2/4p3/4Q1P1/1P3PK1/3R4 w - - 5 39",
         "e3f4 e4e3 f4f3 h8h2 g2h2 c6f3",
