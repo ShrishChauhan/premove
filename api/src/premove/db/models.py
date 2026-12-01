@@ -65,8 +65,8 @@ class User(Base):
     id: Mapped[UUID] = uuidv7_pk()
     email: Mapped[str | None] = mapped_column(unique=True)
     display_name: Mapped[str | None]
-    # IANA name such as Asia/Kolkata. The API validates it.
-    timezone: Mapped[str] = mapped_column(server_default="UTC")
+    # Canonical IANA zone such as Asia/Kolkata. The API maps aliases to it.
+    timezone: Mapped[str] = mapped_column(server_default="Etc/UTC")
     created_at: Mapped[datetime] = created_at()
 
 

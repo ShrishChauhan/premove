@@ -8,6 +8,8 @@ from conftest import sign_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.profile.training_settings import check_timezone, known_timezones, zone_links
+
 pytestmark = pytest.mark.anyio
 
 URL = "/training-settings"
@@ -154,3 +156,68 @@ async def test_body_without_content_length_is_refused(
     response = await api.put(URL, content=chunks(), headers={"Content-Type": "application/json"})
 
     assert response.status_code == 411
+
+
+# Canonical zones: Postgres 18 images lack the legacy alias names, so the API stores
+# the zone each alias links to.
+
+
+@pytest.mark.parametrize(
+    ("alias", "zone"),
+    [
+        ("Asia/Calcutta", "Asia/Kolkata"),
+        ("US/Eastern", "America/New_York"),
+        ("UTC", "Etc/UTC"),
+        ("PST8PDT", "America/Los_Angeles"),
+    ],
+)
+def test_an_alias_maps_to_its_canonical_zone(alias: str, zone: str) -> None:
+    assert check_timezone(alias) == zone
+
+
+def test_a_canonical_zone_comes_back_unchanged() -> None:
+    assert check_timezone("Europe/Berlin") == "Europe/Berlin"
+
+
+@pytest.mark.parametrize("name", ["localtime", "Mars/Olympus"])
+def test_an_unknown_name_still_raises(name: str) -> None:
+    with pytest.raises(ValueError, match="unknown timezone"):
+        check_timezone(name)
+
+
+def test_every_link_target_is_a_known_zone_and_not_a_link() -> None:
+    links = zone_links()
+
+    assert set(links.values()) <= known_timezones()
+    assert not set(links.values()) & set(links)
+
+
+def test_links_and_targets_cover_the_known_zones() -> None:
+    links = zone_links()
+
+    # Guards a format change in tzdata.zi: every accepted name is a link or a zone.
+    zones = known_timezones() - set(links)
+    assert set(links) | zones == known_timezones()
+    assert set(links.values()) <= zones
+    assert len(links) > 200
+
+
+async def test_put_with_an_alias_stores_the_canonical_zone(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await sign_in(db, api)
+
+    response = await api.put(URL, json=settings(timezone="Asia/Calcutta"))
+
+    assert response.status_code == 200
+    assert response.json()["timezone"] == "Asia/Kolkata"
+    assert (await api.get(URL)).json()["timezone"] == "Asia/Kolkata"
+    assert await user_timezone(db, user_id) == "Asia/Kolkata"
+
+
+async def test_a_new_user_gets_etc_utc(db: AsyncConnection) -> None:
+    result = await db.execute(
+        text("INSERT INTO users (display_name) VALUES ('Fabiano') RETURNING timezone")
+    )
+
+    assert result.scalar_one() == "Etc/UTC"

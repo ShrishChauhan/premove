@@ -143,3 +143,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - pywebpush writes aud into vapid_claims. Pass a new dict per send.
 - CI jobs failing in seconds with no steps: read check-run annotations for billing.
 - pywebpush raises a bare ValueError for an off-curve p256dh key.
+- API DB tests read .env from the working directory. Run pytest from the repo root.
