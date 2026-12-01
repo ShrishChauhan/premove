@@ -17,9 +17,9 @@
   "devDependencies": {
     "eslint": "^9",
     "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-jsdoc": "^65.4.9",
+    "eslint-plugin-jsdoc": "^65.5.3",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5",
-    "typescript-eslint": "^8.72.2"
+    "typescript-eslint": "^8.74.0"
   }
 }
