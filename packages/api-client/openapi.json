@@ -1755,6 +1755,13 @@
         },
         "responses": {
           "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusSaved"
+                }
+              }
+            },
             "description": "That focus is already active"
           },
           "201": {

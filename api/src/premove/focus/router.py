@@ -76,7 +76,10 @@ async def get_check_in(user: CurrentUser, db: Db, now: Now) -> CheckInAnswer:
 @router.put(
     "",
     status_code=status.HTTP_201_CREATED,
-    responses={**SETUP_MISSING, 200: {"description": "That focus is already active"}},
+    responses={
+        **SETUP_MISSING,
+        200: {"model": FocusSaved, "description": "That focus is already active"},
+    },
 )
 async def put_focus(
     body: FocusBody,
