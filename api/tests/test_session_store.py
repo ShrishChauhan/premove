@@ -17,6 +17,7 @@ from premove.sessions.store import (
     POOL_ABOVE,
     POOL_BELOW,
     POOL_THEMED,
+    RecentMoves,
     active_focus,
     recent_moves,
 )
@@ -600,8 +601,36 @@ async def test_recent_moves_keep_used_and_solved_moves(db: AsyncConnection) -> N
     await insert_move(db, game_id, 1)
     await solve(db, user_id, await insert_game_item(db, game_id, 1), DAY - timedelta(days=1))
 
-    assert [move.ply for move in await recent_moves(db, user_id)] == [1]
+    assert [move.ply for move in (await recent_moves(db, user_id)).moves] == [1]
     assert (await load_inputs(db, user_id, DAY)).moves == ()
+
+
+async def test_recent_moves_count_the_analyzed_games(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    for hours in range(3):
+        await insert_move(db, await insert_game(db, account_id, hours_ago(hours)), 1)
+    await insert_move(db, await insert_game(db, account_id, hours_ago(5), analyzed=False), 1)
+
+    recent = await recent_moves(db, user_id)
+
+    assert (recent.games, len(recent.moves)) == (3, 3)
+
+
+async def test_recent_moves_cap_the_game_count(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    for hours in range(21):
+        await insert_move(db, await insert_game(db, account_id, hours_ago(hours)), 1)
+
+    recent = await recent_moves(db, user_id)
+
+    assert (recent.games, len(recent.moves)) == (20, 20)
+
+
+async def test_recent_moves_without_owner_moves_count_no_games(db: AsyncConnection) -> None:
+    user_id, account_id = await insert_user(db)
+    await insert_game(db, account_id, NOON)
+
+    assert await recent_moves(db, user_id) == RecentMoves(games=0, moves=())
 
 
 async def test_load_inputs_runs_seven_queries(db: AsyncConnection) -> None:

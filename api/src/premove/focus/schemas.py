@@ -1,0 +1,76 @@
+"""Request and response bodies of the focus routes."""
+
+from datetime import date
+
+from pydantic import BaseModel, ConfigDict
+
+from premove.focus.checkin import State
+from premove.focus.proposal import FocusSource
+from premove.sessions.types import Focus
+
+
+class FocusActive(BaseModel):
+    """The focus that covers the user's local today."""
+
+    kind: Focus
+    label: str
+    # The last local day of the focus.
+    ends_on: date
+
+
+class FocusStatus(BaseModel):
+    """Answer of `GET /focus`. `due` is true when no focus covers today."""
+
+    due: bool
+    active: FocusActive | None
+
+
+class FocusProposal(BaseModel):
+    """One ranked focus with its evidence sentence."""
+
+    kind: Focus
+    label: str
+    misses: int
+    evidence: str
+
+
+class FocusChoice(BaseModel):
+    """One focus the user can pick."""
+
+    kind: Focus
+    label: str
+
+
+class CheckInAnswer(FocusStatus):
+    """Answer of `GET /focus/check-in`: the status plus both check-in turns.
+
+    `state` is the first turn. `propose_text` is empty in `ask`. Every sentence comes
+    from a template filled with counts from stored engine facts.
+    """
+
+    state: State
+    # The analyzed games the evidence comes from, at most 20.
+    games: int
+    proposals: list[FocusProposal]
+    choices: list[FocusChoice]
+    propose_text: list[str]
+    ask_text: list[str]
+
+
+class FocusBody(BaseModel):
+    """Body of `PUT /focus`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    focus: Focus
+
+
+class FocusSaved(BaseModel):
+    """Answer of `PUT /focus`: the agreed focus and the confirm line."""
+
+    kind: Focus
+    label: str
+    source: FocusSource
+    starts_on: date
+    ends_on: date
+    confirm: str

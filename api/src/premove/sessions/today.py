@@ -1,8 +1,8 @@
 """Today's session: read the saved row, or build one when the user opens the app (D4 part 3b).
 
 A saved row goes stale when one of the user's games was analyzed after the build, or the
-user agreed to a focus after it, and the row is still `scheduled` with no attempts. The next open deletes it and builds again. A
-started row never changes.
+user agreed to a focus after it, and the row is still `scheduled` with no attempts. The
+next open deletes it and builds again. A started row never changes.
 """
 
 import hashlib
