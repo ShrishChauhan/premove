@@ -306,3 +306,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | D3 follow-up PR 2 | An import still running when the end screen shows: the analysis covers only games pending then | open | Cowork: accept. The next open picks up the rest
 2026-12-01 | D3 follow-up PR 2 | Not in the plan: `AnalyzeOnOpen` gains an `importFirst` prop, and a new e2e helper `web/e2e/lichess-export.ts` | open | Cowork: accept
 2026-12-01 | D3 follow-up PR 2 | The /session import shows no status. A 401 there stays quiet, the end screen shows the sign-in text | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 3 | `Connect` stays in `importer/sync.py`, not moved to `db/engine.py`. Option A drops that move | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 3 | Not in the brief: `importer/lichess.py` docstring edited to drop "nightly" | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 3 | The check grep matches stale `__pycache__` and `.mypy_cache` files locally. Source files have no match | open | Cowork: accept
