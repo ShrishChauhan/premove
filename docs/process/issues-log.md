@@ -298,3 +298,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Timezone aliases | After saving Asia/Calcutta, the setup dropdown may list both Asia/Calcutta and Asia/Kolkata | open | Cosmetic. timezoneOptions adds the stored value. A later web change can hide aliases
 2026-12-01 | Timezone aliases | CST6CDT, EST5EDT, MST7MDT and PST8PDT are zones in the tzdata package, but Postgres 18 lacks them | answered | Not in the plan. Mapped to America/Chicago, New_York, Denver, Los_Angeles, as upstream tzdata 2024b does. Cowork accepted it
 2026-12-01 | Skill tree docs | Vale flags "lesson" 5 times in skill-tree-design.md. The glossary says training session. The proposal uses lesson as a new concept | open | Cowork: add a glossary entry if the proposal is accepted, or rename
+2026-12-01 | D3 follow-up PR 1 | DB tests not run locally. The Claude desktop app was open with about 0.9 GB free RAM, so Docker stayed off | workaround | CI python job ran them: 550 passed
+2026-12-01 | D3 follow-up PR 1 | `max_for` now caps later server syncs at 200 games. Before, later syncs had no cap | open | Cowork: accept. The plan's one shared rule implies it. The nightly sync goes in PR 3
+2026-12-01 | D3 follow-up PR 1 | Not in the plan: a game id repeated in one upload keeps its first line and counts as skipped. 429 carries Retry-After in seconds | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 1 | The 64 KiB line limit counts characters, not bytes. The 8 MiB body cap still bounds the request | open | Cowork: accept

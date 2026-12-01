@@ -276,3 +276,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 30) D6 part 2b: the cue instant is the local date plus `cue_time` in Postgres. No minute math. A spring-forward gap cue still sends.
 - (Dec 1) Timezone aliases: `users.timezone` holds only canonical zones. Four System V names map as in tzdata 2024b.
 - (Dec 1) Skill tree proposal v3 in `skill-tree-design.md`, not decided. Four axes set the starting type. Lessons drive evolution. It adds an optional long session and Maia license facts.
+- (Dec 1) D3 follow-up PR 1: new store keys carry the account id. A game two users share is stored twice. Old rows keep the shared key.
