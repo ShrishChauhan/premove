@@ -42,7 +42,8 @@ from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 
 PROMPTS_VERSION = "v2"
-"""v2 adds the reasoning facts, claim types and checks. Cache keys change with it."""
+"""v2 adds the reasoning facts, claim types and checks. Cache keys change with it.
+Frozen on Dec 1, 2026 after the validation run. The test runs use it unchanged."""
 PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
 PAIR_SETS = ("v1", "v2")
