@@ -302,3 +302,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | D3 follow-up PR 1 | `max_for` now caps later server syncs at 200 games. Before, later syncs had no cap | open | Cowork: accept. The plan's one shared rule implies it. The nightly sync goes in PR 3
 2026-12-01 | D3 follow-up PR 1 | Not in the plan: a game id repeated in one upload keeps its first line and counts as skipped. 429 carries Retry-After in seconds | open | Cowork: accept
 2026-12-01 | D3 follow-up PR 1 | The 64 KiB line limit counts characters, not bytes. The 8 MiB body cap still bounds the request | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 2 | Not in the plan: `SessionRun` quits its engine before the end screen, so the analysis pool never runs beside it | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 2 | An import still running when the end screen shows: the analysis covers only games pending then | open | Cowork: accept. The next open picks up the rest
+2026-12-01 | D3 follow-up PR 2 | Not in the plan: `AnalyzeOnOpen` gains an `importFirst` prop, and a new e2e helper `web/e2e/lichess-export.ts` | open | Cowork: accept
+2026-12-01 | D3 follow-up PR 2 | The /session import shows no status. A 401 there stays quiet, the end screen shows the sign-in text | open | Cowork: accept
