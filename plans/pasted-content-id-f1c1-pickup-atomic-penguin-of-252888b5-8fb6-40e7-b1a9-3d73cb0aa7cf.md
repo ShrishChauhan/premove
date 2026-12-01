@@ -1,6 +1,6 @@
 # Plan: Concept cards and the Collection
 
-- Status: draft
+- Status: in progress. PR 1 done (step 14), PR #118 open, CI green. PR 2 not started
 - Session: 2026-12-01, after Coach gateway PR 5 (#117)
 - Task: Concept cards row (`phase-d-decisions.md` line 290, `coach-and-scale-design.md` 3.1)
 - Branch: PR 1 `feat/concept-cards`, PR 2 `feat/concept-cards-web` (from main after PR 1 merges)

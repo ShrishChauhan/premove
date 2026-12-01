@@ -4,34 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-01
-- Task: Coach gateway PR 5, store and route. Plan: `plans/jiggly-stargazing-parnas-of-be73d6dd-daeb-446f-85e3-b332e8ea1148.md`.
-- Branch: feat/coach-gateway-route. PR #117 open, CI green.
-- Status: PR 5 done, waits for Cowork review and merge.
+- Task: Concept cards PR 1 (API). Plan: `plans/pasted-content-id-f1c1-pickup-atomic-penguin-of-252888b5-8fb6-40e7-b1a9-3d73cb0aa7cf.md`.
+- Branch: feat/concept-cards. PR #118 open, CI green.
+- Status: PR 1 done, waits for Cowork review and merge. #117 also still waits for merge.
 
 ## Done
-- `api/src/premove/coach/store.py`: `ValkeyCoachStore`, `connect`, `get_coach_store`. Cache TTL 30 days. Counters by UTC date, TTL 2 days. Valkey errors raise `StoreError`.
-- `coach/router.py`: `POST /coach/explain`, `CurrentUser`, `CoachBodyRoute` (4 KB), 422 on `InvalidRequest`, `get_coach_client`.
-- `main.py`: `coach_router` registered. Lifespan builds `app.state.coach_store` and `coach_client`.
-- `coach/gateway.py`: provider failure calls `charge(None, 0)` (day only). `CHECK_VERSION = 1` in `cache_key`.
-- `coach/schemas.py`: `EngineLine` renamed `CoachEngineLine` (OpenAPI name clash with games).
-- Regenerated `packages/api-client/openapi.json`, `src/schema.d.ts`. Docs: ARCHITECTURE coach row, costs doc.
-- Frozen modules untouched.
+- `api/src/premove/db/models.py`: `Concept`, `UserConcept`. Migration `api/migrations/versions/b06cac2d0b03_concept_cards.py` seeds 15 cards (`CARDS`).
+- `api/src/premove/concepts/match.py`: `concepts_for`, `THEME_CARDS`, `TAG_CARDS`, `KIND_CARDS`, `CARD_KEYS`.
+- `concepts/router.py`: `GET /concepts` (`ConceptCollection`, `CategoryCount`, `ConceptCard` with `example_san`). Registered in `main.py`.
+- `sessions/schemas.py` `TodayItem.concepts`. `sessions/today.py` `_answer` fills it.
+- `sessions/progress.py` `save_attempt` calls `_unlock_concepts` on a new, not skipped attempt (Cowork required change 1).
+- Regenerated API client. Web fixtures and `lib/session/guest-store.ts` set `concepts: []`.
+- Docs: ARCHITECTURE concepts row, glossary, schema-v1, phase-d note, design-notes.
 
 ## In progress (exact stopping point)
-- PR 5 complete. Gateway row waits only for PR 3b.
-- v2 test run: Shrish runs the daily chunk from the repo root, Docker off:
-  `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v2 --min-interval 2 --max-tokens 180000`
+- PR 1 complete. PR 2 `feat/concept-cards-web` not started. Plan steps PR 2 1 to 8.
 
 ## Decisions made
-- `CoachStore.charge(user_id: UUID | None, tokens)`. None counts only the day's tokens and requests.
-- The route uses one shared `httpx.AsyncClient`. The provider call sets its own timeout.
+- Unlock on any played attempt, solved or failed. A skip unlocks nothing.
+- Example stored in raw Lichess form. The API returns SAN from the solver side.
+- Own-game `solution_uci` holds one move, so multi-move tactics detect less often there.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-01 Coach gateway PR 5, 3 lines.
+- Issues: docs/process/issues-log.md, 2026-12-01 Concept cards PR 1, 2 lines.
 
 ## Tests
-- `pytest api/tests`: 625 passed (Postgres in Docker, 3 GB). ruff, mypy clean. Client drift check exits 0. CI green on #117.
+- `pytest api/tests`: 661 passed (Postgres in Docker, 3 GB). ruff, mypy clean. Alembic up, down -1, up on test DB: ok.
+- `vitest lib/session app/session app/lab`: 239 passed. Typecheck clean. CI green on #118.
 
 ## Next step (first thing the next session does)
-1. After Shrish merges #117: when both test runs reach 100, /pickup PR 3b `feat/coach-eval-card` from main.
+1. After Shrish merges #118: /pickup Concept cards PR 2 `feat/concept-cards-web` from main. Apply Cowork required change 2 (new cards only after items, end screen line).
