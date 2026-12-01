@@ -342,3 +342,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Focus check-in PR 1 | Test agreed_at must use the wall clock. sessions.created_at is now(), later than the fixed NOW | open | Cowork: accept
 2026-12-01 | Focus check-in PR 2 | 427 added lines in api/src, over the 400 guide. Plan estimate was 250. Routes need store and schemas | open | Cowork: accept or split
 2026-12-01 | Focus check-in PR 2 | Check-in state literal is named State in OpenAPI. Vague but unique. Renaming needs checkin.py | open | Cowork: accept or rename in PR 3
+2026-12-01 | Focus check-in PR 3 | About 420 source lines without tests, 289 without comments. Over the 400 split rule. Home link kept in this PR | open | Cowork: accept or split
+2026-12-01 | Focus check-in PR 3 | Laptop had under 1 GB free RAM. API DB tests ran in CI only, not locally | open | Cowork: accept
+2026-12-01 | Focus check-in PR 3 | Home loading line sits under "Today's session". A due answer then moves that link down one line | open | Cowork: accept
+2026-12-01 | Focus check-in PR 3 | gh pr create returned a GraphQL error once. A retry opened the PR | closed | none

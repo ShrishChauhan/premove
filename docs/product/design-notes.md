@@ -285,3 +285,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 1) Concept cards: a session card shows only new concepts after an item. The end screen names the concepts met once (Cowork review).
 - (Dec 1) Focus check-in: the which_blunder evidence names moves, not the person: "{n} of your moves were blunders" (Cowork review).
 - (Dec 1) Focus check-in PR 2: the game count comes from the move query. `_key` raises instead of asserting. The today docstring rewraps. A double tap saves once (Cowork review).
+- (Dec 1) Focus check-in PR 3: home shows the check-in link above "Today's session" when due. An active focus shows under it. The loading line keeps its height (Cowork review).

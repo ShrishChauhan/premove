@@ -1,6 +1,6 @@
 # Focus check-in PR 3: the /focus page and the home link
 
-- Status: draft
+- Status: done
 - Session: Focus check-in PR 3 (parent plan `plans/the-focus-check-in-row-delegated-whistle-of-edfa812b-53cd-4978-8ba9-0628f5efec55.md`, PR 3 row. Its Cowork review applies.)
 - Task: the `/focus` page (propose, ask, confirm turns) and one home link from `GET /focus`
 - Branch: `feat/focus-check-in-web`, from main after #121 merges
