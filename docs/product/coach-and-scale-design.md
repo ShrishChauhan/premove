@@ -81,6 +81,16 @@ Cost control: answers are cached by (position, question type, move). Each user h
 
 The user picks a concept card. The coach teaches it in depth with verified card content, positions from master games and practice positions. The sandbox opens only after the E7 follow-ups land and the coach eval passes the 3 % gate.
 
+### 4.3 Long session (proposed)
+
+Status: proposed in `skill-tree-design.md` section 6, not decided.
+
+- After the core session ends on a win, the coach offers 10 more minutes.
+- The player picks one of three choices: go deeper on today's themes, learn one new card, or stop for today.
+- "Done for today" has equal weight and no guilt line.
+- The long session block runs 10 minutes with a clear end. Then the sandbox (section 4.2) opens.
+- The weekly target counts core sessions only. Extra time is a bonus.
+
 ## 5. Architecture for traffic
 
 ### 5.1 Principle: compute follows demand, shared content is computed once

@@ -65,7 +65,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 ## License audit (not legal advice)
 - **Permissive:** TypeScript (Apache-2.0), Python (PSF), Next.js, React, Tailwind, shadcn/ui, FastAPI, Pydantic, SQLAlchemy, Alembic, arq, ONNX Runtime, react-chessboard, pytest, Taskiq, Motion, openapi-typescript, gitleaks (MIT); chess.js (BSD-2); Celery (BSD-3); PostgreSQL (PostgreSQL License); Playwright, Docker Engine (Apache-2.0); Lichess databases (CC0).
 - **GPL-3.0:** Stockfish (the `stockfish` npm package) and python-chess. Server-side use is not distribution, so the backend stays closed if we want. Shipping Stockfish WASM to browsers is distribution: keep it a separate worker file, include the license, link the exact source. A future mobile app bundling either needs a GPL plan.
-- **Check:** Maia-2 code is MIT; weights license not stated, confirm with authors. Piece-set image licenses (some Lichess sets are non-commercial).
+- **Check:** Maia licenses, checked 2026-11-30 (`skill-tree-design.md` section 14). Maia-1 is GPL-3.0, with weights in the repo. Maia-2 is MIT, but the license does not mention the separately downloaded weights. Maia-3 is AGPL-3.0, with no weights license stated. Plan: build on Maia-2 after the authors confirm in writing that the weights are MIT. Ask about Maia-3 weights in the same email. Run any Maia-3 code like Stockfish: a separate worker file, with its source offered. Piece-set image licenses (some Lichess sets are non-commercial).
 - **Avoid copying:** Lichess lila (AGPL), chessground (GPL).
 - **Redis 8:** tri-licensed (AGPLv3/RSALv2/SSPL); fine for our own use; Valkey (BSD) avoids the question.
 - **Lichess ToS:** personal or commercial use allowed within rate limits; do not imply affiliation.

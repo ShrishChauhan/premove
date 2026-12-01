@@ -275,3 +275,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Nov 29) D6 part 2 split into 2a (sender, browser fixes, PR #97) and 2b (cue job, prewarm). Review widens the reminder window to 30 minutes.
 - (Nov 30) D6 part 2b: the cue instant is the local date plus `cue_time` in Postgres. No minute math. A spring-forward gap cue still sends.
 - (Dec 1) Timezone aliases: `users.timezone` holds only canonical zones. Four System V names map as in tzdata 2024b.
+- (Dec 1) Skill tree proposal v3 in `skill-tree-design.md`, not decided. Four axes set the starting type. Lessons drive evolution. It adds an optional long session and Maia license facts.
