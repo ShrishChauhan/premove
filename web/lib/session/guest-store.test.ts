@@ -61,6 +61,7 @@ describe("newGuestRecord", () => {
         solution_uci: ["a1b1"],
         source: "user_game",
         themes: [],
+        concepts: [],
         game_id: "game0001",
         ply: 2,
       },

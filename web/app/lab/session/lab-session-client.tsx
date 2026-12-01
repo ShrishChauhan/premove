@@ -22,6 +22,7 @@ function fixture(
     rating: null,
     source: fields.kind === "puzzle" ? "lichess_puzzle" : "user_game",
     themes: [],
+    concepts: [],
     ...fields,
   };
 }
