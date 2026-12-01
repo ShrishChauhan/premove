@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, type Page, test } from "@playwright/test";
 
+import { emptyExport } from "./lichess-export";
+
 // A guest signs in after the first session. The home page uploads the seeded report and
 // attempts once. The client id is new per run, so a retry still gets a 201.
 const EPD = "k7/8/1K6/2Q5/8/8/8/8 w - -";
@@ -79,6 +81,8 @@ async function readUpload(page: Page): Promise<unknown> {
 }
 
 test("sign-in uploads the guest session once", async ({ page }) => {
+  // The signed-in home page imports games. The export is mocked, never the real Lichess.
+  await emptyExport(page);
   const uploads: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().includes("/api/guest-upload")) {

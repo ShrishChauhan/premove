@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { GuestSignIn, Home, SessionRun, SIGN_IN } from "@/app/session/session-run";
 import {
@@ -12,6 +12,7 @@ import {
   type TodayResult,
   type TodaySession,
 } from "@/lib/session/api";
+import { browserImport } from "@/lib/import/run-import";
 import { guestCalls, type GuestRecord, loadGuest } from "@/lib/session/guest-store";
 
 // Only a scheduled or started session with an id has items to play.
@@ -26,15 +27,31 @@ function playable(session: TodaySession): session is TodaySession & { session_id
  * A signed-out visitor plays the guest session from IndexedDB instead, if the report built one.
  * Its saves stay on the device. The engine starts only when a session has items. The API and
  * the guest record keep the first saved attempt per item.
+ *
+ * A signed-in open also imports new Lichess games once, with no engine. Its result changes
+ * nothing on this page, and a failure stays quiet. The end screen analyzes them.
  */
 export function SessionClient() {
   const [today, setToday] = useState<TodayResult | "loading">("loading");
   const [loadTry, setLoadTry] = useState(0);
   const [guest, setGuest] = useState<GuestRecord | undefined>(undefined);
+  const importSignal = useRef<AbortSignal | undefined>(undefined);
+  const imported = useRef(false);
+
+  // Declared first, so the signal exists before any today answer arrives.
+  useEffect(() => {
+    const controller = new AbortController();
+    importSignal.current = controller.signal;
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     let live = true;
     fetchToday().then(async (result) => {
+      if (live && result !== "signed-out" && !imported.current) {
+        imported.current = true;
+        browserImport(importSignal.current).catch(() => undefined);
+      }
       // A guest record is read only when signed out, so a signed-in user never plays it.
       const record = result === "signed-out" ? await loadGuest() : undefined;
       if (!live) return;

@@ -4,6 +4,7 @@ import type { components } from "@premove/api-client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
@@ -62,7 +63,8 @@ export function GuestSignIn() {
  *
  * It owns the engine worker. It starts one on mount and quits it on unmount. Saves run in a
  * serial queue (`createSync`), so play never waits on a save. A started session replays from
- * item 1.
+ * item 1. The end screen quits the engine first. A signed-in end screen then analyzes the
+ * pending games once, with the engine pool.
  *
  * @param props - The component props.
  * @param props.items - The items in play order.
@@ -78,10 +80,16 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
   const [results, setResults] = useState<ItemResult[]>([]);
   const [save, setSave] = useState<SyncState>("saved");
   const sync = useRef<Sync | null>(null);
+  const stopEngine = useRef(() => {});
 
   useEffect(() => {
     let live = true;
     let worker: { quit: () => void } | undefined;
+    const stop = () => {
+      worker?.quit();
+      worker = undefined;
+    };
+    stopEngine.current = stop;
     startEngine(ENGINE_URL).then(
       (next) => {
         // A start that settles after unmount (or the dev double effect) quits at once.
@@ -93,7 +101,7 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
     );
     return () => {
       live = false;
-      worker?.quit();
+      stop();
     };
   }, [engineTry]);
 
@@ -122,6 +130,8 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
           </a>
         )}
         {!signedIn && <GuestSignIn />}
+        {/* The import ran on open. Only the analysis runs here. */}
+        {signedIn && <AnalyzeOnOpen importFirst={false} />}
         <PushPrompt signedIn={signedIn} />
         <Home />
       </>
@@ -146,6 +156,8 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);
             if (index + 1 < items.length) return setIndex(index + 1);
             sync.current?.complete();
+            // Frees the worker before the end screen starts the analysis pool.
+            stopEngine.current();
             setStage("end");
           }}
         />

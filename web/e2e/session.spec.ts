@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
+import { emptyExport } from "./lichess-export";
+
 // The /session page with the real Stockfish WASM and a mocked sessions API. The page only
 // calls the mocked routes, so no sign-in is needed. Engine runs can differ, so every outcome
 // rests on stored moves, and the which-blunder move hangs the queen.
@@ -81,8 +83,23 @@ function json(route: Route, status: number, body: unknown) {
   return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 
-// Mocks the sessions API. The first save of item 2 fails with 500.
+// Mocks the games API. The import plan gets a 429, a quiet skip. No game is pending.
+async function mockGames(page: Page) {
+  const calls: string[] = [];
+  await emptyExport(page);
+  await page.route("**/api/games/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    calls.push(`${route.request().method()} ${path}`);
+    if (path.endsWith("/games/import")) return json(route, 429, { detail: "Too soon" });
+    if (path.endsWith("/games/pending")) return json(route, 200, []);
+    return json(route, 404, { detail: "Not found" });
+  });
+  return calls;
+}
+
+// Mocks the sessions and games APIs. The first save of item 2 fails with 500.
 async function mockApi(page: Page, today: unknown) {
+  const games = await mockGames(page);
   const events: Event[] = [];
   const state = { item3BeforeRetry: false };
   let item2Calls = 0;
@@ -110,7 +127,7 @@ async function mockApi(page: Page, today: unknown) {
     events.push({ call: "attempt", body, status });
     return json(route, status, { session_id: SESSION_ID, status: "started" });
   });
-  return { events, state };
+  return { events, state, games };
 }
 
 function square(page: Page, name: string): Locator {
@@ -133,7 +150,7 @@ async function answerWhy(page: Page, next: Locator) {
 
 test("plays a full session and saves every attempt in order", async ({ page }) => {
   test.setTimeout(240_000);
-  const { events, state } = await mockApi(page, {
+  const { events, state, games } = await mockApi(page, {
     day: "2026-11-26",
     session_id: SESSION_ID,
     status: "scheduled",
@@ -166,6 +183,11 @@ test("plays a full session and saves every attempt in order", async ({ page }) =
   await expect(page.getByTestId("next-game-focus")).toHaveText(PUZZLE_FOCUS);
   await expect(page.getByTestId("save-state")).toHaveText("Results saved", { timeout: 30_000 });
 
+  // The open imported once (429, quiet). The end screen asked for pending games once.
+  await expect.poll(() => games.filter((c) => c.endsWith("/games/pending"))).toHaveLength(1);
+  expect(games.filter((c) => c === "GET /api/games/import")).toHaveLength(1);
+  expect(games.filter((c) => c.startsWith("POST"))).toEqual([]);
+
   expect(state.item3BeforeRetry).toBe(true);
   expect(events[0]).toEqual({ call: "start" });
   expect(events.filter((e) => e.call === "start")).toHaveLength(1);
@@ -190,11 +212,18 @@ test("an empty day shows the empty text and starts no engine", async ({ page }) 
   page.on("request", (request) => {
     if (request.url().includes("/engine/")) engineLoads.push(request.url());
   });
-  await mockApi(page, { day: "2026-11-26", session_id: null, status: "empty", items: [] });
+  const { games } = await mockApi(page, {
+    day: "2026-11-26",
+    session_id: null,
+    status: "empty",
+    items: [],
+  });
   await page.goto("/session");
   await expect(
     page.getByText("No session today yet. Play a few rated games on Lichess, then come back."),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
+  // The open still imports, with no engine.
+  await expect.poll(() => games).toEqual(["GET /api/games/import"]);
   expect(engineLoads).toEqual([]);
 });
