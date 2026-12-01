@@ -83,3 +83,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-01 | Coach gateway PR 2 | Reasoning facts, reasoning claims, stricter claim check, score fallback and dropped shares. 534 tests passed, PR #114 CI green | Cowork reviews #114 diff, Shrish merges, then PR 3 feat/coach-eval-v2
 2026-12-01 | Coach gateway PR 3, day 1 | merge-pr.ps1 branch guard. Pairs v2 built. Validation tuned, prompts v2 frozen. v2 test 30 of 100 | Resume the v2 test run on Dec 2 with the HANDOFF.md command
 2026-12-01 | Coach gateway PR 3a | PR 3 split into 3a and 3b. PR #115 opened from feat/coach-eval-v2, CI green, 331 tests passed | Cowork reviews #115 diff, Shrish merges, then PR 4 feat/coach-gateway-core while Shrish runs daily chunks
+2026-12-01 | Coach gateway PR 4 | Settings, schemas, server facts, provider call, explain with template fallback. 45 tests passed, PR #116 CI green | Cowork reviews #116 diff, Shrish merges, then PR 5 feat/coach-gateway-route

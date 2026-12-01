@@ -1,0 +1,84 @@
+"""Request and answer bodies of the coach gateway."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from premove_chess import Cp, Eval, Mate
+
+MAX_PV_PLIES = 12
+"""The longest engine line the browser may send. The facts read only the first few plies."""
+MAX_CP = 32_000
+"""Stockfish never reports a centipawn eval past this."""
+MAX_MATE = 128
+"""The longest mate distance the browser may send, in moves."""
+
+_UCI = r"^[a-h][1-8][a-h][1-8][qrbn]?$"
+type Uci = Annotated[str, StringConstraints(pattern=_UCI)]
+
+
+class EngineLine(BaseModel):
+    """The browser engine's answer for one position: the best eval and the best line.
+
+    The eval is from White's view: `cp` in centipawns or `mate` in moves, never both. A
+    negative `mate` means Black mates.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    cp: int | None = Field(default=None, ge=-MAX_CP, le=MAX_CP)
+    mate: int | None = Field(default=None, ge=-MAX_MATE, le=MAX_MATE)
+    pv: list[Uci] = Field(max_length=MAX_PV_PLIES)
+
+    @model_validator(mode="after")
+    def _one_eval(self) -> "EngineLine":
+        if (self.cp is None) == (self.mate is None):
+            raise ValueError("send cp or mate, not both")
+        if self.mate == 0:
+            raise ValueError("mate must not be 0")
+        return self
+
+    @property
+    def value(self) -> Eval:
+        """The eval as `premove_chess` types it."""
+        return Mate(self.mate) if self.mate is not None else Cp(self.cp or 0)
+
+
+class ExplainRequest(BaseModel):
+    """One move to explain, with the browser engine's output before and after it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    fen: str = Field(max_length=100, description="The position before the move.")
+    move_uci: Uci = Field(description="The played move.")
+    before: EngineLine = Field(description="Best eval and line of the position before the move.")
+    after: EngineLine = Field(description="Best eval and line of the position after the move.")
+
+
+class CoachFact(BaseModel):
+    """One engine fact the answer may cite."""
+
+    id: str
+    kind: str
+    text: str
+
+
+class CoachSentence(BaseModel):
+    """One sentence of the answer and the ids of the facts it cites."""
+
+    text: str
+    fact_ids: list[str]
+
+
+class ExplainAnswer(BaseModel):
+    """The coach's answer.
+
+    `source` says where the sentences come from: the LLM, the cache of an earlier LLM answer,
+    or the template (the facts as they are). `reason` says why the template answered: the LLM
+    is off, a budget is spent, the provider failed, or the claim check dropped every sentence.
+    """
+
+    sentences: list[CoachSentence]
+    facts: list[CoachFact]
+    source: Literal["llm", "cache", "template"]
+    reason: Literal["off", "budget", "provider", "check"] | None = None

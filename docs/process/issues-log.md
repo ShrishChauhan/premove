@@ -326,3 +326,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Coach gateway PR 3 | Validation: no sentence dropped on a rounded number. Facts state whole numbers, the writer copies them | answered | none
 2026-12-01 | Coach gateway PR 3 | Judge uses about 4,400 tokens per pair on prompts v2, E7 used 3,800. Both test runs need about 4.5 days | open | Cowork: accept or drop the v1 comparison
 2026-12-01 | Coach gateway PR 3a | Freeze rule: a coach_check bug found while building PR 4 waits for the 3b card, or restarts the test runs | open | Cowork: accept
+2026-12-01 | Coach gateway PR 4 | Gateway sends max_tokens 400, the eval sent none. Long answers could truncate, and the check then drops the cut sentence | open | Cowork: accept or remove
+2026-12-01 | Coach gateway PR 4 | MODEL_PARAMS duplicated in api coach/provider.py from premove_ml.coach_llm. Two copies can drift | open | Cowork: move to premove_chess after the 3b card
+2026-12-01 | Coach gateway PR 4 | PR is 891 added lines (400 tests), over the 350 estimate. Budget read and charge are two calls, so parallel requests can overshoot slightly | open | Cowork: accept

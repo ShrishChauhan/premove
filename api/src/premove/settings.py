@@ -31,11 +31,26 @@ class Settings(BaseSettings):
     vapid_public_key: str = PLACEHOLDER
     vapid_private_key: str = PLACEHOLDER
     vapid_subject: str = "mailto:changeme@example.com"
+    # Coach LLM gateway: an OpenAI-compatible chat endpoint. Off while the key or model is
+    # the placeholder. Then every answer is the template text.
+    coach_llm_base_url: str = "https://api.groq.com/openai/v1"
+    coach_llm_api_key: str = PLACEHOLDER
+    coach_llm_model: str = PLACEHOLDER
+    coach_llm_timeout_s: float = 10.0
+    # Daily budgets in UTC days. Cache hits are free.
+    coach_user_daily_answers: int = 20
+    coach_daily_tokens: int = 150_000
+    coach_daily_requests: int = 900
 
     @property
     def push_enabled(self) -> bool:
         """True when both VAPID keys hold real values."""
         return PLACEHOLDER not in (self.vapid_public_key, self.vapid_private_key)
+
+    @property
+    def coach_llm_enabled(self) -> bool:
+        """True when the coach LLM key and model hold real values."""
+        return PLACEHOLDER not in (self.coach_llm_api_key, self.coach_llm_model)
 
 
 @lru_cache
