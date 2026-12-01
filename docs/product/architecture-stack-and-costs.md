@@ -7,7 +7,7 @@ See diagrams 04 (architecture) and 04b (scaling, capacity, failures).
 - **Stateless API servers** behind a load balancer; scale horizontally.
 - **Modular monolith first** (FastAPI modules: auth, import, profile, planner, sessions, coach). Split a module out only when it needs separate scaling. No microservices or Kafka at the start.
 - **Async heavy work:** job queue (Valkey first, managed queue later) + workers that autoscale on queue depth; onboarding jobs get priority; jobs idempotent (job id = game id).
-- **Caching:** CDN (static app, item bank), Valkey (sessions, rate limits, today's built session with a one-day TTL), eval cache keyed by EPD, filled on demand (the Lichess eval DB, 416M positions, CC0, is too large to import on the free VM), LLM explanation cache keyed by (position, move).
+- **Caching:** CDN (static app, item bank), Valkey (sessions, rate limits, today's built session with a one-day TTL), eval cache keyed by EPD, filled on demand (the Lichess eval DB, 416M positions, CC0, is too large to import on the free VM), LLM explanation cache keyed by the position, the move and the facts (30-day TTL).
 - **Data:** Postgres primary (users, games, move analysis, attempts, skills, plans), read replicas later, partition attempts/moves by month later; object storage for raw PGNs and engine files; analytics events to a warehouse later.
 - **Build on demand:** today's session is built on first open and cached. A job prewarms it about 30 minutes before the user's reminder. New inputs mark an unstarted session stale. No overnight batch (coach-and-scale-design.md, section 5.2).
 - **Lichess import:** ndjson streaming (roughly 25-60 games/s depending on auth), gzip, incremental via `since`, shared per-provider rate limiter, backoff on 429 + Retry-After. Public games need no token; Lichess OAuth used for sign-in (proves account ownership).
@@ -40,7 +40,7 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 | API, workers, Postgres, Valkey | One Oracle Always Free ARM VM (Docker Compose) | 2 OCPU / 12 GB since June 2026 (Oracle cut limits without notice; keep backups and stay portable to a ~$5 VPS) |
 | Errors, analytics | Sentry free, PostHog free | 5k errors/month, 1 user; 1M events/month |
 | Email | Resend free + web push as main channel | 3,000 emails/month |
-| Coach explanations | Templates from engine facts first; small LLM later | ~$0.001/session (Haiku 5.5 at $0.10 / $0.50 per M tokens) |
+| Coach explanations | Templates from engine facts first. The coach gateway calls one OpenAI-compatible free tier, Groq by default. Daily budgets: 20 answers per user. For all users, 150,000 tokens and 900 requests. Answers cache in Valkey for 30 days | $0 on the free tier. Paid later: ~$0.001/session (Haiku 5.5 at $0.10 / $0.50 per M tokens) |
 | CI | Private GitHub repo | 2,000 Actions minutes/month on GitHub Free; arm64 runners count against them. Branch protection on private repos needs GitHub Pro (free with the Student Developer Pack) |
 | Domain | the only unavoidable cost | needed for AdSense |
 

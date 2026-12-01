@@ -329,3 +329,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Coach gateway PR 4 | Gateway sends max_tokens 400, the eval sent none. Long answers could truncate, and the check then drops the cut sentence | open | Cowork: accept or remove
 2026-12-01 | Coach gateway PR 4 | MODEL_PARAMS duplicated in api coach/provider.py from premove_ml.coach_llm. Two copies can drift | open | Cowork: move to premove_chess after the 3b card
 2026-12-01 | Coach gateway PR 4 | PR is 891 added lines (400 tests), over the 350 estimate. Budget read and charge are two calls, so parallel requests can overshoot slightly | open | Cowork: accept
+2026-12-01 | Coach gateway PR 5 | Coach EngineLine collided with games EngineLine in OpenAPI. Renamed to CoachEngineLine, so the client diff is additions only | fixed | none
+2026-12-01 | Coach gateway PR 5 | Hand-written diff about 400 lines (230 tests), over the 300 estimate | open | Cowork: accept
+2026-12-01 | Coach gateway PR 5 | mypy over ml/tests and api/tests together fails on two conftest modules. Each run alone is clean | open | Cowork: accept, CI runs them apart

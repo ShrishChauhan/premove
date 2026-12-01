@@ -66,6 +66,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coach/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explain Move
+         * @description Explain one move from the browser engine's output.
+         *
+         *     The server rebuilds the board facts and trusts the browser only for evals and lines. The
+         *     answer cites the facts it uses. When the LLM is off, a budget is spent, the provider fails
+         *     or the claim check drops every sentence, the answer is the facts as template text.
+         *     Returns 422 when the FEN, the move or an engine line is not legal.
+         */
+        post: operations["explain_move_coach_explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/import": {
         parameters: {
             query?: never;
@@ -441,6 +466,43 @@ export interface components {
         /** @enum {string} */
         ClockBucket: "under-30s" | "30-120s" | "over-120s";
         /**
+         * CoachEngineLine
+         * @description The browser engine's answer for one position: the best eval and the best line.
+         *
+         *     The eval is from White's view: `cp` in centipawns or `mate` in moves, never both. A
+         *     negative `mate` means Black mates.
+         */
+        CoachEngineLine: {
+            /** Cp */
+            cp?: number | null;
+            /** Mate */
+            mate?: number | null;
+            /** Pv */
+            pv: components["schemas"]["Uci"][];
+        };
+        /**
+         * CoachFact
+         * @description One engine fact the answer may cite.
+         */
+        CoachFact: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+        };
+        /**
+         * CoachSentence
+         * @description One sentence of the answer and the ids of the facts it cites.
+         */
+        CoachSentence: {
+            /** Fact Ids */
+            fact_ids: string[];
+            /** Text */
+            text: string;
+        };
+        /**
          * CpEval
          * @description An eval in centipawns, from White's view.
          */
@@ -466,6 +528,44 @@ export interface components {
         };
         /** @enum {string} */
         ErrorClass: "good" | "inaccuracy" | "mistake" | "blunder";
+        /**
+         * ExplainAnswer
+         * @description The coach's answer.
+         *
+         *     `source` says where the sentences come from: the LLM, the cache of an earlier LLM answer,
+         *     or the template (the facts as they are). `reason` says why the template answered: the LLM
+         *     is off, a budget is spent, the provider failed, or the claim check dropped every sentence.
+         */
+        ExplainAnswer: {
+            /** Facts */
+            facts: components["schemas"]["CoachFact"][];
+            /** Reason */
+            reason?: ("off" | "budget" | "provider" | "check") | null;
+            /** Sentences */
+            sentences: components["schemas"]["CoachSentence"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "llm" | "cache" | "template";
+        };
+        /**
+         * ExplainRequest
+         * @description One move to explain, with the browser engine's output before and after it.
+         */
+        ExplainRequest: {
+            /** @description Best eval and line of the position after the move. */
+            after: components["schemas"]["CoachEngineLine"];
+            /** @description Best eval and line of the position before the move. */
+            before: components["schemas"]["CoachEngineLine"];
+            /**
+             * Fen
+             * @description The position before the move.
+             */
+            fen: string;
+            /** @description The played move. */
+            move_uci: components["schemas"]["Uci"];
+        };
         /**
          * GuestAttempt
          * @description One try at one item of the guest's first session. Built in the browser.
@@ -784,6 +884,7 @@ export interface components {
             /** Weekly Target */
             weekly_target: number;
         };
+        Uci: string;
         UploadEval: components["schemas"]["CpEval"] | components["schemas"]["MateEval"];
         /**
          * UploadFacts
@@ -921,6 +1022,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    explain_move_coach_explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExplainAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

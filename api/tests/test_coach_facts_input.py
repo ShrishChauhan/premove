@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from premove.coach.facts import InvalidRequest, build_facts
-from premove.coach.schemas import MAX_PV_PLIES, EngineLine, ExplainRequest
+from premove.coach.schemas import MAX_PV_PLIES, CoachEngineLine, ExplainRequest
 from premove_chess import Cp, Mate
 from premove_chess.coach_facts import DictOracle, facts
 
@@ -91,9 +91,9 @@ def test_error_message_holds_no_position() -> None:
 )
 def test_out_of_range_line_is_rejected(line: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
-        EngineLine.model_validate(line)
+        CoachEngineLine.model_validate(line)
 
 
 def test_line_converts_to_an_eval() -> None:
-    assert EngineLine(cp=-40, pv=[]).value == Cp(-40)
-    assert EngineLine(mate=-2, pv=[]).value == Mate(-2)
+    assert CoachEngineLine(cp=-40, pv=[]).value == Cp(-40)
+    assert CoachEngineLine(mate=-2, pv=[]).value == Mate(-2)
