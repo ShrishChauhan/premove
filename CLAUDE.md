@@ -146,3 +146,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - API DB tests read .env from the working directory. Run pytest from the repo root.
 - merge-pr.ps1 checks out main. Check the branch before committing in a parallel session.
 - Ruff sorts imports in moved files. Renames-only commits need SKIP=ruff-check.
+- Base unmerged PR work locally. Cherry-pick onto main after merge, then push.

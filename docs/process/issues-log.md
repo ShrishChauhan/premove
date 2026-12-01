@@ -316,3 +316,9 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Coach gateway PR 1 | Ruff import sort rewrote moved files, breaking 100 % renames. Commit 1 used SKIP=ruff-check. gitleaks ran | resolved | Cowork: accept
 2026-12-01 | Coach gateway PR 1 | CI ml filter does not match packages/chess-core-py/. A themes.py-only change skips ml tests | open | Cowork: add the pattern in PR 2?
 2026-12-01 | Coach gateway PR 1 | ml/model-cards/theme-classifier.md still names premove_ml.themes. Kept as the code that ran | open | Cowork: accept
+2026-12-01 | Coach gateway PR 1 | CI ml filter now matches packages/chess-core-py/. Added in PR 2 | resolved | none
+2026-12-01 | Coach gateway PR 2 | The ml filter lives in .github/scripts/ci-changes.sh, not ci.yml. Changed the script | resolved | Cowork: accept
+2026-12-01 | Coach gateway PR 2 | PR 1 merged mid-session. merge-pr.ps1 switched to main, two commits landed there. Moved by cherry-pick, nothing pushed | resolved | none
+2026-12-01 | Coach gateway PR 2 | Code and docs about 395 changed lines plus 260 test lines. Plan said about 350 | open | Cowork: accept
+2026-12-01 | Coach gateway PR 2 | The reason word "which" also drops plain relative clauses. Fallback may rise | open | Cowork: check in PR 3 validation
+2026-12-01 | Coach gateway PR 2 | Raw prompt unchanged, so v2 raw answers reuse v1 cache. Done-means run wrote v2 validation files and MLflow run 9bc8efb2 | open | Cowork: accept
