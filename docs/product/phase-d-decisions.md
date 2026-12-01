@@ -318,7 +318,7 @@ D3 part 3b done on Nov 23: `POST /games/{game_id}/analysis` stores the move fact
 
 D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open and uploads one game per request. Lines come from the 10,000-node pass with their PV. A game with no moves from the middlegame uploads an empty list and leaves the pending list. D3 is done.
 
-D3 follow-up part 1 done on Dec 1: `GET /games/import` gives the browser its export window: 100 games at first, then 200 from the last import minus 24 hours. `POST /games/import` stores up to 200 raw lines through `import_lines`, which the server sync now shares. Both refuse with 429 within 5 minutes of the last import. New store keys carry the account id, so a forged line changes only its sender's copy. Rows stored before keep their shared key. A re-uploaded game writes no new row or line.
+D3 follow-up part 1 done on Dec 1: `GET /games/import` gives the browser its export window. It asks for 100 games at first, then 200 from the last import minus 24 hours. `POST /games/import` stores up to 200 raw lines through `import_lines`, which the server sync now shares. Both refuse with 429 within 5 minutes of the last import. New store keys carry the account id, so a forged line changes only its sender's copy. Rows stored before keep their shared key. A re-uploaded game writes no new row or line.
 
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 
