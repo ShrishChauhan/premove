@@ -30,15 +30,45 @@ def known_timezones() -> frozenset[str]:
     return frozenset(names) - {"Factory"}
 
 
+# Upstream tzdata 2024b made these System V names links. The `tzdata` package still
+# lists them as zones, and Postgres 18 images lack them.
+SYSTEM_V_LINKS = {
+    "CST6CDT": "America/Chicago",
+    "EST5EDT": "America/New_York",
+    "MST7MDT": "America/Denver",
+    "PST8PDT": "America/Los_Angeles",
+}
+
+
+@cache
+def zone_links() -> dict[str, str]:
+    """Map each legacy alias, such as Asia/Calcutta, to its canonical zone, Asia/Kolkata.
+
+    The `tzdata` package lists links as `L target alias` lines in `tzdata.zi`. Postgres 18
+    images lack the legacy aliases (Debian moved them to tzdata-legacy), so the API stores
+    the target zone, which every Postgres image ships. `SYSTEM_V_LINKS` adds four more.
+    """
+    text = files("tzdata").joinpath("zoneinfo", "tzdata.zi").read_text(encoding="utf-8")
+    links = dict(SYSTEM_V_LINKS)
+    for line in text.splitlines():
+        fields = line.split()
+        if len(fields) == 3 and fields[0] == "L":
+            links[fields[2]] = fields[1]
+    return links
+
+
 def check_timezone(name: str) -> str:
-    """Accept only an IANA name such as Asia/Kolkata.
+    """Accept only an IANA name such as Asia/Kolkata and return its canonical zone.
+
+    An alias such as Asia/Calcutta comes back as Asia/Kolkata. Browsers still report
+    some aliases, and Postgres 18 cannot read them (see `zone_links`).
 
     Raises:
         ValueError: for any other string, for example "localtime" or a file path.
     """
     if name not in known_timezones():
         raise ValueError("unknown timezone")
-    return name
+    return zone_links().get(name, name)
 
 
 # 24-hour "HH:MM". Seconds are refused, not rounded, so the stored value is what the user picked.

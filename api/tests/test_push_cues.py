@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from test_sessions_today import add_puzzles
 from test_sync import savepoints
 
-from premove.profile.training_settings import known_timezones
+from premove.profile.training_settings import check_timezone, known_timezones
 from premove.push.cues import (
     REMINDER,
     Due,
@@ -342,13 +342,10 @@ async def test_a_prewarmed_row_does_not_make_a_user_active(db: AsyncConnection) 
 # R7b: unreadable zones are skipped and counted
 
 
-# The postgres:18 image (Debian 13) ships legacy alias zones such as Asia/Calcutta in
-# tzdata-legacy, which it does not install. strict makes the fix flip this to a failure.
-@pytest.mark.xfail(
-    reason="Postgres lacks legacy alias zones (tzdata-legacy). Follow-up PR.", strict=True
-)
+# The postgres:18 image (Debian 13) lacks legacy alias zones such as Asia/Calcutta.
+# The API stores the canonical zone instead, so check the names it stores.
 async def test_postgres_reads_every_zone_the_api_accepts(db: AsyncConnection) -> None:
-    names = sorted(known_timezones())
+    names = sorted({check_timezone(n) for n in known_timezones()})
     result = await db.execute(
         text(
             "SELECT n FROM unnest(CAST(:names AS text[])) AS n"
