@@ -18,7 +18,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## In progress (exact stopping point)
 - PR 4 complete. PR 5 not started.
-- v2 test chunks: Shrish runs them daily, command in plan section "PR 3 split" and the PR 3a handoff.
+- v2 test run: 30 of 100. Shrish runs the daily chunk from the repo root, Docker off:
+  `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v2 --min-interval 2 --max-tokens 180000`
 
 ## Decisions made
 - The gateway sends `max_tokens: 400`, which the eval did not send. Caps cost.
