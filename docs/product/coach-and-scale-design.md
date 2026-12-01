@@ -130,6 +130,8 @@ Proposed design:
 2. **Server import as a fallback, for reminded users only.** The prewarm step in 5.2 imports games for a user about to get a reminder. It runs only when their last import is older than a day. One shared Lichess rate limiter covers every worker.
 3. **No nightly sync of all accounts.**
 
+Decided (Shrish, Dec 1): the server fallback in step 2 waits until server-side analysis exists. Analysis runs only in the browser, so a server import adds games that stay unanalyzed until the player opens the app. A prewarmed session cannot use them. Every app open imports and analyzes anyway. The nightly sync is removed. `sync_account` and `export_lines` stay for the fallback.
+
 The D3 code stays useful: the store, the export client, the row mapping and the upload endpoints. Only the trigger changes.
 
 ### 5.4 The rest of the stack, by stage

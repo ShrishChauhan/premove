@@ -1,13 +1,12 @@
 """Lichess import: new export lines become `game_exports` and `games` rows.
 
-The lines come from the browser (`POST /games/import`) or from the nightly server export.
+The lines come from the browser (`POST /games/import`) or from a server export (`sync_account`).
 
 The server reads only the JSON fields a `games` row needs. The browser replays the moves later.
 """
 
 import asyncio
 import json
-import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -16,20 +15,13 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import Game, LinkedAccount
-from premove.importer.lichess import (
-    LichessExportError,
-    LichessRateLimited,
-    Sleep,
-    export_lines,
-)
+from premove.importer.lichess import Sleep, export_lines
 from premove.importer.store import PostgresGameStore, game_key
-
-logger = logging.getLogger(__name__)
 
 PROVIDER = "lichess"
 # One export line can reach about 50 KB with clocks and evals. 200 lines stay near 10 MB.
@@ -39,8 +31,6 @@ FIRST_SYNC_MAX_GAMES = 100
 NEXT_SYNC_MAX_GAMES = 200
 # Lichess sets createdAt at the game start. The overlap catches games still running at sync time.
 SINCE_OVERLAP = timedelta(hours=24)
-# Lichess asks for one request at a time. A short pause between accounts keeps the run polite.
-ACCOUNT_PAUSE_S = 2
 # The values the `games.speed` check accepts.
 KNOWN_SPEEDS = frozenset(
     {"ultra_bullet", "bullet", "blitz", "rapid", "classical", "correspondence"}
@@ -81,17 +71,6 @@ class SyncResult:
 
     new_games: int
     skipped: int
-
-
-@dataclass
-class SyncSummary:
-    """What one nightly run did, in counts only."""
-
-    accounts: int = 0
-    failed: int = 0
-    new_games: int = 0
-    skipped: int = 0
-    rate_limited: bool = False
 
 
 def game_row(line: str, lichess_user_id: str) -> GameRow | None:
@@ -295,71 +274,5 @@ def _game_values(linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
     }
 
 
+# Opens a connection in its own transaction (`engine.begin` in production).
 Connect = Callable[[], AbstractAsyncContextManager[AsyncConnection]]
-
-
-async def sync_all(
-    connect: Connect,
-    client: httpx.AsyncClient,
-    *,
-    now_fn: Callable[[], datetime] = lambda: datetime.now(UTC),
-    sleep: Sleep = asyncio.sleep,
-    chunk_size: int = CHUNK_SIZE,
-) -> SyncSummary:
-    """Sync every Lichess account, one after another, one transaction per account.
-
-    A failed account rolls back and keeps its `last_synced_at`, so the next night retries it.
-    A second 429 stops the run. Logs hold counts and account ids only.
-
-    Args:
-        connect: Opens a connection in its own transaction (`engine.begin` in production).
-        client: A client from `export_client`, or a mocked one in tests.
-        now_fn: The clock. Tests pass a fixed one.
-        sleep: Waits between accounts and before a 429 retry. Tests pass a fake.
-        chunk_size: Export lines per insert statement.
-
-    Returns:
-        Counts for the whole run.
-    """
-    async with connect() as conn:
-        result = await conn.execute(
-            select(
-                LinkedAccount.id,
-                LinkedAccount.username,
-                LinkedAccount.provider_user_id,
-                LinkedAccount.last_synced_at,
-            )
-            .where(LinkedAccount.provider == PROVIDER)
-            .order_by(LinkedAccount.last_synced_at.asc().nulls_first(), LinkedAccount.id)
-        )
-        accounts = [AccountToSync(*row) for row in result.all()]
-
-    summary = SyncSummary()
-    for index, account in enumerate(accounts):
-        if index > 0:
-            await sleep(ACCOUNT_PAUSE_S)
-        summary.accounts += 1
-        try:
-            async with connect() as conn:
-                done = await sync_account(
-                    conn, client, account, now=now_fn(), chunk_size=chunk_size, sleep=sleep
-                )
-        except LichessRateLimited:
-            logger.warning("nightly sync: rate limited on account %s, run stopped", account.id)
-            summary.failed += 1
-            summary.rate_limited = True
-            break
-        except (LichessExportError, httpx.HTTPError) as error:
-            # Only the error type: messages can carry the username.
-            logger.warning("nightly sync: account %s failed: %s", account.id, type(error).__name__)
-            summary.failed += 1
-            continue
-        summary.new_games += done.new_games
-        summary.skipped += done.skipped
-        logger.info(
-            "nightly sync: account %s new_games=%d skipped=%d",
-            account.id,
-            done.new_games,
-            done.skipped,
-        )
-    return summary

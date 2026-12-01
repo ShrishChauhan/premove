@@ -278,3 +278,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 1) Skill tree proposal v3 in `skill-tree-design.md`, not decided. Four axes set the starting type. Lessons drive evolution. It adds an optional long session and Maia license facts.
 - (Dec 1) D3 follow-up PR 1: new store keys carry the account id. A game two users share is stored twice. Old rows keep the shared key.
 - (Dec 1) D3 follow-up PR 2: `/session` imports on open. Its signed-in end screen quits the session engine, then analyzes pending games.
+- (Dec 1) D3 follow-up PR 3: the nightly sync is removed. Shrish took option A. The server import fallback and the shared limiter wait until server-side analysis exists.

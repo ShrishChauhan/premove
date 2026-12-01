@@ -5,7 +5,6 @@ Plain functions. `register` adds them to a broker, so tests can use any broker.
 
 import logging
 from contextlib import AbstractAsyncContextManager
-from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -15,9 +14,7 @@ from taskiq import AsyncBroker, Context, TaskiqDepends, TaskiqEvents, TaskiqStat
 from taskiq.kicker import AsyncKicker
 
 from premove.db.engine import asyncpg_url
-from premove.importer.lichess import export_client
-from premove.importer.sync import sync_all
-from premove.jobs.names import CUE_TICK, NIGHTLY_SYNC, PING, PREWARM_SESSION, SEND_REMINDER
+from premove.jobs.names import CUE_TICK, PING, PREWARM_SESSION, SEND_REMINDER
 from premove.push import cues
 from premove.push.cues import due_prewarms, due_reminders, tick_of, unreadable_zones
 from premove.push.sender import SendResult, WebPusher
@@ -26,8 +23,6 @@ from premove.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Every account at 02:00 UTC. Per-timezone runs belong to later work.
-NIGHTLY_SYNC_CRON = "0 2 * * *"
 # The cue tick. `premove.push.cues` sets the windows around each quarter hour.
 CUE_TICK_CRON = "*/15 * * * *"
 
@@ -86,20 +81,6 @@ async def ping() -> str:
     return "pong"
 
 
-async def nightly_sync() -> dict[str, int]:
-    """Import new Lichess games for every linked account. Return the run's counts."""
-    settings = get_settings()
-    engine = create_async_engine(asyncpg_url(str(settings.database_url)))
-    try:
-        async with export_client(settings) as client:
-            summary = await sync_all(engine.begin, client)
-    finally:
-        await engine.dispose()
-    counts = {key: int(value) for key, value in asdict(summary).items()}
-    logger.info("nightly sync done: %s", counts)
-    return counts
-
-
 async def cue_tick(context: Annotated[Context, TaskiqDepends()]) -> dict[str, int]:
     """Find the due prewarms and reminders, and send one job for each. Return the counts.
 
@@ -150,12 +131,9 @@ async def close_resources(_state: TaskiqState) -> None:
 def register(broker: AsyncBroker) -> None:
     """Register every task on the broker.
 
-    Cron labels let `taskiq scheduler` send the sync and the cue tick.
+    A cron label lets `taskiq scheduler` send the cue tick.
     """
     broker.register_task(ping, task_name=PING)
-    broker.register_task(
-        nightly_sync, task_name=NIGHTLY_SYNC, schedule=[{"cron": NIGHTLY_SYNC_CRON}]
-    )
     broker.register_task(cue_tick, task_name=CUE_TICK, schedule=[{"cron": CUE_TICK_CRON}])
     broker.register_task(prewarm_session, task_name=PREWARM_SESSION)
     broker.register_task(send_reminder, task_name=SEND_REMINDER)

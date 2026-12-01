@@ -77,3 +77,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-01 | Skill tree docs | Proposal v3 committed, section 15 doc updates applied, System V issue answered. Vale 0 errors. PR #100 CI green | Cowork reviews #100 diff, Shrish merges
 2026-12-01 | D3 follow-up PR 1 | Browser import endpoints, per-account store key, 5-minute throttle. 550 API tests passed in CI. PR #101 CI green | Cowork reviews #101 diff, Shrish merges, then PR 2 feat/browser-import-web
 2026-12-01 | D3 follow-up PR 2 | Browser import on home and /session open, end-screen analysis. 425 web tests passed. PR #102 CI green | Cowork reviews #102 diff, Shrish merges, then PR 3 feat/remove-nightly-sync
+2026-12-01 | D3 follow-up PR 3 | Nightly sync removed (option A), docs record deferred server fallback. Worker tests pass, CI green on PR #103 | Cowork reviews #103 diff, Shrish merges, then PR 4
