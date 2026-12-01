@@ -30,7 +30,8 @@ _NUMBER = re.compile(r"(\d+(?:\.\d+)?)\s*(%|percent|points?|pawns?)(?!\w)", re.I
 _QUALITY = re.compile(
     r"\b(best|good|inaccura(?:cy|cies|te)|mistakes?|blunder(?:s|ed)?)\b", re.IGNORECASE
 )
-_REASON = re.compile(r"\b(because|so that|which)\b", re.IGNORECASE)
+_REASON = re.compile(r"\b(because|so that)\b", re.IGNORECASE)
+"""Reason words. Not "which": on validation it opened only plain relative clauses."""
 REASON_FACTS = (*REASON_KINDS, "hanging", "material", "mate", "theme")
 """Fact kinds that support a reason word."""
 
@@ -81,7 +82,7 @@ def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
     A sentence drops when it cites no fact or an unknown id. It also drops when it names
     something its cited facts do not hold: a square, a SAN move, a number of percent, points
     or pawns, or a quality word (best, good, inaccuracy, mistake, blunder). A reason word
-    (because, so that, which) needs a cited fact of a `REASON_FACTS` kind. When every
+    (because, so that) needs a cited fact of a `REASON_FACTS` kind. When every
     sentence drops, the template text replaces the answer (`fallback`).
     """
     by_id = {f.id: f.text for f in found}

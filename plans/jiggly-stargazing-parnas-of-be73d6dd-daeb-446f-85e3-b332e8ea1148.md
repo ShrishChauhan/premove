@@ -1,12 +1,13 @@
 # Plan: Coach gateway row (E7 follow-ups, eval re-run, LLM gateway)
 
-- Status: in progress. PR 1 done (PR #113, merged). PR 2 done (steps 1 to 8, PR #114, CI green). PR 3 next.
-- Session: Coach gateway, planned Dec 1, 2026. Built over 5 sequential PRs, one session each.
+- Status: in progress. PR 1 done (PR #113, merged). PR 2 done (PR #114). PR 3 split into 3a (tooling and frozen prompts, PR open) and 3b (card and docs, waits for both test runs at 100). v2 test pairs at 30 of 100.
+- Session: Coach gateway, planned Dec 1, 2026. Built over 6 sequential PRs, one session each.
 - Task: the Coach gateway row of `docs/product/coach-and-scale-design.md` section 6, scoped by Shrish: E7 follow-ups 1 to 3, the coach eval re-run with the 3 % gate, and the LLM gateway in the API. Position chat is the next row.
 - Branch: one per PR, each from main after the previous PR merges. Never stacked.
   1. `feat/coach-shared-facts`
   2. `feat/coach-reasoning-claims`
-  3. `feat/coach-eval-v2`
+  3a. `feat/coach-eval-v2`
+  3b. `feat/coach-eval-card` (from main, after both test runs reach 100)
   4. `feat/coach-gateway-core`
   5. `feat/coach-gateway-route`
 - Date: 2026-12-01
@@ -66,7 +67,14 @@ Tests first for every new fact kind and claim type.
 7. `ml/tests/test_coach_eval.py`: `FakeLlm` answers for the new prompt version. A 2-pair end-to-end run with `DictOracle` covers the new columns.
 8. Push, open PR, CI green, /handoff.
 
-### PR 3: `feat/coach-eval-v2` (the re-run and the card, mostly docs)
+### PR 3 split (Dec 1)
+The test runs take about 4 more days of token-limited chunks. PR 3 splits so the tooling merges now.
+- PR 3a, `feat/coach-eval-v2`: pairs v2, the `--pairs` flag, the manifest sha256, frozen prompts v2 and the merge-pr.ps1 guard. Steps 1 and the pairs half of the Review's required change 1.
+- Shrish runs the daily chunk command from the repo root, before any session. PR 4 builds in the meantime.
+- PR 3b, `feat/coach-eval-card`, branches from main after both test runs reach 100. Steps 3 to 6 below: score, hand audit, card v2, docs.
+- Freeze rule: no change to `premove_chess/coach_facts.py` or `premove_chess/coach_check.py`, or to `premove_ml/coach_eval.py` or `premove_ml/coach_claims.py`, until the 3b card is written. The cached runs and the card must measure the same code. PR 4 and 5 import these modules but do not edit them.
+
+### PR 3: the re-run and the card (3a holds step 1. 3b holds steps 3 to 6)
 1. Validation first: `uv run --package premove-ml python -m premove_ml.coach_eval run --split validation --min-interval 2`. Prompt fixes happen only on validation, before the test run. Freeze prompts v2 in a commit.
 2. Test run in daily chunks under Groq's 200,000 tokens per model per day: `... coach_eval run --split test --min-interval 2 --max-tokens 180000`. The cache makes each pause safe. Expect 2 to 3 days of chunks. Each chunk runs about 40 minutes of engine on the laptop, inside the 2-worker rule. Docker stays off.
 3. `... coach_eval score --split test`, then `audit` and `audit-score` for a new 30-claim hand audit by Shrish, at claim level.
@@ -99,7 +107,8 @@ The last steps of every PR: push `feat/<task>`, open the PR, confirm CI is green
 ## Files to create or change
 - PR 1: renames into `packages/chess-core-py/src/premove_chess/` (`themes.py`, `coach_facts.py`), new `coach_check.py`. Import edits in 6 `ml/src/premove_ml/` modules and their tests. `packages/chess-core-py/tests/test_coach_check.py`.
 - PR 2: `premove_chess/coach_facts.py`, `premove_chess/coach_check.py`, `ml/src/premove_ml/coach_claims.py`, `ml/src/premove_ml/coach_eval.py`, tests in both packages.
-- PR 3: `ml/model-cards/coach-eval.md`, docs only. Data stays in gitignored `ml/data/coach-eval/`.
+- PR 3a: `ml/src/premove_ml/coach_eval.py`, `premove_chess/coach_check.py` (prompts v2 freeze), their tests, `tools/merge-pr.ps1`, `docs/how-to/merge-a-pr.md`.
+- PR 3b: `ml/model-cards/coach-eval.md`, docs only. Data stays in gitignored `ml/data/coach-eval/`.
 - PR 4: `api/src/premove/settings.py`, `.env.example`, new `api/src/premove/coach/{schemas,facts,provider,gateway}.py`, `api/src/premove/coach/__init__.py` docstring.
 - PR 5: new `api/src/premove/coach/{store,router}.py`, `api/src/premove/main.py`, generated `packages/api-client/openapi.json` and `schema.d.ts`.
 
@@ -116,14 +125,15 @@ The last steps of every PR: push `feat/<task>`, open the PR, confirm CI is green
 ## Done means (each check has a command and its expected result)
 - PR 1: `git diff --stat main...HEAD -M` shows the renames at 100 %. `uv run pytest -q packages/chess-core-py/tests ml/tests` passes with the same count as main. mypy and ruff clean.
 - PR 2: the new tests pass. `uv run --package premove-ml python -m premove_ml.coach_eval run --split validation --limit 2 --facts-nodes 10000` finishes and the score shows the reasoning column.
-- PR 3: `coach_eval score --split test` prints `grounded_post` under 3.0 % (gate pass), or the card records a fail. The card's Reproduce commands all run with `--help` exit 0. MLflow run id and commit recorded.
+- PR 3a: `uv run pytest -q packages/chess-core-py/tests ml/tests/test_coach_eval.py ml/tests/test_coach_claims.py` passes. CI green.
+- PR 3b: `coach_eval score --split test --pairs v2` prints `grounded_post` under 3.0 % (gate pass), or the card records a fail. The card's Reproduce commands all run with `--help` exit 0. MLflow run id and commit recorded.
 - PR 4: `uv run pytest -q api/tests/test_coach_gateway.py api/tests/test_coach_facts_input.py` passes. `grep -c changeme .env.example` grows by the new keys. No real key in the diff, gitleaks passes.
 - PR 5: `api/tests/test_coach_route.py` passes. `uv run python -m premove.openapi_export packages/api-client/openapi.json`, then `npm run generate -w @premove/api-client`, then `git diff --exit-code -- packages/api-client` exits 0 after the regenerated files are committed. CI green.
 
 ## Docs (what this change updates)
 - PR 1: `ARCHITECTURE.md` (themes and facts now in `premove_chess`), `packages/chess-core-py/README.md`, `ml/README.md` paths.
 - PR 2: docstrings of the new fact kinds and claim types. `docs/reference/glossary.md`: reasoning fact, reasoning claim.
-- PR 3: `ml/model-cards/coach-eval.md` v2. `docs/product/phase-e-decisions.md` "Carried to later phases" (follow-ups 1 to 3 and 174 done). `docs/product/coach-and-scale-design.md` section 4 (gate result). `docs/process/issues-log.md` lines 173, 174, 177, 178.
+- PR 3b: `ml/model-cards/coach-eval.md` v2. `docs/product/phase-e-decisions.md` "Carried to later phases" (follow-ups 1 to 3 and 174 done). `docs/product/coach-and-scale-design.md` section 4 (gate result). `docs/process/issues-log.md` lines 173, 174, 177, 178.
 - PR 4 and 5: `ARCHITECTURE.md` (coach gateway), glossary (coach gateway, claim check), `.env.example` comments, `coach-and-scale-design.md` section 6 row status, `docs/product/architecture-stack-and-costs.md` (LLM provider on the free tier, budgets).
 
 ## Decisions for Shrish (plain language: options, recommendation, why)

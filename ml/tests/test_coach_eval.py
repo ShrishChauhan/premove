@@ -1,6 +1,7 @@
 """Tests for the coach eval: LLM client, run, score and noise test. No network."""
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 
@@ -14,6 +15,9 @@ from premove_ml.coach_eval import (
     FakeLlm,
     Pair,
     noise_test,
+    pairs_sha256,
+    pick_pairs,
+    position_key,
     puzzle_pair,
     run,
     score,
@@ -291,3 +295,71 @@ def test_noise_test_flags_each_rule() -> None:
     }
     bad = {"agreement": 0.7, "missed": {"raw": 3, "grounded_pre": 0}}
     assert len(noise_test(noisy, bad)) == 5
+
+
+# Pairs v2
+
+
+START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+
+def test_position_key_ignores_the_move_counters() -> None:
+    assert position_key(START) == position_key(START.replace(" 0 1", " 7 30"))
+    assert position_key(START) != position_key(START.replace(" w ", " b "))
+
+
+def test_pick_pairs_skips_used_and_repeated_positions_and_fills_quotas() -> None:
+    other = after(START, "e2e4")
+    third = after(START, "d2d4")
+    candidates = [
+        Pair("pz:a", "puzzle", "good", START, "e2e4"),
+        Pair("pz:b", "puzzle", "good", other, "e7e5"),
+        Pair("pz:c", "puzzle", "good", other.replace(" 0 1", " 3 9"), "e7e5"),
+        Pair("pz:d", "puzzle", "good", third, "d7d5"),
+        Pair("gm:x:1", "dump", "blunder", FORK, "e4d6"),
+        Pair("gm:y:1", "dump", "other", HANG, "c1g5"),
+        Pair("gm:z:1", "dump", "other", after(HANG, "e1e2"), "h6h5"),
+    ]
+    quotas = {("puzzle", "good"): 2, ("dump", "blunder"): 1, ("dump", "other"): 1}
+    picked = pick_pairs(candidates, quotas, used={position_key(START), position_key(HANG)})
+    assert [p.pair_id for p in picked] == ["pz:b", "pz:d", "gm:x:1", "gm:z:1"]
+
+
+def test_pick_pairs_raises_when_a_quota_is_short() -> None:
+    candidates = [Pair("pz:a", "puzzle", "good", START, "e2e4")]
+    with pytest.raises(ValueError, match="puzzle/good"):
+        pick_pairs(candidates, {("puzzle", "good"): 2}, used=set())
+
+
+def test_v2_pairs_exist_only_for_the_test_split(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="test split"):
+        coach_eval.load_pairs("validation", tmp_path, version="v2")
+
+
+def test_v2_pairs_skip_every_v1_position(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    v1 = {"validation": [Pair("pz:v", "puzzle", "good", START, "e2e4")], "test": []}
+    for split, pairs in v1.items():
+        coach_eval.write_pairs(tmp_path / f"pairs-v1-{split}.jsonl", pairs)
+    seen: dict[str, object] = {}
+
+    def fake_build(split: str, **kw: object) -> list[Pair]:
+        seen.update(kw, split=split)
+        return [Pair("pz:n", "puzzle", "good", HANG, "c1g5")]
+
+    monkeypatch.setattr(coach_eval, "build_pairs", fake_build)
+    pairs = coach_eval.load_pairs("test", tmp_path, version="v2")
+    assert [p.pair_id for p in pairs] == ["pz:n"]
+    assert seen["split"] == "test"
+    assert seen["used"] == {position_key(START)}
+    assert (tmp_path / "pairs-v2-test.jsonl").exists()
+
+
+def test_pairs_sha256_is_the_file_digest(tmp_path: Path) -> None:
+    path = tmp_path / "pairs.jsonl"
+    coach_eval.write_pairs(path, [Pair("pz:a", "puzzle", "good", START, "e2e4")])
+    assert pairs_sha256(path) == hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_file_stem_names_the_pairs_version_only_when_not_v1() -> None:
+    assert coach_eval.file_stem("test", "v1") == f"{coach_eval.PROMPTS_VERSION}-test"
+    assert coach_eval.file_stem("test", "v2") == f"{coach_eval.PROMPTS_VERSION}-test-pairs-v2"

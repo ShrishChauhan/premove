@@ -70,7 +70,7 @@ GRADED = [
         "Bg5 is a mistake [F2].",
         "Bg5 is the best move [F1].",
         "Bg5 is a blunder because the bishop is weak [F2].",
-        "White plays Bg5, which loses the game [F1, F3].",
+        "White plays Bg5 so that Black loses the game [F1, F3].",
     ],
 )
 def test_claim_check_drops_unheld_numbers_qualities_and_reasons(sentence: str) -> None:
@@ -84,6 +84,10 @@ def test_claim_check_drops_unheld_numbers_qualities_and_reasons(sentence: str) -
         "Bg5 is a blunder that costs 25 points [F2].",
         "Bg5 is a blunder because the bishop on g5 is hanging [F2, F4].",
         "White loses 3 pawns [F5].",
+        "After Bg5, White's win chance is 50 percent [F3].",
+        "After Bg5, White's win chance is 50.0% [F3].",
+        # A plain relative clause gives no reason (validation, Dec 1).
+        "White plays Bg5, which is a blunder that costs 25 points [F1, F2].",
     ],
 )
 def test_claim_check_keeps_held_numbers_qualities_and_reasons(sentence: str) -> None:
