@@ -134,6 +134,8 @@ Decided (Shrish, Dec 1): the server fallback in step 2 waits until server-side a
 
 The D3 code stays useful: the store, the export client, the row mapping and the upload endpoints. Only the trigger changes.
 
+Built Dec 2026: browser import in #101 and #102, nightly sync removed in #103, guest attempts as rows in `feat/browser-import-guest`.
+
 ### 5.4 The rest of the stack, by stage
 
 | Stage | Users | Shape |
