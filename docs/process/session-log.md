@@ -79,3 +79,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-01 | D3 follow-up PR 2 | Browser import on home and /session open, end-screen analysis. 425 web tests passed. PR #102 CI green | Cowork reviews #102 diff, Shrish merges, then PR 3 feat/remove-nightly-sync
 2026-12-01 | D3 follow-up PR 3 | Nightly sync removed (option A), docs record deferred server fallback. Worker tests pass, CI green on PR #103 | Cowork reviews #103 diff, Shrish merges, then PR 4
 2026-12-01 | D3 follow-up PR 4 | Guest attempts become rows, sessions.guest_upload_id migration. 562 API tests passed locally, PR #104 CI green. D3 follow-up done | Cowork reviews #104 diff, Shrish merges
+2026-12-01 | Coach gateway PR 1 | themes, coach_facts and claim check moved to premove_chess. 481 tests passed, same as main. PR #113 CI green | Cowork reviews #113 diff, Shrish merges, then PR 2 feat/coach-reasoning-claims

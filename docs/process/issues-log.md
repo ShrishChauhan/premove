@@ -313,3 +313,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | D3 follow-up PR 4 | Plan silent on attempt time. Guest attempts take the upload's created_at, as the session's completed_at does | open | Cowork: accept
 2026-12-01 | D3 follow-up PR 4 | Item epd and solution come from the guest JSONB, not checked against move_analysis. Harm stays with the user's own game items | open | Cowork: accept or ask for a check
 2026-12-01 | D3 follow-up PR 4 | Not in the plan's file list: schema-v1.md, glossary.md and ARCHITECTURE.md updated. The guest-upload route docstring kept, so openapi.json does not change | open | Cowork: accept
+2026-12-01 | Coach gateway PR 1 | Ruff import sort rewrote moved files, breaking 100 % renames. Commit 1 used SKIP=ruff-check. gitleaks ran | resolved | Cowork: accept
+2026-12-01 | Coach gateway PR 1 | CI ml filter does not match packages/chess-core-py/. A themes.py-only change skips ml tests | open | Cowork: add the pattern in PR 2?
+2026-12-01 | Coach gateway PR 1 | ml/model-cards/theme-classifier.md still names premove_ml.themes. Kept as the code that ran | open | Cowork: accept
