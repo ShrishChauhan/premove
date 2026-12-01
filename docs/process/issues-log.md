@@ -286,7 +286,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-29 | D6 part 1 | Microsoft WNS docs page returned 404. *.notify.windows.com is unchecked against vendor docs | open | Cowork: verify host
 2026-11-29 | D6 part 1 | Manual desktop Chrome check not run. Dev servers die in background jobs on low RAM | open | Shrish: run dev server and check
 2026-11-29 | D6 part 1 | PR is about 1,600 lines: 585 source, 525 tests, 256 generated, 232 plan | open | Cowork: accept
-2026-11-29 | D6 part 2a | A cue in the spring-forward gap, such as 02:30 in Berlin on 2026-03-29, never matches. No reminder that day | open | Fall-back overlap matches twice. The claim stops a double send. Cowork review note
+2026-11-29 | D6 part 2a | A cue in the spring-forward gap, such as 02:30 in Berlin on 2026-03-29, never matches. No reminder that day | resolved | Fall-back overlap matches twice. The claim stops a double send. Part 2b builds the cue from the local date and `cue_time`. Postgres maps a gap time to one instant, so it sends. A test covers it
+2026-11-30 | D6 part 2b | Full API pytest not run locally. The Claude desktop app was open with about 1 GB free RAM | workaround | Worker and sender tests need no DB. CI was blocked too, so the 25 DB cue tests never ran
+2026-11-30 | D6 part 2b | postgres:18 (Debian 13) lacks tzdata-legacy. It cannot read 113 alias zones the API accepts, such as Asia/Calcutta. Those users get no reminder | workaround | R7b zone test marked strict xfail. Follow-up PR: map aliases to canonical names in the API and stored rows
+2026-11-30 | D6 part 2b | Spring-gap cue test passed on Postgres 18.7. 02:30 Berlin maps to one instant | resolved | Matches Postgres docs, Appendix B.1
+2026-11-30 | D6 part 2b | GitHub Actions jobs did not start: account payment failed or spending limit reached. Main fails the same way | open | Shrish: fix billing, rerun run 46375816870
 2026-11-29 | D6 part 2a | Full API pytest not run locally. The Claude desktop app was open with about 1.4 GB free RAM | workaround | Sender tests need no DB. CI ran the full suite green
 2026-11-29 | D6 part 2a | PR is about 500 lines without uv.lock and the plan, over the 350 estimate. 286 are tests | open | Cowork: accept
 2026-11-29 | D6 part 2a | urllib3 DEBUG logs print the endpoint host and path. The sender logs none | open | Production logs at INFO. Phase F: confirm the log level

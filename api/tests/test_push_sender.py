@@ -177,3 +177,24 @@ async def test_logs_carry_the_id_and_result_but_never_the_endpoint_or_keys(
     for secret in (subscription.endpoint, "secret-device-token", subscription.auth):
         assert secret not in caplog.text
     assert subscription.p256dh not in caplog.text
+
+
+async def test_a_corrupted_key_is_failed_and_logs_only_the_error_class(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    service = FakePushService(201)
+    # 65 bytes in the uncompressed form, but off the P-256 curve. pywebpush does not wrap
+    # the ValueError this raises in WebPushException.
+    corrupted = Subscription(
+        id=UUID("0190a000-0000-7000-8000-000000000002"),
+        endpoint=ENDPOINT,
+        p256dh=b64url(b"\x04" + b"\x01" * 64),
+        auth=b64url(os.urandom(16)),
+    )
+
+    assert await pusher_with(service).send(corrupted, PAYLOAD) == "failed"
+
+    assert service.requests == []
+    [record] = [r for r in caplog.records if r.name == "premove.push.sender"]
+    assert record.getMessage() == f"push failed: subscription {corrupted.id}, ValueError"
