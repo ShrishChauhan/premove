@@ -9,14 +9,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.importer.lichess import RATE_LIMIT_PAUSE_S
+from premove.importer.lichess import LichessExportError
 from premove.importer.sync import (
-    ACCOUNT_PAUSE_S,
     FIRST_SYNC_MAX_GAMES,
     NEXT_SYNC_MAX_GAMES,
     AccountToSync,
     sync_account,
-    sync_all,
 )
 
 pytestmark = pytest.mark.anyio
@@ -223,60 +221,17 @@ async def test_a_shared_game_is_stored_per_account(db: AsyncConnection) -> None:
     assert await count(db, "games") == 2
 
 
-async def test_sync_all_skips_a_missing_account(db: AsyncConnection) -> None:
-    gone = await insert_account(db, "gone")
-    magnus = await insert_account(db, "magnus")
-    lichess = FakeLichess({"gone": [404], "magnus": [[game("g1")]]})
-
-    async with lichess.client() as client:
-        summary = await sync_all(savepoints(db), client, now_fn=lambda: NOW, sleep=Sleeps())
-
-    assert (summary.accounts, summary.failed, summary.new_games) == (2, 1, 1)
-    assert (await account(db, gone)).last_synced_at is None
-    assert (await account(db, magnus)).last_synced_at == NOW
-
-
-async def test_sync_all_pauses_between_accounts(db: AsyncConnection) -> None:
-    await insert_account(db, "magnus")
-    await insert_account(db, "hikaru")
-    lichess = FakeLichess({"magnus": [[game("g1")]], "hikaru": [[game("g1")]]})
-    sleeps = Sleeps()
-
-    async with lichess.client() as client:
-        await sync_all(savepoints(db), client, now_fn=lambda: NOW, sleep=sleeps)
-
-    assert sleeps.calls == [ACCOUNT_PAUSE_S]
-
-
-async def test_sync_all_stops_on_rate_limit(db: AsyncConnection) -> None:
-    await insert_account(db, "magnus")
-    await insert_account(db, "hikaru")
-    await insert_account(db, "alireza")
-    lichess = FakeLichess({"magnus": [[game("g1")]], "hikaru": [429, 429], "alireza": []})
-    sleeps = Sleeps()
-
-    async with lichess.client() as client:
-        summary = await sync_all(savepoints(db), client, now_fn=lambda: NOW, sleep=sleeps)
-
-    assert summary.rate_limited
-    assert [r.url.path for r in lichess.requests] == ["/api/games/user/magnus"] + [
-        "/api/games/user/hikaru"
-    ] * 2
-    # One pause before hikaru, one 429 wait, no pause after the stop.
-    assert sleeps.calls == [ACCOUNT_PAUSE_S, RATE_LIMIT_PAUSE_S]
-
-
 @pytest.mark.parametrize("answer", [500, READ_ERROR], ids=["status-500", "read-error"])
 async def test_a_failed_export_leaves_no_rows(db: AsyncConnection, answer: Answer) -> None:
     account_id = await insert_account(db)
     lichess = FakeLichess({"magnus": [answer]})
 
-    async with lichess.client() as client:
-        summary = await sync_all(
-            savepoints(db), client, chunk_size=1, now_fn=lambda: NOW, sleep=Sleeps()
-        )
+    with pytest.raises((LichessExportError, httpx.HTTPError)):
+        async with savepoints(db)() as conn, lichess.client() as client:
+            await sync_account(
+                conn, client, await account(db, account_id), now=NOW, chunk_size=1, sleep=Sleeps()
+            )
 
-    assert summary.failed == 1
     assert await count(db, "games") == 0
     assert await count(db, "game_exports") == 0
     assert (await account(db, account_id)).last_synced_at is None

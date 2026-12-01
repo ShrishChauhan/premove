@@ -255,7 +255,7 @@ Part 2b (`feat/web-push-cues`), cue job and prewarm:
 - `WebPusher.send` ends with a catch-all. Any other error is `failed` and logs only the error class.
 
 ### Nightly sync
-- Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The server imports only before a reminder, through one shared limiter. The notes below record the D3 build. The D3 follow-up notes under the session plan record the change.
+- Replaced by coach-and-scale-design.md (Nov 24). The browser imports new games on open. The D3 follow-up notes under the session plan record the change. Part 3 removed this job on Dec 1. The notes below record the D3 build.
 - One Taskiq cron job per night. For each linked account, call the games export with `since=last_synced_at`.
 - Lichess asks for one request at a time. The job runs accounts one by one with a short pause, and backs off on 429 for a full minute.
 - Bulk inserts with `INSERT ... ON CONFLICT DO NOTHING` (issues log scaling item). Imports stay idempotent on `provider_game_id`.
@@ -321,6 +321,8 @@ D3 part 4 done on Nov 23: the home page analyzes up to 20 pending games per open
 D3 follow-up part 1 done on Dec 1: `GET /games/import` gives the browser its export window. It asks for 100 games at first, then 200 from the last import minus 24 hours. `POST /games/import` stores up to 200 raw lines through `import_lines`, which the server sync now shares. Both refuse with 429 within 5 minutes of the last import. New store keys carry the account id, so a forged line changes only its sender's copy. Rows stored before keep their shared key. A re-uploaded game writes no new row or line.
 
 D3 follow-up part 2 done on Dec 1: the home page imports new games from the browser, then analyzes them. `/session` imports on open with no engine. Its signed-in end screen quits the session engine, then analyzes pending games once. A 429 or 404 from the import endpoint skips quietly. An import or analysis failure blocks no page. E2E specs mock the Lichess export.
+
+D3 follow-up part 3 done on Dec 1: the nightly sync is gone. The worker no longer registers `premove.nightly_sync`, and the cue tick is the only cron. `sync_all` and its pause are deleted. `sync_account`, `import_lines` and `export_lines` stay. Shrish took option A: the server import fallback and the shared limiter wait until server-side analysis exists (coach-and-scale-design.md 5.3). A leftover `premove.nightly_sync` message after deploy logs "unknown task" once.
 
 D4 part 3a-1 done on Nov 24: the planner takes an optional focus, and the sync reads the owner's game rating. No schema change.
 

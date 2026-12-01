@@ -10,10 +10,10 @@ from taskiq import AsyncTaskiqTask, InMemoryBroker
 from taskiq.kicker import AsyncKicker
 from taskiq.schedule_sources import LabelScheduleSource
 
-from premove.jobs.names import CUE_TICK, NIGHTLY_SYNC, PING, PREWARM_SESSION, SEND_REMINDER
+from premove.jobs.names import CUE_TICK, PING, PREWARM_SESSION, SEND_REMINDER
 from premove.push.cues import Due, Prewarm
 from premove_workers import tasks
-from premove_workers.tasks import CUE_TICK_CRON, NIGHTLY_SYNC_CRON, cue_tick, ping, register
+from premove_workers.tasks import CUE_TICK_CRON, cue_tick, ping, register
 
 USER = UUID("0190a000-0000-7000-8000-00000000000a")
 SUBSCRIPTIONS = [UUID(f"0190a000-0000-7000-8000-00000000000{n}") for n in (1, 2)]
@@ -43,17 +43,11 @@ def test_register_adds_every_task() -> None:
 
     register(broker)
 
-    assert set(broker.get_all_tasks()) == {
-        PING,
-        NIGHTLY_SYNC,
-        CUE_TICK,
-        PREWARM_SESSION,
-        SEND_REMINDER,
-    }
+    assert set(broker.get_all_tasks()) == {PING, CUE_TICK, PREWARM_SESSION, SEND_REMINDER}
 
 
 @pytest.mark.anyio
-async def test_only_the_sync_and_the_cue_tick_are_scheduled() -> None:
+async def test_only_the_cue_tick_is_scheduled() -> None:
     broker = InMemoryBroker()
     register(broker)
 
@@ -62,11 +56,7 @@ async def test_only_the_sync_and_the_cue_tick_are_scheduled() -> None:
     await source.startup()
     schedules = await source.get_schedules()
 
-    assert sorted((s.task_name, s.cron) for s in schedules) == [
-        (CUE_TICK, CUE_TICK_CRON),
-        (NIGHTLY_SYNC, NIGHTLY_SYNC_CRON),
-    ]
-    assert NIGHTLY_SYNC_CRON == "0 2 * * *"
+    assert [(s.task_name, s.cron) for s in schedules] == [(CUE_TICK, CUE_TICK_CRON)]
     assert CUE_TICK_CRON == "*/15 * * * *"
 
 

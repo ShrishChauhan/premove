@@ -1,4 +1,4 @@
-"""Lichess games export for the nightly import.
+"""Lichess games export for a server-side import (`sync_account`).
 
 Lichess asks for one request at a time. On 429 the client waits a full minute and tries once more.
 """
