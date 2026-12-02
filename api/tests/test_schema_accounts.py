@@ -54,6 +54,13 @@ async def insert_linked_account(
     )
 
 
+async def test_user_age_confirmed_at_defaults_to_null(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    query = text("SELECT age_confirmed_at FROM users WHERE id = :id")
+    assert (await db.execute(query, {"id": user_id})).scalar_one() is None
+
+
 async def test_user_id_is_uuidv7(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
 

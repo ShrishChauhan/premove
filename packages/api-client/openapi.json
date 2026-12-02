@@ -1546,7 +1546,7 @@
   "paths": {
     "/auth/lichess/callback": {
       "get": {
-        "description": "Finish sign-in: check the state, read the account, link it, start our session.\n\nEvery failure redirects to `?signin=failed` and writes no rows.",
+        "description": "Finish sign-in: check the state, read the account, link it, start our session.\n\nEvery failure redirects to `?signin=failed` and writes no rows. The state cookie\ncomes only from a start with the 18+ tick, so success records `age_confirmed_at`\nthe first time.",
         "operationId": "callback_auth_lichess_callback_get",
         "parameters": [
           {
@@ -1623,8 +1623,20 @@
     },
     "/auth/lichess/start": {
       "get": {
-        "description": "Send the browser to the Lichess consent screen.",
+        "description": "Send the browser to the Lichess consent screen.\n\nThe sign-in form sends `age_confirmed=true` once the user ticks \"I am 18 or older\".\nWithout it, redirect home to `?signin=age` and set no cookie.",
         "operationId": "start_auth_lichess_start_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "age_confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Age Confirmed",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "content": {
@@ -1633,6 +1645,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Start"

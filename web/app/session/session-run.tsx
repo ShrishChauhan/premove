@@ -8,6 +8,7 @@ import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
+import { SignIn } from "@/app/sign-in";
 import { type Card, getCollection } from "@/lib/concepts/api";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
@@ -18,9 +19,6 @@ type TodayItem = components["schemas"]["TodayItem"];
 type EngineState =
   { status: "loading" } | { status: "ready"; engine: ItemEngine } | { status: "failed" };
 type Stage = "intro" | "playing" | "end";
-
-/** The Lichess sign-in route. */
-export const SIGN_IN = "/api/auth/lichess/start";
 
 const SAVE_TEXT: Record<SyncState, string> = {
   saving: "Saving your results",
@@ -51,13 +49,9 @@ export type SessionRunProps = {
   signedIn: boolean;
 };
 
-/** The sign-in link a guest sees after the session. */
+/** The sign-in form a guest sees after the session. */
 export function GuestSignIn() {
-  return (
-    <a className="underline" href={SIGN_IN}>
-      Sign in with Lichess to save this session
-    </a>
-  );
+  return <SignIn label="Sign in with Lichess to save this session" />;
 }
 
 /**
@@ -168,11 +162,7 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
           </button>
         )}
         {library && <ConceptsMet cards={met.flatMap((key) => library.get(key) ?? [])} />}
-        {save === "signed-out" && (
-          <a className="underline" href={SIGN_IN}>
-            Sign in with Lichess
-          </a>
-        )}
+        {save === "signed-out" && <SignIn />}
         {!signedIn && <GuestSignIn />}
         {/* The import ran on open. Only the analysis runs here. */}
         {signedIn && <AnalyzeOnOpen importFirst={false} />}

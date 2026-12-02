@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
@@ -25,6 +26,8 @@ LICHESS_TOKEN = "lio_fake_lichess_token"
 CODE = "fake-auth-code"
 CALLBACK = "/auth/lichess/callback"
 FAILED = f"{APP_URL}/?signin=failed"
+START = "/auth/lichess/start"
+AGE_OK = {"age_confirmed": "true"}
 
 
 @dataclass
@@ -71,7 +74,7 @@ def lichess(app: FastAPI) -> FakeLichess:
 
 
 async def start(api: httpx.AsyncClient) -> str:
-    response = await api.get("/auth/lichess/start")
+    response = await api.get(START, params=AGE_OK)
     return parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
 
 
@@ -88,7 +91,7 @@ async def all_rows_text(db: AsyncConnection) -> str:
 
 
 async def test_start_redirects_to_lichess_with_pkce(api: httpx.AsyncClient) -> None:
-    response = await api.get("/auth/lichess/start")
+    response = await api.get(START, params=AGE_OK)
 
     assert response.status_code == 302
     url = urlsplit(response.headers["location"])
@@ -106,8 +109,26 @@ async def test_start_redirects_to_lichess_with_pkce(api: httpx.AsyncClient) -> N
     assert len(verifier) >= 43
 
 
+@pytest.mark.parametrize("params", [{}, {"age_confirmed": "false"}])
+async def test_start_without_age_confirmation_redirects_home(
+    api: httpx.AsyncClient, params: dict[str, str]
+) -> None:
+    response = await api.get(START, params=params)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == f"{APP_URL}/?signin=age"
+    assert "set-cookie" not in response.headers
+
+
+async def test_start_with_age_confirmation_redirects_to_lichess(api: httpx.AsyncClient) -> None:
+    response = await api.get(START, params=AGE_OK)
+
+    assert response.headers["location"].startswith(f"{LICHESS_URL}/oauth?")
+    assert OAUTH_COOKIE in api.cookies
+
+
 async def test_start_sets_oauth_cookie_flags(api: httpx.AsyncClient) -> None:
-    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"]
+    cookie = (await api.get(START, params=AGE_OK)).headers["set-cookie"]
 
     # Browsers accept a __Host- cookie only with Secure, Path=/ and no Domain.
     assert cookie.startswith("__Host-premove_oauth=")
@@ -126,7 +147,7 @@ async def test_oauth_cookie_plain_name_when_not_secure(
         update={"cookie_secure": False}
     )
 
-    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"]
+    cookie = (await api.get(START, params=AGE_OK)).headers["set-cookie"]
 
     assert cookie.startswith(f"{OAUTH_COOKIE_LOCAL}=")
     assert "secure" not in cookie.lower()
@@ -182,6 +203,30 @@ async def test_second_sign_in_reuses_user_and_updates_username(
     assert await count(db, "users") == 1
     username = (await db.execute(text("SELECT username FROM linked_accounts"))).scalar_one()
     assert username == "MAGNUS"
+
+
+async def test_callback_sets_age_confirmed_at(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    confirmed = (await db.execute(text("SELECT age_confirmed_at FROM users"))).scalar_one()
+
+    assert confirmed is not None
+    assert abs(datetime.now(UTC) - confirmed) < timedelta(minutes=1)
+
+
+async def test_second_sign_in_keeps_first_age_confirmed_at(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    await db.execute(text("UPDATE users SET age_confirmed_at = :first"), {"first": first})
+
+    await api.get(CALLBACK, params={"code": CODE, "state": await start(api)})
+
+    confirmed = (await db.execute(text("SELECT age_confirmed_at FROM users"))).scalar_one()
+    assert confirmed == first
 
 
 async def test_lichess_token_is_never_stored(

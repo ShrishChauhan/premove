@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useReducer } from "react";
 
-import { Home, SIGN_IN } from "@/app/session/session-run";
+import { Home } from "@/app/session/session-run";
+import { SignIn } from "@/app/sign-in";
 import { type CheckInAnswer, type Focus, formatDay, getCheckIn, saveFocus } from "@/lib/focus/api";
 import { checkIn, INITIAL, otherChoices, start, type Turn } from "@/lib/focus/check-in";
 
@@ -88,9 +89,7 @@ export function FocusClient() {
       return (
         <div data-testid="focus-signed-out">
           <p>Sign in to set your focus.</p>
-          <a className="underline" href={SIGN_IN}>
-            Sign in with Lichess
-          </a>
+          <SignIn />
         </div>
       );
     case "setup":

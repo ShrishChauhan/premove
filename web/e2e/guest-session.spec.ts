@@ -143,7 +143,7 @@ test("a guest plays the first session and the record ends completed", async ({ p
     timeout: 30_000,
   });
   await expect(
-    page.getByRole("link", { name: "Sign in with Lichess to save this session" }),
+    page.getByRole("button", { name: "Sign in with Lichess to save this session" }),
   ).toBeVisible();
   expect(sessionPosts).toEqual([]);
 

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { Home, SIGN_IN } from "@/app/session/session-run";
+import { Home } from "@/app/session/session-run";
+import { SignIn } from "@/app/sign-in";
 import {
   type Card,
   CATEGORY_LABELS,
@@ -44,9 +45,7 @@ export function CollectionClient() {
     return (
       <>
         <p>Sign in to see your collection.</p>
-        <a className="underline" href={SIGN_IN}>
-          Sign in with Lichess
-        </a>
+        <SignIn />
       </>
     );
   }

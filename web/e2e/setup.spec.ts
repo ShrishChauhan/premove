@@ -29,7 +29,8 @@ async function expectShown(page: Page, values: Values) {
 // hold a row. Two saves with different values prove each one survives a reload.
 test("training settings survive a reload", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Sign in with Lichess" }).click();
+  await page.getByRole("checkbox", { name: "I am 18 or older" }).check();
+  await page.getByRole("button", { name: "Sign in with Lichess" }).click();
   await page.getByRole("link", { name: "Training settings" }).click();
   await expect(page).toHaveURL("/setup");
 
@@ -48,5 +49,5 @@ test("a signed-out visit to setup offers sign-in", async ({ page }) => {
   await page.goto("/setup");
 
   await expect(page.getByText("Sign in to set up training.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in with Lichess" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Lichess" })).toBeVisible();
 });

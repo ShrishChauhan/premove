@@ -56,12 +56,12 @@ test("shows the loading line first", () => {
   expect(screen.getByTestId("focus-loading").textContent).toBe("Loading your check-in");
 });
 
-test("a signed-out visitor gets a sign-in link", async () => {
+test("a signed-out visitor gets the sign-in form", async () => {
   vi.mocked(getCheckIn).mockResolvedValue("signed-out");
   render(<FocusClient />);
   const screenEl = await screen.findByTestId("focus-signed-out");
-  const link = within(screenEl).getByRole("link", { name: "Sign in with Lichess" });
-  expect(link.getAttribute("href")).toBe("/api/auth/lichess/start");
+  expect(within(screenEl).getByRole("button", { name: "Sign in with Lichess" })).toBeTruthy();
+  expect(within(screenEl).getByRole("checkbox", { name: "I am 18 or older" })).toBeTruthy();
 });
 
 test("a user without setup gets a setup link", async () => {
