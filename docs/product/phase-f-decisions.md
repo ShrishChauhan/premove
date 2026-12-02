@@ -129,6 +129,7 @@ Estimate: 11 sessions, with F2 and F3 the least predictable. Each session plans 
 5. Age rule: 18 and over for the soft launch, through the sign-in checkbox in Privacy and minors. F6 builds it.
 6. Domain: buy premovechess.com after a trademark search.
 7. Design tool: Claude Design (Shrish, Dec 1). An earlier Stitch run was not good enough. Claude Design now runs inside Claude as the Design and Design System artifact types. The standalone claude.ai/design site closes on Dec 14, 2026.
+8. D7 recap: deferred to after the soft launch. The Cowork review lives in the D7 plan file (`plans/d7-transfer-check-and-polished-goblet-of-873e0de3-af05-4632-ac0c-3fe918da3a17.md`).
 
 ## Risks
 - Oracle changed its free tier without notice once. Backups and a portable Compose file limit the damage.
