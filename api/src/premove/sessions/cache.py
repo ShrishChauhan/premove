@@ -84,18 +84,22 @@ class ValkeyTodayCache:
         await self._client.aclose()
 
 
-def connect(url: str) -> ValkeyTodayCache:
-    """A cache on `url`. The client connects on first use, not here.
+def valkey_client(url: str) -> Redis:
+    """A client on `url` with one try and a short timeout. It connects on first use.
 
-    One try with a short timeout: a down Valkey must not slow the route.
+    A down Valkey must not slow a route. The rate limiter shares this builder.
     """
-    client = Redis.from_url(
+    return Redis.from_url(
         url,
         socket_connect_timeout=TIMEOUT_SECONDS,
         socket_timeout=TIMEOUT_SECONDS,
         retry=Retry(NoBackoff(), 0),
     )
-    return ValkeyTodayCache(client)
+
+
+def connect(url: str) -> ValkeyTodayCache:
+    """A cache on `url`. The client connects on first use, not here."""
+    return ValkeyTodayCache(valkey_client(url))
 
 
 def get_today_cache(request: Request) -> TodayCache:

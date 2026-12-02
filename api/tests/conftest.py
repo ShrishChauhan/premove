@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlalchemy.pool import NullPool
 from taskiq import InMemoryBroker
 
+from premove.auth.rate_limit import get_rate_limiter
 from premove.auth.sessions import SESSION_COOKIE, create_session
 from premove.db.engine import asyncpg_url
 from premove.db.session import get_db
@@ -58,7 +59,31 @@ def app() -> FastAPI:
     # An in-memory cache keeps route tests off Valkey.
     cache = MemoryTodayCache()
     app.dependency_overrides[get_today_cache] = lambda: cache
+    # An in-memory rate limiter keeps signed-in route tests off Valkey.
+    limiter = MemoryRateLimiter()
+    app.dependency_overrides[get_rate_limiter] = lambda: limiter
     return app
+
+
+class MemoryRateLimiter:
+    """A `RateLimiter` in a dict, for tests. One window that never ends."""
+
+    def __init__(self) -> None:
+        self.counts: dict[UUID, int] = {}
+        # True makes every hit fail, like a Valkey outage.
+        self.down = False
+
+    async def hit(self, user_id: UUID) -> int | None:
+        if self.down:
+            return None
+        self.counts[user_id] = self.counts.get(user_id, 0) + 1
+        return self.counts[user_id]
+
+
+@pytest.fixture
+def rate_limiter(app: FastAPI) -> MemoryRateLimiter:
+    """The in-memory rate limiter the `app` fixture installed."""
+    return cast(MemoryRateLimiter, app.dependency_overrides[get_rate_limiter]())
 
 
 class MemoryTodayCache:

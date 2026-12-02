@@ -150,3 +150,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Same-named Pydantic models get module-path OpenAPI names. Keep schema names unique.
 - Core conn.execute(select(Model)) yields columns, not entities. Select columns explicitly.
 - A new defaulted response field is required in TS. Update web item fixtures.
+- git add docs sweeps in untracked files. Stage named paths only.

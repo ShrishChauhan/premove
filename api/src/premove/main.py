@@ -10,16 +10,18 @@ from taskiq import AsyncBroker
 from taskiq_redis import RedisStreamBroker
 
 from premove import access_log
+from premove.auth import rate_limit
 from premove.auth.dependencies import require_user
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
 from premove.coach import store as coach_store
 from premove.coach.router import router as coach_router
 from premove.concepts.router import router as concepts_router
-from premove.db.engine import asyncpg_url
+from premove.db.engine import asyncpg_url, engine_options
 from premove.focus.router import router as focus_router
 from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
+from premove.health.router import HealthCache
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
 from premove.profile.router import router as profile_router
@@ -62,9 +64,13 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         # A stream broker redelivers jobs that a crashed worker never acknowledged.
         app.state.broker = broker or RedisStreamBroker(str(get_settings().valkey_url))
         # The engine opens no connection until the first request needs one.
-        app.state.db_engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
+        app.state.db_engine = create_async_engine(
+            asyncpg_url(str(get_settings().database_url)), **engine_options(get_settings())
+        )
         # The cache client connects on first use. Tests override `get_today_cache`.
         app.state.today_cache = connect(str(get_settings().valkey_url))
+        # The rate limiter connects on first use. Tests override `get_rate_limiter`.
+        app.state.rate_limiter = rate_limit.connect(str(get_settings().valkey_url))
         # The coach store and LLM client also connect on first use.
         app.state.coach_store = coach_store.connect(str(get_settings().valkey_url))
         app.state.coach_client = httpx.AsyncClient()
@@ -74,6 +80,7 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         finally:
             await app.state.broker.shutdown()
             await app.state.today_cache.close()
+            await app.state.rate_limiter.close()
             await app.state.coach_store.close()
             await app.state.coach_client.aclose()
             await app.state.db_engine.dispose()
@@ -89,15 +96,17 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         openapi_url="/openapi.json" if local else None,
     )
     access_log.install()
+    # One cache per process. It needs no settings, so it lives outside the lifespan.
+    app.state.health_cache = HealthCache()
 
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)
     app.include_router(oauth_router)
 
-    # Deny by default: every module router goes under require_user.
+    # Deny by default: every module router goes under require_user and the per-user limit.
     # include_router copies routes at call time, so fill `protected` first
     # and include it in the app last.
-    protected = APIRouter(dependencies=[Depends(require_user)])
+    protected = APIRouter(dependencies=[Depends(require_user), Depends(rate_limit.rate_limit)])
     for router in MODULE_ROUTERS:
         protected.include_router(router)
     app.include_router(protected)

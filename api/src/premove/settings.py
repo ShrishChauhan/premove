@@ -37,6 +37,13 @@ class Settings(AppMode):
     database_url: PostgresDsn
     valkey_url: RedisDsn
     healthz_timeout_s: float = 2.0
+    # /healthz checks Postgres at most once per this many seconds per process.
+    healthz_cache_s: float = 5.0
+    # SQLAlchemy pool per process. docs/reference/connection-budget.md sums them.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    # Requests per user per fixed minute on signed-in routes. Above it the API answers 429.
+    rate_limit_per_minute: int = 120
     # The web app's origin. Sign-in and sign-out redirect here.
     app_url: str = "http://127.0.0.1:3000"
     # Secure cookies need https. Local dev on http sets this to false in `.env`.

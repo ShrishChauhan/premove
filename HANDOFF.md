@@ -4,36 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-02
-- Task: F5 production hardening, PR 1 of 2. Plan `plans/phase-f-session-f5-breezy-wozniak-of-b022b074-7d36-4179-8568-2afd79ca8274.md`.
-- Branch: feat/prod-hardening. PR #124 open, CI green.
-- Status: PR 1 done. Waits for Cowork diff review and merge. PR 2 not started.
+- Task: F5 production limits, PR 2 of 2. Plan `plans/f5-pr-2-on-bright-teacup-of-d1d2e73c-def2-4e96-a888-d62ddd2c3fa1.md`.
+- Branch: feat/prod-limits. PR #125 open, CI green.
+- Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- `settings.py`: `AppMode` (`app_env`), `production_problems()`, `ProductionConfigError`. `get_settings()` raises in production.
-- `premove/config_check.py`: `main()` applies the rules in any mode. Prints field names only.
-- `main.py`: docs routes off in production. Calls `access_log.install()`.
-- `premove/access_log.py`: `StripQueryFilter` on `uvicorn.access`. `api/Dockerfile` adds `--log-level info`.
-- Cookies: `session_cookie_name()`, `oauth_cookie_name()`. `__Host-` names when Secure. Web `lib/auth/session-cookie.ts` reads both.
-- Docs: `.env.example` `APP_ENV`, `environment.md`, ARCHITECTURE.md, glossary.
+- `health/router.py`: `check_postgres()`, `HealthCache` (lock, monotonic clock, caches down too). `main.py` sets `app.state.health_cache`.
+- `settings.py`: `healthz_cache_s`, `db_pool_size`, `db_max_overflow`, `rate_limit_per_minute`.
+- `db/engine.py`: `engine_options()`. Used by `main.py` lifespan and `workers/.../tasks.py`.
+- `api/Dockerfile`: `ENV WEB_CONCURRENCY=1`.
+- `auth/rate_limit.py`: `ValkeyRateLimiter` (INCR+EXPIRE pipeline, 30 s breaker, one warning per open), `rate_key`, `retry_after`, `rate_limit` on the `protected` router.
+- `sessions/cache.py`: `valkey_client(url)` shared by the today cache and the limiter.
+- Tests: `test_health.py` (+4), `test_pool_settings.py` (2), `test_rate_limit.py` (9). `conftest.py` `MemoryRateLimiter`. `test_jobs.py` overrides `rate_limit`.
+- Docs: `docs/reference/rate-limits.md`, `connection-budget.md`, `environment.md` optional settings, ARCHITECTURE.md, glossary, docs/README.md.
 
 ## In progress (exact stopping point)
-- None. PR 2 starts from main after #124 merges.
+- None.
 
 ## Decisions made
-- Decisions 1 to 4 as recommended: two PRs, per-user limit 120/min (PR 2), config_check always strict, Valkey password required.
+- Decisions 1 and 2 as recommended. Cowork's required breaker folded in (design-notes Dec 2).
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-02 F5 PR 1, 3 lines (size, DB tests CI-only, unlisted files).
+- Issues: docs/process/issues-log.md, 2026-12-02 F5 PR 2, 5 lines (size 610, stray docs/design commit undone, test_jobs.py unlisted, DB tests CI-only).
+- `docs/design/chess-set/` and `Claude outputs/` stay untracked on disk. Not this task's files.
 
 ## Tests
-- Local: 279 API tests passed. 478 DB tests errored on connection refused only (Postgres down, no Docker).
-- ruff, mypy, web vitest `lib/auth` (10), typecheck, lint, format: clean. API client export: no diff.
-- `config_check` with local `.env`: exit 1, 8 field names. CI on #124: all jobs green.
+- Touched tests: 29 passed. 7 errors are DB tests in `test_auth.py` and `test_today_cache.py`: Postgres down locally.
+- Full local run: 294 API passed, 478 DB errors (connection refused only). Workers 5 passed.
+- ruff, mypy: clean. API client export: no diff. CI on #125: all jobs green.
 
 ## Next step (first thing the next session does)
-1. Shrish merges #124 with tools/merge-pr.ps1 after Cowork review.
-2. /pickup F5 PR 2 `feat/prod-limits` from main. Carry the plan's Cowork Review notes:
-   - `rate-limits.md`: list the public OAuth routes. Add a generous Cloudflare rule on `/api/auth/*` for F8.
-   - `rate-limits.md`: the fixed one-minute window allows up to 240 across a window edge.
-   - Cloudflare request logs keep the OAuth code. Note it for the F9 logging work.
+1. Shrish merges #125 with tools/merge-pr.ps1 after Cowork review.
+2. /pickup F6 `feat/privacy` from main (docs/product/phase-f-decisions.md row F6).
