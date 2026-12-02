@@ -352,6 +352,8 @@ Focus check-in PR 1 done on Dec 1: `user_focus` table, the proposal, its templat
 
 Focus check-in PR 2 done on Dec 1: `GET /focus`, `GET /focus/check-in` and `PUT /focus`, with the API client. The source column records proposed, alternative or chosen. A repeat save of the active kind keeps its week. A test guards that every stored timezone exists in Postgres. The page comes in PR 3.
 
+Focus check-in done on Dec 1 (PR 3, web): the Focus check-in row is done. `/focus` shows the server's turns. "Yes" saves the top proposal, and "Other options" lists every kind once. A new save and a repeat both show the confirm line and a link to today's session. `PUT /focus` now declares its 200 body. On home, a due check-in links above "Today's session". An active focus shows under it.
+
 Each session follows the usual loop: plan, Cowork review, tests first, docs step, PR, Cowork diff review.
 
 ## Decisions for Shrish
