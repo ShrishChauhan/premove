@@ -5,18 +5,16 @@ import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
 import { getMe } from "@/lib/auth/me";
-
-const SESSION_COOKIE = "premove_session";
+import { sessionCookieHeader } from "@/lib/auth/session-cookie";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 async function Account({ searchParams }: { searchParams: SearchParams }) {
   // Cache Components is on. Cookies and searchParams are read here, inside Suspense.
   const [cookieStore, params] = await Promise.all([cookies(), searchParams]);
-  const session = cookieStore.get(SESSION_COOKIE);
   const me = await getMe(
     process.env.API_URL ?? "http://127.0.0.1:8000",
-    session ? `${SESSION_COOKIE}=${session.value}` : undefined,
+    sessionCookieHeader(cookieStore),
   );
 
   if (me === "unreachable") return <p>Sign-in is not available right now.</p>;

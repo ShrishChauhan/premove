@@ -7,7 +7,12 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.auth.sessions import SESSION_COOKIE, create_session, hash_token
+from premove.auth.sessions import (
+    SESSION_COOKIE,
+    SESSION_COOKIE_LOCAL,
+    create_session,
+    hash_token,
+)
 from premove.settings import get_settings
 
 pytestmark = pytest.mark.anyio
@@ -118,12 +123,15 @@ async def test_session_cookie_flags(db: AsyncConnection, api: httpx.AsyncClient)
     await sign_in(db, api)
     await age_session(db, days=2)
 
-    cookie = (await api.get("/me")).headers["set-cookie"].lower()
+    cookie = (await api.get("/me")).headers["set-cookie"]
 
-    assert "httponly" in cookie
-    assert "samesite=lax" in cookie
-    assert "path=/" in cookie
-    assert "secure" in cookie
+    # Browsers accept a __Host- cookie only with Secure, Path=/ and no Domain.
+    assert cookie.startswith("__Host-premove_session=")
+    assert "; Path=/;" in cookie or cookie.endswith("; Path=/")
+    assert "domain" not in cookie.lower()
+    assert "httponly" in cookie.lower()
+    assert "samesite=lax" in cookie.lower()
+    assert "secure" in cookie.lower()
 
 
 async def test_session_cookie_not_secure_when_setting_off(
@@ -133,8 +141,12 @@ async def test_session_cookie_not_secure_when_setting_off(
         update={"cookie_secure": False}
     )
     await sign_in(db, api)
+    # Local http mode reads and writes the plain name.
+    api.cookies.set(SESSION_COOKIE_LOCAL, api.cookies[SESSION_COOKIE])
+    api.cookies.delete(SESSION_COOKIE)
     await age_session(db, days=2)
 
-    cookie = (await api.get("/me")).headers["set-cookie"].lower()
+    cookie = (await api.get("/me")).headers["set-cookie"]
 
-    assert "secure" not in cookie
+    assert cookie.startswith(f"{SESSION_COOKIE_LOCAL}=")
+    assert "secure" not in cookie.lower()

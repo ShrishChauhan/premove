@@ -13,7 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from premove.db.models import AuthSession, LinkedAccount, User
 from premove.settings import Settings
 
-SESSION_COOKIE = "premove_session"
+# Browsers accept a __Host- cookie only with Secure, Path=/ and no Domain. Local
+# dev runs on http, so it uses the plain name.
+SESSION_COOKIE = "__Host-premove_session"
+SESSION_COOKIE_LOCAL = "premove_session"
 SESSION_DAYS = 30
 SESSION_LIFETIME = timedelta(days=SESSION_DAYS)
 # Renew a session once it is a day old, so a busy user costs one write a day.
@@ -98,10 +101,15 @@ async def delete_session(db: AsyncConnection, session_id: UUID) -> None:
     await db.execute(delete(AuthSession).where(AuthSession.id == session_id))
 
 
+def session_cookie_name(settings: Settings) -> str:
+    """Return the session cookie name: prefixed when cookies are Secure."""
+    return SESSION_COOKIE if settings.cookie_secure else SESSION_COOKIE_LOCAL
+
+
 def set_session_cookie(response: Response, token: str, settings: Settings) -> None:
     """Put the session token in an httpOnly cookie for the full session lifetime."""
     response.set_cookie(
-        SESSION_COOKIE,
+        session_cookie_name(settings),
         token,
         max_age=int(SESSION_LIFETIME.total_seconds()),
         path="/",
@@ -114,5 +122,9 @@ def set_session_cookie(response: Response, token: str, settings: Settings) -> No
 def clear_session_cookie(response: Response, settings: Settings) -> None:
     """Tell the browser to drop the session cookie."""
     response.delete_cookie(
-        SESSION_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
+        session_cookie_name(settings),
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
     )

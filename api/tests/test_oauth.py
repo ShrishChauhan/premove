@@ -7,16 +7,17 @@ from uuid import UUID
 
 import httpx
 import pytest
-from conftest import APP_URL, LICHESS_URL
+from conftest import APP_URL, LICHESS_URL, make_test_settings
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.auth import oauth
 from premove.auth.lichess import LichessAccount, get_lichess_client
-from premove.auth.oauth import OAUTH_COOKIE, link_account
+from premove.auth.oauth import OAUTH_COOKIE, OAUTH_COOKIE_LOCAL, link_account
 from premove.auth.pkce import challenge_s256
 from premove.auth.sessions import SESSION_COOKIE
+from premove.settings import get_settings
 
 pytestmark = pytest.mark.anyio
 
@@ -106,14 +107,29 @@ async def test_start_redirects_to_lichess_with_pkce(api: httpx.AsyncClient) -> N
 
 
 async def test_start_sets_oauth_cookie_flags(api: httpx.AsyncClient) -> None:
-    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"].lower()
+    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"]
 
-    assert cookie.startswith(f"{OAUTH_COOKIE}=")
-    assert "httponly" in cookie
-    assert "samesite=lax" in cookie
-    assert "path=/" in cookie
-    assert "max-age=600" in cookie
-    assert "secure" in cookie
+    # Browsers accept a __Host- cookie only with Secure, Path=/ and no Domain.
+    assert cookie.startswith("__Host-premove_oauth=")
+    assert "; Path=/;" in cookie or cookie.endswith("; Path=/")
+    assert "domain" not in cookie.lower()
+    assert "httponly" in cookie.lower()
+    assert "samesite=lax" in cookie.lower()
+    assert "max-age=600" in cookie.lower()
+    assert "secure" in cookie.lower()
+
+
+async def test_oauth_cookie_plain_name_when_not_secure(
+    app: FastAPI, api: httpx.AsyncClient
+) -> None:
+    app.dependency_overrides[get_settings] = lambda: make_test_settings().model_copy(
+        update={"cookie_secure": False}
+    )
+
+    cookie = (await api.get("/auth/lichess/start")).headers["set-cookie"]
+
+    assert cookie.startswith(f"{OAUTH_COOKIE_LOCAL}=")
+    assert "secure" not in cookie.lower()
 
 
 async def test_callback_signs_in_new_user(

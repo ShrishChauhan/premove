@@ -2,16 +2,14 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { SetupForm } from "@/app/setup/setup-form";
+import { sessionCookieHeader } from "@/lib/auth/session-cookie";
 import { getTrainingSettings } from "@/lib/setup/training-settings";
-
-const SESSION_COOKIE = "premove_session";
 
 async function SetupFromApi() {
   // Cache Components is on. The cookie is read here, inside Suspense.
-  const session = (await cookies()).get(SESSION_COOKIE);
   const settings = await getTrainingSettings(
     process.env.API_URL ?? "http://127.0.0.1:8000",
-    session ? `${SESSION_COOKIE}=${session.value}` : undefined,
+    sessionCookieHeader(await cookies()),
   );
 
   if (settings === "unreachable") return <p>Setup is not available right now.</p>;
