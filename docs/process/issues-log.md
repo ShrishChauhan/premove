@@ -355,3 +355,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-02 | F5 PR 2 | `git add docs` committed untracked `docs/design/chess-set/` files. A later commit untracked them, files kept on disk | fixed | Stage named paths, never a whole folder with untracked files
 2026-12-02 | F5 PR 2 | Not in the plan's file list: `api/tests/test_jobs.py` | open | It builds its own app, so it overrides `rate_limit`. Cowork: accept
 2026-12-02 | F5 PR 2 | Docker not started. DB tests ran in CI only | open | 294 non-DB tests passed locally. CI python job green
+2026-12-03 | F6 PR 1 | The push to feat/privacy started no CI run. Dispatched CI by hand. The delayed push run was then cancelled by the concurrency group | fixed | Reran the push run. Both runs green on fa13b58
+2026-12-03 | F6 PR 1 | Plan step 9 implied a controlled checkbox. A tick before hydration would leave the button disabled | fixed | `SignIn` uses an uncontrolled box and reads it on mount. Cowork: accept
+2026-12-03 | F6 PR 1 | Plan expected no API client diff. The start route gained a query parameter, so openapi.json and schema.d.ts changed | fixed | Regenerated and committed both
+2026-12-03 | F6 PR 1 | `web/app/page.test.tsx` not changed. It covers only the loading fallback of a server component | open | E2E checks the 18+ line and the `signin-age` notice. Cowork: accept
