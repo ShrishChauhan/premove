@@ -4,32 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-02
-- Task: docs only. Maia license facts, Phase F docs, D7 deferral. No plan file (docs-only task from Shrish's prompt).
-- Branch: feat/docs-licenses-phase-f. PR #123 open.
-- Status: done. Waits for Cowork diff review and merge.
+- Task: F5 production hardening, PR 1 of 2. Plan `plans/phase-f-session-f5-breezy-wozniak-of-b022b074-7d36-4179-8568-2afd79ca8274.md`.
+- Branch: feat/prod-hardening. PR #124 open, CI green.
+- Status: PR 1 done. Waits for Cowork diff review and merge. PR 2 not started.
 
 ## Done
-- Committed `docs/product/chesscom-design.md` and `docs/product/phase-f-decisions.md` as drafted.
-- `architecture-stack-and-costs.md` license audit: new Maia line. Maia-2 checkpoints MIT (author email, Dec 1). Maia-3 AGPL-3.0, Maia-2 only. Piece-set check kept.
-- `skill-tree-design.md` section 14 rewritten with the email facts. Axis dependency and level 5 lines no longer wait on the license.
-- `design-notes.md`: Dec 1 Maia license line.
-- `phase-f-decisions.md`: Decision 8, D7 deferred to after the soft launch.
-- Committed `plans/d7-transfer-check-and-polished-goblet-of-873e0de3-...md`. Decision 8 cites its Cowork review.
+- `settings.py`: `AppMode` (`app_env`), `production_problems()`, `ProductionConfigError`. `get_settings()` raises in production.
+- `premove/config_check.py`: `main()` applies the rules in any mode. Prints field names only.
+- `main.py`: docs routes off in production. Calls `access_log.install()`.
+- `premove/access_log.py`: `StripQueryFilter` on `uvicorn.access`. `api/Dockerfile` adds `--log-level info`.
+- Cookies: `session_cookie_name()`, `oauth_cookie_name()`. `__Host-` names when Secure. Web `lib/auth/session-cookie.ts` reads both.
+- Docs: `.env.example` `APP_ENV`, `environment.md`, ARCHITECTURE.md, glossary.
 
 ## In progress (exact stopping point)
-- None.
+- None. PR 2 starts from main after #124 merges.
 
 ## Decisions made
-- Premove uses Maia-2 only. Keep the copyright notice and LICENSE text with the ONNX weights.
-- D7 waits until after the soft launch (Cowork review, Decision 5 Option B).
+- Decisions 1 to 4 as recommended: two PRs, per-user limit 120/min (PR 2), config_check always strict, Valkey password required.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-02 docs licenses, 1 line (D7 plan file committed).
+- Issues: docs/process/issues-log.md, 2026-12-02 F5 PR 1, 3 lines (size, DB tests CI-only, unlisted files).
 
 ## Tests
-- No code touched. Pre-commit (gitleaks, vale) passed. Vale warnings are on pre-existing lines only.
+- Local: 279 API tests passed. 478 DB tests errored on connection refused only (Postgres down, no Docker).
+- ruff, mypy, web vitest `lib/auth` (10), typecheck, lint, format: clean. API client export: no diff.
+- `config_check` with local `.env`: exit 1, 8 field names. CI on #124: all jobs green.
 
 ## Next step (first thing the next session does)
-1. After Shrish merges #123: F1 runs in Cowork and Claude Design (no branch).
-2. Then /pickup F2 `feat/design-landing-report` from main.
+1. Shrish merges #124 with tools/merge-pr.ps1 after Cowork review.
+2. /pickup F5 PR 2 `feat/prod-limits` from main. Carry the plan's Cowork Review notes:
+   - `rate-limits.md`: list the public OAuth routes. Add a generous Cloudflare rule on `/api/auth/*` for F8.
+   - `rate-limits.md`: the fixed one-minute window allows up to 240 across a window edge.
+   - Cloudflare request logs keep the OAuth code. Note it for the F9 logging work.

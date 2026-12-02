@@ -1,6 +1,6 @@
 # Plan: F5 production hardening
 
-- Status: draft
+- Status: in progress. PR 1 done (steps 1 to 16, PR #124, CI green). PR 2 not started
 - Session: F5 (Phase F)
 - Task: close the "before production" items in the issues log that need code: cookie, docs, healthz, logs, processes per core, rate limits
 - Branch: `feat/prod-hardening` (PR 1, this session). `feat/prod-limits` (PR 2, next session, from main after PR 1 merges)
