@@ -38,7 +38,7 @@ The axis measures that balance with "how human does this move look".
 - Moves left out: opening book moves, forced moves, recaptures, and moves with one legal reply.
 - A related report stat: "hidden finds", meaning strong moves that Maia rates as unlikely for the user's rating. This follows a Lichess blog idea that pairs a large engine gap with a low Maia probability.
 
-Dependency: this axis needs Maia in the analysis. Until the Maia license is confirmed, the spike can test a fallback that uses only time and accuracy. The fallback: fast moves are as accurate as slow ones (Intuitive), or accuracy rises with thinking time (Calculating).
+Dependency: this axis needs Maia in the analysis. The Maia-2 license is confirmed (section 14). Until Maia-2 runs in the analysis, the spike can test a fallback that uses only time and accuracy. The fallback: fast moves are as accurate as slow ones (Intuitive), or accuracy rises with thinking time (Calculating).
 
 ## 3. The 16 starting personalities (draft names)
 
@@ -146,7 +146,7 @@ Evolution 2 deepens the same rule: a dominant branch earns its master form, for 
 5. The starting personality and its axis bars on the report (Phase F).
 6. Levels 3 and 4: ghost-board calculation and combine lessons.
 7. The skill tree view, sandbox choice and evolution, after the coach eval follow-ups.
-8. Level 5 with Maia, after the license is confirmed, plus master games.
+8. Level 5 with Maia-2 (license confirmed, section 14), plus master games.
 
 ## 10. Data (draft)
 - `user_type`: axis scores, letters, strengths and `measured_at`. The origin locks at the first evolution.
@@ -178,11 +178,15 @@ Evolution 2 deepens the same rule: a dominant branch earns its master form, for 
 5. Long session: a fixed 10 minutes (recommended) or the player picks the length.
 6. Test the draft names, or run a naming pass first.
 
-## 14. Maia licensing (checked 2026-11-30)
+## 14. Maia licensing (checked 2026-11-30, weights confirmed 2026-12-01)
 - Maia-1 (`CSSLab/maia-chess`): GPL-3.0. Weights ship in the repo and run under lc0.
 - Maia-2 (`CSSLab/maia2`): MIT, "Copyright (c) 2024 CSSLab". The license text does not mention the model weights. The weights download separately.
-- Maia-3 (`CSSLab/maia3`): AGPL-3.0. The weights download from Hugging Face. No weights license is stated. The README recommends Maia-3 for new projects.
-- Plan: build on Maia-2 after written confirmation that the weights are MIT. Ask about Maia-3 weights in the same email. Treat any Maia-3 use like Stockfish: a separate worker file, with its source offered.
+- Maia-2 weights (confirmed Dec 1, 2026): author Joseph Tang confirmed by email that the released blitz and rapid checkpoints are MIT, like the code.
+  - Commercial use, ONNX conversion and self-hosting are allowed.
+  - The only requirement: keep the copyright notice and the LICENSE text.
+  - A citation is welcome but not required.
+- Maia-3 (`CSSLab/maia3`): AGPL-3.0, checkpoints included. The weights download from Hugging Face. The README recommends Maia-3 for new projects.
+- Decision: Premove uses Maia-2 only. Maia-3 stays out because of AGPL-3.0.
 
 ## 15. Doc updates (applied 2026-12-01)
 - `design-notes.md`: a dated line for this proposal.
