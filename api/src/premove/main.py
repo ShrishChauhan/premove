@@ -16,7 +16,7 @@ from premove.auth.router import router as auth_router
 from premove.coach import store as coach_store
 from premove.coach.router import router as coach_router
 from premove.concepts.router import router as concepts_router
-from premove.db.engine import asyncpg_url
+from premove.db.engine import asyncpg_url, engine_options
 from premove.focus.router import router as focus_router
 from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
@@ -63,7 +63,9 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         # A stream broker redelivers jobs that a crashed worker never acknowledged.
         app.state.broker = broker or RedisStreamBroker(str(get_settings().valkey_url))
         # The engine opens no connection until the first request needs one.
-        app.state.db_engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
+        app.state.db_engine = create_async_engine(
+            asyncpg_url(str(get_settings().database_url)), **engine_options(get_settings())
+        )
         # The cache client connects on first use. Tests override `get_today_cache`.
         app.state.today_cache = connect(str(get_settings().valkey_url))
         # The coach store and LLM client also connect on first use.

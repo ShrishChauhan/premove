@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from taskiq import AsyncBroker, Context, TaskiqDepends, TaskiqEvents, TaskiqState
 from taskiq.kicker import AsyncKicker
 
-from premove.db.engine import asyncpg_url
+from premove.db.engine import asyncpg_url, engine_options
 from premove.jobs.names import CUE_TICK, PING, PREWARM_SESSION, SEND_REMINDER
 from premove.push import cues
 from premove.push.cues import due_prewarms, due_reminders, tick_of, unreadable_zones
@@ -44,7 +44,10 @@ class WorkerResources:
     def connect(self) -> AbstractAsyncContextManager[AsyncConnection]:
         """A connection in its own transaction."""
         if self._engine is None:
-            self._engine = create_async_engine(asyncpg_url(str(get_settings().database_url)))
+            settings = get_settings()
+            self._engine = create_async_engine(
+                asyncpg_url(str(settings.database_url)), **engine_options(settings)
+            )
         return self._engine.begin()
 
     @property

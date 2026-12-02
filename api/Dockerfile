@@ -27,4 +27,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 USER app
 EXPOSE 8000
+# Uvicorn reads WEB_CONCURRENCY as its default worker count, so no --workers flag.
+# One process locally. F8's production Compose sets 2, one per OCPU.
+ENV WEB_CONCURRENCY=1
 CMD ["uvicorn", "premove.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]
