@@ -1,6 +1,6 @@
 # Plan: F5 PR 2, production limits
 
-- Status: approved
+- Status: done (PR #125, CI green)
 - Session: F5 PR 2 (Phase F)
 - Task: healthz cache, pool sizes, connection budget, processes per core, rate-limit table and per-user limit
 - Branch: `feat/prod-limits` from main (PR 1 #124 merged as 460f04e)
