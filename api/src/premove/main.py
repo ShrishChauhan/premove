@@ -20,6 +20,7 @@ from premove.db.engine import asyncpg_url
 from premove.focus.router import router as focus_router
 from premove.games.imports import router as games_import_router
 from premove.games.router import router as games_router
+from premove.health.router import HealthCache
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
 from premove.profile.router import router as profile_router
@@ -89,6 +90,8 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         openapi_url="/openapi.json" if local else None,
     )
     access_log.install()
+    # One cache per process. It needs no settings, so it lives outside the lifespan.
+    app.state.health_cache = HealthCache()
 
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)
