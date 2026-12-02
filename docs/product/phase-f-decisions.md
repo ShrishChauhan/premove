@@ -115,7 +115,7 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | F6 | feat/privacy | Privacy page, account deletion, data export, the 18+ checkbox and `age_confirmed_at` | API tests cover deletion of every user table. Sign-in stays disabled until the box is ticked |
 | F7 | feat/authz-tests | User A against user B for every endpoint | Every endpoint covered |
 | F8 | feat/deploy | Compose prod profile, tunnel, deploy and rollback script, runbook | App reachable on the domain |
-| F9 | feat/backups-monitoring | Encrypted nightly backup to R2, restore script, Sentry, uptime, VM checks | Exit test 2 passes |
+| F9 | feat/backups-monitoring | Encrypted nightly backup to R2, restore script, Sentry, uptime, VM checks. Backup retention stays within the 8-week window the privacy page states | Exit test 2 passes |
 | F10 | feat/metrics | PostHog events for activation, D1, D7 and weekly learning-active users | Events visible for a test user |
 | F11 | none | Load test, go-live checklist, real secrets, soft launch | Exit test 1 passes |
 

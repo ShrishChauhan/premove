@@ -1,6 +1,6 @@
 # F6 Privacy: 18+ sign-in gate, account deletion, data export, privacy page
 
-- Status: in progress. PR 1 done (steps 1 to 15, PR #126). PR 2 and PR 3 not started
+- Status: in progress. PR 1 done (steps 1 to 15, PR #126). PR 2 in progress (`feat/privacy-delete`). PR 3 not started
 - Session: F6 (docs/product/phase-f-decisions.md, Session plan row F6)
 - Task: privacy page, account deletion, data export, the 18+ checkbox and `age_confirmed_at`
 - Branch: `feat/privacy` for PR 1. PR 2 and PR 3 each branch from main after the previous one merges.
