@@ -93,9 +93,9 @@ Details: `docs/product/phase-c-decisions.md`.
 
 ### Sign-in (Phase D)
 1. The landing page links to `/api/auth/lichess/start`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
-2. The API stores a state and a PKCE verifier in the `premove_oauth` cookie and redirects to Lichess.
+2. The API stores a state and a PKCE verifier in the `premove_oauth` cookie (`__Host-premove_oauth` when Secure) and redirects to Lichess.
 3. Lichess sends the browser back to `/api/auth/lichess/callback`. The API trades the code for a token, reads the account and revokes the token.
-4. The API links the account to a user, stores a session hash in `auth_sessions` and sets the `premove_session` cookie.
+4. The API links the account to a user, stores a session hash in `auth_sessions` and sets the `premove_session` cookie (`__Host-premove_session` when Secure).
 5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username.
 
 Details: `docs/product/phase-d-decisions.md` and `api/README.md`.

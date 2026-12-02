@@ -6,6 +6,7 @@ The API and worker read `.env` from the working directory. Run them from the rep
 
 | Variable | Used by | Local value | Meaning |
 |---|---|---|---|
+| `APP_ENV` | api | `local` | `local` or `production`. Production hides `/docs`, `/redoc` and `/openapi.json` and refuses to start with placeholder or unsafe settings |
 | `POSTGRES_USER` | Compose (`postgres`) | `changeme` | Database user that Compose creates |
 | `POSTGRES_PASSWORD` | Compose (`postgres`) | `changeme` | Password of that user. Do not use `@`, `/` or `:` |
 | `POSTGRES_DB` | Compose (`postgres`) | `premove` | Database that Compose creates |
@@ -14,7 +15,7 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `TEST_DATABASE_URL` | pytest | `postgresql://changeme:changeme@127.0.0.1:5432/premove_test` | Test database. Its name must end in `_test` |
 | `API_URL` | web (server side) | `http://127.0.0.1:8000` | Where the Next.js server calls the API. Compose sets `http://api:8000` |
 | `APP_URL` | api | `http://127.0.0.1:3000` | The web app's origin. Sign-in and sign-out redirect here. The Lichess callback is `APP_URL/api/auth/lichess/callback` |
-| `COOKIE_SECURE` | api | `false` | Marks the sign-in cookies Secure. Local http needs `false`. Production sets `true`. The code default is `true` |
+| `COOKIE_SECURE` | api | `false` | Marks the sign-in cookies Secure. Local http needs `false`. Production sets `true`. The code default is `true`. When `true`, the cookie names carry the `__Host-` prefix |
 | `LICHESS_URL` | api | `https://lichess.org` | Lichess base URL for sign-in. The Playwright run points it at a fake Lichess |
 | `LICHESS_CLIENT_ID` | api | `premove-local` | A free string that names the app on the Lichess consent screen. No registration |
 | `VAPID_PUBLIC_KEY` | api | `changeme` | Web push public key, base64url. Push stays off while it is `changeme` |
@@ -35,4 +36,5 @@ Before production:
 - Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
 - Put a real VAPID key pair and subject into `.env`. Make the pair once in a terminal with `uv run python -m premove.push.keys`. It prints a `VAPID_PUBLIC_KEY=` and a `VAPID_PRIVATE_KEY=` line. Copy both into `.env`. Keep the private key out of chat and out of git.
 - A new key pair makes every stored subscription fail. Browsers resubscribe on their next end screen. The worker deletes the old rows when their sends answer 404 or 410.
-- Phase F adds a startup check that rejects the placeholder values.
+- Run `uv run python -m premove.config_check` from the repo root. It applies the production rules whatever `APP_ENV` says. It prints each failed field name, or `Production config OK`.
+- Then set `APP_ENV=production`. The API refuses to start while any rule fails.
