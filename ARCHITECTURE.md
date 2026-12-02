@@ -59,9 +59,9 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 
 | Module | Job | Status |
 |---|---|---|
-| `health` | `GET /healthz`: is the API up, can it reach Postgres | Done |
+| `health` | `GET /healthz`: is the API up, can it reach Postgres. Caches the check for 5 s per process | Done |
 | `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
-| `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, `GET /me`, `POST /auth/sign-out` | Done (D1) |
+| `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, the per-user rate limit, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `games` | `GET /games/pending`: the user's games with no analysis yet, newest first, with their raw export lines. `POST /games/{game_id}/analysis`: stores one game's move facts and engine lines after a server replay. `schemas.py`: the upload bodies and `ENGINE_SHA256`. `imports.py`: `GET /games/import` gives the browser its export window, `POST /games/import` stores the raw lines it fetched | Pending list and upload done (D3 parts 3a and 3b). Browser import endpoint done (D3 follow-up part 1) |
 | `importer` | Import games from Lichess on the server. `store.py`: `GameStore` and `PostgresGameStore`. `lichess.py`: `export_lines` with 429 back-off. `sync.py`: `import_lines` stores export lines from the browser upload and from `sync_account`. `sync_account` runs a server export for one account. No job calls it yet | Store, export client and import done (D3 parts 1 and 2). Nightly sync removed (D3 follow-up part 3) |

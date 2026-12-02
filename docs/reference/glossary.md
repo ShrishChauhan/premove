@@ -97,6 +97,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Module router | The FastAPI router of a module. It goes in `MODULE_ROUTERS` | `MODULE_ROUTERS` |
 | Pending game | A stored game with no analysis yet. `games.analyzed_at` is NULL | `list_pending`, `ix_games_pending` |
 | Job | A unit of slow work that the worker runs from the queue | |
+| Connection budget | The most Postgres connections all processes can open at once. `docs/reference/connection-budget.md` sums it | `engine_options` |
+| Per-user rate limit | Requests one user may send per fixed minute on signed-in routes. Above it the API answers 429 | `rate_limit`, `ValkeyRateLimiter` |
 | Canonical zone | An IANA zone on a `Z` line of `tzdata.zi`, except four System V names such as PST8PDT. The only form stored in `users.timezone`. The API maps each alias to one | `zone_links`, `check_timezone`, `SYSTEM_V_LINKS` |
 | Task name | The string that names a job. The API sends jobs by task name | `premove.jobs.names` |
 | Cue tick | The worker job every 15 minutes, at `floor(now, 15 min)` UTC. It sends a reminder for each cue in `(tick - 30 min, tick]` that is not claimed yet. One lost tick sends at most 30 minutes late | `cue_tick`, `tick_of`, `due_reminders` |

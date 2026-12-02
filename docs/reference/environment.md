@@ -22,6 +22,16 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `VAPID_PRIVATE_KEY` | api, worker | `changeme` | Web push private key. Push stays off while it is `changeme` |
 | `VAPID_SUBJECT` | worker | `mailto:changeme@example.com` | Contact the push services see in the VAPID claim |
 
+Optional settings. They are not in `.env.example` because the defaults fit every mode:
+
+| Variable | Used by | Default | Meaning |
+|---|---|---|---|
+| `HEALTHZ_CACHE_S` | api | `5.0` | `/healthz` checks Postgres at most once per this many seconds per process |
+| `DB_POOL_SIZE` | api, worker | `5` | SQLAlchemy pool size per process. See `connection-budget.md` |
+| `DB_MAX_OVERFLOW` | api, worker | `5` | Extra connections a pool opens for bursts |
+| `RATE_LIMIT_PER_MINUTE` | api | `120` | Requests per user per minute on signed-in routes. See `rate-limits.md` |
+| `WEB_CONCURRENCY` | `api/Dockerfile` (uvicorn) | `1` | API processes in the container. F8's production Compose sets `2` |
+
 Variables that only tools set:
 
 | Variable | Set by | Meaning |
