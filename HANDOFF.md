@@ -4,36 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-03
-- Task: F6 privacy, PR 1 of 3 (18+ age gate). Plan `plans/phase-f-session-f6-whimsical-map-of-d42130d5-302d-42fb-8ef1-1842cbf5ce57.md`.
-- Branch: feat/privacy. PR #126 open, CI green.
-- Status: PR 1 done. Waits for Cowork diff review and merge. PR 2 and PR 3 not started.
+- Task: F6 privacy, PR 2 of 3 (deletion and export API). Plan `plans/f6-pr-2-on-binary-bachman-of-869adb65-bb53-4f93-83f5-766370de4bd4.md`.
+- Branch: feat/privacy-delete. PR #127 open, CI green.
+- Status: PR 2 done. Waits for Cowork diff review and merge. PR 3 not started.
 
 ## Done
-- `auth/oauth.py`: `start(age_confirmed: bool = False)` redirects to `/?signin=age`, no cookie, when false. `callback` sets `users.age_confirmed_at` only when NULL.
-- `db/models.py` `User.age_confirmed_at`. Migration `4f62e8be8219_users_age_confirmed_at.py`.
-- `web/app/sign-in.tsx` `SignIn`: uncontrolled 18+ box read on mount, button disabled until ticked, `aria-describedby` to "Tick the box to sign in.".
-- 7 links replaced. `SIGN_IN` export removed. `GuestSignIn` now wraps `SignIn`.
-- `web/app/page.tsx`: 18+ landing line, `signin-age` notice.
-- E2E specs tick the box. `sign-in.spec.ts` adds a disabled check and a bare-start check.
-- API client regenerated. Docs: ARCHITECTURE.md, glossary, schema-v1.md.
+- `api/src/premove/privacy/tables.py`: `USER_TABLES` (18 owner filters), `SHARED_TABLES`, `EXPORT_LEAVES_OUT`, `SECRET_COLUMNS`.
+- `privacy/store.py`: `delete_user` (keys, user delete, auth_tokens by email, unshared `game_exports` via one array param). `export_user`.
+- `privacy/router.py`: `require_app_origin`, `POST /me/delete` (303 to `{app_url}/?deleted=1`), `GET /me/export` (attachment). Added to `MODULE_ROUTERS`.
+- Cowork notes applied: local-dev Origin line and no CORS on `/me/*` in `docs/reference/data-deletion.md`. Only `games.game_key` names `game_exports` keys (grepped).
+- API client regenerated. Docs: data-deletion.md, ARCHITECTURE, glossary, rate-limits, docs/README, F9 row.
 
 ## In progress (exact stopping point)
-- None. PR 1 complete.
+- None. PR 2 complete.
 
 ## Decisions made
-- Decisions 1 to 6 as recommended (Shrish, 2026-12-02).
-- Origin check on `POST /me/delete` and the F9 retention line go in PR 2, as Shrish said.
+- None new. Decisions 1 to 6 hold.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-03 F6 PR 1, 4 lines.
+- Issues: docs/process/issues-log.md, 2026-12-03 F6 PR 2, 3 lines.
 - `docs/design/` and `Claude outputs/` stay untracked on disk. Not this task's files.
 
 ## Tests
-- API (Docker up): oauth, schema_accounts, migrations, rate_limit, auth: 56 passed. ruff, mypy clean.
-- Web: 512 passed. Touched files rerun at handoff: 59 passed. lint, typecheck, format:check clean.
-- CI on #126: all jobs green, e2e included. Docker stopped.
+- `api/tests/test_privacy.py`: 17 passed. Full API suite (Docker up): 795 passed. ruff, format, mypy clean.
+- `npm run typecheck -w @premove/web`: pass.
+- CI on #127: all jobs green, e2e included. chess-core-py and ml skipped (paths). Docker stopped.
 
 ## Next step (first thing the next session does)
-1. Shrish merges #126 with tools/merge-pr.ps1 after Cowork review.
-2. /pickup F6 PR 2 `feat/privacy-delete` from main. Include the Origin check and the F9 retention line.
+1. Shrish merges #127 with tools/merge-pr.ps1 after Cowork review.
+2. /pickup F6 PR 3 `feat/privacy-page` from main: `/privacy`, `/account`, deleted notice. Parent plan "PR 3 design".

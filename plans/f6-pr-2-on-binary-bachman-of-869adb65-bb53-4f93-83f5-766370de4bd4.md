@@ -1,6 +1,6 @@
 # F6 PR 2: account deletion and data export API
 
-- Status: draft
+- Status: done (steps 1 to 12, PR #127)
 - Session: F6 PR 2 of 3 (docs/product/phase-f-decisions.md, Session plan row F6)
 - Task: `privacy` API module with the table map, `POST /me/delete`, `GET /me/export`, API client
 - Branch: `feat/privacy-delete`, from main at c3c29ef (PR #126 merged)
