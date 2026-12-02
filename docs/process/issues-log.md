@@ -346,3 +346,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-01 | Focus check-in PR 3 | Laptop had under 1 GB free RAM. API DB tests ran in CI only, not locally | open | Cowork: accept
 2026-12-01 | Focus check-in PR 3 | Home loading line sits under "Today's session". A due answer then moves that link down one line | open | Cowork: accept
 2026-12-01 | Focus check-in PR 3 | gh pr create returned a GraphQL error once. A retry opened the PR | closed | none
+2026-12-02 | Docs licenses | Committed the untracked D7 plan file because phase-f Decision 8 cites its Cowork review | open | Cowork: accept or drop from the PR
