@@ -32,7 +32,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth/lichess")
 
 # Holds "<state>.<verifier>" between start and callback. Neither value contains a dot.
-OAUTH_COOKIE = "premove_oauth"
+# The __Host- name needs Secure and Path=/, like the session cookie.
+OAUTH_COOKIE = "__Host-premove_oauth"
+OAUTH_COOKIE_LOCAL = "premove_oauth"
 OAUTH_COOKIE_MAX_AGE_S = 600
 PROVIDER = "lichess"
 
@@ -41,6 +43,11 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 class SignInFailed(Exception):
     """The callback cannot finish: Lichess said no, or the state does not match."""
+
+
+def oauth_cookie_name(settings: Settings) -> str:
+    """Return the OAuth state cookie name: prefixed when cookies are Secure."""
+    return OAUTH_COOKIE if settings.cookie_secure else OAUTH_COOKIE_LOCAL
 
 
 def callback_url(settings: Settings) -> str:
@@ -65,7 +72,7 @@ async def start(settings: SettingsDep) -> RedirectResponse:
     response = RedirectResponse(f"{settings.lichess_url}/oauth?{query}", status.HTTP_302_FOUND)
     # Lax, not Strict: Strict would drop the cookie on the redirect back from Lichess.
     response.set_cookie(
-        OAUTH_COOKIE,
+        oauth_cookie_name(settings),
         f"{state}.{verifier}",
         max_age=OAUTH_COOKIE_MAX_AGE_S,
         path="/",
@@ -92,7 +99,9 @@ async def callback(
     """
     response: RedirectResponse
     try:
-        code, verifier = _check_state(request.cookies.get(OAUTH_COOKIE), state, code, error)
+        code, verifier = _check_state(
+            request.cookies.get(oauth_cookie_name(settings)), state, code, error
+        )
         token = await exchange_code(
             lichess,
             code=code,
@@ -195,5 +204,9 @@ def _check_state(
 
 def _clear_oauth_cookie(response: Response, settings: Settings) -> None:
     response.delete_cookie(
-        OAUTH_COOKIE, path="/", secure=settings.cookie_secure, httponly=True, samesite="lax"
+        oauth_cookie_name(settings),
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
     )

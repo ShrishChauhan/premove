@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from taskiq import AsyncBroker
 from taskiq_redis import RedisStreamBroker
 
+from premove import access_log
 from premove.auth.dependencies import require_user
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
@@ -26,7 +27,7 @@ from premove.profile.training_settings import router as training_settings_router
 from premove.push.router import router as push_router
 from premove.sessions.cache import connect
 from premove.sessions.router import router as sessions_router
-from premove.settings import get_settings
+from premove.settings import AppMode, get_settings
 
 # Module routers. Each one needs auth on every route. Add new modules here.
 MODULE_ROUTERS: list[APIRouter] = [
@@ -77,7 +78,17 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
             await app.state.coach_client.aclose()
             await app.state.db_engine.dispose()
 
-    app = FastAPI(title="Premove API", lifespan=lifespan)
+    # Production hides /docs, /redoc and /openapi.json. app.openapi() still builds
+    # the schema for the API client export.
+    local = AppMode().app_env == "local"
+    app = FastAPI(
+        title="Premove API",
+        lifespan=lifespan,
+        docs_url="/docs" if local else None,
+        redoc_url="/redoc" if local else None,
+        openapi_url="/openapi.json" if local else None,
+    )
+    access_log.install()
 
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)

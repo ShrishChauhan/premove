@@ -5,10 +5,10 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, Response, status
 
 from premove.auth.sessions import (
-    SESSION_COOKIE,
     SessionUser,
     load_session,
     renew_session,
+    session_cookie_name,
     set_session_cookie,
 )
 from premove.db.session import Db
@@ -29,7 +29,7 @@ async def require_user(
     Raises:
         HTTPException: 401 when the cookie is missing, unknown or expired.
     """
-    token = request.cookies.get(SESSION_COOKIE)
+    token = request.cookies.get(session_cookie_name(settings))
     session = None if token is None else await load_session(db, token)
     if token is None or session is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not signed in")

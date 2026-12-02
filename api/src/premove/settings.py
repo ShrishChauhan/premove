@@ -1,6 +1,8 @@
 """API and worker settings from the environment and `.env`."""
 
 from functools import lru_cache
+from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import PostgresDsn, RedisDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -9,13 +11,28 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PLACEHOLDER = "changeme"
 
 
-class Settings(BaseSettings):
+# The `.env.example` Lichess client id. Production names the app properly.
+LOCAL_LICHESS_CLIENT_ID = "premove-local"
+
+
+class ProductionConfigError(RuntimeError):
+    """Production mode found placeholder or unsafe settings."""
+
+
+class AppMode(BaseSettings):
+    """The run mode alone. It has no required fields, so it reads without a database URL."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # "production" hides the API docs and refuses placeholder settings at startup.
+    app_env: Literal["local", "production"] = "local"
+
+
+class Settings(AppMode):
     """Settings from the environment and `.env`.
 
     Reads `.env` from the working directory. Run the API from the repo root.
     """
-
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: PostgresDsn
     valkey_url: RedisDsn
@@ -53,10 +70,41 @@ class Settings(BaseSettings):
         return PLACEHOLDER not in (self.coach_llm_api_key, self.coach_llm_model)
 
 
+def production_problems(settings: Settings) -> list[str]:
+    """Return the names of the fields that break a production rule.
+
+    Applies the rules whatever `app_env` says. Names only, never values, because
+    the URLs hold passwords. Coach LLM placeholders pass: the LLM stays off until
+    its eval gate passes.
+    """
+    db = urlsplit(str(settings.database_url))
+    valkey = urlsplit(str(settings.valkey_url))
+    failed = {
+        "cookie_secure": not settings.cookie_secure,
+        "app_url": not settings.app_url.startswith("https://"),
+        "lichess_url": not settings.lichess_url.startswith("https://"),
+        "lichess_client_id": settings.lichess_client_id == LOCAL_LICHESS_CLIENT_ID
+        or PLACEHOLDER in settings.lichess_client_id,
+        "database_url": PLACEHOLDER in (db.username, db.password),
+        "valkey_url": valkey.password in (None, "", PLACEHOLDER),
+        "vapid_public_key": PLACEHOLDER in settings.vapid_public_key,
+        "vapid_private_key": PLACEHOLDER in settings.vapid_private_key,
+        "vapid_subject": PLACEHOLDER in settings.vapid_subject,
+    }
+    return [field for field, bad in failed.items() if bad]
+
+
 @lru_cache
 def get_settings() -> Settings:
     """Return the settings, read once.
 
     Used as a FastAPI dependency, so tests replace it with `dependency_overrides`.
+
+    Raises:
+        ProductionConfigError: `APP_ENV=production` and a production rule fails.
     """
-    return Settings()
+    settings = Settings()
+    # Not a Pydantic validator: its errors print the input, which holds passwords.
+    if settings.app_env == "production" and (problems := production_problems(settings)):
+        raise ProductionConfigError(f"Production settings fail: {', '.join(problems)}")
+    return settings
