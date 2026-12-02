@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from taskiq import InMemoryBroker
 
 from premove.auth.dependencies import require_user
+from premove.auth.rate_limit import rate_limit
 from premove.jobs.names import PING
 from premove.main import create_app
 
@@ -24,6 +25,8 @@ def test_ping_route_queues_job() -> None:
     broker.register_task(stub_ping, task_name=PING)
     app = create_app(broker=broker)
     app.dependency_overrides[require_user] = lambda: None
+    # This app skips the conftest fixture. Keep the limiter off Valkey.
+    app.dependency_overrides[rate_limit] = lambda: None
 
     with TestClient(app) as client:
         response = client.post("/jobs/ping")

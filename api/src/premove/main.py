@@ -10,6 +10,7 @@ from taskiq import AsyncBroker
 from taskiq_redis import RedisStreamBroker
 
 from premove import access_log
+from premove.auth import rate_limit
 from premove.auth.dependencies import require_user
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
@@ -68,6 +69,8 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         )
         # The cache client connects on first use. Tests override `get_today_cache`.
         app.state.today_cache = connect(str(get_settings().valkey_url))
+        # The rate limiter connects on first use. Tests override `get_rate_limiter`.
+        app.state.rate_limiter = rate_limit.connect(str(get_settings().valkey_url))
         # The coach store and LLM client also connect on first use.
         app.state.coach_store = coach_store.connect(str(get_settings().valkey_url))
         app.state.coach_client = httpx.AsyncClient()
@@ -77,6 +80,7 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
         finally:
             await app.state.broker.shutdown()
             await app.state.today_cache.close()
+            await app.state.rate_limiter.close()
             await app.state.coach_store.close()
             await app.state.coach_client.aclose()
             await app.state.db_engine.dispose()
@@ -99,10 +103,10 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(oauth_router)
 
-    # Deny by default: every module router goes under require_user.
+    # Deny by default: every module router goes under require_user and the per-user limit.
     # include_router copies routes at call time, so fill `protected` first
     # and include it in the app last.
-    protected = APIRouter(dependencies=[Depends(require_user)])
+    protected = APIRouter(dependencies=[Depends(require_user), Depends(rate_limit.rate_limit)])
     for router in MODULE_ROUTERS:
         protected.include_router(router)
     app.include_router(protected)
