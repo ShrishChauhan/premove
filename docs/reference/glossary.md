@@ -11,6 +11,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Visitor | A person who uses the site without signing in | |
 | User | A person with an account. A row in `users` | `User` |
 | Linked account | A user's account on a chess site, for example Lichess | `LinkedAccount`, `linked_accounts` |
+| Age gate | The "I am 18 or older" box on the sign-in form. Sign-in stays disabled until the user ticks it | `SignIn`, `age_confirmed` |
+| Age confirmed at | When the user first ticked the age gate and signed in. Later sign-ins keep it | `age_confirmed_at` |
 | Provider | The chess site that holds the games. Only `lichess` in phase 1 | `provider` |
 | Instant report | The analysis of a visitor's last 50 games, shown as report cards. Phase C | `Report`, `buildReport` |
 | Report card | One screen of the instant report: style, clock, you think vs your data, biggest leak, share card | `StyleCard`, `ClockCard`, `PerceptionCard`, `LeakCard`, `ShareCard` |

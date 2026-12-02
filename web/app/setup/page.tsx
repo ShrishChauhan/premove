@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { SetupForm } from "@/app/setup/setup-form";
+import { SignIn } from "@/app/sign-in";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie";
 import { getTrainingSettings } from "@/lib/setup/training-settings";
 
@@ -17,10 +18,7 @@ async function SetupFromApi() {
     return (
       <>
         <p>Sign in to set up training.</p>
-        {/* A full page load, not client routing: the API redirects to Lichess. */}
-        <a className="underline" href="/api/auth/lichess/start">
-          Sign in with Lichess
-        </a>
+        <SignIn />
       </>
     );
   }

@@ -65,11 +65,11 @@ test("a category with no cards says so", async () => {
   expect(within(endgame).getByText("No cards yet")).toBeTruthy();
 });
 
-test("a signed-out visitor gets a sign-in link", async () => {
+test("a signed-out visitor gets the sign-in form", async () => {
   vi.mocked(getCollection).mockResolvedValue("signed-out");
   render(<CollectionClient />);
-  const link = await screen.findByRole("link", { name: "Sign in with Lichess" });
-  expect(link.getAttribute("href")).toBe("/api/auth/lichess/start");
+  expect(await screen.findByRole("button", { name: "Sign in with Lichess" })).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "I am 18 or older" })).toBeTruthy();
 });
 
 test("a failed load offers a retry", async () => {

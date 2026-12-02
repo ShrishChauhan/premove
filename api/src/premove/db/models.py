@@ -67,6 +67,8 @@ class User(Base):
     display_name: Mapped[str | None]
     # Canonical IANA zone such as Asia/Kolkata. The API maps aliases to it.
     timezone: Mapped[str] = mapped_column(server_default="Etc/UTC")
+    # First time the user ticked "I am 18 or older" at sign-in. Never moved later.
+    age_confirmed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created_at()
 
 

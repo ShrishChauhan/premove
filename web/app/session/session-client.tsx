@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { GuestSignIn, Home, SessionRun, SIGN_IN } from "@/app/session/session-run";
+import { GuestSignIn, Home, SessionRun } from "@/app/session/session-run";
+import { SignIn } from "@/app/sign-in";
 import {
   completeSession,
   fetchToday,
@@ -87,9 +88,7 @@ export function SessionClient() {
     return (
       <>
         <p>Sign in to train.</p>
-        <a className="underline" href={SIGN_IN}>
-          Sign in with Lichess
-        </a>
+        <SignIn />
         <Link className="underline" href="/report">
           Get your report
         </Link>

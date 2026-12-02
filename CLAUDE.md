@@ -151,3 +151,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Core conn.execute(select(Model)) yields columns, not entities. Select columns explicitly.
 - A new defaulted response field is required in TS. Update web item fixtures.
 - git add docs sweeps in untracked files. Stage named paths only.
+- No CI run after push: dispatch CI, then rerun the cancelled push run.
+- Job tmp keeps old scripts across sessions. Give each script a unique name.

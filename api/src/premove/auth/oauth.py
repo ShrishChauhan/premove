@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -56,8 +56,14 @@ def callback_url(settings: Settings) -> str:
 
 
 @router.get("/start", status_code=status.HTTP_302_FOUND)
-async def start(settings: SettingsDep) -> RedirectResponse:
-    """Send the browser to the Lichess consent screen."""
+async def start(settings: SettingsDep, age_confirmed: bool = False) -> RedirectResponse:
+    """Send the browser to the Lichess consent screen.
+
+    The sign-in form sends `age_confirmed=true` once the user ticks "I am 18 or older".
+    Without it, redirect home to `?signin=age` and set no cookie.
+    """
+    if not age_confirmed:
+        return RedirectResponse(f"{settings.app_url}/?signin=age", status.HTTP_302_FOUND)
     state, verifier = make_state(), make_verifier()
     query = urlencode(
         {
@@ -95,7 +101,9 @@ async def callback(
 ) -> RedirectResponse:
     """Finish sign-in: check the state, read the account, link it, start our session.
 
-    Every failure redirects to `?signin=failed` and writes no rows.
+    Every failure redirects to `?signin=failed` and writes no rows. The state cookie
+    comes only from a start with the 18+ tick, so success records `age_confirmed_at`
+    the first time.
     """
     response: RedirectResponse
     try:
@@ -117,6 +125,11 @@ async def callback(
         if account.disabled:
             raise SignInFailed("account disabled")
         user_id = await link_account(db, account)
+        await db.execute(
+            update(User)
+            .where(User.id == user_id, User.age_confirmed_at.is_(None))
+            .values(age_confirmed_at=func.now())
+        )
         session_token = await create_session(db, user_id)
     except (SignInFailed, LichessError) as exc:
         # The class name only. Messages never hold codes or tokens, but stay safe.

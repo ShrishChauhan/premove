@@ -269,8 +269,9 @@ test("a guest with a saved session plays it on this device", async () => {
   expect(calls.attempt).toHaveBeenCalledTimes(2);
   expect(api.startSession).not.toHaveBeenCalled();
   expect(await screen.findByText("Saved on this device")).toBeTruthy();
-  const signIn = screen.getByRole("link", { name: "Sign in with Lichess to save this session" });
-  expect(signIn.getAttribute("href")).toBe("/api/auth/lichess/start");
+  expect(
+    screen.getByRole("button", { name: "Sign in with Lichess to save this session" }),
+  ).toBeTruthy();
 });
 
 test("a started guest session shows Continue", async () => {
@@ -287,7 +288,7 @@ test("a completed guest session asks for sign-in and starts no engine", async ()
   render(<SessionClient />);
   expect(await screen.findByText("First session done")).toBeTruthy();
   expect(
-    screen.getByRole("link", { name: "Sign in with Lichess to save this session" }),
+    screen.getByRole("button", { name: "Sign in with Lichess to save this session" }),
   ).toBeTruthy();
   expect(startEngine).not.toHaveBeenCalled();
 });

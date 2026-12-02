@@ -20,6 +20,7 @@ The Postgres schema, built in three sessions (5a, 5b, 5c in docs/product/phase-b
 | id | uuid | Primary key, `uuidv7()` |
 | email | text, nullable | Unique. Must be lowercase (`ck_users_email_lowercase`). Many users may have no email |
 | display_name | text, nullable | A magic-link sign-up has an email before a name |
+| age_confirmed_at | timestamptz, nullable | The first sign-in with the 18+ box ticked. Later sign-ins keep it |
 | timezone | text | Default `UTC`. An IANA name such as `Asia/Kolkata`. `PUT /training-settings` sets it and rejects other names |
 | created_at | timestamptz | Default `now()` |
 

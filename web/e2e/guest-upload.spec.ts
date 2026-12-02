@@ -96,7 +96,8 @@ test("sign-in uploads the guest session once", async ({ page }) => {
   const uploaded = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().includes("/api/guest-upload"),
   );
-  await page.getByRole("link", { name: "Sign in with Lichess" }).click();
+  await page.getByRole("checkbox", { name: "I am 18 or older" }).check();
+  await page.getByRole("button", { name: "Sign in with Lichess" }).click();
 
   expect((await uploaded).status()).toBe(201);
   await expect(page.getByTestId("guest-upload-status")).toHaveText("Your first session is saved.");

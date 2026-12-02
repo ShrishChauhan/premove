@@ -3,37 +3,37 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-12-02
-- Task: F5 production limits, PR 2 of 2. Plan `plans/f5-pr-2-on-bright-teacup-of-d1d2e73c-def2-4e96-a888-d62ddd2c3fa1.md`.
-- Branch: feat/prod-limits. PR #125 open, CI green.
-- Status: done. Waits for Cowork diff review and merge.
+- Date: 2026-12-03
+- Task: F6 privacy, PR 1 of 3 (18+ age gate). Plan `plans/phase-f-session-f6-whimsical-map-of-d42130d5-302d-42fb-8ef1-1842cbf5ce57.md`.
+- Branch: feat/privacy. PR #126 open, CI green.
+- Status: PR 1 done. Waits for Cowork diff review and merge. PR 2 and PR 3 not started.
 
 ## Done
-- `health/router.py`: `check_postgres()`, `HealthCache` (lock, monotonic clock, caches down too). `main.py` sets `app.state.health_cache`.
-- `settings.py`: `healthz_cache_s`, `db_pool_size`, `db_max_overflow`, `rate_limit_per_minute`.
-- `db/engine.py`: `engine_options()`. Used by `main.py` lifespan and `workers/.../tasks.py`.
-- `api/Dockerfile`: `ENV WEB_CONCURRENCY=1`.
-- `auth/rate_limit.py`: `ValkeyRateLimiter` (INCR+EXPIRE pipeline, 30 s breaker, one warning per open), `rate_key`, `retry_after`, `rate_limit` on the `protected` router.
-- `sessions/cache.py`: `valkey_client(url)` shared by the today cache and the limiter.
-- Tests: `test_health.py` (+4), `test_pool_settings.py` (2), `test_rate_limit.py` (9). `conftest.py` `MemoryRateLimiter`. `test_jobs.py` overrides `rate_limit`.
-- Docs: `docs/reference/rate-limits.md`, `connection-budget.md`, `environment.md` optional settings, ARCHITECTURE.md, glossary, docs/README.md.
+- `auth/oauth.py`: `start(age_confirmed: bool = False)` redirects to `/?signin=age`, no cookie, when false. `callback` sets `users.age_confirmed_at` only when NULL.
+- `db/models.py` `User.age_confirmed_at`. Migration `4f62e8be8219_users_age_confirmed_at.py`.
+- `web/app/sign-in.tsx` `SignIn`: uncontrolled 18+ box read on mount, button disabled until ticked, `aria-describedby` to "Tick the box to sign in.".
+- 7 links replaced. `SIGN_IN` export removed. `GuestSignIn` now wraps `SignIn`.
+- `web/app/page.tsx`: 18+ landing line, `signin-age` notice.
+- E2E specs tick the box. `sign-in.spec.ts` adds a disabled check and a bare-start check.
+- API client regenerated. Docs: ARCHITECTURE.md, glossary, schema-v1.md.
 
 ## In progress (exact stopping point)
-- None.
+- None. PR 1 complete.
 
 ## Decisions made
-- Decisions 1 and 2 as recommended. Cowork's required breaker folded in (design-notes Dec 2).
+- Decisions 1 to 6 as recommended (Shrish, 2026-12-02).
+- Origin check on `POST /me/delete` and the F9 retention line go in PR 2, as Shrish said.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-02 F5 PR 2, 5 lines (size 610, stray docs/design commit undone, test_jobs.py unlisted, DB tests CI-only).
-- `docs/design/chess-set/` and `Claude outputs/` stay untracked on disk. Not this task's files.
+- Issues: docs/process/issues-log.md, 2026-12-03 F6 PR 1, 4 lines.
+- `docs/design/` and `Claude outputs/` stay untracked on disk. Not this task's files.
 
 ## Tests
-- Touched tests: 29 passed. 7 errors are DB tests in `test_auth.py` and `test_today_cache.py`: Postgres down locally.
-- Full local run: 294 API passed, 478 DB errors (connection refused only). Workers 5 passed.
-- ruff, mypy: clean. API client export: no diff. CI on #125: all jobs green.
+- API (Docker up): oauth, schema_accounts, migrations, rate_limit, auth: 56 passed. ruff, mypy clean.
+- Web: 512 passed. Touched files rerun at handoff: 59 passed. lint, typecheck, format:check clean.
+- CI on #126: all jobs green, e2e included. Docker stopped.
 
 ## Next step (first thing the next session does)
-1. Shrish merges #125 with tools/merge-pr.ps1 after Cowork review.
-2. /pickup F6 `feat/privacy` from main (docs/product/phase-f-decisions.md row F6).
+1. Shrish merges #126 with tools/merge-pr.ps1 after Cowork review.
+2. /pickup F6 PR 2 `feat/privacy-delete` from main. Include the Origin check and the F9 retention line.

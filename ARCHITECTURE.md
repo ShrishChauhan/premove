@@ -92,10 +92,10 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 Details: `docs/product/phase-c-decisions.md`.
 
 ### Sign-in (Phase D)
-1. The landing page links to `/api/auth/lichess/start`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
+1. Every sign-in goes through the `SignIn` form (`web/app/sign-in.tsx`). Its button stays disabled until the user ticks "I am 18 or older". The form GETs `/api/auth/lichess/start?age_confirmed=true`. Without the tick, the API redirects to `/?signin=age`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
 2. The API stores a state and a PKCE verifier in the `premove_oauth` cookie (`__Host-premove_oauth` when Secure) and redirects to Lichess.
 3. Lichess sends the browser back to `/api/auth/lichess/callback`. The API trades the code for a token, reads the account and revokes the token.
-4. The API links the account to a user, stores a session hash in `auth_sessions` and sets the `premove_session` cookie (`__Host-premove_session` when Secure).
+4. The API links the account to a user, sets `users.age_confirmed_at` on the first sign-in, stores a session hash in `auth_sessions` and sets the `premove_session` cookie (`__Host-premove_session` when Secure).
 5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username.
 
 Details: `docs/product/phase-d-decisions.md` and `api/README.md`.

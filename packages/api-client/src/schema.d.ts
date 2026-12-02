@@ -15,7 +15,9 @@ export interface paths {
          * Callback
          * @description Finish sign-in: check the state, read the account, link it, start our session.
          *
-         *     Every failure redirects to `?signin=failed` and writes no rows.
+         *     Every failure redirects to `?signin=failed` and writes no rows. The state cookie
+         *     comes only from a start with the 18+ tick, so success records `age_confirmed_at`
+         *     the first time.
          */
         get: operations["callback_auth_lichess_callback_get"];
         put?: never;
@@ -36,6 +38,9 @@ export interface paths {
         /**
          * Start
          * @description Send the browser to the Lichess consent screen.
+         *
+         *     The sign-in form sends `age_confirmed=true` once the user ticks "I am 18 or older".
+         *     Without it, redirect home to `?signin=age` and set no cookie.
          */
         get: operations["start_auth_lichess_start_get"];
         put?: never;
@@ -1222,7 +1227,9 @@ export interface operations {
     };
     start_auth_lichess_start_get: {
         parameters: {
-            query?: never;
+            query?: {
+                age_confirmed?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1236,6 +1243,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

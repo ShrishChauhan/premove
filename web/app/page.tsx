@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
+import { SignIn } from "@/app/sign-in";
 import { getMe } from "@/lib/auth/me";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie";
 
@@ -22,10 +23,10 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
     return (
       <>
         {params.signin === "failed" && <p data-testid="signin-error">Sign-in failed. Try again.</p>}
-        {/* A full page load, not client routing: the API redirects to Lichess. */}
-        <a className="underline" href="/api/auth/lichess/start">
-          Sign in with Lichess
-        </a>
+        {params.signin === "age" && (
+          <p data-testid="signin-age">Confirm you are 18 or older to sign in.</p>
+        )}
+        <SignIn />
       </>
     );
   }
@@ -63,6 +64,7 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
       <p className="text-muted-foreground">
         Ten minutes of chess training a day, built from your games.
       </p>
+      <p className="text-muted-foreground">Premove is for players 18 and older.</p>
       <Suspense fallback={<p className="text-muted-foreground">Checking sign-in…</p>}>
         <Account searchParams={searchParams} />
       </Suspense>
