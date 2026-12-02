@@ -2151,6 +2151,40 @@
         "summary": "Me"
       }
     },
+    "/me/delete": {
+      "post": {
+        "description": "Delete the account and all its data, drop the cookie and send the browser home.\n\nRedirects to `{app_url}/?deleted=1`. Returns 401 when signed out, and 403 when the\n`Origin` header is missing or is not the web app.",
+        "operationId": "delete_account_me_delete_post",
+        "responses": {
+          "303": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Account"
+      }
+    },
+    "/me/export": {
+      "get": {
+        "description": "Download the user's data as a JSON file, one key per table.\n\nLeaves out engine analysis, raw Lichess game lines, token hashes and push keys.\nReturns 401 when signed out. No CORS header is set, so other sites cannot read it.",
+        "operationId": "export_data_me_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Data"
+      }
+    },
     "/push/key": {
       "get": {
         "description": "Return the VAPID public key the browser subscribes with.\n\nRaises:\n    HTTPException: 404 while the server has no real VAPID keys. The web app then\n        hides the reminder prompt.",

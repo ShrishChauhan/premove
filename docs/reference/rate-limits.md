@@ -21,6 +21,8 @@ Every API route and the limits that apply to it. Recheck this table when a route
 | `GET /auth/lichess/callback` | Public | Cloudflare rule in F8 | `auth/oauth.py` |
 | `GET /me` | Session | Per user | `auth/router.py` |
 | `POST /auth/sign-out` | Session | Per user | `auth/router.py` |
+| `POST /me/delete` | Session | Per user. `Origin` must equal `APP_URL`, else 403 | `privacy/router.py` |
+| `GET /me/export` | Session | Per user | `privacy/router.py` |
 | `POST /coach/explain` | Session | Per user. 4 KB body. 20 LLM answers per user per UTC day. 900 requests and 150,000 tokens per UTC day for all users | `coach/router.py`, `coach/gateway.py` |
 | `GET /concepts` | Session | Per user | `concepts/router.py` |
 | `GET /focus` | Session | Per user | `focus/router.py` |
