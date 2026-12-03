@@ -4,34 +4,34 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-03
-- Task: F6 privacy, PR 3 of 3 (web pages). Plan `plans/f6-pr-3-on-lively-matsumoto-of-1dbab58f-322e-48e6-886d-3d1f3cccc747.md`.
-- Branch: feat/privacy-page. PR #128 open, CI green.
-- Status: PR 3 done. Waits for Cowork diff review and merge. F6 is complete after merge.
+- Task: F7 authorization tests. Plan `plans/phase-f-session-f7-nested-clarke-of-7060adb3-df00-4c4a-a56c-38dc6dd8caaf.md`.
+- Branch: feat/authz-tests. PR #129 open, CI green.
+- Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- `web/lib/report/store.ts`: `deleteDeviceData` deletes the `premove` IndexedDB database. Resolves on success, error or blocked.
-- `web/app/clear-device-data.tsx` (`ClearDeviceData`), `web/app/account/` (`AccountView`, `DeleteForm`, `page.tsx`), `web/app/privacy/page.tsx`.
-- `web/app/page.tsx`: Privacy link, Account link, `/?deleted=1` notice. `web/app/sign-in.tsx`: Privacy link.
-- `web/e2e/fake-lichess.mjs`: `fake_lichess_user` cookie, one token per account. `web/e2e/account.spec.ts`: 2 tests.
-- Root `.prettierignore` for generated API client files.
-- Cowork text changes applied. Decision 1: B (no contact section). Decision 2: A.
-- Docs: data-deletion.md Web section and Lichess token fix, ARCHITECTURE, F10 row, issues-log.
+- `api/tests/test_authz.py`: `Case`, `World`, `CASES` (23 routes, 24 cases), `snapshot`, `markers`, `test_a_cannot_reach_b`, `test_every_signed_in_route_has_a_case` (asserts `/me` and at least 20 routes).
+- `api/tests/conftest.py`: `dependency_calls`, `api_routes` (via `iter_route_contexts`), `signed_in_routes`.
+- `api/tests/test_auth.py`: `test_every_route_requires_auth_except_public` now walks real routes. The old walk saw 0.
+- `api/tests/user_seed.py`: `seed`, `two_users` moved from `test_privacy.py` (Decision 1 B).
+- Hand checks: all 23 routes 401 signed out. Guard fails on a missing case. Marker check trips on B's data.
+- Docs: ARCHITECTURE deny-by-default line, add-an-api-module step 5, issues-log, design-notes, CLAUDE.md lesson replaced.
 
 ## In progress (exact stopping point)
-- None. PR 3 complete.
+- None. F7 complete.
 
 ## Decisions made
-- No contact section until a dedicated project address exists (design-notes Dec 3).
+- Decision 1 B, Decisions 2 and 3 as recommended. Stale include_router lesson replaced after a check on FastAPI 0.163.1.
 
 ## Open problems / failing tests
-- No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-03 F6 PR 3, 3 lines (email unused, api-client Prettier warnings, Lichess revoke line fixed).
+- No failing tests. No leak found. No api/src change.
+- Issues: docs/process/issues-log.md, 2026-12-03 F7, 4 lines. Open: hide `POST /jobs/ping` in production. Fix the stale include_router comment in `main.py` `create_app`.
 - `docs/design/` and `Claude outputs/` stay untracked on disk. Not this task's files.
 
 ## Tests
-- `npm --workspace web run test`: 51 files, 524 passed. lint, typecheck, format:check clean.
-- CI on #128: all jobs green, e2e included. chess-core-py, ml, python skipped (paths). Docker not used.
+- `uv run pytest -q api/tests`: 820 passed (Docker Postgres, stopped after).
+- `ruff check`, `ruff format --check`, `mypy api/src api/tests`: clean.
+- CI on #129: all jobs green. chess-core-py and ml skipped (paths).
 
 ## Next step (first thing the next session does)
-1. Shrish merges #128 with tools/merge-pr.ps1 after Cowork review.
-2. /pickup F7 `feat/authz-tests` from main.
+1. Shrish merges #129 with tools/merge-pr.ps1 after Cowork review.
+2. /pickup a small PR: hide `POST /jobs/ping` when APP_ENV=production, fix the `main.py` comment.

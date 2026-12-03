@@ -289,3 +289,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 1) Maia license: the author confirmed by email that Maia-2 blitz and rapid checkpoints are MIT. Maia-3 checkpoints are AGPL-3.0, so Premove uses Maia-2 only.
 - (Dec 2) F5 PR 2: the per-user rate limiter fails open behind a 30 s breaker. A Valkey outage costs one timeout per process, not one per request (Cowork review).
 - (Dec 3) F6 PR 3: the privacy page ships with no contact section until a dedicated project address exists. Deletion clears only the premove IndexedDB database on the device (Cowork review).
+- (Dec 3) F7: authorization cases live in api/tests/test_authz.py. Every new signed-in route needs a CASES entry, or the guard test fails. Seed helpers live in api/tests/user_seed.py (Cowork review).
