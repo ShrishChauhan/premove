@@ -38,6 +38,8 @@ flowchart LR
 | `web/app/collection/` | The `/collection` page: unlocked over available per category, then each card. Locked cards show their text marked Locked | `web/app/collection/collection-client.tsx` (`CollectionClient`) |
 | `web/lib/focus/` | The focus API calls, the day format of the confirm line, and the check-in reducer | `web/lib/focus/api.ts` (`getFocus`, `getCheckIn`, `saveFocus`, `formatDay`), `web/lib/focus/check-in.ts` (`checkIn`) |
 | `web/app/focus/` | The `/focus` page: the propose and ask turns, then the confirm line. `web/app/focus-link.tsx` puts the home focus link around "Today's session" | `web/app/focus/focus-client.tsx` (`FocusClient`), `web/app/focus-link.tsx` (`FocusLink`) |
+| `web/app/account/` | The `/account` page: the data download link and the delete form with its checkbox gate. `web/app/clear-device-data.tsx` deletes the device database on `/?deleted=1` | `web/app/account/account-view.tsx` (`AccountView`), `web/app/account/delete-form.tsx` (`DeleteForm`), `web/app/clear-device-data.tsx` (`ClearDeviceData`) |
+| `web/app/privacy/` | The `/privacy` page: static text on what Premove stores, export, deletion and backups | `web/app/privacy/page.tsx` |
 | `web/lib/setup/` | Training settings: read them on the server, save them from the browser, form defaults | `web/lib/setup/training-settings.ts` (`getTrainingSettings`, `saveTrainingSettings`) |
 | `web/lib/analysis/` | Analyze pending games on open: fetch them, run the engine pool, build and upload one body per game | `web/lib/analysis/run-pending.ts` (`runPending`) |
 | `web/lib/report/` | The report flow: fetch, analyze, partial and full report, error states | `web/lib/report/run-report.ts` (`runReport`) |
