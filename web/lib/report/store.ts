@@ -110,3 +110,25 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
     req.onerror = () => reject(req.error);
   });
 }
+
+/**
+ * Deletes the `premove` database, so every report and guest record on this device goes.
+ *
+ * Resolves on success, error or blocked. Blocked means another tab holds the database open.
+ * The browser finishes the delete when that tab closes, so the caller does not wait.
+ *
+ * @returns A promise that never rejects.
+ */
+export function deleteDeviceData(): Promise<void> {
+  return new Promise((resolve) => {
+    try {
+      const deleting = indexedDB.deleteDatabase(DB_NAME);
+      deleting.onsuccess = () => resolve();
+      deleting.onerror = () => resolve();
+      deleting.onblocked = () => resolve();
+    } catch {
+      // No IndexedDB, for example in some private windows. Nothing to delete.
+      resolve();
+    }
+  });
+}
