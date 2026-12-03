@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isCurrent, reportKey, STORE_VERSION } from "@/lib/report/store";
+import { deleteDeviceData, isCurrent, reportKey, STORE_VERSION } from "@/lib/report/store";
 
 // jsdom has no IndexedDB. The Playwright report-flow spec covers saving and loading.
 describe("reportKey", () => {
@@ -27,5 +27,31 @@ describe("isCurrent", () => {
     expect(isCurrent({ ...record, report: undefined })).toBe(false);
     expect(isCurrent(undefined)).toBe(false);
     expect(isCurrent("report")).toBe(false);
+  });
+});
+
+describe("deleteDeviceData", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubDelete() {
+    const req: Partial<IDBOpenDBRequest> = {};
+    const deleteDatabase = vi.fn(() => req);
+    vi.stubGlobal("indexedDB", { deleteDatabase });
+    return { req, deleteDatabase };
+  }
+
+  it("deletes the premove database", () => {
+    const { deleteDatabase } = stubDelete();
+    void deleteDeviceData();
+    expect(deleteDatabase).toHaveBeenCalledWith("premove");
+  });
+
+  it.each(["onsuccess", "onblocked", "onerror"] as const)("resolves on %s", async (event) => {
+    const { req } = stubDelete();
+    const done = deleteDeviceData();
+    const handler = req[event] as (() => void) | null | undefined;
+    if (!handler) throw new Error(`no ${event} handler`);
+    handler();
+    await expect(done).resolves.toBeUndefined();
   });
 });

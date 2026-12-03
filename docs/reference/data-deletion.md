@@ -55,8 +55,18 @@ An import or analysis job that runs during deletion fails its insert on the miss
 
 ## Lichess and backups
 
-- Deletion removes our copy only. Games stay on Lichess. The user can revoke the app's access in their Lichess settings.
+- Deletion removes our copy only. Games stay on Lichess. Premove keeps no Lichess token. Sign-in gives it back after reading the username.
 - Deleted data leaves the backups within 8 weeks, when the oldest weekly copy expires. F9 keeps backup retention within that window.
+
+## Web
+
+- `/account` holds the "Download my data" link to `/api/me/export` and the delete form.
+- The delete form is a plain same-origin form post to `/api/me/delete`. The browser sends `Origin`, and the `/api` rewrite keeps it, so the origin check passes.
+- The delete button stays disabled until the user ticks "I understand this deletes my account and all my data". No confirm dialog.
+- `/?deleted=1` shows "Your account and data were deleted." It deletes the `premove` IndexedDB database on that device only (`deleteDeviceData` in `web/lib/report/store.ts`).
+- Other devices keep their guest data until the user clears site data there. If the tab closes before the redirect, the device clear does not run. Server data is still gone.
+- A second open tab can block the device delete. The browser finishes it when that tab closes. The notice does not wait.
+- `/privacy` lists what we store. Keep its "What we store" list in step with `USER_TABLES`.
 
 ## Request checks
 
