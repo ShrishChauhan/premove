@@ -288,3 +288,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 1) Focus check-in PR 3: home shows the check-in link above "Today's session" when due. An active focus shows under it. The loading line keeps its height (Cowork review).
 - (Dec 1) Maia license: the author confirmed by email that Maia-2 blitz and rapid checkpoints are MIT. Maia-3 checkpoints are AGPL-3.0, so Premove uses Maia-2 only.
 - (Dec 2) F5 PR 2: the per-user rate limiter fails open behind a 30 s breaker. A Valkey outage costs one timeout per process, not one per request (Cowork review).
+- (Dec 3) F6 PR 3: the privacy page ships with no contact section until a dedicated project address exists. Deletion clears only the premove IndexedDB database on the device (Cowork review).

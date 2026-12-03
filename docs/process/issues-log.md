@@ -362,3 +362,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-03 | F6 PR 2 | Tests differ from the plan list: added a seed coverage test and a trailing-slash APP_URL test. The two Origin 403 tests are one parametrized test | fixed | 17 tests in test_privacy.py. Cowork: accept
 2026-12-03 | F6 PR 2 | Plan file list missed rate-limits.md and docs/README.md. Both list routes or reference docs, so both got a line | fixed | Two route rows and one index entry
 2026-12-03 | F6 PR 2 | Generated packages/api-client files fail Prettier, on main too. CI does not check them | fixed | fixed: root .prettierignore (F6 PR 3)
+2026-12-03 | F6 PR 3 | users.email and auth_tokens exist but no code writes them. The privacy page does not mention email | open | Add a privacy line when email sign-in ships
+2026-12-03 | F6 PR 3 | Root Prettier still warns on hand-written packages/api-client/README.md and src/index.ts, on main too | open | Not changed. CI does not check packages/ with Prettier
+2026-12-03 | F6 PR 3 | data-deletion.md said users can revoke Lichess access. Premove keeps no token | fixed | Replaced the line with "Premove keeps no Lichess token"

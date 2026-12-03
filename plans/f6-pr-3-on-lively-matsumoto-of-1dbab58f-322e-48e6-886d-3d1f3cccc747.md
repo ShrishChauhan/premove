@@ -1,6 +1,6 @@
 # F6 PR 3: privacy page, account page, deleted notice
 
-- Status: draft
+- Status: done (PR #128 open, CI green)
 - Session: F6, PR 3 of 3 (parent plan `plans/phase-f-session-f6-whimsical-map-of-d42130d5-302d-42fb-8ef1-1842cbf5ce57.md`, "PR 3 design" and its Cowork Review)
 - Task: web `/privacy` and `/account` pages, the deleted notice with a device data clear, a Privacy link on the sign-in form, and a root `.prettierignore` for the generated API client files
 - Branch: `feat/privacy-page` from main (main is at 3250977, #127 merged)
