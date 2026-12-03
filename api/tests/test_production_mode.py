@@ -1,4 +1,5 @@
 import pytest
+from conftest import signed_in_routes
 from fastapi.testclient import TestClient
 from taskiq import InMemoryBroker
 
@@ -29,3 +30,19 @@ def test_production_app_still_builds_its_schema(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("APP_ENV", "production")
 
     assert "/me" in create_app(broker=InMemoryBroker()).openapi()["paths"]
+
+
+def test_ping_route_listed_locally(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "local")
+
+    assert ("POST", "/jobs/ping") in signed_in_routes(create_app(broker=InMemoryBroker()))
+
+
+def test_ping_route_vanishes_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    app = create_app(broker=InMemoryBroker())
+    client = TestClient(app)
+
+    assert ("POST", "/jobs/ping") not in signed_in_routes(app)
+    assert ("GET", "/me") in signed_in_routes(app)
+    assert client.post("/jobs/ping").status_code == 404

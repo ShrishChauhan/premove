@@ -62,7 +62,7 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 | Module | Job | Status |
 |---|---|---|
 | `health` | `GET /healthz`: is the API up, can it reach Postgres. Caches the check for 5 s per process | Done |
-| `jobs` | Put jobs on the queue | `POST /jobs/ping` only |
+| `jobs` | Put jobs on the queue | `POST /jobs/ping` only. Local only: production leaves it out |
 | `auth` | Lichess sign-in (OAuth PKCE), cookie sessions, `require_user`, the per-user rate limit, `GET /me`, `POST /auth/sign-out` | Done (D1) |
 | `db` | SQLAlchemy engine and models for schema v1 | Done |
 | `games` | `GET /games/pending`: the user's games with no analysis yet, newest first, with their raw export lines. `POST /games/{game_id}/analysis`: stores one game's move facts and engine lines after a server replay. `schemas.py`: the upload bodies and `ENGINE_SHA256`. `imports.py`: `GET /games/import` gives the browser its export window, `POST /games/import` stores the raw lines it fetched | Pending list and upload done (D3 parts 3a and 3b). Browser import endpoint done (D3 follow-up part 1) |
