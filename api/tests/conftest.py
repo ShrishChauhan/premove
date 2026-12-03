@@ -1,6 +1,6 @@
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -9,6 +9,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -17,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlalchemy.pool import NullPool
 from taskiq import InMemoryBroker
 
+from premove.auth.dependencies import require_user
 from premove.auth.rate_limit import get_rate_limiter
 from premove.auth.sessions import SESSION_COOKIE, create_session
 from premove.db.engine import asyncpg_url
@@ -197,3 +200,34 @@ async def sign_in(db: AsyncConnection, client: httpx.AsyncClient, username: str 
     token = await create_session(db, user_id)
     client.cookies.set(SESSION_COOKIE, token)
     return user_id
+
+
+def dependency_calls(dependant: Dependant) -> set[Callable[..., Any]]:
+    """Every dependency function the route runs, at any depth."""
+    calls: set[Callable[..., Any]] = set()
+    for sub in dependant.dependencies:
+        if sub.call is not None:
+            calls.add(sub.call)
+        calls |= dependency_calls(sub)
+    return calls
+
+
+def api_routes(app: FastAPI) -> Iterator[tuple[str, str, Dependant]]:
+    """Method, full path and dependant of every API route, through nested routers.
+
+    FastAPI 0.163 keeps included routers nested, so `app.routes` holds no `APIRoute`.
+    `iter_route_contexts` walks them, with router-level dependencies included.
+    """
+    for context in iter_route_contexts(app.routes):
+        if isinstance(context.original_route, APIRoute) and context.path is not None:
+            for method in sorted(context.methods or ()):
+                yield method, context.path, context.dependant
+
+
+def signed_in_routes(app: FastAPI) -> set[tuple[str, str]]:
+    """Method and path of every API route that runs `require_user`."""
+    return {
+        (method, path)
+        for method, path, dependant in api_routes(app)
+        if require_user in dependency_calls(dependant)
+    }

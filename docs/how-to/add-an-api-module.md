@@ -44,9 +44,10 @@ Before you start, read "Invariants" in `ARCHITECTURE.md` and decision record 000
    Do not add it with `app.include_router` directly. That makes the route public.
 
 4. Write tests in `api/tests/test_reports.py`. Test the behavior, and test that the route returns 401 without a token.
-5. Run `uv run pytest -q --tb=short`. `test_auth.py` must still pass.
-6. Regenerate the API client. Follow `docs/how-to/regenerate-the-api-client.md`.
-7. Add the module to the table "API modules" in `ARCHITECTURE.md`.
+5. Add an entry for each new route to `CASES` in `api/tests/test_authz.py`. Send the request as user A. Use user B's ids in the path and body.
+6. Run `uv run pytest -q --tb=short`. `test_auth.py` and `test_authz.py` must still pass.
+7. Regenerate the API client. Follow `docs/how-to/regenerate-the-api-client.md`.
+8. Add the module to the table "API modules" in `ARCHITECTURE.md`.
 
 ## Result
 

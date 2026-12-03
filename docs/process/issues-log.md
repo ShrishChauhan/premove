@@ -365,3 +365,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-03 | F6 PR 3 | users.email and auth_tokens exist but no code writes them. The privacy page does not mention email | open | Add a privacy line when email sign-in ships
 2026-12-03 | F6 PR 3 | Root Prettier still warns on hand-written packages/api-client/README.md and src/index.ts, on main too | open | Not changed. CI does not check packages/ with Prettier
 2026-12-03 | F6 PR 3 | data-deletion.md said users can revoke Lichess access. Premove keeps no token | fixed | Replaced the line with "Premove keeps no Lichess token"
+2026-12-03 | F7 | `POST /jobs/ping` lets any signed-in user queue a worker job. It is a dev check route | open | Hide it when APP_ENV=production, like the docs routes. Small PR after F7
+2026-12-03 | F7 | The deny-by-default test checked no routes. FastAPI 0.163 nests included routers, so `app.routes` held no APIRoute | fixed | Walk with iter_route_contexts. Asserts `/me` and the public paths are in the walk
+2026-12-03 | F7 | Not in the plan's file list: `api/tests/user_seed.py` and `api/tests/test_privacy.py` | fixed | Decision 1 B: the seed helpers moved out of test_privacy.py
+2026-12-03 | F7 | Comment in main.py create_app says include_router copies routes. False on FastAPI 0.163: a route added later still gets the router dependencies | open | Fix the comment in the jobs/ping PR. F7 changes no api/src file

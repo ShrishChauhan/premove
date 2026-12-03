@@ -1,11 +1,6 @@
-from collections.abc import Callable
-from typing import Any
-
 import pytest
-from conftest import no_db
+from conftest import api_routes, dependency_calls, no_db
 from fastapi import APIRouter, Depends, FastAPI
-from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from premove import main
@@ -51,22 +46,15 @@ def test_module_router_route_401_without_cookie(monkeypatch: pytest.MonkeyPatch)
     assert response.status_code == 401
 
 
-def _dependency_calls(dependant: Dependant) -> set[Callable[..., Any]]:
-    calls: set[Callable[..., Any]] = set()
-    for sub in dependant.dependencies:
-        if sub.call is not None:
-            calls.add(sub.call)
-        calls |= _dependency_calls(sub)
-    return calls
-
-
 def test_every_route_requires_auth_except_public() -> None:
+    routes = list(api_routes(create_app()))
     unprotected = [
-        route.path
-        for route in create_app().routes
-        if isinstance(route, APIRoute)
-        and route.path not in PUBLIC_PATHS
-        and require_user not in _dependency_calls(route.dependant)
+        (method, path)
+        for method, path, dependant in routes
+        if path not in PUBLIC_PATHS and require_user not in dependency_calls(dependant)
     ]
 
+    # An empty walk would pass. These asserts make sure it sees the real routes.
+    assert ("GET", "/me") in {(method, path) for method, path, _ in routes}
+    assert {path for _, path, _ in routes} >= PUBLIC_PATHS
     assert unprotected == []

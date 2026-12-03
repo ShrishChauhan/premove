@@ -114,7 +114,7 @@ Details: `docs/product/phase-d-decisions.md` and `api/README.md`.
 
 These rules hold everywhere. A change that breaks one needs a new decision record first.
 
-- **Deny by default.** Every route in a module router needs a signed-in user. Add module routers to `MODULE_ROUTERS` in `api/src/premove/main.py`. Only `/healthz` and the two Lichess sign-in routes (`/auth/lichess/start`, `/auth/lichess/callback`) are public. `api/tests/test_auth.py` checks this.
+- **Deny by default.** Every route in a module router needs a signed-in user. Add module routers to `MODULE_ROUTERS` in `api/src/premove/main.py`. Only `/healthz` and the two Lichess sign-in routes (`/auth/lichess/start`, `/auth/lichess/callback`) are public. `api/tests/test_auth.py` checks this. `api/tests/test_authz.py` checks that user A cannot read or change user B's data on any signed-in route.
 - **No database access from the browser.** All reads and writes go through the API.
 - **The API never imports worker code.** It sends jobs by task name (`api/src/premove/jobs/names.py`). The worker imports from `premove`, not the reverse.
 - **The engine is the source of truth.** Text that explains a move states only facts from the engine and the tags.
