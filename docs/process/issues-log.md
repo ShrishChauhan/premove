@@ -369,3 +369,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-03 | F7 | The deny-by-default test checked no routes. FastAPI 0.163 nests included routers, so `app.routes` held no APIRoute | fixed | Walk with iter_route_contexts. Asserts `/me` and the public paths are in the walk
 2026-12-03 | F7 | Not in the plan's file list: `api/tests/user_seed.py` and `api/tests/test_privacy.py` | fixed | Decision 1 B: the seed helpers moved out of test_privacy.py
 2026-12-03 | F7 | Comment in main.py create_app says include_router copies routes. False on FastAPI 0.163: a route added later still gets the router dependencies | fixed | feat/hide-dev-routes: comment rewritten. A scratch check on 0.163.1 confirmed it
+2026-12-03 | hide-dev-routes | Docker not started. The DB authz cases ran in CI only | open | 16 non-DB tests passed locally. CI python job green. Cowork: accept
