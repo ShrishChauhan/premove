@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
+import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
 import { SignIn } from "@/app/sign-in";
@@ -26,6 +27,12 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
         {params.signin === "age" && (
           <p data-testid="signin-age">Confirm you are 18 or older to sign in.</p>
         )}
+        {params.deleted === "1" && (
+          <>
+            <p data-testid="deleted-notice">Your account and data were deleted.</p>
+            <ClearDeviceData />
+          </>
+        )}
         <SignIn />
       </>
     );
@@ -43,9 +50,14 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       <a className="underline" href="/collection">
         Collection
       </a>
-      <a className="underline" href="/setup">
-        Training settings
-      </a>
+      <div className="flex gap-3">
+        <a className="underline" href="/setup">
+          Training settings
+        </a>
+        <a className="underline" href="/account">
+          Account
+        </a>
+      </div>
       {/* A plain form post. The API clears the cookie and redirects back here. */}
       <form action="/api/auth/sign-out" method="post">
         <button className="underline" type="submit">
@@ -65,6 +77,9 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
         Ten minutes of chess training a day, built from your games.
       </p>
       <p className="text-muted-foreground">Premove is for players 18 and older.</p>
+      <a className="text-muted-foreground self-start text-sm underline" href="/privacy">
+        Privacy
+      </a>
       <Suspense fallback={<p className="text-muted-foreground">Checking sign-in…</p>}>
         <Account searchParams={searchParams} />
       </Suspense>

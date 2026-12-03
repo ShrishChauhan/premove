@@ -68,3 +68,8 @@ test("two forms on one page keep separate boxes", () => {
   ).toBe(false);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Second" }).disabled).toBe(true);
 });
+
+test("a Privacy link sits beside the hint", () => {
+  render(<SignIn />);
+  expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+});

@@ -30,9 +30,14 @@ export function SignIn({ label = "Sign in with Lichess" }: { label?: string }) {
         />
         I am 18 or older
       </label>
-      <p id={hintId} className="text-muted-foreground text-sm">
-        Tick the box to sign in.
-      </p>
+      <div className="flex gap-3 text-sm">
+        <p id={hintId} className="text-muted-foreground">
+          Tick the box to sign in.
+        </p>
+        <a className="underline" href="/privacy">
+          Privacy
+        </a>
+      </div>
       <button
         className="underline disabled:no-underline disabled:opacity-50"
         type="submit"
