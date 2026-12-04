@@ -51,6 +51,10 @@ class Settings(AppMode):
     lichess_url: str = "https://lichess.org"
     # A free string that names the app on the Lichess consent screen. No registration.
     lichess_client_id: str = "premove"
+    # Google sign-in (OAuth web client). Sign-in with Google stays off while either is the
+    # placeholder. Production refuses the placeholders.
+    google_client_id: str = PLACEHOLDER
+    google_client_secret: str = PLACEHOLDER
     # Web push (VAPID) keys. Push stays off while either key is the placeholder.
     vapid_public_key: str = PLACEHOLDER
     vapid_private_key: str = PLACEHOLDER
@@ -70,6 +74,11 @@ class Settings(AppMode):
     def push_enabled(self) -> bool:
         """True when both VAPID keys hold real values."""
         return PLACEHOLDER not in (self.vapid_public_key, self.vapid_private_key)
+
+    @property
+    def google_enabled(self) -> bool:
+        """True when the Google client id and secret hold real values."""
+        return PLACEHOLDER not in (self.google_client_id, self.google_client_secret)
 
     @property
     def coach_llm_enabled(self) -> bool:
@@ -97,6 +106,8 @@ def production_problems(settings: Settings) -> list[str]:
         "vapid_public_key": PLACEHOLDER in settings.vapid_public_key,
         "vapid_private_key": PLACEHOLDER in settings.vapid_private_key,
         "vapid_subject": PLACEHOLDER in settings.vapid_subject,
+        "google_client_id": PLACEHOLDER in settings.google_client_id,
+        "google_client_secret": PLACEHOLDER in settings.google_client_secret,
     }
     return [field for field, bad in failed.items() if bad]
 

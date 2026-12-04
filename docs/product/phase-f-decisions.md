@@ -13,8 +13,8 @@ Written by Cowork on Dec 1, 2026. Status: decided by Shrish on Dec 1, 2026 (see 
 - Exit test 2: a restore from last night's backup into a fresh database passes the API test suite's smoke checks.
 
 ## Soft-launch cut line
-- In: the D3 follow-up (done), D6 push (done), the coach gateway with the LLM off unless the eval gate passes, and everything in this document.
-- Out until after the soft launch: position chat, concept cards, focus check-in, D7 recap, D8 capacity governor, Chess.com support, the skill tree.
+- In: the D3 follow-up (done), D6 push (done), the coach gateway with the LLM off unless the eval gate passes, Chess.com support with Google sign-in (Decision 9), and everything in this document.
+- Out until after the soft launch: position chat, concept cards, focus check-in, D7 recap, D8 capacity governor, the skill tree.
 - The remaining Phase D rows continue in parallel only when they do not block a Phase F session.
 
 ## Technical decisions
@@ -117,9 +117,12 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | F8 | feat/deploy | Compose prod profile, tunnel, deploy and rollback script, runbook | App reachable on the domain |
 | F9 | feat/backups-monitoring | Encrypted nightly backup to R2, restore script, Sentry, uptime, VM checks. Backup retention stays within the 8-week window the privacy page states | Exit test 2 passes |
 | F10 | feat/metrics | PostHog events for activation, D1, D7 and weekly learning-active users | Events visible for a test user. Update the privacy page before PostHog ships |
-| F11 | none | Load test, go-live checklist, real secrets, soft launch | Exit test 1 passes |
+| CC1 | feat/google-signin, feat/google-signin-web | Google sign-in, accounts without Lichess (`chesscom-design.md` build order item 1) | A Google-only user gets no 500 on any signed-in route |
+| CC2 | to be planned | Chess.com link and browser import, with the rating map (item 2) | A Chess.com user gets a session from their games |
+| CC3 | to be planned | The guest report for Chess.com usernames (item 3) | Playwright passes for a Chess.com guest report |
+| F11 | none | Load test, go-live checklist, real secrets, soft launch. Waits for CC1 to CC3 | Exit test 1 passes |
 
-Estimate: 11 sessions, with F2 and F3 the least predictable. Each session plans first and follows the usual loop.
+Estimate: 14 sessions with CC1 to CC3, with F2 and F3 the least predictable. Each session plans first and follows the usual loop.
 
 ## Decisions (Shrish, Dec 1, 2026)
 1. Frontend hosting: A, the Next.js standalone build on the VM behind Cloudflare. `architecture-stack-and-costs.md` changes its frontend line in the F8 docs.
@@ -130,6 +133,7 @@ Estimate: 11 sessions, with F2 and F3 the least predictable. Each session plans 
 6. Domain: buy premovechess.com after a trademark search.
 7. Design tool: Claude Design (Shrish, Dec 1). An earlier Stitch run was not good enough. Claude Design now runs inside Claude as the Design and Design System artifact types. The standalone claude.ai/design site closes on Dec 14, 2026.
 8. D7 recap: deferred to after the soft launch. The Cowork review lives in the D7 plan file (`plans/d7-transfer-check-and-polished-goblet-of-873e0de3-af05-4632-ac0c-3fe918da3a17.md`).
+9. Chess.com (Shrish, Dec 5, 2026): Google is the second sign-in method. No username proof, and shared links are allowed. Build order items 1 to 3 ship before the soft launch, as sessions CC1 to CC3. Item 4 (both sites on one account) waits until after it. Fill in the Chess.com authentication form now. See `chesscom-design.md` section 10.
 
 ## Risks
 - Oracle changed its free tier without notice once. Backups and a portable Compose file limit the damage.

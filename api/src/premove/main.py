@@ -12,6 +12,7 @@ from taskiq_redis import RedisStreamBroker
 from premove import access_log
 from premove.auth import rate_limit
 from premove.auth.dependencies import require_user
+from premove.auth.google_oauth import router as google_oauth_router
 from premove.auth.oauth import router as oauth_router
 from premove.auth.router import router as auth_router
 from premove.coach import store as coach_store
@@ -107,6 +108,7 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
     # Public routes. Keep this list short. test_auth.py checks it.
     app.include_router(health_router)
     app.include_router(oauth_router)
+    app.include_router(google_oauth_router)
 
     # Deny by default: every module router goes under require_user and the per-user limit.
     # FastAPI 0.163 nests included routers, so a route added later still gets these

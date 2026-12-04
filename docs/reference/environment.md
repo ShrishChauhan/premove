@@ -18,6 +18,8 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `COOKIE_SECURE` | api | `false` | Marks the sign-in cookies Secure. Local http needs `false`. Production sets `true`. The code default is `true`. When `true`, the cookie names carry the `__Host-` prefix |
 | `LICHESS_URL` | api | `https://lichess.org` | Lichess base URL for sign-in. The Playwright run points it at a fake Lichess |
 | `LICHESS_CLIENT_ID` | api | `premove-local` | A free string that names the app on the Lichess consent screen. No registration |
+| `GOOGLE_CLIENT_ID` | api | `changeme` | Google OAuth web client id. Google sign-in stays off while it is `changeme`. The callback is `APP_URL/api/auth/google/callback` |
+| `GOOGLE_CLIENT_SECRET` | api | `changeme` | Google OAuth web client secret. Google sign-in stays off while it is `changeme` |
 | `VAPID_PUBLIC_KEY` | api | `changeme` | Web push public key, base64url. Push stays off while it is `changeme` |
 | `VAPID_PRIVATE_KEY` | api, worker | `changeme` | Web push private key. Push stays off while it is `changeme` |
 | `VAPID_SUBJECT` | worker | `mailto:changeme@example.com` | Contact the push services see in the VAPID claim |
@@ -44,6 +46,7 @@ Before production:
 - Write a unique Postgres user and password.
 - Add a Valkey password.
 - Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
+- Put the real `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env`. See `docs/how-to/set-up-google-sign-in.md`.
 - Put a real VAPID key pair and subject into `.env`. Make the pair once in a terminal with `uv run python -m premove.push.keys`. It prints a `VAPID_PUBLIC_KEY=` and a `VAPID_PRIVATE_KEY=` line. Copy both into `.env`. Keep the private key out of chat and out of git.
 - A new key pair makes every stored subscription fail. Browsers resubscribe on their next end screen. The worker deletes the old rows when their sends answer 404 or 410.
 - Run `uv run python -m premove.config_check` from the repo root. It applies the production rules whatever `APP_ENV` says. It prints each failed field name, or `Production config OK`.

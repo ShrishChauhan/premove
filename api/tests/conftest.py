@@ -50,6 +50,8 @@ def make_test_settings() -> Settings:
         cookie_secure=True,
         lichess_url=LICHESS_URL,
         lichess_client_id="premove-test",
+        google_client_id="google-test-client",
+        google_client_secret="google-test-secret",
     )
 
 

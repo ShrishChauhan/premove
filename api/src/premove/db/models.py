@@ -63,7 +63,11 @@ class User(Base):
     __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
 
     id: Mapped[UUID] = uuidv7_pk()
+    # Google's email for a Google sign-in. NULL when another user already holds it.
     email: Mapped[str | None] = mapped_column(unique=True)
+    # Google's stable account id ("sub"). Set only for Google sign-in. Sign-in matches on it,
+    # never on email.
+    google_sub: Mapped[str | None] = mapped_column(unique=True)
     display_name: Mapped[str | None]
     # Canonical IANA zone such as Asia/Kolkata. The API maps aliases to it.
     timezone: Mapped[str] = mapped_column(server_default="Etc/UTC")

@@ -31,7 +31,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth/lichess")
 
-# Holds "<state>.<verifier>" between start and callback. Neither value contains a dot.
+# Holds "<provider>.<state>.<verifier>" between start and callback. No part contains a dot.
+# Lichess and Google share it. Each callback refuses the other provider's cookie.
 # The __Host- name needs Secure and Path=/, like the session cookie.
 OAUTH_COOKIE = "__Host-premove_oauth"
 OAUTH_COOKIE_LOCAL = "premove_oauth"
@@ -76,16 +77,7 @@ async def start(settings: SettingsDep, age_confirmed: bool = False) -> RedirectR
         }
     )
     response = RedirectResponse(f"{settings.lichess_url}/oauth?{query}", status.HTTP_302_FOUND)
-    # Lax, not Strict: Strict would drop the cookie on the redirect back from Lichess.
-    response.set_cookie(
-        oauth_cookie_name(settings),
-        f"{state}.{verifier}",
-        max_age=OAUTH_COOKIE_MAX_AGE_S,
-        path="/",
-        secure=settings.cookie_secure,
-        httponly=True,
-        samesite="lax",
-    )
+    set_oauth_cookie(response, settings, PROVIDER, state, verifier)
     return response
 
 
@@ -107,8 +99,8 @@ async def callback(
     """
     response: RedirectResponse
     try:
-        code, verifier = _check_state(
-            request.cookies.get(oauth_cookie_name(settings)), state, code, error
+        code, verifier = check_state(
+            request.cookies.get(oauth_cookie_name(settings)), PROVIDER, state, code, error
         )
         token = await exchange_code(
             lichess,
@@ -125,11 +117,7 @@ async def callback(
         if account.disabled:
             raise SignInFailed("account disabled")
         user_id = await link_account(db, account)
-        await db.execute(
-            update(User)
-            .where(User.id == user_id, User.age_confirmed_at.is_(None))
-            .values(age_confirmed_at=func.now())
-        )
+        await confirm_age(db, user_id)
         session_token = await create_session(db, user_id)
     except (SignInFailed, LichessError) as exc:
         # The class name only. Messages never hold codes or tokens, but stay safe.
@@ -139,7 +127,7 @@ async def callback(
         response = RedirectResponse(settings.app_url, status.HTTP_302_FOUND)
         set_session_cookie(response, session_token, settings)
     # Every outcome clears the cookie, so a state works once.
-    _clear_oauth_cookie(response, settings)
+    clear_oauth_cookie(response, settings)
     return response
 
 
@@ -198,24 +186,58 @@ async def link_account(db: AsyncConnection, account: LichessAccount) -> UUID:
     return winner
 
 
-def _check_state(
-    cookie: str | None, state: str | None, code: str | None, error: str | None
+async def confirm_age(db: AsyncConnection, user_id: UUID) -> None:
+    """Record the 18+ tick the first time. Later sign-ins keep the first time.
+
+    The state cookie comes only from a start with the tick, so every callback that
+    reaches this point had it.
+    """
+    await db.execute(
+        update(User)
+        .where(User.id == user_id, User.age_confirmed_at.is_(None))
+        .values(age_confirmed_at=func.now())
+    )
+
+
+def set_oauth_cookie(
+    response: Response, settings: Settings, provider: str, state: str, verifier: str
+) -> None:
+    """Store the provider, state and PKCE verifier until the callback."""
+    # Lax, not Strict: Strict would drop the cookie on the redirect back from the provider.
+    response.set_cookie(
+        oauth_cookie_name(settings),
+        f"{provider}.{state}.{verifier}",
+        max_age=OAUTH_COOKIE_MAX_AGE_S,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def check_state(
+    cookie: str | None, provider: str, state: str | None, code: str | None, error: str | None
 ) -> tuple[str, str]:
     """Return the code and verifier if the callback belongs to this browser's start.
 
     Raises:
-        SignInFailed: Lichess sent an error, or the code, state or cookie is wrong.
+        SignInFailed: The provider sent an error, the code, state or cookie is wrong,
+            or the cookie comes from the other provider's start.
     """
     if error is not None or code is None or state is None or cookie is None:
         raise SignInFailed("missing code, state or cookie")
-    saved_state, _, verifier = cookie.partition(".")
+    saved_provider, _, rest = cookie.partition(".")
+    if saved_provider != provider:
+        raise SignInFailed("cookie from another provider")
+    saved_state, _, verifier = rest.partition(".")
     # Bytes, because compare_digest rejects non-ASCII strings.
     if not verifier or not secrets.compare_digest(saved_state.encode(), state.encode()):
         raise SignInFailed("state mismatch")
     return code, verifier
 
 
-def _clear_oauth_cookie(response: Response, settings: Settings) -> None:
+def clear_oauth_cookie(response: Response, settings: Settings) -> None:
+    """Drop the state cookie, so a state works once."""
     response.delete_cookie(
         oauth_cookie_name(settings),
         path="/",

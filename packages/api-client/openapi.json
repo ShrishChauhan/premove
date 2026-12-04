@@ -1544,6 +1544,122 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/auth/google/callback": {
+      "get": {
+        "description": "Finish sign-in: check the state, read the account, find or create the user.\n\nEvery failure redirects to `?signin=failed` and writes no rows. An unverified email\nfails. The Google token is used once and never stored.",
+        "operationId": "callback_auth_google_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Callback"
+      }
+    },
+    "/auth/google/start": {
+      "get": {
+        "description": "Send the browser to the Google consent screen.\n\nWithout `age_confirmed=true`, redirect home to `?signin=age`. While the Google client\nid or secret is the placeholder, redirect to `?signin=unavailable`. Neither sets a cookie.",
+        "operationId": "start_auth_google_start_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "age_confirmed",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Age Confirmed",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start"
+      }
+    },
     "/auth/lichess/callback": {
       "get": {
         "description": "Finish sign-in: check the state, read the account, link it, start our session.\n\nEvery failure redirects to `?signin=failed` and writes no rows. The state cookie\ncomes only from a start with the 18+ tick, so success records `age_confirmed_at`\nthe first time.",

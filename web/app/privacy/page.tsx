@@ -23,6 +23,7 @@ export default function PrivacyPage() {
       <Section title="What we store when you sign in">
         <ul className="list-disc pl-5">
           <li>Your Lichess username and account id, your time zone and when you confirmed 18+.</li>
+          <li>If you sign in with Google: your Google account id and email address.</li>
           <li>
             The Lichess games we import: their ids, moves and game text, and our engine analysis of
             them.
@@ -50,6 +51,12 @@ export default function PrivacyPage() {
         <p>
           Premove does not keep a Lichess access token. It reads your username at sign-in, then
           gives the token back.
+        </p>
+      </Section>
+      <Section title="Google access">
+        <p>
+          Premove does not keep a Google access token. It reads your account id and email at
+          sign-in. Remove access in your Google account settings.
         </p>
       </Section>
       <Section title="Coach text">

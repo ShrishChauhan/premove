@@ -24,6 +24,8 @@ VALID: dict[str, Any] = {
     "vapid_public_key": "real-public-key",
     "vapid_private_key": "real-private-key",
     "vapid_subject": "mailto:owner@premove.example",
+    "google_client_id": "real-google-client-id",
+    "google_client_secret": "real-google-client-secret",
 }
 
 # The `.env.example` values. Local dev runs on them.
@@ -69,6 +71,8 @@ def test_valid_production_settings_pass() -> None:
         ({"vapid_public_key": "changeme"}, "vapid_public_key"),
         ({"vapid_private_key": "changeme"}, "vapid_private_key"),
         ({"vapid_subject": "mailto:changeme@example.com"}, "vapid_subject"),
+        ({"google_client_id": "changeme"}, "google_client_id"),
+        ({"google_client_secret": "changeme"}, "google_client_secret"),
     ],
 )
 def test_one_broken_rule_names_its_field(change: dict[str, Any], field: str) -> None:
@@ -91,7 +95,16 @@ def test_production_mode_refuses_placeholders(env: pytest.MonkeyPatch) -> None:
         get_settings()
 
     message = str(caught.value)
-    for field in ("cookie_secure", "app_url", "database_url", "valkey_url", "lichess_client_id"):
+    fields = (
+        "cookie_secure",
+        "app_url",
+        "database_url",
+        "valkey_url",
+        "lichess_client_id",
+        "google_client_id",
+        "google_client_secret",
+    )
+    for field in fields:
         assert field in message
 
 

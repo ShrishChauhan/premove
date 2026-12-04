@@ -97,6 +97,28 @@ async def test_users_without_email_are_allowed(db: AsyncConnection) -> None:
     assert first != second
 
 
+async def insert_google_user(db: AsyncConnection, google_sub: str) -> UUID:
+    result = await db.execute(
+        text("INSERT INTO users (google_sub) VALUES (:sub) RETURNING id"), {"sub": google_sub}
+    )
+    user_id: UUID = result.scalar_one()
+    return user_id
+
+
+async def test_user_google_sub_defaults_to_null(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    query = text("SELECT google_sub FROM users WHERE id = :id")
+    assert (await db.execute(query, {"id": user_id})).scalar_one() is None
+
+
+async def test_user_google_sub_is_unique(db: AsyncConnection) -> None:
+    await insert_google_user(db, "1234567890")
+
+    with pytest.raises(IntegrityError, match="uq_users_google_sub"):
+        await insert_google_user(db, "1234567890")
+
+
 async def test_auth_token_hash_must_be_32_bytes(db: AsyncConnection) -> None:
     with pytest.raises(IntegrityError, match="ck_auth_tokens_token_hash_sha256"):
         await insert_auth_token(db, token_hash=b"short")

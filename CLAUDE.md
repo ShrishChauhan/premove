@@ -17,7 +17,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Diagrams: diagrams/previews/*.png
 
 ## Fixed decisions
-- Lichess only in phase 1. Web (Next.js PWA) first.
+- Lichess and Chess.com before the soft launch (docs/product/chesscom-design.md). Web (Next.js PWA) first.
 - Stack: TypeScript + Next.js, Python 3 + FastAPI, PostgreSQL, Valkey, Docker.
 - Workers: Taskiq on Valkey. Animation: CSS, React ViewTransition, Motion. Respect reduced motion.
 - Local dev: Docker runs Postgres and Valkey only. api, worker and web run natively.

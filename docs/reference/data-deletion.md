@@ -8,7 +8,7 @@ Every table is a user table or a shared table. `test_every_table_is_classified` 
 
 | Table | Kind | Owner path | Deletion | Export |
 |---|---|---|---|---|
-| `users` | User | `id` | Deleted first. The foreign keys cascade to the rows below | Yes |
+| `users` | User | `id` | Deleted first. The foreign keys cascade to the rows below. The row holds `email` and `google_sub` for a Google sign-in | Yes |
 | `auth_tokens` | User | `email` equals `users.email` | Deleted by email after the user delete | Yes, without `token_hash` |
 | `auth_sessions` | User | `user_id` | Cascade | Yes, without `token_hash` |
 | `guest_uploads` | User | `user_id` | Cascade | Yes |
@@ -52,6 +52,12 @@ Step 1 comes first because step 2 removes the `games` rows that name the keys. `
 ## Jobs during deletion
 
 An import or analysis job that runs during deletion fails its insert on the missing foreign key. It writes nothing back.
+
+## Google
+
+- Premove keeps no Google token. Sign-in reads the account id and email, then drops the token.
+- Deletion removes our `users` row only. It does not touch the Google account.
+- To remove Premove's access, the user removes it in their Google account settings.
 
 ## Lichess and backups
 
