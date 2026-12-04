@@ -380,3 +380,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-parse | Fixture coverage walker counts every `name` key, so player names in chesscom/expected.json failed it | fixed | Separate coverage test reads only top-level case names
 2026-12-05 | chesscom-parse | Daily PGN may carry %clk comments, which would fill clock_ms with no clock setting | fixed | Parsers drop %clk when time_control has no clock
 2026-12-05 | chesscom-parse | Chess.com may add the increment on each side's first move. timeSpentCs assumes the Lichess rule | fixed | Cowork checked real 3+1 games. Chess.com adds it on every move. Clock code reads Game provider
+2026-12-05 | chesscom-link-api | gh pr list showed #133 OPEN at session start. gh pr view later showed it merged before then | workaround | Built on 2a locally, rebased onto main before push. Check gh pr view before basing work
+2026-12-05 | chesscom-link-api | Test that a 429 Chess.com plan makes no Chess.com request needs the browser fetcher | carried | Plan 2c step 3 lists it
+2026-12-05 | chesscom-link-api | The privacy page names Chess.com with a literal not-affiliated line. copy.ts arrives in 2c | open | 2c swaps the literal for NOT_AFFILIATED so the file scan passes
+2026-12-05 | chesscom-link-api | Migration downgrade fails while Chess.com rows exist (old Lichess-only check) | accepted | Docstring says to delete Chess.com rows first. CI round trip runs on empty tables
