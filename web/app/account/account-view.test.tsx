@@ -17,11 +17,16 @@ test("a signed-out visitor sees the sign-in form", () => {
 });
 
 test("a signed-in user sees the export link, the delete form and the privacy link", () => {
-  render(<AccountView me={{ user_id: "u1", username: "FakeUser" }} />);
+  render(<AccountView me={{ user_id: "u1", username: "FakeUser", email: null }} />);
   expect(screen.getByText("Signed in as FakeUser")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Download my data" }).getAttribute("href")).toBe(
     "/api/me/export",
   );
   expect(screen.getByRole("button", { name: "Delete my account" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
+});
+
+test("a Google user without a username sees the email", () => {
+  render(<AccountView me={{ user_id: "u1", username: null, email: "fake@example.com" }} />);
+  expect(screen.getByText("Signed in as fake@example.com")).toBeTruthy();
 });

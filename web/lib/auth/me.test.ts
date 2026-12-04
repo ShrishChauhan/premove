@@ -1,10 +1,14 @@
 import { expect, test } from "vitest";
 
-import { getMe } from "@/lib/auth/me";
+import { getMe, signedInText } from "@/lib/auth/me";
 
 const BASE_URL = "http://api.test";
 const COOKIE = "premove_session=abc";
-const ME = { user_id: "0199f0a6-0000-7000-8000-000000000001", username: "FakeUser" };
+const ME = {
+  user_id: "0199f0a6-0000-7000-8000-000000000001",
+  username: "FakeUser",
+  email: null,
+};
 
 function fakeFetch(status: number, body: unknown, seen?: Request[]): typeof fetch {
   return async (input) => {
@@ -54,4 +58,18 @@ test("the call sends the cookie to /me", async () => {
 
   expect(seen.map((request) => request.url)).toEqual([`${BASE_URL}/me`]);
   expect(seen[0]?.headers.get("cookie")).toBe(COOKIE);
+});
+
+test("signedInText shows the username first", () => {
+  expect(signedInText({ ...ME, email: "fake@example.com" })).toBe("Signed in as FakeUser");
+});
+
+test("signedInText falls back to the email for a Google user", () => {
+  expect(signedInText({ ...ME, username: null, email: "fake@example.com" })).toBe(
+    "Signed in as fake@example.com",
+  );
+});
+
+test("signedInText needs neither name", () => {
+  expect(signedInText({ ...ME, username: null, email: null })).toBe("Signed in");
 });

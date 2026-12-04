@@ -1042,6 +1042,8 @@ export interface components {
          * @description Body of `GET /me`.
          */
         Me: {
+            /** Email */
+            email: string | null;
             /**
              * User Id
              * Format: uuid

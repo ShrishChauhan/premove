@@ -21,12 +21,18 @@ class Me(BaseModel):
     user_id: UUID
     # The Lichess username, or the display name if no account is linked.
     username: str | None
+    # Set for Google users. The web app shows it when there is no username.
+    email: str | None
 
 
 @router.get("/me")
 async def me(user: CurrentUser) -> Me:
     """Return the signed-in user."""
-    return Me(user_id=user.user_id, username=user.lichess_username or user.display_name)
+    return Me(
+        user_id=user.user_id,
+        username=user.lichess_username or user.display_name,
+        email=user.email,
+    )
 
 
 @router.post("/auth/sign-out", status_code=status.HTTP_303_SEE_OTHER)

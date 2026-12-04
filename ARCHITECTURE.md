@@ -94,12 +94,13 @@ Each folder in `api/src/premove/` is one module with one job. Empty modules hold
 
 Details: `docs/product/phase-c-decisions.md`.
 
-### Sign-in (Phase D)
-1. Every sign-in goes through the `SignIn` form (`web/app/sign-in.tsx`). Its button stays disabled until the user ticks "I am 18 or older". The form GETs `/api/auth/lichess/start?age_confirmed=true`. Without the tick, the API redirects to `/?signin=age`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
-2. The API stores a state and a PKCE verifier in the `premove_oauth` cookie (`__Host-premove_oauth` when Secure) and redirects to Lichess.
-3. Lichess sends the browser back to `/api/auth/lichess/callback`. The API trades the code for a token, reads the account and revokes the token.
-4. The API links the account to a user, sets `users.age_confirmed_at` on the first sign-in, stores a session hash in `auth_sessions` and sets the `premove_session` cookie (`__Host-premove_session` when Secure).
-5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username.
+### Sign-in (Phase D, Google added for Chess.com players)
+1. Every sign-in goes through the `SignIn` form (`web/app/sign-in.tsx`). It has one "I am 18 or older" box and two buttons, "Sign in with Lichess" and "Sign in with Google". Both stay disabled until the tick. The form GETs `/api/auth/lichess/start?age_confirmed=true`. The Google button swaps the target to `/api/auth/google/start` with `formAction`. Without the tick, the API redirects to `/?signin=age`. `web/next.config.ts` rewrites `/api/*` to the API, so the browser sees one origin.
+2. The API stores the provider, a state and a PKCE verifier in the `premove_oauth` cookie (`__Host-premove_oauth` when Secure) and redirects to Lichess or Google. While the Google client values are placeholders, the Google route redirects to `/?signin=unavailable` instead.
+3. The provider sends the browser back to `/api/auth/<provider>/callback`. The API trades the code for a token and reads the account. It revokes a Lichess token. It reads Google's `sub` and verified email, and keeps no Google token.
+4. The API finds or creates the user, sets `users.age_confirmed_at` on the first sign-in, stores a session hash in `auth_sessions` and sets the `premove_session` cookie (`__Host-premove_session` when Secure). Lichess users get a `linked_accounts` row. Google users get `users.google_sub` and `users.email`, and no linked account.
+5. The Next.js server reads that cookie and calls `GET /me` (`web/lib/auth/me.ts`). The page shows the username, or the email for a Google user. Each button makes its own account, so the form says "Use the same button each time."
+6. A Google user has no games source yet. `api/tests/test_no_lichess.py` checks every signed-in route for such a user: no 500, and 404 or 422 where a Lichess account is needed.
 
 Details: `docs/product/phase-d-decisions.md` and `api/README.md`.
 

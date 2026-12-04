@@ -249,6 +249,7 @@ async def test_a_cannot_reach_b(
         assert response.json() == {"detail": case.detail}
     assert await snapshot(db, world.b) == before
     text = response.text
+    # Lowercase first, so "Bob" (B's username) and any case of B's email both count.
     assert "bob" not in text.lower()
     assert [marker for marker in markers(world.b, before) if marker in text] == []
 

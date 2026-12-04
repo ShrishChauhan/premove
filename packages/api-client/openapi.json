@@ -964,6 +964,17 @@
       "Me": {
         "description": "Body of `GET /me`.",
         "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
@@ -983,7 +994,8 @@
         },
         "required": [
           "user_id",
-          "username"
+          "username",
+          "email"
         ],
         "title": "Me",
         "type": "object"
