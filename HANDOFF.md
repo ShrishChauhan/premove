@@ -4,37 +4,37 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-05
-- Task: Chess.com onboarding part 2, PR 2a (parser and rating map). Plan: `plans/pasted-content-id-6552-pickup-kind-parasol-of-bb987887-862d-40ca-9043-48740acb8e5d.md`.
-- Branch: feat/chesscom-parse. PR #133 open, CI green.
-- Status: PR 2a done. Waits for Cowork diff review and merge. 2b and 2c not started.
+- Task: Chess.com onboarding part 2, PR 2b (link and import API). Plan: `plans/pasted-content-id-6552-pickup-kind-parasol-of-bb987887-862d-40ca-9043-48740acb8e5d.md`.
+- Branch: feat/chesscom-link-api. PR #134 open, CI green. Rebased on main after #133 merged.
+- Status: PR 2b done. Waits for Cowork diff review and merge. 2c not started.
 
 ## Done
-- `packages/chess-core/src/chesscom.ts`: `parseChesscomGame`, with `readMovetext`, `readClock`, `playMoves`. Exported from `src/index.ts`.
-- `packages/chess-core-py/src/premove_chess/chesscom.py`: `parse_chesscom_game` via `chess.pgn`. Exported from `__init__.py`.
-- Fixtures `packages/chess-core/fixtures/chesscom/games.json` and `expected.json`: 12 synthetic cases. Both suites read them.
-- `test_fixture_coverage.py`: new `test_python_tests_run_every_chesscom_case`.
-- `api/src/premove/sessions/rating_map.py`: `lichess_scale`, `pairs`. Data `chesscom_ratings.json` (ChessGoals, July 2026). Not wired yet.
-- `chesscom-design.md`: section 2 records Cowork's Dec 5 re-test. Section 6 names the source and the daily choice.
-- Checked: a missing clock gives undefined clock tags. Router stores NULL `clock_ms`/`think_ms`. Planner reads clocks only via tags.
+- Clock rule: `Game.provider` in chess-core `types.ts` and `types.py`. `timeSpentCs`/`time_spent_cs` add the increment on plies 0 and 1 for `chesscom`. Tests on `blitz-increment-mate`.
+- Migration `fbe12e487962`: provider check allows `chesscom`, partial index `uq_linked_accounts_lichess_user`, unique `uq_linked_accounts_user_id_provider`. `auth/oauth.py` `link_account` uses `index_where`.
+- `games/linked.py`: `GET /linked-accounts`, `PUT /linked-accounts/chesscom` (409 for Lichess users, new name deletes old row and `game_exports` by prefix, drops today cache).
+- `importer/chesscom.py`: `chesscom_row`, `STORED_KEYS` whitelist. `sync.import_lines` takes `provider` and `read_row`.
+- `games/imports.py`: `GET`/`POST /games/import/chesscom` via `_plan`/`_upload`. No guest conversion for Chess.com.
+- `games/router.py`: `PendingGame.provider`, `_replay(export, provider)`.
+- `sessions/store.py` `_game_ratings` maps through `lichess_scale`.
+- `user_seed.py` seeds a Chess.com link and game. `test_authz.py` and `test_no_lichess.py` cover the 4 routes.
+- API client regenerated. Web fixtures gain `provider`. Privacy page Chess.com lines. Docs: schema-v1, data-deletion, ARCHITECTURE, glossary, phase-f CC2 row.
 
 ## In progress (exact stopping point)
-- None. Plan PR 2a steps 1 to 11 done. Step 2 used Cowork's re-test.
+- None. Plan 2b steps 1 to 15 done.
 
 ## Decisions made
-- Shrish approved Decisions 1 to 6 as recommended.
-- Daily games drop their `%clk` comments, so no clock data leaks into `clock_ms`.
+- The 429-plan test moves to 2c step 3. 2b has no browser fetcher.
+- Lichess `Game.provider` stays unset in TS and defaults to `lichess` in Python.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-05 chesscom-parse, 3 lines. One open for Cowork (first-move increment).
-- `docs/design/` and `Claude outputs/` stay untracked on disk. Not this task's files.
+- Issues: docs/process/issues-log.md, 2026-12-05 chesscom-link-api, 4 lines. 2c must swap the privacy page literal for `NOT_AFFILIATED`.
 
 ## Tests
-- `npm run test -w packages/chess-core -- --run`: 205 passed. typecheck, lint, format:check clean.
-- `pytest packages/chess-core-py/tests api/tests/test_rating_map.py`: 277 passed. ruff, mypy clean.
-- `uv build` in api: wheel lists `premove/sessions/chesscom_ratings.json`. CI on #133: all green.
+- `pytest api/tests` (repo root, Docker Postgres): 970 passed. Docker stopped.
+- `pytest packages/chess-core-py/tests`: 261 passed. chess-core vitest: 208 passed.
+- ruff, ruff format, mypy api and chess-core-py clean. Web typecheck clean. CI on #134 green.
 
 ## Next step (first thing the next session does)
-1. Shrish merges #133 with tools/merge-pr.ps1 after Cowork review.
-2. Build PR 2b `feat/chesscom-link-api` from main (plan steps 2b 1 to 15).
-3. For 2c: plan before fetch (a 429 plan makes no Chess.com request). Stop at `max` inside an archive.
+1. Shrish merges #134 with tools/merge-pr.ps1 after Cowork review.
+2. Build PR 2c `feat/chesscom-import-web` from main (plan steps 2c 1 to 11).

@@ -100,12 +100,14 @@ async def test_pending_lists_own_unanalyzed_games_newest_first(
             "id": str(newer),
             "color": "white",
             "played_at": "2026-11-22T09:00:00Z",
+            "provider": "lichess",
             "export": export_line("newer001"),
         },
         {
             "id": str(older),
             "color": "white",
             "played_at": "2026-11-22T08:00:00Z",
+            "provider": "lichess",
             "export": export_line("older001"),
         },
     ]

@@ -1,6 +1,6 @@
 # Chess.com onboarding, part 2: Chess.com link and browser import, with the rating map
 
-- Status: in progress. PR 2a done (step 11, #133). Next: 2b step 1.
+- Status: in progress. PR 2a done (step 11, #133). PR 2b built (steps 1 to 15). Next: 2c step 1.
 - Session: CC2 in `docs/product/phase-f-decisions.md` (build order item 2 in `docs/product/chesscom-design.md`)
 - Task: A Google-only user links a Chess.com username. The browser imports their public games. The planner reads their ratings on the Lichess scale.
 - Branch: three PRs, each from main after the previous one merges. `feat/chesscom-parse` (2a), `feat/chesscom-link-api` (2b), `feat/chesscom-import-web` (2c).
@@ -123,7 +123,7 @@ About 1,050 source lines, so three PRs up front. 2a has no wiring. Behaviour sta
 ### PR 2c: `feat/chesscom-import-web` (after 2b merges)
 1. `git switch main && git pull && git switch -c feat/chesscom-import-web`.
 2. Tests first: `web/lib/chesscom/games.test.ts` with a fake fetch. Cases: newest first, never two requests in flight, stop at `max`, stop at `since_ms`, stop at 24 archives, error mapping, `playerExists`. Then `web/lib/chesscom/games.ts`.
-3. Tests first: `web/lib/import/api.test.ts` and `run-import.test.ts` gain the Chess.com plan and upload. `browserImport` runs both sites, and a 404 skips. Then `web/lib/import/api.ts` and `run-import.ts`.
+3. Tests first: `web/lib/import/api.test.ts` and `run-import.test.ts` gain the Chess.com plan and upload. `browserImport` runs both sites, and a 404 skips. A 429 Chess.com plan makes no Chess.com request (Cowork note, carried from 2b: 2b has no browser fetch code). Then `web/lib/import/api.ts` and `run-import.ts`.
 4. Tests first: `web/lib/analysis/run-pending.test.ts`. A `chesscom` pending game parses with `parseChesscomGame`. Then `run-pending.ts`.
 5. `web/lib/chesscom/copy.ts` and `web/lib/chesscom/copy.test.ts` (the file scan).
 6. Account page: `web/app/account/linked-accounts.tsx` (client form) with tests. It shows the linked name, or a username box. On submit it runs `playerExists`, then the PUT. A changed name asks first: "Games from {old} will be removed." Lichess users see their Lichess name and no form. `account-view.tsx` and `page.tsx` load `GET /linked-accounts`.

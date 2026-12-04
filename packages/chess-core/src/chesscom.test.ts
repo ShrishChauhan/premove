@@ -135,3 +135,24 @@ describe("a daily game, which has no clock", () => {
     }
   });
 });
+
+describe("the Chess.com clock rule", () => {
+  // Chess.com adds the increment on every move, the first included. Real 3+1 games
+  // read base plus increment on both clocks after move 1 (Cowork, 2026-12-05).
+  const game = parsed("blitz-increment-mate");
+
+  it("marks the game as Chess.com", () => {
+    expect(game.provider).toBe("chesscom");
+  });
+
+  it("adds the increment on each side's first move", () => {
+    // 18000 + 200 - 18190 and 18000 + 200 - 18150.
+    expect(timeSpentCs(game, 0)).toBe(10);
+    expect(timeSpentCs(game, 1)).toBe(50);
+  });
+
+  it("adds the increment on later moves too", () => {
+    // 18190 + 200 - 17990.
+    expect(timeSpentCs(game, 2)).toBe(400);
+  });
+});

@@ -18,6 +18,7 @@ from premove.games.schemas import (
     ENGINE_SHA256,
     AnalysisUpload,
     CpEval,
+    Provider,
     UploadFacts,
     UploadResult,
 )
@@ -25,7 +26,7 @@ from premove.importer.store import PostgresGameStore
 from premove.profile.router import LimitedBodyRoute
 from premove.sessions.cache import TodayCacheDep
 from premove_chess import Game as ChessGame
-from premove_chess import parse_game, time_spent_cs
+from premove_chess import parse_chesscom_game, parse_game, time_spent_cs
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,10 @@ class PendingGame(BaseModel):
     # The account owner's side.
     color: Literal["white", "black"]
     played_at: datetime
-    # The raw Lichess export line. The browser parses it with chess-core, as the report does.
+    # The site of the game. It names the chess-core parser for `export`.
+    provider: Provider
+    # The raw game line: a Lichess export line or a Chess.com archive game.
+    # The browser parses it with chess-core, as the report does.
     export: str
 
 
@@ -71,13 +75,9 @@ async def list_pending(
     The partial index `ix_games_pending` serves the query. The export lines come in one read.
     """
     result = await db.execute(
-        select(Game.id, Game.color, Game.played_at, Game.game_key)
-        .where(
-            Game.analyzed_at.is_(None),
-            Game.linked_account_id.in_(
-                select(LinkedAccount.id).where(LinkedAccount.user_id == user.user_id)
-            ),
-        )
+        select(Game.id, Game.color, Game.played_at, Game.game_key, LinkedAccount.provider)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(Game.analyzed_at.is_(None), LinkedAccount.user_id == user.user_id)
         .order_by(Game.played_at.desc(), Game.id)
         .limit(limit)
     )
@@ -92,7 +92,13 @@ async def list_pending(
             logger.warning("Game %s has no stored export. Left out of the pending list.", game.id)
             continue
         pending.append(
-            PendingGame(id=game.id, color=game.color, played_at=game.played_at, export=export)
+            PendingGame(
+                id=game.id,
+                color=game.color,
+                played_at=game.played_at,
+                provider=game.provider,
+                export=export,
+            )
         )
     return pending
 
@@ -132,13 +138,9 @@ async def upload_analysis(
     """
     game = (
         await db.execute(
-            select(Game.color, Game.game_key, Game.analyzed_at)
-            .where(
-                Game.id == game_id,
-                Game.linked_account_id.in_(
-                    select(LinkedAccount.id).where(LinkedAccount.user_id == user.user_id)
-                ),
-            )
+            select(Game.color, Game.game_key, Game.analyzed_at, LinkedAccount.provider)
+            .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+            .where(Game.id == game_id, LinkedAccount.user_id == user.user_id)
             .with_for_update(of=Game)
         )
     ).one_or_none()
@@ -149,7 +151,7 @@ async def upload_analysis(
         return UploadResult(game_id=game_id, stored=False, moves=0)
 
     exports = await PostgresGameStore(db).get_many([game.game_key])
-    replay = _replay(exports.get(game.game_key))
+    replay = _replay(exports.get(game.game_key), game.provider)
     if replay is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Stored game cannot be replayed")
     _check_moves(replay, game.color, body)
@@ -167,12 +169,13 @@ async def upload_analysis(
     return UploadResult(game_id=game_id, stored=True, moves=len(rows))
 
 
-def _replay(export: str | None) -> ChessGame | None:
-    """Parse the stored export line. None when it is missing, not JSON or skipped."""
+def _replay(export: str | None, provider: str) -> ChessGame | None:
+    """Parse the stored line with the provider's parser. None when missing, not JSON or skipped."""
     if export is None:
         return None
+    parse = parse_chesscom_game if provider == "chesscom" else parse_game
     try:
-        parsed = parse_game(json.loads(export))
+        parsed = parse(json.loads(export))
     except json.JSONDecodeError:
         return None
     return parsed if isinstance(parsed, ChessGame) else None

@@ -106,9 +106,13 @@ class GameClock:
     increment_cs: int
 
 
+type Provider = Literal["lichess", "chesscom"]
+"""The site a game comes from."""
+
+
 @dataclass(frozen=True, slots=True)
 class Game:
-    """A parsed standard chess game from the Lichess export.
+    """A parsed standard chess game from the Lichess export or a Chess.com archive.
 
     Attributes:
         id: The Lichess game id.
@@ -123,6 +127,7 @@ class Game:
         division: The Lichess division.
         clock: None for correspondence and unlimited games.
         moves: Every ply, in order.
+        provider: The site the game comes from. The Chess.com parser sets `chesscom`.
     """
 
     id: str
@@ -137,6 +142,7 @@ class Game:
     winner: Color | None = None
     opening: Opening | None = None
     clock: GameClock | None = None
+    provider: Provider = "lichess"
 
 
 type SkipReason = Literal[

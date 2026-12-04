@@ -250,6 +250,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/import/chesscom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan a Chess.com browser import
+         * @description Returns the archive window for the browser's next Chess.com import.
+         */
+        get: operations["chesscom_import_plan_games_import_chesscom_get"];
+        put?: never;
+        /**
+         * Upload Chess.com archive games
+         * @description Stores the new games among the uploaded archive games, one JSON game per line, and moves the last import time, also for an empty list.
+         */
+        post: operations["upload_chesscom_games_games_import_chesscom_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/pending": {
         parameters: {
             query?: never;
@@ -347,6 +371,46 @@ export interface paths {
          * @description Queue a ping job to check that the worker runs jobs.
          */
         post: operations["queue_ping_jobs_ping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/linked-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List linked accounts
+         * @description Returns the site and username of each account linked to the user.
+         */
+        get: operations["list_linked_linked_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/linked-accounts/chesscom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link a Chess.com username
+         * @description Links the username, or keeps the link when the name only changes case. A different name replaces the link and removes the old name's games.
+         */
+        put: operations["link_chesscom_linked_accounts_chesscom_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -678,6 +742,14 @@ export interface components {
             propose_text: string[];
             state: components["schemas"]["State"];
         };
+        /**
+         * ChesscomLink
+         * @description A Chess.com username to link. The server checks only its format, not that it exists.
+         */
+        ChesscomLink: {
+            /** Username */
+            username: string;
+        };
         /** @enum {string} */
         ClockBucket: "under-30s" | "30-120s" | "over-120s";
         /**
@@ -988,7 +1060,7 @@ export interface components {
         };
         /**
          * ImportPlan
-         * @description What the browser asks Lichess for before an import upload.
+         * @description What the browser asks Lichess or Chess.com for before an import upload.
          */
         ImportPlan: {
             /** Max */
@@ -1010,7 +1082,7 @@ export interface components {
         };
         /**
          * ImportUpload
-         * @description Raw Lichess export lines (NDJSON, one game per line) fetched by the browser.
+         * @description Raw games fetched by the browser, one JSON game per line, from Lichess or Chess.com.
          */
         ImportUpload: {
             /** Lines */
@@ -1023,6 +1095,19 @@ export interface components {
         JobQueued: {
             /** Task Id */
             task_id: string;
+        };
+        /**
+         * LinkedAccountOut
+         * @description One site account linked to the user.
+         */
+        LinkedAccountOut: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "lichess" | "chesscom";
+            /** Username */
+            username: string;
         };
         /**
          * MateEval
@@ -1076,6 +1161,11 @@ export interface components {
              * Format: date-time
              */
             played_at: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "lichess" | "chesscom";
         };
         /** @enum {string} */
         Phase: "opening" | "middlegame" | "endgame";
@@ -1671,6 +1761,87 @@ export interface operations {
             };
         };
     };
+    chesscom_import_plan_games_import_chesscom_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPlan"];
+                };
+            };
+            /** @description The user has no linked Chess.com account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The last import is under 5 minutes old. Retry-After gives seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_chesscom_games_games_import_chesscom_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportUpload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description The user has no linked Chess.com account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The last import is under 5 minutes old. Retry-After gives seconds. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_pending_games_pending_get: {
         parameters: {
             query?: {
@@ -1847,6 +2018,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobQueued"];
+                };
+            };
+        };
+    };
+    list_linked_linked_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedAccountOut"][];
+                };
+            };
+        };
+    };
+    link_chesscom_linked_accounts_chesscom_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChesscomLink"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedAccountOut"];
+                };
+            };
+            /** @description The user has a Lichess account. Both sites come later. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

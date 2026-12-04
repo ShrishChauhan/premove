@@ -24,6 +24,7 @@ function pending(count: number, offset = 0): PendingGame[] {
     id: `game-${offset + i}`,
     color: "white",
     played_at: "2026-11-22T10:00:00Z",
+    provider: "lichess",
     export: line,
   }));
 }

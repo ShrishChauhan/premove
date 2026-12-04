@@ -39,6 +39,7 @@ from premove.db.models import (
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
+from premove.sessions.rating_map import lichess_scale
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
     Focus,
@@ -215,16 +216,23 @@ async def save_session(
 
 
 async def _game_ratings(conn: AsyncConnection, user_id: UUID) -> tuple[int, ...]:
-    """The newest 20 game ratings. Games without a rating are skipped."""
+    """The newest 20 game ratings on the Lichess scale. Games without a rating are skipped.
+
+    Chess.com ratings map through `rating_map`. Only the rating estimate reads them.
+    """
     statement = (
-        select(Game.rating)
+        select(Game.rating, Game.speed, LinkedAccount.provider)
         .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
         .where(LinkedAccount.user_id == user_id, Game.rating.is_not(None))
         .order_by(Game.played_at.desc(), Game.id)
         .limit(WINDOW)
     )
-    # The query skips NULL ratings. The filter tells mypy.
-    return tuple(r for r in (await conn.execute(statement)).scalars() if r is not None)
+    # The query skips NULL ratings. The check tells mypy.
+    return tuple(
+        lichess_scale(row.provider, row.speed, row.rating)
+        for row in await conn.execute(statement)
+        if row.rating is not None
+    )
 
 
 async def recent_moves(conn: AsyncConnection, user_id: UUID) -> RecentMoves:

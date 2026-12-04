@@ -111,18 +111,18 @@ MAX_LINE_CHARS = 64 * 1024
 
 
 class ImportPlan(BaseModel):
-    """What the browser asks Lichess for before an import upload."""
+    """What the browser asks Lichess or Chess.com for before an import upload."""
 
-    # The Lichess username for the export URL.
+    # The username for the export or archive URL.
     username: str
-    # Export games created from this instant, in Unix ms. Null on the first import.
+    # Fetch games from this instant, in Unix ms. Null on the first import.
     since_ms: int | None
-    # Export at most this many games: 100 on the first import, 200 later.
+    # Fetch at most this many games: 100 on the first import, 200 later.
     max: int
 
 
 class ImportUpload(_Strict):
-    """Raw Lichess export lines (NDJSON, one game per line) fetched by the browser."""
+    """Raw games fetched by the browser, one JSON game per line, from Lichess or Chess.com."""
 
     lines: Annotated[
         list[Annotated[str, Field(max_length=MAX_LINE_CHARS)]],
@@ -137,3 +137,21 @@ class ImportResult(BaseModel):
     new_games: int
     # Lines the server could not use: bad JSON, unfinished, not the owner's, or repeated.
     skipped: int
+
+
+Provider = Literal["lichess", "chesscom"]
+"""A site a user links games from."""
+
+
+class LinkedAccountOut(BaseModel):
+    """One site account linked to the user."""
+
+    provider: Provider
+    # In the case the user typed or Lichess sent.
+    username: str
+
+
+class ChesscomLink(_Strict):
+    """A Chess.com username to link. The server checks only its format, not that it exists."""
+
+    username: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{3,25}$")]

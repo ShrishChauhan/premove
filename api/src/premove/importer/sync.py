@@ -1,4 +1,6 @@
-"""Lichess import: new export lines become `game_exports` and `games` rows.
+"""Game import: new export lines become `game_exports` and `games` rows.
+
+`game_row` reads Lichess lines. `importer.chesscom` reads Chess.com archive games.
 
 The lines come from the browser (`POST /games/import`) or from a server export (`sync_account`).
 
@@ -55,9 +57,13 @@ class GameRow:
     line: str
 
 
+# Reads one uploaded line into a `games` row from the owner's view, or None to skip it.
+RowReader = Callable[[str, str], GameRow | None]
+
+
 @dataclass(frozen=True)
 class AccountToSync:
-    """One linked Lichess account and when it last synced."""
+    """One linked account and when it last synced. `provider_user_id` is lowercase."""
 
     id: UUID
     username: str
@@ -209,6 +215,8 @@ async def import_lines(
     *,
     now: datetime,
     chunk_size: int = CHUNK_SIZE,
+    provider: str = PROVIDER,
+    read_row: RowReader = game_row,
 ) -> SyncResult:
     """Store an account's export lines as `games` and `game_exports` rows, then set `last_synced_at`.
 
@@ -222,6 +230,9 @@ async def import_lines(
         lines: Export lines from the server export or from a browser upload.
         now: The new `last_synced_at`.
         chunk_size: Lines per insert statement.
+        provider: The site of the lines. It starts each store key.
+        read_row: Reads one line from the owner's view. `game_row` for Lichess,
+            `importer.chesscom.chesscom_row` for Chess.com.
 
     Returns:
         The count of new `games` rows and of skipped lines.
@@ -232,7 +243,7 @@ async def import_lines(
     async for chunk in chunks(lines, chunk_size):
         kept: dict[str, GameRow] = {}
         for line in chunk:
-            row = game_row(line, account.provider_user_id)
+            row = read_row(line, account.provider_user_id)
             if row is None or row.provider_game_id in kept:
                 skipped += 1
             else:
@@ -241,7 +252,7 @@ async def import_lines(
             continue
         statement = (
             insert(Game)
-            .values([_game_values(account.id, row) for row in kept.values()])
+            .values([_game_values(provider, account.id, row) for row in kept.values()])
             .on_conflict_do_nothing(index_elements=[Game.linked_account_id, Game.provider_game_id])
             .returning(Game.provider_game_id)
         )
@@ -249,7 +260,7 @@ async def import_lines(
         # Only new games get a line. An old row may point to the shared key of before Dec 2026.
         await store.put_many(
             {
-                game_key(PROVIDER, row.provider_game_id, account.id): row.line
+                game_key(provider, row.provider_game_id, account.id): row.line
                 for row in kept.values()
                 if row.provider_game_id in new_ids
             }
@@ -261,7 +272,7 @@ async def import_lines(
     return SyncResult(new_games=new_games, skipped=skipped)
 
 
-def _game_values(linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
+def _game_values(provider: str, linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
     return {
         "linked_account_id": linked_account_id,
         "provider_game_id": row.provider_game_id,
@@ -270,7 +281,7 @@ def _game_values(linked_account_id: UUID, row: GameRow) -> dict[str, Any]:
         "color": row.color,
         "result": row.result,
         "rating": row.rating,
-        "game_key": game_key(PROVIDER, row.provider_game_id, linked_account_id),
+        "game_key": game_key(provider, row.provider_game_id, linked_account_id),
     }
 
 

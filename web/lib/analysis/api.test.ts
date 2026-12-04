@@ -4,7 +4,13 @@ import { fetchPending, uploadAnalysis } from "@/lib/analysis/api";
 import { UPLOAD_SEARCH } from "@/lib/analysis/upload-body";
 
 const BASE = "http://api.test";
-const GAME = { id: "g1", color: "white", played_at: "2026-11-22T10:00:00Z", export: "{}" };
+const GAME = {
+  id: "g1",
+  color: "white",
+  played_at: "2026-11-22T10:00:00Z",
+  provider: "lichess",
+  export: "{}",
+};
 
 // A fake fetch that answers with one status and body, and records the request.
 function answer(status: number, body: unknown = null) {

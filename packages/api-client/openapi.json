@@ -160,6 +160,22 @@
         "title": "CheckInAnswer",
         "type": "object"
       },
+      "ChesscomLink": {
+        "additionalProperties": false,
+        "description": "A Chess.com username to link. The server checks only its format, not that it exists.",
+        "properties": {
+          "username": {
+            "pattern": "^[A-Za-z0-9_-]{3,25}$",
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "ChesscomLink",
+        "type": "object"
+      },
       "ClockBucket": {
         "enum": [
           "under-30s",
@@ -857,7 +873,7 @@
         "type": "object"
       },
       "ImportPlan": {
-        "description": "What the browser asks Lichess for before an import upload.",
+        "description": "What the browser asks Lichess or Chess.com for before an import upload.",
         "properties": {
           "max": {
             "title": "Max",
@@ -908,7 +924,7 @@
       },
       "ImportUpload": {
         "additionalProperties": false,
-        "description": "Raw Lichess export lines (NDJSON, one game per line) fetched by the browser.",
+        "description": "Raw games fetched by the browser, one JSON game per line, from Lichess or Chess.com.",
         "properties": {
           "lines": {
             "items": {
@@ -938,6 +954,29 @@
           "task_id"
         ],
         "title": "JobQueued",
+        "type": "object"
+      },
+      "LinkedAccountOut": {
+        "description": "One site account linked to the user.",
+        "properties": {
+          "provider": {
+            "enum": [
+              "lichess",
+              "chesscom"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "username"
+        ],
+        "title": "LinkedAccountOut",
         "type": "object"
       },
       "MateEval": {
@@ -1031,12 +1070,21 @@
             "format": "date-time",
             "title": "Played At",
             "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "lichess",
+              "chesscom"
+            ],
+            "title": "Provider",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "color",
           "played_at",
+          "provider",
           "export"
         ],
         "title": "PendingGame",
@@ -2043,6 +2091,80 @@
         ]
       }
     },
+    "/games/import/chesscom": {
+      "get": {
+        "description": "Returns the archive window for the browser's next Chess.com import.",
+        "operationId": "chesscom_import_plan_games_import_chesscom_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The user has no linked Chess.com account"
+          },
+          "429": {
+            "description": "The last import is under 5 minutes old. Retry-After gives seconds."
+          }
+        },
+        "summary": "Plan a Chess.com browser import",
+        "tags": [
+          "games"
+        ]
+      },
+      "post": {
+        "description": "Stores the new games among the uploaded archive games, one JSON game per line, and moves the last import time, also for an empty list.",
+        "operationId": "upload_chesscom_games_games_import_chesscom_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The user has no linked Chess.com account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "The last import is under 5 minutes old. Retry-After gives seconds."
+          }
+        },
+        "summary": "Upload Chess.com archive games",
+        "tags": [
+          "games"
+        ]
+      }
+    },
     "/games/pending": {
       "get": {
         "description": "Returns the user's stored games with no analysis yet, newest first, each with its raw export line.",
@@ -2258,6 +2380,77 @@
           }
         },
         "summary": "Queue Ping"
+      }
+    },
+    "/linked-accounts": {
+      "get": {
+        "description": "Returns the site and username of each account linked to the user.",
+        "operationId": "list_linked_linked_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedAccountOut"
+                  },
+                  "title": "Response List Linked Linked Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List linked accounts",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/linked-accounts/chesscom": {
+      "put": {
+        "description": "Links the username, or keeps the link when the name only changes case. A different name replaces the link and removes the old name's games.",
+        "operationId": "link_chesscom_linked_accounts_chesscom_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChesscomLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedAccountOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The user has a Lichess account. Both sites come later."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link a Chess.com username",
+        "tags": [
+          "games"
+        ]
       }
     },
     "/me": {

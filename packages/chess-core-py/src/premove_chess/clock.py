@@ -48,7 +48,9 @@ def time_spent_cs(game: Game, ply: int) -> int | None:
     if game.clock is None or left is None or after is None:
         return None
     # Lichess adds the increment into the clock after a move, except on each side's first move.
-    increment = 0 if ply < 2 else game.clock.increment_cs
+    # Chess.com adds it on every move, the first included.
+    first_move_increment = game.provider == "chesscom"
+    increment = 0 if ply < 2 and not first_move_increment else game.clock.increment_cs
     # The export can store the initial clock a few centiseconds over, for example 30003.
     return max(0, left + increment - after)
 

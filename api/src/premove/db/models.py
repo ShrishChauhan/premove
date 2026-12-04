@@ -145,12 +145,25 @@ class GuestUpload(Base):
 
 
 class LinkedAccount(Base):
-    """A user's account on a provider, for example Lichess."""
+    """A user's account on a provider: Lichess, or a Chess.com username.
+
+    For Chess.com, `provider_user_id` is the lowercased username.
+    """
 
     __tablename__ = "linked_accounts"
     __table_args__ = (
-        UniqueConstraint("provider", "provider_user_id"),
-        CheckConstraint("provider IN ('lichess')", name="provider_known"),
+        # One link per site per user.
+        UniqueConstraint("user_id", "provider"),
+        CheckConstraint("provider IN ('lichess', 'chesscom')", name="provider_known"),
+        # A Lichess account signs in, so it belongs to one user. A Chess.com name has no
+        # proof, so two users may link the same name.
+        Index(
+            "uq_linked_accounts_lichess_user",
+            "provider",
+            "provider_user_id",
+            unique=True,
+            postgresql_where=text("provider = 'lichess'"),
+        ),
     )
 
     id: Mapped[UUID] = uuidv7_pk()

@@ -132,3 +132,15 @@ def test_a_daily_game_gives_no_time_data_never_zero() -> None:
         assert clock_bucket(game, move.ply) is None
         assert time_use(game, move.ply, "critical") is None
         assert time_use(game, move.ply, "flexible") is None
+
+
+# Chess.com adds the increment on every move, the first included. Real 3+1 games
+# read base plus increment on both clocks after move 1 (Cowork, 2026-12-05).
+def test_chesscom_adds_the_increment_on_each_sides_first_move() -> None:
+    game = parsed("blitz-increment-mate")
+    assert game.provider == "chesscom"
+    # 18000 + 200 - 18190 and 18000 + 200 - 18150.
+    assert time_spent_cs(game, 0) == 10
+    assert time_spent_cs(game, 1) == 50
+    # 18190 + 200 - 17990.
+    assert time_spent_cs(game, 2) == 400

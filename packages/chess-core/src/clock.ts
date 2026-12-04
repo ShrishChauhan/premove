@@ -34,7 +34,9 @@ export function timeSpentCs(game: Game, ply: number): number | undefined {
   const after = game.moves[ply]?.clockAfterCs;
   if (!game.clock || left === undefined || after === undefined) return undefined;
   // Lichess adds the increment into the clock after a move, except on each side's first move.
-  const increment = ply < 2 ? 0 : game.clock.incrementCs;
+  // Chess.com adds it on every move, the first included.
+  const firstMoveIncrement = game.provider === "chesscom";
+  const increment = ply < 2 && !firstMoveIncrement ? 0 : game.clock.incrementCs;
   // The export can store the initial clock a few centiseconds over, for example 30003.
   return Math.max(0, left + increment - after);
 }
