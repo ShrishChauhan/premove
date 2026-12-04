@@ -33,7 +33,7 @@ Every API route and the limits that apply to it. Recheck this table when a route
 | `GET /games/pending` | Session | Per user | `games/router.py` |
 | `POST /games/{game_id}/analysis` | Session | Per user. 512 KB body | `games/router.py` |
 | `POST /guest-upload` | Session | Per user. 256 KB body | `profile/router.py` |
-| `POST /jobs/ping` | Session | Per user | `jobs/router.py` |
+| `POST /jobs/ping` | Session | Per user. Local only: production leaves it out | `jobs/router.py` |
 | `GET /push/key` | Session | Per user | `push/router.py` |
 | `PUT /push/subscription` | Session | Per user. 4 KB body | `push/router.py` |
 | `GET /sessions/today` | Session | Per user | `sessions/router.py` |

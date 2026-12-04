@@ -48,6 +48,9 @@ MODULE_ROUTERS: list[APIRouter] = [
     training_settings_router,
 ]
 
+# Dev check routes. Production leaves them out, like the docs routes.
+LOCAL_ONLY_ROUTERS: list[APIRouter] = [jobs_router]
+
 
 def create_app(broker: AsyncBroker | None = None) -> FastAPI:
     """Build the API app.
@@ -106,11 +109,12 @@ def create_app(broker: AsyncBroker | None = None) -> FastAPI:
     app.include_router(oauth_router)
 
     # Deny by default: every module router goes under require_user and the per-user limit.
-    # include_router copies routes at call time, so fill `protected` first
-    # and include it in the app last.
+    # FastAPI 0.163 nests included routers, so a route added later still gets these
+    # dependencies.
     protected = APIRouter(dependencies=[Depends(require_user), Depends(rate_limit.rate_limit)])
     for router in MODULE_ROUTERS:
-        protected.include_router(router)
+        if local or router not in LOCAL_ONLY_ROUTERS:
+            protected.include_router(router)
     app.include_router(protected)
 
     return app

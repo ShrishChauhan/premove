@@ -253,10 +253,17 @@ async def test_a_cannot_reach_b(
     assert [marker for marker in markers(world.b, before) if marker in text] == []
 
 
-def test_every_signed_in_route_has_a_case() -> None:
+# Production leaves out the dev check routes in LOCAL_ONLY_ROUTERS.
+LOCAL_ONLY = {("POST", "/jobs/ping")}
+
+
+@pytest.mark.parametrize("app_env", ["local", "production"])
+def test_every_signed_in_route_has_a_case(monkeypatch: pytest.MonkeyPatch, app_env: str) -> None:
+    monkeypatch.setenv("APP_ENV", app_env)
     routes = signed_in_routes(create_app())
 
     # A partial or empty walk must fail, not pass with nothing to check.
     assert ("GET", "/me") in routes
     assert len(routes) >= 20
-    assert routes == set(CASES)
+    expected = set(CASES) if app_env == "local" else set(CASES) - LOCAL_ONLY
+    assert routes == expected
