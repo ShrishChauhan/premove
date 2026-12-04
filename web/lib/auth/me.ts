@@ -37,3 +37,14 @@ export async function getMe(
     return "unreachable";
   }
 }
+
+/**
+ * The "Signed in as" line. Google users have no username, so it shows the email.
+ *
+ * @param me - The signed-in user.
+ * @returns The line, or "Signed in" when the user has neither.
+ */
+export function signedInText(me: SignedInUser): string {
+  const name = me.username ?? me.email;
+  return name ? `Signed in as ${name}` : "Signed in";
+}

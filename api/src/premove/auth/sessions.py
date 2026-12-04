@@ -33,6 +33,8 @@ class SessionUser:
     display_name: str | None
     # None if the user has no Lichess account linked.
     lichess_username: str | None
+    # Written by Google sign-in only. None for Lichess users.
+    email: str | None
 
 
 def hash_token(token: str) -> bytes:
@@ -66,6 +68,7 @@ async def load_session(db: AsyncConnection, token: str) -> SessionUser | None:
             AuthSession.expires_at,
             User.display_name,
             LinkedAccount.username,
+            User.email,
         )
         .join(User, User.id == AuthSession.user_id)
         .outerjoin(

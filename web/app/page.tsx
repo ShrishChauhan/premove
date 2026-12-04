@@ -6,7 +6,7 @@ import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
 import { SignIn } from "@/app/sign-in";
-import { getMe } from "@/lib/auth/me";
+import { getMe, signedInText } from "@/lib/auth/me";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -27,6 +27,9 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
         {params.signin === "age" && (
           <p data-testid="signin-age">Confirm you are 18 or older to sign in.</p>
         )}
+        {params.signin === "unavailable" && (
+          <p data-testid="signin-unavailable">Google sign-in is not set up yet.</p>
+        )}
         {params.deleted === "1" && (
           <>
             <p data-testid="deleted-notice">Your account and data were deleted.</p>
@@ -39,7 +42,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   }
   return (
     <>
-      <p>Signed in as {me.username}</p>
+      <p>{signedInText(me)}</p>
       <GuestUpload />
       <AnalyzeOnOpen />
       <FocusLink>

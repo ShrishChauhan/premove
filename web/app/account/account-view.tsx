@@ -1,6 +1,6 @@
 import { DeleteForm } from "@/app/account/delete-form";
 import { SignIn } from "@/app/sign-in";
-import type { MeResult } from "@/lib/auth/me";
+import { type MeResult, signedInText } from "@/lib/auth/me";
 
 /**
  * The account screen: the data download and the account deletion.
@@ -20,7 +20,7 @@ export function AccountView({ me }: { me: MeResult }) {
   }
   return (
     <>
-      <p>Signed in as {me.username}</p>
+      <p>{signedInText(me)}</p>
       <section className="flex flex-col items-start gap-1">
         <h2 className="text-xl font-semibold">Your data</h2>
         <p className="text-muted-foreground">

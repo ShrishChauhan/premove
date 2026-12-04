@@ -26,6 +26,7 @@ def as_user(app: FastAPI, user_id: UUID) -> None:
         expires_at=datetime.now(UTC) + timedelta(days=1),
         display_name="Tester",
         lichess_username=None,
+        email=None,
     )
     app.dependency_overrides[require_user] = lambda: user
 

@@ -48,3 +48,18 @@ test("a start without the 18+ tick asks for it", async ({ page }) => {
     "Confirm you are 18 or older to sign in.",
   );
 });
+
+test("Google sign-in without Google values says it is not set up", async ({ page }) => {
+  // E2E runs with the placeholder Google client, so the API sends the browser home.
+  await page.goto("/");
+  await expect(page.getByText("Use the same button each time.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeDisabled();
+
+  await page.getByRole("checkbox", { name: "I am 18 or older" }).check();
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+
+  await expect(page).toHaveURL("/?signin=unavailable");
+  await expect(page.getByTestId("signin-unavailable")).toHaveText(
+    "Google sign-in is not set up yet.",
+  );
+});

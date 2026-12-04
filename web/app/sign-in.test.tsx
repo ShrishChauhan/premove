@@ -73,3 +73,29 @@ test("a Privacy link sits beside the hint", () => {
   render(<SignIn />);
   expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/privacy");
 });
+
+test("the Google button follows the same box", () => {
+  render(<SignIn />);
+  const { box } = parts();
+  const google = screen.getByRole<HTMLButtonElement>("button", { name: "Sign in with Google" });
+  expect(google.disabled).toBe(true);
+  fireEvent.click(box);
+  expect(google.disabled).toBe(false);
+  fireEvent.click(box);
+  expect(google.disabled).toBe(true);
+});
+
+test("the Google button sends the same form to the Google start route", () => {
+  render(<SignIn />);
+  const { button } = parts();
+  const google = screen.getByRole("button", { name: "Sign in with Google" });
+  expect(google.getAttribute("type")).toBe("submit");
+  expect(google.getAttribute("formaction")).toBe("/api/auth/google/start");
+  expect(google.closest("form")).toBe(button.closest("form"));
+  expect(google.getAttribute("aria-describedby")).toBe(button.getAttribute("aria-describedby"));
+});
+
+test("the form asks for the same button each time", () => {
+  render(<SignIn />);
+  expect(screen.getByText("Use the same button each time.")).toBeTruthy();
+});

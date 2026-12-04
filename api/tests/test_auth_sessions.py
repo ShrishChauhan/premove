@@ -51,7 +51,18 @@ async def test_me_returns_signed_in_user(db: AsyncConnection, api: httpx.AsyncCl
     response = await api.get("/me")
 
     assert response.status_code == 200
-    assert response.json() == {"user_id": str(user_id), "username": "Magnus"}
+    assert response.json() == {"user_id": str(user_id), "username": "Magnus", "email": None}
+
+
+async def test_me_returns_email(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    user_id = await sign_in(db, api, "Magnus")
+    await db.execute(
+        text("UPDATE users SET email = 'magnus@example.com' WHERE id = :id"), {"id": user_id}
+    )
+
+    response = await api.get("/me")
+
+    assert response.json()["email"] == "magnus@example.com"
 
 
 async def test_me_401_without_cookie(api: httpx.AsyncClient) -> None:

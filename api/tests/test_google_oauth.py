@@ -364,6 +364,9 @@ async def test_me_after_google_sign_in(api: httpx.AsyncClient, google: FakeGoogl
     response = await api.get("/me")
 
     assert response.status_code == 200
+    # Google gives no name. The web app shows the email instead.
+    assert response.json()["username"] is None
+    assert response.json()["email"] == EMAIL.lower()
 
 
 async def test_link_google_twice_gives_one_user(db: AsyncConnection) -> None:
