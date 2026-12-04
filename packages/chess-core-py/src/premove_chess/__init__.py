@@ -61,6 +61,7 @@ from premove_chess.types import (
     ParseResult,
     Player,
     Players,
+    Provider,
     SkippedGame,
     SkipReason,
 )
@@ -103,6 +104,7 @@ __all__ = [
     "Player",
     "Players",
     "PreviousMove",
+    "Provider",
     "SkipReason",
     "SkippedGame",
     "TimeUse",

@@ -40,8 +40,13 @@ export type Move = {
   evalAfter?: Eval;
 };
 
-/** A parsed standard chess game from the Lichess export. */
+/** The site a game comes from. */
+export type Provider = "lichess" | "chesscom";
+
+/** A parsed standard chess game from the Lichess export or a Chess.com archive. */
 export type Game = {
+  /** Undefined for Lichess. The Chess.com parser sets `chesscom`. */
+  provider?: Provider;
   id: string;
   rated: boolean;
   /** Lichess speed, for example `blitz` or `correspondence`. */

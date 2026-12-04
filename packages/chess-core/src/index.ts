@@ -64,6 +64,7 @@ export type {
   Move,
   ParseResult,
   Player,
+  Provider,
   SkippedGame,
   SkipReason,
 } from "./types";

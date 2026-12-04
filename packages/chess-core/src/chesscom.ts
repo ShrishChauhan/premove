@@ -53,6 +53,7 @@ export function parseChesscomGame(raw: unknown): Game | SkippedGame {
   const winner = winnerOf(game);
   const loser = winner === "white" ? game.black : game.white;
   return {
+    provider: "chesscom",
     id,
     rated: game.rated ?? false,
     speed: game.time_class === "daily" ? "correspondence" : (game.time_class ?? ""),

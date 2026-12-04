@@ -379,4 +379,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | google-signin-web | Username and email both NULL (email held by another user) | fixed | signedInText shows "Signed in"
 2026-12-05 | chesscom-parse | Fixture coverage walker counts every `name` key, so player names in chesscom/expected.json failed it | fixed | Separate coverage test reads only top-level case names
 2026-12-05 | chesscom-parse | Daily PGN may carry %clk comments, which would fill clock_ms with no clock setting | fixed | Parsers drop %clk when time_control has no clock
-2026-12-05 | chesscom-parse | Chess.com may add the increment on each side's first move. timeSpentCs assumes the Lichess rule | open | Affects plies 0 and 1 only, by up to one increment. Cowork: accept or check a real game
+2026-12-05 | chesscom-parse | Chess.com may add the increment on each side's first move. timeSpentCs assumes the Lichess rule | fixed | Cowork checked real 3+1 games. Chess.com adds it on every move. Clock code reads Game provider

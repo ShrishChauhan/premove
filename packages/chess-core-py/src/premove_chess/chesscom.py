@@ -80,6 +80,7 @@ def parse_chesscom_game(raw: Any) -> Game | SkippedGame:
         division=Division(),
         clock=clock,
         moves=moves,
+        provider="chesscom",
     )
 
 
