@@ -29,6 +29,14 @@ def test_python_tests_run_every_case(file: str) -> None:
     assert sorted(all_names - TOUCHED) == []
 
 
+def test_python_tests_run_every_chesscom_case() -> None:
+    # Only top-level names: each expected game also has players with a `name`.
+    importlib.import_module("test_chesscom")
+    all_names = {case["name"] for case in read_fixture("chesscom/expected.json")["cases"]}
+    assert all_names
+    assert sorted(all_names - TOUCHED) == []
+
+
 def test_python_parser_covers_every_summary_game() -> None:
     # test_parse.py compares the whole summary. This guards the file against going empty.
     from test_parse import GAMES

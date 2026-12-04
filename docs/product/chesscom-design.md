@@ -17,6 +17,11 @@ A Chess.com player signs up, links their Chess.com username, and gets the same r
   - `GET /pub/player/{username}/games/archives` listed the monthly archives.
   - `GET` on the latest monthly archive returned the games.
 - Each game carries `pgn` with `%clk` clock comments, `time_control`, `time_class`, `rated`, `end_time`, `white`, `black`, `eco`, `uuid` and Chess.com's own `accuracies`.
+- Cowork re-tested browser access on 2026-12-05 from a neutral page, before the CC2 build:
+  - The profile, the archive list (234 archives) and the latest archive each returned 200.
+  - The browser sent no special headers.
+  - One game's keys: `accuracies`, `black`, `end_time`, `fen`, `initial_setup`, `pgn`, `rated`, `rules`, `start_time`, `tcn`, `time_class`, `time_control`, `url`, `uuid`, `white`.
+  - Its `pgn` held `%clk` comments.
 
 ## 3. Identity and sign-up
 Lichess sign-in proves who the user is. Chess.com offers no such sign-in, so a Chess.com player needs another way to sign in.
@@ -48,6 +53,11 @@ The planner, the puzzle difficulty and the planned style axes all use Lichess ra
 - Map a Chess.com rating to a Lichess-scale band per time class before the planner reads it.
 - Start with a published comparison table, then refit the map from players who link both sites.
 - Show players their own Chess.com rating. Use the mapped value only inside the planner.
+- Source (CC2): the ChessGoals rating comparison (chessgoals.com/rating-comparison), page updated July 2026, copied on 2026-12-05.
+  - It is built from almost 20,000 active players. Its own spread is about 70 to 135 points per column.
+  - Both of its tables key on Chess.com blitz. Joining them pairs Chess.com bullet, blitz and rapid with the same Lichess speeds.
+  - The copy lives in `api/src/premove/sessions/chesscom_ratings.json`. `rating_map.py` interpolates between its rows.
+- Daily games use the rapid pairs. The source has no daily column, and an unmapped rating would skew the median.
 
 ## 7. Changes by area
 - Auth: Google sign-in, an account without Lichess, linking a second site.

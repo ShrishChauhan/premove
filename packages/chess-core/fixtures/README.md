@@ -13,6 +13,8 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `golden-analyses.json` | Analyses of every `thibault` move in `lichess-50.ndjson` for the golden report (C6a). Lichess evals where the export has them, engine lines for the rest |
 | `golden-report.json` | The expected `buildReport` output for `thibault` with a fixed self-rating. Checked by hand (see below) |
 | `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. `packages/chess-core-py` reads this file too |
+| `chesscom/games.json` | 12 synthetic games in the shape of a Chess.com monthly archive (CC2). See below |
+| `chesscom/expected.json` | Per game: the parsed fields, SAN, UCI and clocks in cs, or the skip reason. `packages/chess-core-py` reads this file too |
 
 ## How `lichess-50.ndjson` was made
 The query matches the report import: `max=50`, `clocks`, `evals`, `opening`, `division`, `accuracy` and `finished`, all `true`.
@@ -40,6 +42,13 @@ Save each game as `pgn/<id>.pgn`. `.gitignore` ignores `*.pgn` except in this fo
 The real-position criticality cases use engine lines from the npm `stockfish` 19.0.1 package, file `stockfish-19-lite-single.js`, run in Node. Each search sends `ucinewgame`, `setoption name MultiPV value 2` and `go nodes 50000`, the full search of ADR 0011. Each case note gives the depth. Two runs gave the same lines.
 
 The real-game clock cases read `lichess-50.ndjson`. Their notes compare the values with the `[%clk]` comments in `pgn/`.
+
+## How the Chess.com fixtures were made
+The games are synthetic, with made-up usernames. Real games name opponents, and fixtures stay in the repo.
+
+The shape follows a real archive game, checked in the browser on 2026-12-05 (`docs/product/chesscom-design.md` section 2). A script wrote both files and checked every SAN with python-chess.
+
+The cases cover tenths in `%clk`, increment, daily, promotion, a threefold repetition, a timeout, a draw by agreement, and the skips. In the repetition game the start position comes back twice, with a different clock each time. A parser that keys comments by position fails it.
 
 ## How the golden report was made
 `src/golden-analyses.test.ts` writes `golden-analyses.json`. It follows `analyzeMove` in `web/lib/engine/pool.ts` at one pass of 50,000 nodes, with `stockfish` 19.0.1 lite single in Node. It sends `ucinewgame` before each search, so two runs give the same file. Run from `packages/chess-core/`:
