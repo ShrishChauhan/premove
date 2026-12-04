@@ -29,7 +29,6 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Open problems / failing tests
 - No failing tests.
 - Issues: docs/process/issues-log.md, 2026-12-05 chesscom-link-api, 4 lines. 2c must swap the privacy page literal for `NOT_AFFILIATED`.
-- `docs/design/` and `Claude outputs/` stay untracked. Not this task's files.
 
 ## Tests
 - `pytest api/tests` (repo root, Docker Postgres): 970 passed. Docker stopped.
