@@ -1,6 +1,6 @@
 # Chess.com Support: Sign-up and Import
 
-- Status: proposal, not decided.
+- Status: decided, Dec 5, 2026 (section 10).
 - Date: 2026-12-01
 - Builds on: `coach-and-scale-design.md` 5.3 (browser import) and the D3 follow-up (PRs #101 to #104).
 
@@ -75,6 +75,14 @@ The planner, the puzzle difficulty and the planned style axes all use Lichess ra
 2. Username proof: none at first, with shared links allowed (recommended), or a profile-code check.
 3. When: after Phase D and before the soft launch, or after the soft launch (recommended, so the launch tests one site well).
 4. Fill in the Chess.com authentication form now, or when this work starts (recommended).
+
+Answers (Shrish, Dec 5, 2026):
+1. Google sign-in. The Google identity lives in `users.google_sub`, not in `linked_accounts`.
+2. No username proof. Shared links are allowed.
+3. Before the soft launch: build order items 1 to 3. Item 4 waits until after it.
+4. Fill in the form now, since this work starts.
+
+Note for part 2: the `linked_accounts` unique key on `(provider, provider_user_id)` blocks shared usernames. Part 2 replaces it with a partial unique index for Lichess only.
 
 ## 11. Correspondence
 - 2026-11-30: Premove asked legal@chess.com about acceptable use, account proof and limits.

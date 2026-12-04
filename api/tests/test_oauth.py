@@ -97,7 +97,8 @@ async def test_start_redirects_to_lichess_with_pkce(api: httpx.AsyncClient) -> N
     url = urlsplit(response.headers["location"])
     assert f"{url.scheme}://{url.netloc}{url.path}" == f"{LICHESS_URL}/oauth"
     query = {key: values[0] for key, values in parse_qs(url.query).items()}
-    state, verifier = api.cookies[OAUTH_COOKIE].split(".")
+    provider, state, verifier = api.cookies[OAUTH_COOKIE].split(".")
+    assert provider == "lichess"
     assert query == {
         "response_type": "code",
         "client_id": "premove-test",
@@ -157,7 +158,7 @@ async def test_callback_signs_in_new_user(
     db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
 ) -> None:
     state = await start(api)
-    verifier = api.cookies[OAUTH_COOKIE].split(".")[1]
+    verifier = api.cookies[OAUTH_COOKIE].split(".")[2]
 
     response = await api.get(CALLBACK, params={"code": CODE, "state": state})
 
@@ -255,7 +256,7 @@ async def test_no_log_holds_code_verifier_or_token(
 ) -> None:
     caplog.set_level(logging.DEBUG)
     state = await start(api)
-    verifier = api.cookies[OAUTH_COOKIE].split(".")[1]
+    verifier = api.cookies[OAUTH_COOKIE].split(".")[2]
     lichess.revoke_status = 500
 
     await api.get(CALLBACK, params={"code": CODE, "state": state})
@@ -336,6 +337,20 @@ async def test_disabled_account_fails_without_rows(
 
     assert response.headers["location"] == FAILED
     assert lichess.revoked == 1
+    assert await count(db, "users") == 0
+
+
+async def test_callback_refuses_google_cookie(
+    db: AsyncConnection, api: httpx.AsyncClient, lichess: FakeLichess
+) -> None:
+    # Both flows share the cookie. A Google start must not finish at the Lichess callback.
+    response = await api.get("/auth/google/start", params=AGE_OK)
+    state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+
+    response = await api.get(CALLBACK, params={"code": CODE, "state": state})
+
+    assert response.headers["location"] == FAILED
+    assert lichess.token_forms == []
     assert await count(db, "users") == 0
 
 

@@ -41,6 +41,7 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 - Load test; security checks (authorization tests).
 - Soft launch: friends -> BITS -> r/chess / Lichess forums.
 - Track activation, D1/D7, North Star, Ellis survey after 2 weeks.
+- Chess.com support with Google sign-in, before the soft launch (sessions CC1 to CC3 in `phase-f-decisions.md`).
 
 ## Phase G: Sandbox
 - Starts with the E7 follow-ups, then the concept library, then the sandbox. See docs/product/coach-and-scale-design.md.
@@ -52,4 +53,4 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 - Play it out: after a mistake, play the position on against a human-like opponent (Maia-2), not only see the answer. Noctie's main feature.
 - Player model (knowledge tracing) once attempt data exists.
 - Domain purchase and branding once the product works.
-- Chess.com support; freemium when the switch gate is met; mobile app.
+- Both sites on one account; freemium when the switch gate is met; mobile app.

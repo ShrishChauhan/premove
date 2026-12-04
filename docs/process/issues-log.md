@@ -370,3 +370,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-03 | F7 | Not in the plan's file list: `api/tests/user_seed.py` and `api/tests/test_privacy.py` | fixed | Decision 1 B: the seed helpers moved out of test_privacy.py
 2026-12-03 | F7 | Comment in main.py create_app says include_router copies routes. False on FastAPI 0.163: a route added later still gets the router dependencies | fixed | feat/hide-dev-routes: comment rewritten. A scratch check on 0.163.1 confirmed it
 2026-12-03 | hide-dev-routes | Docker not started. The DB authz cases ran in CI only | open | 16 non-DB tests passed locally. CI python job green. Cowork: accept
+2026-12-05 | google-signin | Not in the plan's file list: `packages/api-client/openapi.json` and `src/schema.d.ts`. The new public routes change the API schema | fixed | Regenerated in PR 1a. CI client check green
+2026-12-05 | google-signin | The provider check changed the cookie format, so `test_oauth.py` changed. The plan said it stays unchanged | fixed | Three cookie-split lines updated, one cross-provider test added. Lichess behaviour unchanged
+2026-12-05 | google-signin | Plan does not say what `display_name` a Google user gets | open | Left NULL. PR 1b shows the email when no username. Cowork: confirm

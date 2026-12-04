@@ -68,6 +68,7 @@ Failure modes: traffic spike (CDN + queue absorb, report shows progress), provid
 ### Lichess first
 - Phase 1 imports Lichess only. Lichess ToS allows personal or commercial use of its services, including the API, subject to rate limits; its databases are CC0. Chess.com (serial-only API, commercial/user-data apps must contact them) moves to phase 2.
 - Trade-off: many casual Indian players are on Chess.com, so the early audience is smaller. Optional PGN upload can cover Chess.com users until phase 2.
+- Dec 5, 2026: Chess.com joins before the soft launch, with Google sign-in. See `chesscom-design.md`.
 
 ### Measurement system (diagram 5)
 - User-facing pyramid. Process (every session): sessions done, blunder check used in real games, focus cue applied, calculation claims verified. Performance (weekly, real games): blunders per game, blunders under time pressure, winning positions converted, time use score, accuracy in focus structure. Outcome (monthly): rating, 30-game rolling.
