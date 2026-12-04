@@ -275,6 +275,26 @@ async def test_game_ratings_newest_first_without_missing(db: AsyncConnection) ->
     assert inputs.game_ratings == tuple(range(1000, 1020))
 
 
+async def test_chesscom_ratings_map_to_the_lichess_scale(db: AsyncConnection) -> None:
+    user_id, lichess_account = await insert_user(db)
+    chesscom_account: UUID = (
+        await db.execute(
+            text(
+                "INSERT INTO linked_accounts (user_id, provider, provider_user_id, username)"
+                " VALUES (:user_id, 'chesscom', 'magnus', 'magnus') RETURNING id"
+            ),
+            {"user_id": user_id},
+        )
+    ).scalar_one()
+    await insert_game(db, chesscom_account, hours_ago(1), rating=550)
+    await insert_game(db, lichess_account, hours_ago(2), rating=1500)
+
+    inputs = await load_inputs(db, user_id, DAY)
+
+    # Chess.com blitz 550 sits at 1125 on the Lichess blitz scale (test_rating_map).
+    assert inputs.game_ratings == (1125, 1500)
+
+
 async def test_moves_come_from_the_newest_20_analyzed_games(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     games = [await insert_game(db, account_id, hours_ago(hours)) for hours in range(21)]

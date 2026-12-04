@@ -155,6 +155,16 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("POST", "/games/{game_id}/analysis"): [Case("B's game id", b_game_analysis, 404)],
     ("GET", "/games/import"): [Case("own account", get("/games/import"), 200)],
     ("POST", "/games/import"): [Case("own account", post("/games/import", {"lines": []}), 201)],
+    # A has a Chess.com link too (user_seed). The routes reach only A's own.
+    ("GET", "/games/import/chesscom"): [Case("own account", get("/games/import/chesscom"), 200)],
+    ("POST", "/games/import/chesscom"): [
+        Case("own account", post("/games/import/chesscom", {"lines": []}), 201)
+    ],
+    ("GET", "/linked-accounts"): [Case("own links", get("/linked-accounts"), 200)],
+    # A signs in with Lichess, so linking is refused. B's link stays.
+    ("PUT", "/linked-accounts/chesscom"): [
+        Case("B's name", put("/linked-accounts/chesscom", {"username": "bob"}), 409)
+    ],
     ("POST", "/jobs/ping"): [Case("no user data", post("/jobs/ping"), 202, setup=memory_broker)],
     ("POST", "/me/delete"): [Case("own account only", post("/me/delete"), 303)],
     ("GET", "/me/export"): [Case("own rows only", get("/me/export"), 200)],

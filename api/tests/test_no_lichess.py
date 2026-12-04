@@ -95,9 +95,16 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("POST", "/games/{game_id}/analysis"): Case(
         post(f"/games/{SOME_ID}/analysis", upload_body()), 404
     ),
-    # Import needs a Lichess account.
+    # Lichess import needs a Lichess account.
     ("GET", "/games/import"): Case(get("/games/import"), 404),
     ("POST", "/games/import"): Case(post("/games/import", {"lines": []}), 404),
+    # Chess.com import needs a Chess.com link.
+    ("GET", "/games/import/chesscom"): Case(get("/games/import/chesscom"), 404),
+    ("POST", "/games/import/chesscom"): Case(post("/games/import/chesscom", {"lines": []}), 404),
+    ("GET", "/linked-accounts"): Case(get("/linked-accounts"), 200),
+    ("PUT", "/linked-accounts/chesscom"): Case(
+        put("/linked-accounts/chesscom", {"username": "gina_plays"}), 200
+    ),
     ("POST", "/jobs/ping"): Case(post("/jobs/ping"), 202, memory_broker),
     ("POST", "/me/delete"): Case(post("/me/delete"), 303),
     ("GET", "/me/export"): Case(get("/me/export"), 200),

@@ -119,7 +119,7 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | F9 | feat/backups-monitoring | Encrypted nightly backup to R2, restore script, Sentry, uptime, VM checks. Backup retention stays within the 8-week window the privacy page states | Exit test 2 passes |
 | F10 | feat/metrics | PostHog events for activation, D1, D7 and weekly learning-active users | Events visible for a test user. Update the privacy page before PostHog ships |
 | CC1 | feat/google-signin, feat/google-signin-web | Google sign-in, accounts without Lichess (`chesscom-design.md` build order item 1) | A Google-only user gets no 500 on any signed-in route |
-| CC2 | to be planned | Chess.com link and browser import, with the rating map (item 2) | A Chess.com user gets a session from their games |
+| CC2 | feat/chesscom-parse, feat/chesscom-link-api, feat/chesscom-import-web | Chess.com link and browser import, with the rating map (item 2) | A Chess.com user gets a session from their games |
 | CC3 | to be planned | The guest report for Chess.com usernames (item 3) | Playwright passes for a Chess.com guest report |
 | F11 | none | Load test, go-live checklist, real secrets, soft launch. Waits for CC1 to CC3 | Exit test 1 passes |
 

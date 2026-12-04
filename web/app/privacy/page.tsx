@@ -28,6 +28,11 @@ export default function PrivacyPage() {
             The Lichess games we import: their ids, moves and game text, and our engine analysis of
             them.
           </li>
+          <li>
+            If you link Chess.com: your Chess.com username, and the public games we import: their
+            ids, moves and game text, and our engine analysis. We do not keep Chess.com&apos;s
+            accuracy scores.
+          </li>
           <li>Training positions made from your games.</li>
           <li>
             Your training plan, settings, weekly focus, sessions, answers, skill scores and the
@@ -53,6 +58,13 @@ export default function PrivacyPage() {
           gives the token back.
         </p>
       </Section>
+      <Section title="Chess.com access">
+        <p>
+          Premove reads your public Chess.com games from your browser. It holds no Chess.com login.
+          If you change the linked username, Premove removes the old name&apos;s games.
+        </p>
+        <p>Premove is not affiliated with Chess.com.</p>
+      </Section>
       <Section title="Google access">
         <p>
           Premove does not keep a Google access token. It reads your account id and email at
@@ -72,13 +84,13 @@ export default function PrivacyPage() {
             Account
           </a>{" "}
           page gives one JSON file. It leaves out engine analysis and raw game text. It keeps your
-          Lichess game ids, so you can fetch the games from Lichess.
+          Lichess and Chess.com game ids, so you can fetch the games from each site.
         </p>
       </Section>
       <Section title="Delete your account">
         <p>
           The Account page deletes your account and all your data at once. Your games stay on
-          Lichess. On the device you delete from, Premove also clears its guest data.
+          Lichess and Chess.com. On the device you delete from, Premove also clears its guest data.
         </p>
       </Section>
       <Section title="Backups">

@@ -115,7 +115,7 @@ SHARED_TABLES = frozenset({"eval_cache", "lichess_puzzles", "concepts"})
 """Tables with no personal data: positions, puzzles and concept cards. Deletion keeps them."""
 
 EXPORT_LEAVES_OUT = frozenset({"move_analysis", "game_exports"})
-"""Engine output and raw Lichess game lines. The export keeps the Lichess game ids instead."""
+"""Engine output and raw Lichess and Chess.com lines. The export keeps the game ids instead."""
 
 SECRET_COLUMNS: dict[str, frozenset[str]] = {
     "auth_sessions": frozenset({"token_hash"}),

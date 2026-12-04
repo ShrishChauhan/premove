@@ -29,6 +29,7 @@ from premove.db.models import (
     UserConcept,
     UserFocus,
 )
+from premove.importer.store import game_key
 
 EPD = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"
 
@@ -49,7 +50,32 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
         .values(user_id=user_id, client_id=func.gen_random_uuid(), report={})
         .returning(GuestUpload.id)
     )
-    account_id = await db.scalar(select(LinkedAccount.id).where(LinkedAccount.user_id == user_id))
+    account_id = await db.scalar(
+        select(LinkedAccount.id).where(
+            LinkedAccount.user_id == user_id, LinkedAccount.provider == "lichess"
+        )
+    )
+    # A Chess.com link and game too. Deletion and export must cover both sites.
+    chesscom_id: UUID = (
+        await db.execute(
+            insert(LinkedAccount)
+            .values(user_id=user_id, provider="chesscom", provider_user_id=name, username=name)
+            .returning(LinkedAccount.id)
+        )
+    ).scalar_one()
+    chesscom_key = game_key("chesscom", f"c-{name}", chesscom_id)
+    await db.execute(insert(GameExport).values(key=chesscom_key, body="{}"))
+    await db.execute(
+        insert(Game).values(
+            linked_account_id=chesscom_id,
+            provider_game_id=f"c-{name}",
+            played_at=func.now(),
+            speed="correspondence",
+            color="black",
+            result="draw",
+            game_key=chesscom_key,
+        )
+    )
     game_ids = []
     for key in game_keys:
         await db.execute(pg_insert(GameExport).values(key=key, body="{}").on_conflict_do_nothing())

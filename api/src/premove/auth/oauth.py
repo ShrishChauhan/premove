@@ -173,7 +173,11 @@ async def link_account(db: AsyncConnection, account: LichessAccount) -> UUID:
             provider_user_id=provider_user_id,
             username=account.username,
         )
-        .on_conflict_do_nothing(index_elements=["provider", "provider_user_id"])
+        # The Lichess key is a partial index, so the conflict target names its WHERE.
+        .on_conflict_do_nothing(
+            index_elements=["provider", "provider_user_id"],
+            index_where=LinkedAccount.provider == PROVIDER,
+        )
         .returning(LinkedAccount.user_id)
     )
     if linked.scalar_one_or_none() is not None:

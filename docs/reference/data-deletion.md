@@ -13,7 +13,7 @@ Every table is a user table or a shared table. `test_every_table_is_classified` 
 | `auth_sessions` | User | `user_id` | Cascade | Yes, without `token_hash` |
 | `guest_uploads` | User | `user_id` | Cascade | Yes |
 | `linked_accounts` | User | `user_id` | Cascade | Yes |
-| `games` | User | `linked_account_id` | Cascade through `linked_accounts` | Yes, with the Lichess game id |
+| `games` | User | `linked_account_id` | Cascade through `linked_accounts` | Yes, with the Lichess or Chess.com game id |
 | `game_exports` | User | `key` named by the user's `games.game_key` | Deleted after the user delete, unless another user's game names the key | No |
 | `move_analysis` | User | `game_id` | Cascade through `games` | No |
 | `items` | User | `source = 'user_game'` and `origin_game_id` | Cascade through `games` | Yes |
@@ -58,6 +58,12 @@ An import or analysis job that runs during deletion fails its insert on the miss
 - Premove keeps no Google token. Sign-in reads the account id and email, then drops the token.
 - Deletion removes our `users` row only. It does not touch the Google account.
 - To remove Premove's access, the user removes it in their Google account settings.
+
+## Chess.com
+
+- Deletion removes our copy only. Games stay on Chess.com. Premove holds no Chess.com login. The browser reads public games.
+- A new Chess.com username removes the old link, its games and their `game_exports` rows (`PUT /linked-accounts/chesscom`).
+- Stored Chess.com lines keep only whitelisted fields. Chess.com accuracy scores are never stored.
 
 ## Lichess and backups
 

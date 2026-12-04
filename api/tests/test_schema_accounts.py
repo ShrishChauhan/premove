@@ -141,18 +141,35 @@ async def test_auth_token_hash_is_unique(db: AsyncConnection) -> None:
         await insert_auth_token(db)
 
 
-async def test_linked_account_unique_per_provider_user(db: AsyncConnection) -> None:
+async def test_lichess_account_unique_per_provider_user(db: AsyncConnection) -> None:
     await insert_linked_account(db, await insert_user(db))
 
-    with pytest.raises(IntegrityError, match="uq_linked_accounts_provider_provider_user_id"):
+    with pytest.raises(IntegrityError, match="uq_linked_accounts_lichess_user"):
         await insert_linked_account(db, await insert_user(db))
+
+
+async def test_two_users_link_one_chesscom_name(db: AsyncConnection) -> None:
+    # No username proof, so two users may train on one public Chess.com player.
+    await insert_linked_account(db, await insert_user(db), "chesscom", "hikaru")
+    await insert_linked_account(db, await insert_user(db), "chesscom", "hikaru")
+
+    result = await db.execute(text("SELECT count(*) FROM linked_accounts"))
+    assert result.scalar_one() == 2
+
+
+async def test_one_link_per_provider_per_user(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_linked_account(db, user_id, "chesscom", "hikaru")
+
+    with pytest.raises(IntegrityError, match="uq_linked_accounts_user_id_provider"):
+        await insert_linked_account(db, user_id, "chesscom", "magnus")
 
 
 async def test_linked_account_provider_rejects_unknown(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
 
     with pytest.raises(IntegrityError, match="ck_linked_accounts_provider_known"):
-        await insert_linked_account(db, user_id, provider="chesscom")
+        await insert_linked_account(db, user_id, provider="fics")
 
 
 async def test_deleting_user_deletes_linked_accounts(db: AsyncConnection) -> None:

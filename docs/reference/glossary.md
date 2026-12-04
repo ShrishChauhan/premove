@@ -69,7 +69,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Forced position | One legal move | `"forced"` |
 | Obvious move | A critical move that is easy to see: a check evasion with at most 2 legal moves, a recapture, or the only legal capture. `splitObvious` marks it | `"obvious"` |
 | Clock bucket | Time left before the move: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
-| Time spent | The clock time a move took. Lichess adds no increment on each side's first move | `timeSpentCs` |
+| Time spent | The clock time a move took. Lichess adds no increment on each side's first move. Chess.com adds it on every move | `timeSpentCs` |
 | Move budget | The time for an average move: initial time plus 40 increments, over 40 moves | `moveBudgetCs` |
 | Time use | Time spent that does not fit the position: rushed critical or slow flexible | `timeUse` |
 | Rushed critical | A move under half the move budget on a critical position, with 30 s or more left | `"rushed-critical"` |

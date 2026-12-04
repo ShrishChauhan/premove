@@ -62,9 +62,9 @@ What a guest made before sign-in (D1). The browser uploads it once. Once the gam
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key |
-| user_id | uuid | References `users`, cascade on delete. Indexed |
-| provider | text | `lichess` only in phase 1 |
-| provider_user_id | text | Unique together with `provider` |
+| user_id | uuid | References `users`, cascade on delete. Indexed. Unique together with `provider`: one link per site per user |
+| provider | text | `lichess` or `chesscom` |
+| provider_user_id | text | Lichess: the Lichess id, unique per provider through the partial index `uq_linked_accounts_lichess_user`. Chess.com: the lowercased username. Two users may link one Chess.com name |
 | username | text | Display name on the provider |
 | last_synced_at | timestamptz, nullable | Drives the incremental `since` import |
 | created_at | timestamptz | Default `now()` |

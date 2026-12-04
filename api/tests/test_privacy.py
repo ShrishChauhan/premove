@@ -77,6 +77,11 @@ async def test_delete_reads_game_keys_before_user_delete(
     keys = await export_keys(db)
     assert "lichess/k1" not in keys
     assert {"lichess/k2", "lichess/b1"} <= keys
+    # Each user's Chess.com line sits under their own account key.
+    assert [key for key in keys if key.startswith("chesscom/")] == [
+        key for key in keys if key.endswith("/c-bob")
+    ]
+    assert any(key.endswith("/c-bob") for key in keys)
 
 
 async def test_delete_runs_in_one_transaction(db: AsyncConnection, api: httpx.AsyncClient) -> None:
@@ -182,7 +187,8 @@ async def test_export_has_every_user_table(db: AsyncConnection, api: httpx.Async
     body = await export(api)
 
     assert set(body) == set(USER_TABLES) - EXPORT_LEAVES_OUT
-    assert {game["provider_game_id"] for game in body["games"]} == {"k1", "k2"}
+    assert {game["provider_game_id"] for game in body["games"]} == {"k1", "k2", "c-alice"}
+    assert {account["provider"] for account in body["linked_accounts"]} == {"lichess", "chesscom"}
 
 
 async def test_export_holds_no_secrets(db: AsyncConnection, api: httpx.AsyncClient) -> None:
