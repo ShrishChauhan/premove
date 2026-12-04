@@ -372,4 +372,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-03 | hide-dev-routes | Docker not started. The DB authz cases ran in CI only | open | 16 non-DB tests passed locally. CI python job green. Cowork: accept
 2026-12-05 | google-signin | Not in the plan's file list: `packages/api-client/openapi.json` and `src/schema.d.ts`. The new public routes change the API schema | fixed | Regenerated in PR 1a. CI client check green
 2026-12-05 | google-signin | The provider check changed the cookie format, so `test_oauth.py` changed. The plan said it stays unchanged | fixed | Three cookie-split lines updated, one cross-provider test added. Lichess behaviour unchanged
-2026-12-05 | google-signin | Plan does not say what `display_name` a Google user gets | open | Left NULL. PR 1b shows the email when no username. Cowork: confirm
+2026-12-05 | google-signin | Plan does not say what `display_name` a Google user gets | fixed | Cowork confirmed NULL. PR 1b shows the email when no username
+2026-12-05 | google-signin-web | Not in the plan's file list: `test_rate_limit.py`, `account-view.tsx`, `web/e2e/sign-in.spec.ts` | fixed | SessionUser gained email. Account page shows the email too. E2E covers the unavailable notice
+2026-12-05 | google-signin-web | Plan step 4 (seed bob's email) was already done in F6 as `bob@example.test` | fixed | No seed change. Marker check stays lowercase with a comment
+2026-12-05 | google-signin-web | A fresh Google user gets 404 or 409 "Setup not done" on focus, sessions and settings routes | open | Same as a new Lichess user. Audit runs after setup. Cowork: accept
+2026-12-05 | google-signin-web | Username and email both NULL (email held by another user) | fixed | signedInText shows "Signed in"

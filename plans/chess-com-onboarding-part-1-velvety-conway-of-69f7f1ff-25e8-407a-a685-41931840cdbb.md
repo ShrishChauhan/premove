@@ -1,6 +1,6 @@
 # Chess.com onboarding, part 1: Google sign-in and accounts without Lichess
 
-- Status: in progress. PR 1a done through step 16 (PR #131, CI green). PR 1b not started.
+- Status: done. PR 1a merged (#131). PR 1b done through step 11 (PR #132, CI green).
 - Session: Chess.com onboarding part 1 of 3 (build order item 1 in `docs/product/chesscom-design.md`)
 - Task: Google sign-in as a second sign-in method, with the 18+ gate. Accounts without a Lichess link work on every route. `users.email` is now written.
 - Branch: `feat/google-signin` from main (PR 1a). `feat/google-signin-web` from main after 1a merges (PR 1b).
