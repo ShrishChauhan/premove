@@ -132,7 +132,7 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Postgres checks constraints by name order. Break one field per check test.
 - SQLAlchemy 2.1 Select is typed per column. Annotate Select[str, int, ...].
 - Background jobs cannot write .pytest_cache. Pass -p no:cacheprovider.
-- Route docstrings feed openapi.json. Regenerate the API client after editing them.
+- New routes and route docstrings feed openapi.json. Regenerate the API client.
 - SQLAlchemy 2.1 deprecates distinct(expr). Use postgresql distinct_on via .ext().
 - Web tsc checks indexed access. Guard array reads, tests included, before typecheck.
 - Deleting a merged PR's branch closes PRs stacked on it. Do not stack PRs.
