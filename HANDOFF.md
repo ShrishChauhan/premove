@@ -37,5 +37,4 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Next step (first thing the next session does)
 1. Shrish merges #133 with tools/merge-pr.ps1 after Cowork review.
 2. Build PR 2b `feat/chesscom-link-api` from main (plan steps 2b 1 to 15).
-3. For 2c: the browser asks for the plan before any Chess.com fetch. Test a 429 plan makes no Chess.com request.
-4. For 2c: the fetcher stops inside an archive at `max` and fetches no further archive. Keep it in the test.
+3. For 2c: plan before fetch (a 429 plan makes no Chess.com request). Stop at `max` inside an archive.
