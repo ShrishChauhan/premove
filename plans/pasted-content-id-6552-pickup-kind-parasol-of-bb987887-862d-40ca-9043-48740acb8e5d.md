@@ -1,6 +1,6 @@
 # Chess.com onboarding, part 2: Chess.com link and browser import, with the rating map
 
-- Status: approved (Shrish, 2026-12-05). PR 2a built.
+- Status: in progress. PR 2a done (step 11, #133). Next: 2b step 1.
 - Session: CC2 in `docs/product/phase-f-decisions.md` (build order item 2 in `docs/product/chesscom-design.md`)
 - Task: A Google-only user links a Chess.com username. The browser imports their public games. The planner reads their ratings on the Lichess scale.
 - Branch: three PRs, each from main after the previous one merges. `feat/chesscom-parse` (2a), `feat/chesscom-link-api` (2b), `feat/chesscom-import-web` (2c).

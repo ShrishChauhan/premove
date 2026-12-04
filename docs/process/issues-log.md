@@ -377,3 +377,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | google-signin-web | Plan step 4 (seed bob's email) was already done in F6 as `bob@example.test` | fixed | No seed change. Marker check stays lowercase with a comment
 2026-12-05 | google-signin-web | A fresh Google user gets 404 or 409 "Setup not done" on focus, sessions and settings routes | open | Same as a new Lichess user. Audit runs after setup. Cowork: accept
 2026-12-05 | google-signin-web | Username and email both NULL (email held by another user) | fixed | signedInText shows "Signed in"
+2026-12-05 | chesscom-parse | Fixture coverage walker counts every `name` key, so player names in chesscom/expected.json failed it | fixed | Separate coverage test reads only top-level case names
+2026-12-05 | chesscom-parse | Daily PGN may carry %clk comments, which would fill clock_ms with no clock setting | fixed | Parsers drop %clk when time_control has no clock
+2026-12-05 | chesscom-parse | Chess.com may add the increment on each side's first move. timeSpentCs assumes the Lichess rule | open | Affects plies 0 and 1 only, by up to one increment. Cowork: accept or check a real game
