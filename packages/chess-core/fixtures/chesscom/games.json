@@ -1,0 +1,348 @@
+{
+  "games": [
+    {
+      "url": "https://www.chess.com/game/live/150000000000",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"Fixture_Alpha\"]\n[Black \"fixture-bravo\"]\n[Result \"1-0\"]\n[CurrentPosition \"r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1512\"]\n[BlackElo \"1498\"]\n[TimeControl \"180+2\"]\n[Termination \"Fixture_Alpha won\"]\n[Link \"https://www.chess.com/game/live/150000000000\"]\n\n1. e4 {[%clk 0:03:01.9]} 1... e5 {[%clk 0:03:01.5]} 2. Bc4 {[%clk 0:02:59.9]} 2... Nc6 {[%clk 0:02:58.2]} 3. Qh5 {[%clk 0:02:57]} 3... Nf6 {[%clk 0:02:50.4]} 4. Qxf7# {[%clk 0:02:55.1]} 1-0\n",
+      "time_control": "180+2",
+      "end_time": 1796100000,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000001",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4",
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": {
+        "rating": 1512,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixture_alpha",
+        "username": "Fixture_Alpha",
+        "uuid": "00000000-0000-4000-8000-000010484756"
+      },
+      "black": {
+        "rating": 1498,
+        "result": "checkmated",
+        "@id": "https://api.chess.com/pub/player/fixture-bravo",
+        "username": "fixture-bravo",
+        "uuid": "00000000-0000-4000-8000-000010754002"
+      },
+      "eco": "https://www.chess.com/openings/Fixture",
+      "accuracies": {
+        "white": 91.2,
+        "black": 63.4
+      }
+    },
+    {
+      "url": "https://www.chess.com/game/daily/150000000001",
+      "pgn": "[Event \"Let's Play!\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureCharlie\"]\n[Black \"FixtureDelta\"]\n[Result \"0-1\"]\n[CurrentPosition \"rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1200\"]\n[BlackElo \"1250\"]\n[TimeControl \"1/86400\"]\n[Termination \"FixtureDelta won\"]\n[Link \"https://www.chess.com/game/daily/150000000001\"]\n\n1. d4 {[%clk 23:59:50]} 1... d5 {[%clk 23:58:10]} 2. c4 {[%clk 23:41:07]} 2... e6 {[%clk 22:00:00]} 0-1\n",
+      "time_control": "1/86400",
+      "end_time": 1796103600,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000002",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+      "time_class": "daily",
+      "rules": "chess",
+      "white": {
+        "rating": 1200,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturecharlie",
+        "username": "FixtureCharlie",
+        "uuid": "00000000-0000-4000-8000-000011395441"
+      },
+      "black": {
+        "rating": 1250,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturedelta",
+        "username": "FixtureDelta",
+        "uuid": "00000000-0000-4000-8000-000009764127"
+      },
+      "eco": "https://www.chess.com/openings/Fixture",
+      "start_time": 1795671600
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000002",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureEcho\"]\n[Black \"FixtureFoxtrot\"]\n[Result \"1-0\"]\n[CurrentPosition \"Qnb1kbnr/p3pppp/8/8/8/8/P1PP1PPP/RNQ1KBNR b KQk - 0 6\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1650\"]\n[BlackElo \"1602\"]\n[TimeControl \"600\"]\n[Termination \"FixtureEcho won\"]\n[Link \"https://www.chess.com/game/live/150000000002\"]\n\n1. e4 {[%clk 0:09:58]} 1... d5 {[%clk 0:09:55]} 2. exd5 {[%clk 0:09:50]} 2... c6 {[%clk 0:09:41]} 3. dxc6 {[%clk 0:09:33]} 3... Qb6 {[%clk 0:09:20]} 4. cxb7 {[%clk 0:09:01]} 4... Qxb2 {[%clk 0:08:59]} 5. bxa8=Q {[%clk 0:08:40]} 5... Qxc1 {[%clk 0:08:30]} 6. Qxc1 {[%clk 0:08:31]} 1-0\n",
+      "time_control": "600",
+      "end_time": 1796107200,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000003",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "Qnb1kbnr/p3pppp/8/8/8/8/P1PP1PPP/RNQ1KBNR b KQk - 0 6",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1650,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixtureecho",
+        "username": "FixtureEcho",
+        "uuid": "00000000-0000-4000-8000-000008916794"
+      },
+      "black": {
+        "rating": 1602,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturefoxtrot",
+        "username": "FixtureFoxtrot",
+        "uuid": "00000000-0000-4000-8000-000011886419"
+      },
+      "eco": "https://www.chess.com/openings/Fixture",
+      "accuracies": {
+        "white": 91.2,
+        "black": 63.4
+      }
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000003",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureGolf\"]\n[Black \"FixtureHotel\"]\n[Result \"1/2-1/2\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1400\"]\n[BlackElo \"1410\"]\n[TimeControl \"300\"]\n[Termination \"Game drawn\"]\n[Link \"https://www.chess.com/game/live/150000000003\"]\n\n1. Nf3 {[%clk 0:04:59.5]} 1... Nf6 {[%clk 0:04:58.7]} 2. Ng1 {[%clk 0:04:57.1]} 2... Ng8 {[%clk 0:04:56.3]} 3. Nf3 {[%clk 0:04:55.9]} 3... Nf6 {[%clk 0:04:54.2]} 4. Ng1 {[%clk 0:04:53.8]} 4... Ng8 {[%clk 0:04:52.0]} 1/2-1/2\n",
+      "time_control": "300",
+      "end_time": 1796110800,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000004",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5",
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": {
+        "rating": 1400,
+        "result": "repetition",
+        "@id": "https://api.chess.com/pub/player/fixturegolf",
+        "username": "FixtureGolf",
+        "uuid": "00000000-0000-4000-8000-000008988065"
+      },
+      "black": {
+        "rating": 1410,
+        "result": "repetition",
+        "@id": "https://api.chess.com/pub/player/fixturehotel",
+        "username": "FixtureHotel",
+        "uuid": "00000000-0000-4000-8000-000009906669"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000004",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureIndia\"]\n[Black \"FixtureJuliett\"]\n[Result \"0-1\"]\n[CurrentPosition \"rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1100\"]\n[BlackElo \"1090\"]\n[TimeControl \"60\"]\n[Termination \"FixtureJuliett won\"]\n[Link \"https://www.chess.com/game/live/150000000004\"]\n\n1. e4 {[%clk 0:00:59.1]} 1... c5 {[%clk 0:00:58.8]} 2. Nf3 {[%clk 0:00:12.4]} 2... d6 {[%clk 0:00:55]} 0-1\n",
+      "time_control": "60",
+      "end_time": 1796114400,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000005",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pp2pppp/3p4/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+      "time_class": "bullet",
+      "rules": "chess",
+      "white": {
+        "rating": 1100,
+        "result": "timeout",
+        "@id": "https://api.chess.com/pub/player/fixtureindia",
+        "username": "FixtureIndia",
+        "uuid": "00000000-0000-4000-8000-000009724532"
+      },
+      "black": {
+        "rating": 1090,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturejuliett",
+        "username": "FixtureJuliett",
+        "uuid": "00000000-0000-4000-8000-000011720120"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000005",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureKilo\"]\n[Black \"FixtureLima\"]\n[Result \"1/2-1/2\"]\n[CurrentPosition \"rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1300\"]\n[BlackElo \"1320\"]\n[TimeControl \"900+10\"]\n[Termination \"Game drawn\"]\n[Link \"https://www.chess.com/game/live/150000000005\"]\n\n1. d4 {[%clk 0:15:08]} 1... Nf6 {[%clk 0:15:05]} 2. c4 {[%clk 0:15:01]} 2... e6 {[%clk 0:14:59.5]} 1/2-1/2\n",
+      "time_control": "900+10",
+      "end_time": 1796118000,
+      "rated": false,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000006",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkb1r/pppp1ppp/4pn2/8/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1300,
+        "result": "agreed",
+        "@id": "https://api.chess.com/pub/player/fixturekilo",
+        "username": "FixtureKilo",
+        "uuid": "00000000-0000-4000-8000-000009043498"
+      },
+      "black": {
+        "rating": 1320,
+        "result": "agreed",
+        "@id": "https://api.chess.com/pub/player/fixturelima",
+        "username": "FixtureLima",
+        "uuid": "00000000-0000-4000-8000-000008948470"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000006",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureMike\"]\n[Black \"FixtureNovember\"]\n[Result \"1-0\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180\"]\n[Termination \"FixtureMike won\"]\n[Link \"https://www.chess.com/game/live/150000000006\"]\n\n1. e4 e5 1-0\n",
+      "time_control": "180",
+      "end_time": 1796121600,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000007",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "time_class": "blitz",
+      "rules": "chess960",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturemike",
+        "username": "FixtureMike",
+        "uuid": "00000000-0000-4000-8000-000008972227"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturenovember",
+        "username": "FixtureNovember",
+        "uuid": "00000000-0000-4000-8000-000012456587"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000007",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureOscar\"]\n[Black \"FixturePapa\"]\n[Result \"1-0\"]\n[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"FixtureOscar won\"]\n[Link \"https://www.chess.com/game/live/150000000007\"]\n\n1. e4 Kd7 1-0\n",
+      "time_control": "600",
+      "end_time": 1796125200,
+      "rated": false,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000008",
+      "initial_setup": "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixtureoscar",
+        "username": "FixtureOscar",
+        "uuid": "00000000-0000-4000-8000-000009874993"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturepapa",
+        "username": "FixturePapa",
+        "uuid": "00000000-0000-4000-8000-000008940551"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000008",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureQuebec\"]\n[Black \"FixtureRomeo\"]\n[Result \"1-0\"]\n[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 w - - 0 1\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"FixtureQuebec won\"]\n[Link \"https://www.chess.com/game/live/150000000008\"]\n\n1. e4 Kd7 1-0\n",
+      "time_control": "600",
+      "end_time": 1796128800,
+      "rated": false,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000009",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturequebec",
+        "username": "FixtureQuebec",
+        "uuid": "00000000-0000-4000-8000-000010611460"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixtureromeo",
+        "username": "FixtureRomeo",
+        "uuid": "00000000-0000-4000-8000-000009954183"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000009",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureSierra\"]\n[Black \"FixtureTango\"]\n[Result \"1-0\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180\"]\n[Termination \"FixtureSierra won\"]\n[Link \"https://www.chess.com/game/live/150000000009\"]\n\n1. e4 {[%clk 0:02:59]} 1... e5 {[%clk 0:02:59]} 2. Ke3 {[%clk 0:02:58]} 1-0\n",
+      "time_control": "180",
+      "end_time": 1796132400,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000010",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturesierra",
+        "username": "FixtureSierra",
+        "uuid": "00000000-0000-4000-8000-000010746083"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturetango",
+        "username": "FixtureTango",
+        "uuid": "00000000-0000-4000-8000-000009882912"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000010",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureUniform\"]\n[Black \"FixtureVictor\"]\n[Result \"1-0\"]\n[CurrentPosition \"rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180\"]\n[Termination \"FixtureUniform won\"]\n[Link \"https://www.chess.com/game/live/150000000010\"]\n\n1-0\n",
+      "time_control": "180",
+      "end_time": 1796136000,
+      "rated": true,
+      "tcn": "fixture",
+      "uuid": "f1c7a000-0000-4000-8000-000000000011",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixtureuniform",
+        "username": "FixtureUniform",
+        "uuid": "00000000-0000-4000-8000-000011712201"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "abandoned",
+        "@id": "https://api.chess.com/pub/player/fixturevictor",
+        "username": "FixtureVictor",
+        "uuid": "00000000-0000-4000-8000-000010880706"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    },
+    {
+      "url": "https://www.chess.com/game/live/150000000011",
+      "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.01\"]\n[Round \"-\"]\n[White \"FixtureWhiskey\"]\n[Black \"FixtureXray\"]\n[Result \"1-0\"]\n[CurrentPosition \"rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.12.01\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180\"]\n[Termination \"FixtureWhiskey won\"]\n[Link \"https://www.chess.com/game/live/150000000011\"]\n\n1. e4 1... e5 1-0\n",
+      "time_control": "180",
+      "end_time": 1796139600,
+      "rated": true,
+      "tcn": "fixture",
+      "initial_setup": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": {
+        "rating": 1500,
+        "result": "win",
+        "@id": "https://api.chess.com/pub/player/fixturewhiskey",
+        "username": "FixtureWhiskey",
+        "uuid": "00000000-0000-4000-8000-000011743877"
+      },
+      "black": {
+        "rating": 1500,
+        "result": "resigned",
+        "@id": "https://api.chess.com/pub/player/fixturexray",
+        "username": "FixtureXray",
+        "uuid": "00000000-0000-4000-8000-000009209797"
+      },
+      "eco": "https://www.chess.com/openings/Fixture"
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+{
+  "cases": [
+    {
+      "name": "blitz-increment-mate",
+      "note": "Tenths clocks. 180+2 gives 18000 and 200 cs.",
+      "id": "f1c7a000-0000-4000-8000-000000000001",
+      "game": {
+        "rated": true,
+        "speed": "blitz",
+        "perf": "blitz",
+        "createdAt": 1796100000000,
+        "status": "checkmated",
+        "winner": "white",
+        "players": {
+          "white": {
+            "userId": "fixture_alpha",
+            "name": "Fixture_Alpha",
+            "rating": 1512
+          },
+          "black": {
+            "userId": "fixture-bravo",
+            "name": "fixture-bravo",
+            "rating": 1498
+          }
+        },
+        "clock": {
+          "initialCs": 18000,
+          "incrementCs": 200
+        },
+        "san": [
+          "e4",
+          "e5",
+          "Bc4",
+          "Nc6",
+          "Qh5",
+          "Nf6",
+          "Qxf7#"
+        ],
+        "uci": [
+          "e2e4",
+          "e7e5",
+          "f1c4",
+          "b8c6",
+          "d1h5",
+          "g8f6",
+          "h5f7"
+        ],
+        "clocksCs": [
+          18190,
+          18150,
+          17990,
+          17820,
+          17700,
+          17040,
+          17510
+        ]
+      }
+    },
+    {
+      "name": "daily-resign",
+      "note": "Daily is correspondence with no clock. Its %clk comments are dropped.",
+      "id": "f1c7a000-0000-4000-8000-000000000002",
+      "game": {
+        "rated": true,
+        "speed": "correspondence",
+        "perf": "daily",
+        "createdAt": 1796103600000,
+        "status": "resigned",
+        "winner": "black",
+        "players": {
+          "white": {
+            "userId": "fixturecharlie",
+            "name": "FixtureCharlie",
+            "rating": 1200
+          },
+          "black": {
+            "userId": "fixturedelta",
+            "name": "FixtureDelta",
+            "rating": 1250
+          }
+        },
+        "clock": null,
+        "san": [
+          "d4",
+          "d5",
+          "c4",
+          "e6"
+        ],
+        "uci": [
+          "d2d4",
+          "d7d5",
+          "c2c4",
+          "e7e6"
+        ],
+        "clocksCs": null
+      }
+    },
+    {
+      "name": "rapid-promotion",
+      "note": "Promotion bxa8=Q gives b7a8q.",
+      "id": "f1c7a000-0000-4000-8000-000000000003",
+      "game": {
+        "rated": true,
+        "speed": "rapid",
+        "perf": "rapid",
+        "createdAt": 1796107200000,
+        "status": "resigned",
+        "winner": "white",
+        "players": {
+          "white": {
+            "userId": "fixtureecho",
+            "name": "FixtureEcho",
+            "rating": 1650
+          },
+          "black": {
+            "userId": "fixturefoxtrot",
+            "name": "FixtureFoxtrot",
+            "rating": 1602
+          }
+        },
+        "clock": {
+          "initialCs": 60000,
+          "incrementCs": 0
+        },
+        "san": [
+          "e4",
+          "d5",
+          "exd5",
+          "c6",
+          "dxc6",
+          "Qb6",
+          "cxb7",
+          "Qxb2",
+          "bxa8=Q",
+          "Qxc1",
+          "Qxc1"
+        ],
+        "uci": [
+          "e2e4",
+          "d7d5",
+          "e4d5",
+          "c7c6",
+          "d5c6",
+          "d8b6",
+          "c6b7",
+          "b6b2",
+          "b7a8q",
+          "b2c1",
+          "d1c1"
+        ],
+        "clocksCs": [
+          59800,
+          59500,
+          59000,
+          58100,
+          57300,
+          56000,
+          54100,
+          53900,
+          52000,
+          51000,
+          51100
+        ]
+      }
+    },
+    {
+      "name": "threefold-repetition",
+      "note": "The start position comes back twice. Each ply keeps its own clock.",
+      "id": "f1c7a000-0000-4000-8000-000000000004",
+      "game": {
+        "rated": true,
+        "speed": "blitz",
+        "perf": "blitz",
+        "createdAt": 1796110800000,
+        "status": "repetition",
+        "winner": null,
+        "players": {
+          "white": {
+            "userId": "fixturegolf",
+            "name": "FixtureGolf",
+            "rating": 1400
+          },
+          "black": {
+            "userId": "fixturehotel",
+            "name": "FixtureHotel",
+            "rating": 1410
+          }
+        },
+        "clock": {
+          "initialCs": 30000,
+          "incrementCs": 0
+        },
+        "san": [
+          "Nf3",
+          "Nf6",
+          "Ng1",
+          "Ng8",
+          "Nf3",
+          "Nf6",
+          "Ng1",
+          "Ng8"
+        ],
+        "uci": [
+          "g1f3",
+          "g8f6",
+          "f3g1",
+          "f6g8",
+          "g1f3",
+          "g8f6",
+          "f3g1",
+          "f6g8"
+        ],
+        "clocksCs": [
+          29950,
+          29870,
+          29710,
+          29630,
+          29590,
+          29420,
+          29380,
+          29200
+        ]
+      }
+    },
+    {
+      "name": "bullet-timeout",
+      "note": "White loses on time. Status is the loser's code.",
+      "id": "f1c7a000-0000-4000-8000-000000000005",
+      "game": {
+        "rated": true,
+        "speed": "bullet",
+        "perf": "bullet",
+        "createdAt": 1796114400000,
+        "status": "timeout",
+        "winner": "black",
+        "players": {
+          "white": {
+            "userId": "fixtureindia",
+            "name": "FixtureIndia",
+            "rating": 1100
+          },
+          "black": {
+            "userId": "fixturejuliett",
+            "name": "FixtureJuliett",
+            "rating": 1090
+          }
+        },
+        "clock": {
+          "initialCs": 6000,
+          "incrementCs": 0
+        },
+        "san": [
+          "e4",
+          "c5",
+          "Nf3",
+          "d6"
+        ],
+        "uci": [
+          "e2e4",
+          "c7c5",
+          "g1f3",
+          "d7d6"
+        ],
+        "clocksCs": [
+          5910,
+          5880,
+          1240,
+          5500
+        ]
+      }
+    },
+    {
+      "name": "agreed-draw",
+      "note": "Unrated draw by agreement.",
+      "id": "f1c7a000-0000-4000-8000-000000000006",
+      "game": {
+        "rated": false,
+        "speed": "rapid",
+        "perf": "rapid",
+        "createdAt": 1796118000000,
+        "status": "agreed",
+        "winner": null,
+        "players": {
+          "white": {
+            "userId": "fixturekilo",
+            "name": "FixtureKilo",
+            "rating": 1300
+          },
+          "black": {
+            "userId": "fixturelima",
+            "name": "FixtureLima",
+            "rating": 1320
+          }
+        },
+        "clock": {
+          "initialCs": 90000,
+          "incrementCs": 1000
+        },
+        "san": [
+          "d4",
+          "Nf6",
+          "c4",
+          "e6"
+        ],
+        "uci": [
+          "d2d4",
+          "g8f6",
+          "c2c4",
+          "e7e6"
+        ],
+        "clocksCs": [
+          90800,
+          90500,
+          90100,
+          89950
+        ]
+      }
+    },
+    {
+      "name": "chess960",
+      "note": "rules chess960 is a variant.",
+      "id": "f1c7a000-0000-4000-8000-000000000007",
+      "skip": "variant"
+    },
+    {
+      "name": "from-position",
+      "note": "A custom initial_setup and FEN header.",
+      "id": "f1c7a000-0000-4000-8000-000000000008",
+      "skip": "from-position"
+    },
+    {
+      "name": "fen-header-only",
+      "note": "Standard initial_setup, but the PGN has a custom FEN.",
+      "id": "f1c7a000-0000-4000-8000-000000000009",
+      "skip": "from-position"
+    },
+    {
+      "name": "bad-san",
+      "note": "Ke3 is illegal after 1. e4 e5.",
+      "id": "f1c7a000-0000-4000-8000-000000000010",
+      "skip": "illegal-move"
+    },
+    {
+      "name": "no-moves",
+      "note": "Abandoned before a move.",
+      "id": "f1c7a000-0000-4000-8000-000000000011",
+      "skip": "no-moves"
+    },
+    {
+      "name": "missing-uuid",
+      "note": "No uuid.",
+      "url": "https://www.chess.com/game/live/150000000011",
+      "skip": "missing-fields"
+    }
+  ]
+}

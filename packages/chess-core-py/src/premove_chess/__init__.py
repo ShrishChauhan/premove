@@ -18,6 +18,7 @@ from premove_chess.board_tags import (
     missed_capture,
     split_obvious,
 )
+from premove_chess.chesscom import parse_chesscom_game
 from premove_chess.clock import (
     CLOCK_BUCKET_LIMITS_S,
     ClockBucket,
@@ -116,6 +117,7 @@ __all__ = [
     "move_budget_cs",
     "move_facts",
     "mover_drop",
+    "parse_chesscom_game",
     "parse_game",
     "parse_games",
     "phase",

@@ -11,6 +11,7 @@ export {
   splitObvious,
 } from "./board-tags";
 export type { Center, PreviousMove } from "./board-tags";
+export { parseChesscomGame } from "./chesscom";
 export { CLOCK_BUCKET_LIMITS_S, clockBucket, moveBudgetCs, timeLeftCs, timeSpentCs } from "./clock";
 export type { ClockBucket } from "./clock";
 export {
