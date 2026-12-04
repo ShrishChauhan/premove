@@ -13,7 +13,8 @@ Written by Cowork on Dec 1, 2026. Status: decided by Shrish on Dec 1, 2026 (see 
 - Exit test 2: a restore from last night's backup into a fresh database passes the API test suite's smoke checks.
 
 ## Soft-launch cut line
-- In: the D3 follow-up (done), D6 push (done), the coach gateway with the LLM off unless the eval gate passes, Chess.com support with Google sign-in (Decision 9), and everything in this document.
+- In: the D3 follow-up (done), D6 push (done), the coach gateway with the LLM off unless the eval gate passes, and everything in this document.
+- In since Dec 5: Chess.com support with Google sign-in (Decision 9).
 - Out until after the soft launch: position chat, concept cards, focus check-in, D7 recap, D8 capacity governor, the skill tree.
 - The remaining Phase D rows continue in parallel only when they do not block a Phase F session.
 
