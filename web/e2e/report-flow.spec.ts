@@ -56,7 +56,9 @@ test("reaches the full report after a partial report, and a reload keeps it", as
   await expect(page.getByTestId("report-partial-at")).toHaveText(/^Partial report after \d+/, {
     timeout: 120_000,
   });
-  await expect(page.getByTestId("report-kind")).toHaveText("full", { timeout: 170_000 });
+  await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full", {
+    timeout: 170_000,
+  });
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
   // The full report plans the first session in the browser (D5 guest).
   await expect(page.getByRole("link", { name: "Play your first session" })).toHaveAttribute(
@@ -77,7 +79,7 @@ test("reaches the full report after a partial report, and a reload keeps it", as
   expect(summary).toContain(String(report.sample.games));
 
   await page.reload();
-  await expect(page.getByTestId("report-kind")).toHaveText("full");
+  await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full");
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
   await expect(page.getByTestId("report-summary")).toHaveText(summary!);
 });

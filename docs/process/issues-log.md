@@ -397,19 +397,21 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-guest-report | The e2e spec skips the guest items in IndexedDB instead of playing them. Engine-dependent play would flake | open | Cowork: confirm guest-session.spec.ts coverage is enough
 2026-12-05 | chesscom-guest-report | Analyze on a saved full Chess.com report shows it again with no fetch. A player cannot refresh a Chess.com report on the device | open | Cowork: decide if a refresh control is needed later
 2026-12-05 | design-landing-report | CI build failed: a Bash heredoc wrote the page ellipsis as one Windows-1252 byte | fixed | Python edit scripts now replace that byte. Lesson added
-2026-12-05 | design-landing-report | Error colour, focus ring and disabled state are not on the v1 token card | open | Cowork: define them in the design system before F3
-2026-12-05 | design-landing-report | The v1 horizon uses faint white squares, not Slate. The plan said Slate | open | Cowork: confirm the v1 look is intended
-2026-12-06 | design-report | Cancel stays visible and disabled when no analysis runs. Kept to avoid a behaviour change | open | Cowork: decide in F4 whether to hide it when idle
+2026-12-05 | design-landing-report | Error colour, focus ring and disabled state are not on the v1 token card | fixed | globals.css holds them from the v1 States section (feat/design-motion check)
+2026-12-05 | design-landing-report | The v1 horizon uses faint white squares, not Slate. The plan said Slate | closed | Cowork: v1 is the source. horizon.tsx draws faint white squares, so no change
+2026-12-06 | design-report | Cancel stays visible and disabled when no analysis runs. Kept to avoid a behaviour change | fixed | feat/design-motion: Cancel shows only while a report runs. Focus moves to Analyze after it
 2026-12-06 | design-report | Cards leave out slow flexible moves and play frequency. The plan listed neither | open | Cowork: confirm or add them in a later card pass
-2026-12-06 | design-report | The report-kind tag shows the raw words full or partial, since e2e checks them | open | Later session: friendlier label with a test change
-2026-12-06 | design-report | The report status line has no live region for screen readers | open | F4 accessibility pass
+2026-12-06 | design-report | The report-kind tag shows the raw words full or partial, since e2e checks them | fixed | feat/design-motion: "Full report" or "Partial report". e2e reads data-kind
+2026-12-06 | design-report | The report status line has no live region for screen readers | fixed | feat/design-motion: a hidden status line with phase words only
 2026-12-06 | design-session | The diff adds about 580 lines, over the 420 estimate. Tests, board CSS and the moved seed helper make most of it | open | Cowork: accept or ask for a split
 2026-12-06 | design-session | Square focus uses an inset ring, not the planned outer shadow with z-index. Edge squares would clip an outer ring | open | Cowork: confirm in session-focus PNGs
-2026-12-06 | design-session | A selected square that is also the last move shows the frame, not the hatch. Focus replaces the frame shadow | open | Cowork: confirm the layer order
-2026-12-06 | design-session | Board coordinates use a fixed 10 px font, not 22% of the square as in v1 | open | F4: scale with container units if needed
-2026-12-06 | design-session | Item status lines ("Checking your move") have no live region. Left out to keep behaviour unchanged | open | F4 accessibility pass
-2026-12-06 | design-session-end | Board squares share one box-shadow for focus and the selection frame. Split them into separate layers | open | F4
+2026-12-06 | design-session | A selected square that is also the last move shows the frame, not the hatch. Focus replaces the frame shadow | closed | Focus half fixed on feat/design-motion. Hatch half accepted: a user picks only their own piece, so the overlap almost never shows
+2026-12-06 | design-session | Board coordinates use a fixed 10 px font, not 22% of the square as in v1 | fixed | feat/design-motion: clamp(8px, 2.75cqi, 12px)
+2026-12-06 | design-session | Item status lines ("Checking your move") have no live region. Left out to keep behaviour unchanged | fixed | feat/design-motion: role="status" on the item status lines and the engine loading line
+2026-12-06 | design-session-end | Board squares share one box-shadow for focus and the selection frame. Split them into separate layers | fixed | feat/design-motion: the focus ring sits on ::before. The frame moves inward under focus
 2026-12-06 | design-session-end | The push prompt card has no muted line. A new line would change copy, which waits for the copy pass | open | Copy pass
 2026-12-06 | design-session-end | The diff is about 443 lines, over the 400 split line. Setup stayed in the last commits (e1a57dd, 30cf0b5) | open | Cowork: accept, or drop both commits and plan F3c
-2026-12-06 | design-session-end | Playwright check() timed out on sr-only setup radios. Setup pills lay a clear radio over the pill instead. The report site picker still uses sr-only | open | Cowork: align the report picker in F4 if wanted
-2026-12-06 | design-session-end | The report site picker uses sr-only radios. Move it to the clear overlay radio used in setup | open | F4
+2026-12-06 | design-session-end | Playwright check() timed out on sr-only setup radios. Setup pills lay a clear radio over the pill instead. The report site picker still uses sr-only | fixed | feat/design-motion: the report picker uses the clear overlay radio
+2026-12-06 | design-session-end | The report site picker uses sr-only radios. Move it to the clear overlay radio used in setup | fixed | feat/design-motion
+2026-12-06 | design-motion | Page transitions (roadmap line) stay out of F4. React ViewTransition in Next needs an experimental flag | open | Later pass
+2026-12-06 | design-motion | The engine loading line sits in an always-mounted status paragraph, hidden while empty, so its change is announced | fixed | session-run.tsx

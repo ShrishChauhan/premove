@@ -50,6 +50,11 @@ function errorText(error: ReportError, site: string): string {
 
 type Shown = { kind: "partial" | "full"; report: Report };
 
+const KIND_LABEL: Record<Shown["kind"], string> = {
+  full: "Full report",
+  partial: "Partial report",
+};
+
 function statusText(state: ReportState | null, site: string): string {
   if (!state) return "Ready";
   switch (state.kind) {
@@ -66,6 +71,27 @@ function statusText(state: ReportState | null, site: string): string {
       return "Error";
     case "cancelled":
       return "Cancelled";
+  }
+}
+
+/**
+ * Words for the screen reader status region. Phase words only: the visible status line
+ * changes on every analyzed move, so a live copy of it would talk nonstop.
+ * Empty before a run and on an error, which has its own alert.
+ * @param state - The report state, or null before a run.
+ * @param site - The site name.
+ */
+function announceText(state: ReportState | null, site: string): string {
+  switch (state?.kind) {
+    case "fetching":
+      return `Fetching games from ${site}`;
+    case "analyzing":
+      return "Analyzing your games";
+    case "done":
+    case "cancelled":
+      return statusText(state, site);
+    default:
+      return "";
   }
 }
 
@@ -95,6 +121,10 @@ export function ReportClient({
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [guestReady, setGuestReady] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const analyzeRef = useRef<HTMLButtonElement>(null);
+  // True when Cancel had focus at the click. Cancel unmounts when the run ends, so focus
+  // then moves to Analyze instead of the page body.
+  const cancelFocusRef = useRef(false);
   // Saves run one after another, so a slow partial save never replaces the full report.
   const savingRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -193,6 +223,12 @@ export function ReportClient({
 
   const running = state?.kind === "fetching" || state?.kind === "analyzing";
 
+  useEffect(() => {
+    if (running || !cancelFocusRef.current) return;
+    cancelFocusRef.current = false;
+    analyzeRef.current?.focus();
+  }, [running]);
+
   return (
     <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 px-6 pt-6 pb-12">
       <Link href="/" className="font-display self-start text-lg">
@@ -203,13 +239,14 @@ export function ReportClient({
         <fieldset className="flex gap-2" disabled={running}>
           <legend className="sr-only">Site</legend>
           {(["lichess", "chesscom"] as const).map((value) => (
-            // The native radio stays, visually hidden, so the label and arrow keys work.
-            <label key={value} className="pill">
+            // The native radio stays, clear and over the whole pill, so clicks, tests and
+            // arrow keys reach it.
+            <label key={value} className="pill relative">
               <input
                 type="radio"
                 name="site"
                 value={value}
-                className="sr-only"
+                className="absolute inset-0 cursor-pointer appearance-none opacity-0"
                 checked={site === value}
                 onChange={() => {
                   setSite(value);
@@ -234,24 +271,32 @@ export function ReportClient({
         />
         {/* One primary per screen: the session link takes it once the report is ready. */}
         <button
+          ref={analyzeRef}
           type="submit"
           className={guestReady ? "btn-secondary w-full" : "btn-primary w-full"}
           disabled={running}
         >
           Analyze
         </button>
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          disabled={!running}
-          onClick={() => abortRef.current?.abort()}
-        >
-          Cancel
-        </button>
+        {running && (
+          <button
+            type="button"
+            className="btn-secondary w-full"
+            onClick={(event) => {
+              cancelFocusRef.current = document.activeElement === event.currentTarget;
+              abortRef.current?.abort();
+            }}
+          >
+            Cancel
+          </button>
+        )}
       </form>
       {site === "chesscom" && <p className="text-muted-foreground text-[13px]">{NOT_AFFILIATED}</p>}
       <p data-testid="report-status" className="text-muted-foreground text-sm tabular-nums">
         {statusText(state, SITES[site].name)}
+      </p>
+      <p role="status" className="sr-only">
+        {announceText(state, SITES[site].name)}
       </p>
       {state?.kind === "error" && (
         <p role="alert" data-testid="report-error" className="notice-error">
@@ -277,9 +322,10 @@ export function ReportClient({
         <>
           <p
             data-testid="report-kind"
+            data-kind={shown.kind}
             className="text-muted-foreground self-start rounded-sm px-2 py-0.5 text-xs shadow-[inset_0_0_0_1px_var(--pm-line)]"
           >
-            {shown.kind}
+            {KIND_LABEL[shown.kind]}
           </p>
           <ReportCards report={shown.report} />
         </>
