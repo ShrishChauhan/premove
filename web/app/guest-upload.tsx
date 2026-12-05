@@ -62,11 +62,19 @@ export function GuestUpload() {
   const text = shown && message(shown.outcome, shown.provider);
   if (!text) return null;
   return (
-    <>
-      <p data-testid="guest-upload-status">{text}</p>
+    <div role="status" className="notice flex flex-col gap-1">
+      <div className="flex gap-2">
+        {shown.outcome === "done" && <span aria-hidden="true">✓</span>}
+        <p
+          data-testid="guest-upload-status"
+          className={shown.outcome === "done" ? "font-semibold" : "text-muted-foreground"}
+        >
+          {text}
+        </p>
+      </div>
       {shown.provider === "chesscom" && (
-        <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>
+        <p className="text-muted-foreground text-xs">{NOT_AFFILIATED}</p>
       )}
-    </>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
+import { Horizon } from "@/app/horizon";
 import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
 import { getLinkedAccounts } from "@/lib/auth/linked";
@@ -21,25 +22,42 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   const cookie = sessionCookieHeader(cookieStore);
   const me = await getMe(apiUrl, cookie);
 
-  if (me === "unreachable") return <p>Sign-in is not available right now.</p>;
+  if (me === "unreachable") {
+    return <p className="notice text-muted-foreground">Sign-in is not available right now.</p>;
+  }
   if (me === "signed-out") {
     return (
       <>
-        {params.signin === "failed" && <p data-testid="signin-error">Sign-in failed. Try again.</p>}
+        {params.signin === "failed" && (
+          <p data-testid="signin-error" role="status" className="notice">
+            Sign-in failed. Try again.
+          </p>
+        )}
         {params.signin === "age" && (
-          <p data-testid="signin-age">Confirm you are 18 or older to sign in.</p>
+          <p data-testid="signin-age" role="status" className="notice">
+            Confirm you are 18 or older to sign in.
+          </p>
         )}
         {params.signin === "unavailable" && (
-          <p data-testid="signin-unavailable">Google sign-in is not set up yet.</p>
+          <p data-testid="signin-unavailable" role="status" className="notice">
+            Google sign-in is not set up yet.
+          </p>
         )}
         {params.deleted === "1" && (
           <>
-            <p data-testid="deleted-notice">Your account and data were deleted.</p>
+            <p data-testid="deleted-notice" role="status" className="notice">
+              Your account and data were deleted.
+            </p>
             <ClearDeviceData />
           </>
         )}
-        <SignIn />
+        <a className="btn-primary w-full" href="/report?site=lichess">
+          Get your free report
+        </a>
         <ReportLinks />
+        <div className="mt-4 border-t pt-6">
+          <SignIn />
+        </div>
       </>
     );
   }
@@ -47,10 +65,10 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   const linked = await getLinkedAccounts(apiUrl, cookie);
   return (
     <>
-      <p>{signedInText(me)}</p>
+      <p className="font-semibold">{signedInText(me)}</p>
       {Array.isArray(linked) && linked.length === 0 && (
-        <div data-testid="link-chesscom" className="flex flex-col items-start gap-1">
-          <a className="underline" href="/account">
+        <div data-testid="link-chesscom" className="notice flex flex-col items-start gap-1">
+          <a className="link" href="/account">
             Link your Chess.com username
           </a>
           <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>
@@ -59,27 +77,27 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       <GuestUpload />
       <AnalyzeOnOpen />
       <FocusLink>
-        <a className="underline" href="/session">
+        <a className="btn-primary w-full" href="/session">
           Today&apos;s session
         </a>
       </FocusLink>
-      <a className="underline" href="/collection">
+      <a className="btn-secondary w-full" href="/collection">
         Collection
       </a>
-      <div className="flex gap-3">
-        <a className="underline" href="/setup">
+      <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-sm">
+        <a className="link" href="/setup">
           Training settings
         </a>
-        <a className="underline" href="/account">
+        <a className="link" href="/account">
           Account
         </a>
+        {/* A plain form post. The API clears the cookie and redirects back here. */}
+        <form action="/api/auth/sign-out" method="post">
+          <button className="link" type="submit">
+            Sign out
+          </button>
+        </form>
       </div>
-      {/* A plain form post. The API clears the cookie and redirects back here. */}
-      <form action="/api/auth/sign-out" method="post">
-        <button className="underline" type="submit">
-          Sign out
-        </button>
-      </form>
     </>
   );
 }
@@ -87,18 +105,23 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
 /** Landing page, with the sign-in state. */
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-2 p-6">
-      <h1 className="text-3xl font-semibold">Premove</h1>
-      <p className="text-muted-foreground">
+    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col px-6 pb-12">
+      <Horizon />
+      {/* The horizon fades out above the text. Text never sits on the board. */}
+      <p className="eyebrow">Training from your own games</p>
+      <h1 className="font-display mt-3 text-[44px] leading-[1.02] tracking-[-0.025em]">Premove</h1>
+      <p className="text-muted-foreground mt-3.5 text-base leading-[1.55] text-pretty">
         Ten minutes of chess training a day, built from your games.
       </p>
-      <p className="text-muted-foreground">Premove is for players 18 and older.</p>
-      <a className="text-muted-foreground self-start text-sm underline" href="/privacy">
+      <p className="text-muted-foreground mt-2 text-sm">Premove is for players 18 and older.</p>
+      <a className="text-muted-foreground mt-1 self-start text-sm underline" href="/privacy">
         Privacy
       </a>
-      <Suspense fallback={<p className="text-muted-foreground">Checking sign-inâ€¦</p>}>
-        <Account searchParams={searchParams} />
-      </Suspense>
+      <div className="mt-6 flex flex-col gap-3">
+        <Suspense fallback={<p className="text-muted-foreground">Checking sign-in…</p>}>
+          <Account searchParams={searchParams} />
+        </Suspense>
+      </div>
     </main>
   );
 }

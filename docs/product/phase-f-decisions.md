@@ -109,13 +109,13 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | Session | Branch | Scope | Exit check |
 |---|---|---|---|
 | F1 | none (Cowork and Claude Design) | 2 or 3 directions on a canvas, Shrish picks one, then a Design System artifact | Shrish approves one direction and the design system |
-| F2 | feat/design-landing-report | Landing and report screens to the design system | Playwright passes, anti-slop review passes |
+| F2 | feat/design-landing-report (F2a), feat/design-report (F2b) | F2a: tokens, fonts, pieces, horizon, landing, sign-in, guest upload. F2b: the report page | Playwright passes, anti-slop review passes |
 | F3 | feat/design-session | Session, end screen and setup screens | Playwright passes, review passes |
 | F4 | feat/design-motion | Motion, reduced motion, accessibility pass | Guidelines review passes |
 | F5 | feat/prod-hardening | Cookie, docs, healthz, logs, processes per core, rate limits | Tests and a prod-config check pass |
 | F6 | feat/privacy | Privacy page, account deletion, data export, the 18+ checkbox and `age_confirmed_at` | API tests cover deletion of every user table. Sign-in stays disabled until the box is ticked |
 | F7 | feat/authz-tests | User A against user B for every endpoint | Every endpoint covered |
-| F8 | feat/deploy | Compose prod profile, tunnel, deploy and rollback script, runbook | App reachable on the domain |
+| F8 | feat/deploy | Compose prod profile, tunnel, deploy and rollback script, runbook. `next/font/google` downloads Outfit and Manrope at build time, so the build needs network to Google Fonts. A firewalled build fails at the font step | App reachable on the domain |
 | F9 | feat/backups-monitoring | Encrypted nightly backup to R2, restore script, Sentry, uptime, VM checks. Backup retention stays within the 8-week window the privacy page states | Exit test 2 passes |
 | F10 | feat/metrics | PostHog events for activation, D1, D7 and weekly learning-active users | Events visible for a test user. Update the privacy page before PostHog ships |
 | CC1 | feat/google-signin, feat/google-signin-web | Google sign-in, accounts without Lichess (`chesscom-design.md` build order item 1) | A Google-only user gets no 500 on any signed-in route |

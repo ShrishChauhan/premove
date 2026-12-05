@@ -21,28 +21,29 @@ export function SignIn({ label = "Sign in with Lichess" }: { label?: string }) {
   const id = useId();
   const hintId = `${id}-hint`;
   return (
-    <form action={START} method="get" className="flex flex-col items-start gap-1">
-      <label className="flex items-center gap-2">
+    <form action={START} method="get" className="flex flex-col gap-3">
+      <label className="flex min-h-11 items-center gap-3 font-semibold">
         <input
           ref={box}
           type="checkbox"
+          className="accent-foreground size-5"
           name="age_confirmed"
           value="true"
           onChange={(event) => setConfirmed(event.target.checked)}
         />
         I am 18 or older
       </label>
-      <div className="flex gap-3 text-sm">
+      <div className="flex gap-4 text-sm">
         <p id={hintId} className="text-muted-foreground">
           Tick the box to sign in.
         </p>
-        <a className="underline" href="/privacy">
+        <a className="link" href="/privacy">
           Privacy
         </a>
       </div>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-col gap-3">
         <button
-          className="underline disabled:no-underline disabled:opacity-50"
+          className="btn-secondary w-full"
           type="submit"
           disabled={!confirmed}
           aria-describedby={hintId}
@@ -50,7 +51,7 @@ export function SignIn({ label = "Sign in with Lichess" }: { label?: string }) {
           {label}
         </button>
         <button
-          className="underline disabled:no-underline disabled:opacity-50"
+          className="btn-secondary w-full"
           type="submit"
           formAction={GOOGLE_START}
           disabled={!confirmed}

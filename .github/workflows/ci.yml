@@ -161,6 +161,9 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint -w @premove/web
+      - name: Purple only through tokens
+        # The accent hex values live in globals.css only. Components use the tokens.
+        run: "! grep -rniE 'B36BFF|FF4FD8' web/app --exclude=globals.css"
       - name: Format check
         run: npm run format:check -w @premove/web
       - name: Type check
@@ -257,6 +260,14 @@ jobs:
         run: npm run build -w @premove/web
       - name: Playwright smoke test
         run: npm run e2e -w @premove/web
+      - name: Upload landing screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: landing-screenshots-390px
+          path: web/test-results/screenshots
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
