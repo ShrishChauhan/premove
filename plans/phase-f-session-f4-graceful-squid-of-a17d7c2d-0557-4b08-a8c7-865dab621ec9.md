@@ -1,6 +1,6 @@
 # Plan: F4 polish pass (motion, accessibility, small fixes)
 
-- Status: draft
+- Status: done
 - Session: Phase F, F4
 - Task: Horizon trace motion with reduced motion, live regions, separate focus and frame layers, report picker overlay radio, three small fixes from the issues log
 - Branch: feat/design-motion (new, from main at 8687f46. `gh pr view 141` shows MERGED)

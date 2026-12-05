@@ -158,3 +158,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - A Playwright fill before hydration can be lost. Retry fill and submit with toPass.
 - Bash heredocs on Windows write non-ASCII as cp1252. Use Write for such text.
 - Playwright check() times out on sr-only radios. Overlay a clear radio instead.
+- Passive effects can run after waitFor sees the DOM. Assert focus inside waitFor.
