@@ -16,6 +16,10 @@ import type { Engine } from "@/lib/engine/pool";
 
 const fixture = resolve(process.cwd(), "../packages/chess-core/fixtures/lichess-50.ndjson");
 const EXPORTS = readFileSync(fixture, "utf8").split("\n").filter(Boolean);
+const CHESSCOM_FIXTURE = resolve(
+  process.cwd(),
+  "../packages/chess-core/fixtures/chesscom/games.json",
+);
 const cp = (value: number): Eval => ({ kind: "cp", cp: value });
 
 // Pending games built from fixture export lines. The user plays White in each.
@@ -166,6 +170,23 @@ describe("runPending", () => {
     expect(await runPending(d)).toEqual({ kind: "done", done: 1, skipped: 0 });
     expect(api.uploads[0]!.body.moves).toEqual([]);
     expect(engine.started()).toBe(0);
+  });
+
+  it("parses a chesscom pending game from its archive JSON", async () => {
+    // Fixture game 0: Fixture_Alpha mates as White on ply 7, before the middlegame.
+    const archive = JSON.parse(readFileSync(CHESSCOM_FIXTURE, "utf8")) as { games: unknown[] };
+    const game: PendingGame = {
+      id: "cc-0",
+      color: "white",
+      played_at: "2026-12-01T00:00:00Z",
+      provider: "chesscom",
+      export: JSON.stringify(archive.games[0]),
+    };
+    const api = fakeApi([[game, { ...game, id: "cc-lichess", export: pending(1)[0]!.export }], []]);
+    const { deps: d } = deps(api);
+
+    expect(await runPending(d)).toEqual({ kind: "done", done: 1, skipped: 1 });
+    expect(api.uploads.map((u) => u.id)).toEqual(["cc-0"]);
   });
 
   it(`stops after ${MAX_GAMES_PER_OPEN} games, newest first`, async () => {

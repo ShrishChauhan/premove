@@ -1,8 +1,15 @@
-import { fetchImportPlan, type PlanResult, uploadLines, type UploadResult } from "@/lib/import/api";
+import { fetchArchiveLines } from "@/lib/chesscom/games";
+import {
+  fetchImportPlan,
+  type PlanResult,
+  type Site,
+  uploadLines,
+  type UploadResult,
+} from "@/lib/import/api";
 import { fetchLines, type LinesResult } from "@/lib/lichess/games";
 
 /**
- * How an import ended. `skipped` is quiet: the server refused (429, 404) or Lichess failed.
+ * How an import ended. `skipped` is quiet: the server refused (429, 404) or the site failed.
  * The next open tries again with the same window.
  */
 export type ImportState =
@@ -24,12 +31,13 @@ export type ImportDeps = {
 };
 
 /**
- * Imports the user's new Lichess games through the browser: plan, export, one upload.
+ * Imports the user's new games from one site through the browser: plan, games, one upload.
  *
- * The export comes from the user's own IP, so the server makes no Lichess call. Zero lines
- * still upload, so the server moves the last import time.
+ * The plan comes first, so the server's 5-minute cooldown also limits our calls to the site.
+ * The games come from the user's own IP, so the server makes no site call. Zero lines still
+ * upload, so the server moves the last import time.
  *
- * @param deps - The API calls, the Lichess call and the cancel signal.
+ * @param deps - The API calls, the site call and the cancel signal.
  * @returns How the import ended. It never throws.
  */
 export async function runImport(deps: ImportDeps): Promise<ImportState> {
@@ -54,17 +62,49 @@ export async function runImport(deps: ImportDeps): Promise<ImportState> {
   }
 }
 
-/**
- * Runs `runImport` with the real API and Lichess calls.
- *
- * @param signal - Cancels the import.
- * @returns How the import ended.
- */
-export function browserImport(signal?: AbortSignal): Promise<ImportState> {
+const READERS: Record<Site, typeof fetchLines> = {
+  lichess: fetchLines,
+  chesscom: fetchArchiveLines,
+};
+
+function siteImport(
+  site: Site,
+  signal: AbortSignal | undefined,
+  fetch: typeof globalThis.fetch,
+  baseUrl: string,
+): Promise<ImportState> {
   return runImport({
-    fetchPlan: (options) => fetchImportPlan(options),
-    fetchLines: (username, options) => fetchLines(username, options),
-    upload: (lines, options) => uploadLines(lines, options),
+    fetchPlan: (options) => fetchImportPlan({ ...options, site }, fetch, baseUrl),
+    fetchLines: (username, options) => READERS[site](username, options, fetch),
+    upload: (lines, options) => uploadLines(lines, { ...options, site }, fetch, baseUrl),
     signal,
   });
+}
+
+// Lichess first, then Chess.com. A done site wins, then an error, then a quiet skip.
+function combine(first: ImportState, second: ImportState): ImportState {
+  const done = [first, second].filter((state) => state.kind === "done");
+  if (done.length) return { kind: "done", newGames: done.reduce((n, s) => n + s.newGames, 0) };
+  if (second.kind === "skipped") return first;
+  return second;
+}
+
+/**
+ * Imports from Lichess, then from Chess.com, with the real API and site calls. Each user has
+ * one site, so the other site's plan gets a 404 and skips quietly.
+ *
+ * @param signal - Cancels the import.
+ * @param options - Test seams.
+ * @param options.fetch - Replaces the global fetch for every call.
+ * @param options.baseUrl - API base URL. The `/api` rewrite by default.
+ * @returns How the import ended.
+ */
+export async function browserImport(
+  signal?: AbortSignal,
+  options: { fetch?: typeof globalThis.fetch; baseUrl?: string } = {},
+): Promise<ImportState> {
+  const { fetch = globalThis.fetch, baseUrl = "/api" } = options;
+  const lichess = await siteImport("lichess", signal, fetch, baseUrl);
+  if (lichess.kind === "signed-out" || lichess.kind === "cancelled") return lichess;
+  return combine(lichess, await siteImport("chesscom", signal, fetch, baseUrl));
 }

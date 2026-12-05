@@ -139,3 +139,4 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Expected think time | The seconds a player rated 1600 or more spends on a position, given the clock. The E5 model predicts it. A move's time score compares the actual time with it | `think_time` |
 | Blunder risk | The chance that a player rated 1600 or more blunders in a position. The E6 model predicts it. The session generator uses the no-clock variant to pick positions | `blunder_risk` |
 | Positions shard | One Parquet file of dump positions with clock, eval, ratings and phase, from one shard of raw games | `positions-v1/<month>/shard-0007.parquet` |
+| Rating map | A Chess.com rating moved to the Lichess scale per time class, from a published table. Only the planner reads it. Players never see it | `lichess_scale` |

@@ -30,3 +30,16 @@ test("a Google user without a username sees the email", () => {
   render(<AccountView me={{ user_id: "u1", username: null, email: "fake@example.com" }} />);
   expect(screen.getByText("Signed in as fake@example.com")).toBeTruthy();
 });
+
+test("a signed-in user sees the Chess.com link form when nothing is linked", () => {
+  render(
+    <AccountView me={{ user_id: "u1", username: null, email: "fake@example.com" }} linked={[]} />,
+  );
+  expect(screen.getByLabelText("Chess.com username")).toBeTruthy();
+});
+
+test("an unreachable linked list says so and shows no form", () => {
+  render(<AccountView me={{ user_id: "u1", username: null, email: "fake@example.com" }} />);
+  expect(screen.getByText("Linked accounts are not available right now.")).toBeTruthy();
+  expect(screen.queryByLabelText("Chess.com username")).toBeNull();
+});

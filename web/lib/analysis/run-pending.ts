@@ -1,4 +1,4 @@
-import { analysisJobs, type Game, parseGame } from "@premove/chess-core";
+import { analysisJobs, type Game, parseChesscomGame, parseGame } from "@premove/chess-core";
 
 import type { PendingGame, PendingResult, UploadOutcome } from "@/lib/analysis/api";
 import { type AnalysisUpload, uploadBody } from "@/lib/analysis/upload-body";
@@ -89,7 +89,7 @@ export async function runPending(deps: PendingDeps): Promise<PendingState> {
 }
 
 async function analyzeAndUpload(pending: PendingGame, deps: PendingDeps): Promise<UploadOutcome> {
-  const game = parse(pending.export);
+  const game = parse(pending);
   if (!game) return "skipped";
   const jobs = analysisJobs(game, pending.color);
   let body: AnalysisUpload | null;
@@ -117,9 +117,11 @@ async function analyzeAndUpload(pending: PendingGame, deps: PendingDeps): Promis
   return deps.upload(pending.id, body, { signal: deps.signal });
 }
 
-function parse(exportLine: string): Game | undefined {
+// The provider picks the parser: Lichess export JSON or a Chess.com archive game.
+function parse(pending: PendingGame): Game | undefined {
   try {
-    const parsed = parseGame(JSON.parse(exportLine));
+    const raw: unknown = JSON.parse(pending.export);
+    const parsed = pending.provider === "chesscom" ? parseChesscomGame(raw) : parseGame(raw);
     return "moves" in parsed ? parsed : undefined;
   } catch {
     return undefined;

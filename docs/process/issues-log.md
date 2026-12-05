@@ -290,7 +290,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-11-30 | D6 part 2b | Full API pytest not run locally. The Claude desktop app was open with about 1 GB free RAM | workaround | Worker and sender tests need no DB. CI was blocked too, so the 25 DB cue tests never ran
 2026-11-30 | D6 part 2b | postgres:18 (Debian 13) lacks tzdata-legacy. It cannot read 113 alias zones the API accepts, such as Asia/Calcutta. Those users get no reminder | fixed | PR #99: the API and a migration store the canonical zone. The zone test passes without xfail
 2026-11-30 | D6 part 2b | Spring-gap cue test passed on Postgres 18.7. 02:30 Berlin maps to one instant | resolved | Matches Postgres docs, Appendix B.1
-2026-11-30 | D6 part 2b | GitHub Actions jobs did not start: account payment failed or spending limit reached. Main fails the same way | open | Shrish: fix billing, rerun run 46375816870
+2026-11-30 | D6 part 2b | GitHub Actions jobs did not start: account payment failed or spending limit reached. Main fails the same way | closed | Fixed by the 2026-12-01 billing reset. CI on #134 ran green
 2026-11-29 | D6 part 2a | Full API pytest not run locally. The Claude desktop app was open with about 1.4 GB free RAM | workaround | Sender tests need no DB. CI ran the full suite green
 2026-11-29 | D6 part 2a | PR is about 500 lines without uv.lock and the plan, over the 350 estimate. 286 are tests | open | Cowork: accept
 2026-11-29 | D6 part 2a | urllib3 DEBUG logs print the endpoint host and path. The sender logs none | fixed | F5 PR #124: the API image runs uvicorn with `--log-level info`. The worker already runs at INFO
@@ -381,6 +381,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-parse | Daily PGN may carry %clk comments, which would fill clock_ms with no clock setting | fixed | Parsers drop %clk when time_control has no clock
 2026-12-05 | chesscom-parse | Chess.com may add the increment on each side's first move. timeSpentCs assumes the Lichess rule | fixed | Cowork checked real 3+1 games. Chess.com adds it on every move. Clock code reads Game provider
 2026-12-05 | chesscom-link-api | gh pr list showed #133 OPEN at session start. gh pr view later showed it merged before then | workaround | Built on 2a locally, rebased onto main before push. Check gh pr view before basing work
-2026-12-05 | chesscom-link-api | Test that a 429 Chess.com plan makes no Chess.com request needs the browser fetcher | carried | Plan 2c step 3 lists it
-2026-12-05 | chesscom-link-api | The privacy page names Chess.com with a literal not-affiliated line. copy.ts arrives in 2c | open | 2c swaps the literal for NOT_AFFILIATED so the file scan passes
+2026-12-05 | chesscom-link-api | Test that a 429 Chess.com plan makes no Chess.com request needs the browser fetcher | fixed | feat/chesscom-import-web: `browserImport` test in run-import.test.ts
+2026-12-05 | chesscom-link-api | The privacy page names Chess.com with a literal not-affiliated line. copy.ts arrives in 2c | fixed | feat/chesscom-import-web: the page uses NOT_AFFILIATED. copy.test.ts scans app/
 2026-12-05 | chesscom-link-api | Migration downgrade fails while Chess.com rows exist (old Lichess-only check) | accepted | Docstring says to delete Chess.com rows first. CI round trip runs on empty tables
+2026-12-05 | chesscom-import-web | Plan 2c step 8 stop: the e2e seed signs in only through fake Lichess, and Google URLs in auth/google.py are constants. No chesscom-import.spec.ts | open | Cowork: (a) configurable Google base URL plus fake Google in e2e, or (b) unit tests only until part 3
+2026-12-05 | chesscom-import-web | Added web/lib/auth/linked.ts (getLinkedAccounts, linkChesscom). Not in the plan's file list | answered | Keeps API calls out of components, like lib/auth/me.ts
+2026-12-05 | chesscom-import-web | A failed Chess.com archive fails the whole read, with no partial upload | answered | A partial upload would move last_synced_at past the missing older games
+2026-12-05 | chesscom-import-web | Every signed-in open now makes two plan calls, one per site. session.spec.ts expects both | answered | Plan design: the other site's 404 skips quietly
+2026-12-05 | chesscom-import-web | The home prompt runs in an async server component, so only e2e could cover it. No test yet | open | Covered once the E2E route is decided
