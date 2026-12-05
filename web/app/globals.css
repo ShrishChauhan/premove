@@ -373,4 +373,18 @@
   .hz-dot-off {
     fill: rgb(244 242 248 / 0.5);
   }
+  /* Trace once: lit parts fade in by --hz-i, 90 ms apart, about 0.9 s in all. Opacity only.
+     No motion is the default. Reduced motion and old browsers get the final frame. */
+  @media (prefers-reduced-motion: no-preference) {
+    .hz-trace {
+      animation: hz-in 220ms ease-out backwards;
+      animation-delay: calc(150ms + var(--hz-i) * 90ms);
+    }
+  }
+}
+
+@keyframes hz-in {
+  from {
+    opacity: 0;
+  }
 }

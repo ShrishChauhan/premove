@@ -81,3 +81,26 @@ test("the default horizon lights the whole route", () => {
   expect(container.querySelectorAll("[data-route][data-lit]")).toHaveLength(8);
   expect(container.querySelectorAll("[data-step][data-lit]")).toHaveLength(7);
 });
+
+test("lit marks and steps trace in route order, each step between its two marks", () => {
+  const { container } = render(<Horizon />);
+  const order = (selector: string) =>
+    [...container.querySelectorAll<HTMLElement>(selector)].map((el) => {
+      expect(el.classList.contains("hz-trace")).toBe(true);
+      return el.style.getPropertyValue("--hz-i");
+    });
+  expect(order("[data-route]")).toEqual(["0", "1", "2", "3", "4", "5", "6", "7"]);
+  expect(order("[data-step]")).toEqual(["0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5"]);
+});
+
+test("unlit marks and steps do not trace", () => {
+  const { container } = render(<Horizon lit={3} />);
+  const unlit = [
+    ...container.querySelectorAll<HTMLElement>(":is([data-route], [data-step]):not([data-lit])"),
+  ];
+  expect(unlit).toHaveLength(10);
+  for (const el of unlit) {
+    expect(el.classList.contains("hz-trace")).toBe(false);
+    expect(el.style.getPropertyValue("--hz-i")).toBe("");
+  }
+});
