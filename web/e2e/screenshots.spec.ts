@@ -49,6 +49,16 @@ test("landing at 390 px, signed out and signed in", async ({ page }) => {
   await page.screenshot({ path: `${DIR}/landing-signed-in.png`, fullPage: true });
 });
 
+test("setup at 390 px", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("checkbox", { name: "I am 18 or older" }).check();
+  await page.getByRole("button", { name: "Sign in with Lichess" }).click();
+  await expect(page.getByRole("link", { name: "Today's session" })).toBeVisible();
+  await page.goto("/setup");
+  await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();
+  await page.screenshot({ path: `${DIR}/setup.png`, fullPage: true });
+});
+
 test("report at 390 px, empty and with the golden report", async ({ page }) => {
   await page.goto("/report?site=lichess&user=thibault");
   await expect(page.getByRole("button", { name: "Analyze" })).toBeVisible();

@@ -36,7 +36,7 @@ function browserZone(): string | undefined {
 }
 
 /**
- * The setup form without visual design: cue time, session length, days per week, timezone.
+ * The setup form in one v1 card: cue time, session length, days per week, timezone.
  *
  * @param props - The component props.
  * @param props.saved - The saved settings, or null before the first save.
@@ -71,51 +71,56 @@ export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
     setSaving(false);
   }
 
+  const failed = result !== null && result !== "saved";
+
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit}>
-      <label className="flex flex-col gap-1">
+    <form className="card flex flex-col gap-5" onSubmit={submit}>
+      <label className="eyebrow flex flex-col gap-2">
         Reminder time
         {/* The default step gives "HH:MM". The API refuses seconds. */}
         <input
-          className="border p-1"
+          className="field"
           required
           type="time"
           value={values.cue_time}
           onChange={(event) => edit({ cue_time: event.target.value })}
         />
       </label>
-      <fieldset>
-        <legend>Session length</legend>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="eyebrow mb-2">Session length</legend>
         {([5, 10] as const).map((minutes) => (
-          <label className="mr-4" key={minutes}>
+          // The native radio stays, visually hidden, so the label and arrow keys work.
+          <label className="pill" key={minutes}>
             <input
               checked={values.session_minutes === minutes}
+              className="sr-only"
               name="session_minutes"
               type="radio"
               onChange={() => edit({ session_minutes: minutes })}
-            />{" "}
+            />
             {minutes} minutes
           </label>
         ))}
       </fieldset>
-      <fieldset>
-        <legend>Days per week</legend>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="eyebrow mb-2">Days per week</legend>
         {targets.map((days) => (
-          <label className="mr-4" key={days}>
+          <label className="pill" key={days}>
             <input
               checked={values.weekly_target === days}
+              className="sr-only"
               name="weekly_target"
               type="radio"
               onChange={() => edit({ weekly_target: days })}
-            />{" "}
+            />
             {days} days
           </label>
         ))}
       </fieldset>
-      <label className="flex flex-col gap-1">
+      <label className="eyebrow flex flex-col gap-2">
         Timezone
         <select
-          className="border p-1"
+          className="field"
           value={values.timezone}
           onChange={(event) => edit({ timezone: event.target.value })}
         >
@@ -126,10 +131,14 @@ export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
           ))}
         </select>
       </label>
-      <button className="self-start underline" disabled={saving || !hydrated} type="submit">
+      <button className="btn-primary w-full" disabled={saving || !hydrated} type="submit">
         Save
       </button>
-      <p aria-live="polite" data-testid="setup-status">
+      <p
+        aria-live="polite"
+        className={failed && !saving ? "error-text text-sm font-semibold" : "label-muted"}
+        data-testid="setup-status"
+      >
         {saving ? "Saving…" : result && MESSAGES[result]}
       </p>
     </form>
