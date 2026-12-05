@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
+import { Horizon, litSquares } from "@/app/horizon";
 import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
@@ -30,10 +31,15 @@ const SAVE_TEXT: Record<SyncState, string> = {
   refused: "The server did not accept these results.",
 };
 
-/** The home link. */
-export function Home() {
+/**
+ * The home link.
+ *
+ * @param props - The component props.
+ * @param props.className - The link classes. A plain `.link` by default.
+ */
+export function Home({ className = "link" }: { className?: string }) {
   return (
-    <Link className="underline" href="/">
+    <Link className={className} href="/">
       Home
     </Link>
   );
@@ -208,30 +214,53 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
   }
 
   if (stage === "end") {
+    // Dropped items no longer work, so they count neither way. Skips count as unsolved.
+    const counted = results.filter((result) => !result.dropped);
+    const solved = counted.filter((result) => result.correct && !result.skipped).length;
     return (
       <>
-        <h1>Session done</h1>
-        <p data-testid="next-game-focus">{nextGameFocus(results)}</p>
-        <p data-testid="save-state">
-          {!signedIn && save === "saved" ? "Saved on this device" : SAVE_TEXT[save]}
+        <Horizon lit={litSquares(solved, counted.length)} />
+        <p className="eyebrow" data-testid="end-count">
+          Session complete · {solved} of {counted.length} solved
         </p>
-        {save === "failed" && (
-          <button type="button" onClick={() => sync.current?.retry()}>
-            Retry
-          </button>
+        <h1 className="font-display text-[44px] leading-none tracking-[-0.02em]">Session done</h1>
+        <p className="label-muted">Each solved position lit one square of the route.</p>
+        <div className="card flex flex-col gap-1">
+          <p className="eyebrow">Next game</p>
+          <p data-testid="next-game-focus">{nextGameFocus(results)}</p>
+        </div>
+        {save === "failed" ? (
+          <div className="notice-error flex flex-col items-start gap-3">
+            <p data-testid="save-state">{SAVE_TEXT.failed}</p>
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => sync.current?.retry()}
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <p className="label-muted" data-testid="save-state">
+            {!signedIn && save === "saved" ? "Saved on this device" : SAVE_TEXT[save]}
+          </p>
         )}
-        {library && <ConceptsMet cards={met.flatMap((key) => library.get(key) ?? [])} />}
-        {save === "signed-out" && <SignIn />}
-        {!signedIn && <GuestSignIn site={guestSite} />}
-        {/* The import ran on open. Only the analysis runs here. */}
-        {signedIn && <AnalyzeOnOpen importFirst={false} />}
-        <PushPrompt signedIn={signedIn} />
-        {signedIn && (
-          <Link className="underline" href="/collection">
-            Collection
-          </Link>
-        )}
-        <Home />
+        <div className="label-muted flex flex-col gap-2">
+          {library && <ConceptsMet cards={met.flatMap((key) => library.get(key) ?? [])} />}
+          {save === "signed-out" && <SignIn />}
+          {!signedIn && <GuestSignIn site={guestSite} />}
+          {/* The import ran on open. Only the analysis runs here. */}
+          {signedIn && <AnalyzeOnOpen importFirst={false} />}
+        </div>
+        <div className="mt-auto flex flex-col gap-3">
+          <PushPrompt signedIn={signedIn} />
+          {signedIn && (
+            <Link className="link self-center" href="/collection">
+              Collection
+            </Link>
+          )}
+          <Home className="btn-primary w-full" />
+        </div>
       </>
     );
   }
