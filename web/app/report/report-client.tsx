@@ -4,6 +4,7 @@ import type { Report } from "@premove/chess-core";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { ReportCards } from "@/app/report/report-cards";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { fetchChesscomGames } from "@/lib/chesscom/games";
 import { poolSize } from "@/lib/engine/pool";
@@ -69,8 +70,8 @@ function statusText(state: ReportState | null, site: string): string {
 }
 
 /**
- * The report flow without visual design: site choice, username form, progress, cancel, error
- * states, the partial and the full report as JSON. Reports are saved in IndexedDB.
+ * The report flow in the v1 design: site choice, username form, progress, cancel, error
+ * states, and the partial or full report as cards. Reports are saved in IndexedDB.
  *
  * A saved full Chess.com report is shown again, with no new Chess.com request. Chess.com has
  * no server plan or cooldown in front of the guest report.
@@ -193,17 +194,25 @@ export function ReportClient({
   const running = state?.kind === "fetching" || state?.kind === "analyzing";
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
-      <h1 className="text-3xl font-semibold">Report</h1>
-      <form className="flex flex-wrap items-center gap-2" onSubmit={onAnalyze}>
-        <fieldset className="flex w-full gap-3" disabled={running}>
+    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-4 px-6 pt-6 pb-12">
+      <Link href="/" className="font-display self-start text-lg">
+        Premove
+      </Link>
+      <h1 className="font-display text-[32px] leading-tight tracking-[-0.02em]">Your report</h1>
+      <form className="flex flex-col gap-3" onSubmit={onAnalyze}>
+        <fieldset className="flex gap-2" disabled={running}>
           <legend className="sr-only">Site</legend>
           {(["lichess", "chesscom"] as const).map((value) => (
-            <label key={value} className="flex items-center gap-1">
+            // The native radio stays, visually hidden, so the label and arrow keys work.
+            <label
+              key={value}
+              className="flex h-11 cursor-pointer items-center rounded-full px-4 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--pm-outline)] has-[:checked]:bg-[var(--pm-text)] has-[:checked]:text-[var(--pm-base)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)]"
+            >
               <input
                 type="radio"
                 name="site"
                 value={value}
+                className="sr-only"
                 checked={site === value}
                 onChange={() => {
                   setSite(value);
@@ -214,45 +223,72 @@ export function ReportClient({
             </label>
           ))}
         </fieldset>
-        <label htmlFor="username">{SITES[site].name} username</label>
+        <label htmlFor="username" className="text-muted-foreground mt-2 text-[13px]">
+          {SITES[site].name} username
+        </label>
         <input
           id="username"
-          className="rounded border px-2 py-1"
+          className="field w-full"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-        <button type="submit" className="rounded border px-3 py-1" disabled={running}>
+        {/* One primary per screen: the session link takes it once the report is ready. */}
+        <button
+          type="submit"
+          className={guestReady ? "btn-secondary w-full" : "btn-primary w-full"}
+          disabled={running}
+        >
           Analyze
         </button>
         <button
           type="button"
-          className="rounded border px-3 py-1"
+          className="btn-secondary w-full"
           disabled={!running}
           onClick={() => abortRef.current?.abort()}
         >
           Cancel
         </button>
       </form>
-      {site === "chesscom" && <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>}
-      <p data-testid="report-status">{statusText(state, SITES[site].name)}</p>
+      {site === "chesscom" && <p className="text-muted-foreground text-[13px]">{NOT_AFFILIATED}</p>}
+      <p data-testid="report-status" className="text-muted-foreground text-sm tabular-nums">
+        {statusText(state, SITES[site].name)}
+      </p>
       {state?.kind === "error" && (
-        <p role="alert" data-testid="report-error">
+        <p
+          role="alert"
+          data-testid="report-error"
+          className="notice shadow-[inset_3px_0_0_var(--pm-error)]"
+        >
           {errorText(state.error, SITES[site].name)}
         </p>
       )}
-      {partialAt && <p data-testid="report-partial-at">{partialAt}</p>}
-      {saveNote && <p data-testid="report-saved">{saveNote}</p>}
+      {partialAt && (
+        <p data-testid="report-partial-at" className="text-muted-foreground text-[13px]">
+          {partialAt}
+        </p>
+      )}
+      {saveNote && (
+        <p data-testid="report-saved" className="text-muted-foreground text-[13px]">
+          {saveNote}
+        </p>
+      )}
       {guestReady && (
-        <Link className="underline" href="/session">
+        <Link className="btn-primary w-full" href="/session">
           Play your first session
         </Link>
       )}
       {shown && (
         <>
-          <p data-testid="report-kind">{shown.kind}</p>
-          <pre data-testid="report-json" className="overflow-x-auto text-xs">
-            {JSON.stringify(shown.report, null, 2)}
-          </pre>
+          <p
+            data-testid="report-kind"
+            className="text-muted-foreground self-start rounded-sm px-2 py-0.5 text-xs shadow-[inset_0_0_0_1px_var(--pm-line)]"
+          >
+            {shown.kind}
+          </p>
+          <ReportCards report={shown.report} />
         </>
       )}
     </main>

@@ -109,7 +109,7 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | Session | Branch | Scope | Exit check |
 |---|---|---|---|
 | F1 | none (Cowork and Claude Design) | 2 or 3 directions on a canvas, Shrish picks one, then a Design System artifact | Shrish approves one direction and the design system |
-| F2 | feat/design-landing-report (F2a), feat/design-report (F2b) | F2a: tokens, fonts, pieces, horizon, landing, sign-in, guest upload. F2b: the report page | Playwright passes, anti-slop review passes |
+| F2 | feat/design-landing-report (F2a), feat/design-report (F2b) | F2a: tokens, fonts, pieces, horizon, landing, sign-in, guest upload. F2b: the report page. Result: F2a merged as #138. F2b done on feat/design-report: report cards, static leak board, report screenshots at 390 px | Playwright passes, anti-slop review passes |
 | F3 | feat/design-session | Session, end screen and setup screens | Playwright passes, review passes |
 | F4 | feat/design-motion | Motion, reduced motion, accessibility pass | Guidelines review passes |
 | F5 | feat/prod-hardening | Cookie, docs, healthz, logs, processes per core, rate limits | Tests and a prod-config check pass |
