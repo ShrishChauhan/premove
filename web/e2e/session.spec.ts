@@ -251,7 +251,9 @@ test("an empty day shows the empty text and starts no engine", async ({ page }) 
     page.getByText("No session today yet. Play a few rated games, then come back."),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
-  // The open still imports, with no engine.
-  await expect.poll(() => games).toEqual(["GET /api/games/import"]);
+  // The open still imports, Lichess then Chess.com, with no engine.
+  await expect
+    .poll(() => games)
+    .toEqual(["GET /api/games/import", "GET /api/games/import/chesscom"]);
   expect(engineLoads).toEqual([]);
 });
