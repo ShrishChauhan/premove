@@ -89,11 +89,12 @@ export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
       <fieldset className="flex flex-wrap gap-2">
         <legend className="eyebrow mb-2">Session length</legend>
         {([5, 10] as const).map((minutes) => (
-          // The native radio stays, visually hidden, so the label and arrow keys work.
-          <label className="pill" key={minutes}>
+          // The native radio stays, clear and over the whole pill, so clicks, tests and arrow
+          // keys reach it.
+          <label className="pill relative" key={minutes}>
             <input
               checked={values.session_minutes === minutes}
-              className="sr-only"
+              className="absolute inset-0 cursor-pointer appearance-none opacity-0"
               name="session_minutes"
               type="radio"
               onChange={() => edit({ session_minutes: minutes })}
@@ -105,10 +106,10 @@ export function SetupForm({ saved }: { saved: TrainingSettings | null }) {
       <fieldset className="flex flex-wrap gap-2">
         <legend className="eyebrow mb-2">Days per week</legend>
         {targets.map((days) => (
-          <label className="pill" key={days}>
+          <label className="pill relative" key={days}>
             <input
               checked={values.weekly_target === days}
-              className="sr-only"
+              className="absolute inset-0 cursor-pointer appearance-none opacity-0"
               name="weekly_target"
               type="radio"
               onChange={() => edit({ weekly_target: days })}
