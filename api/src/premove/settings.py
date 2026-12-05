@@ -11,6 +11,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PLACEHOLDER = "changeme"
 
 
+# Google's OAuth endpoints. Production refuses any other URL. E2E points them at a fake.
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+
 # The `.env.example` Lichess client id. Production names the app properly.
 LOCAL_LICHESS_CLIENT_ID = "premove-local"
 
@@ -55,6 +60,9 @@ class Settings(AppMode):
     # placeholder. Production refuses the placeholders.
     google_client_id: str = PLACEHOLDER
     google_client_secret: str = PLACEHOLDER
+    google_auth_url: str = GOOGLE_AUTH_URL
+    google_token_url: str = GOOGLE_TOKEN_URL
+    google_userinfo_url: str = GOOGLE_USERINFO_URL
     # Web push (VAPID) keys. Push stays off while either key is the placeholder.
     vapid_public_key: str = PLACEHOLDER
     vapid_private_key: str = PLACEHOLDER
@@ -108,6 +116,9 @@ def production_problems(settings: Settings) -> list[str]:
         "vapid_subject": PLACEHOLDER in settings.vapid_subject,
         "google_client_id": PLACEHOLDER in settings.google_client_id,
         "google_client_secret": PLACEHOLDER in settings.google_client_secret,
+        "google_auth_url": settings.google_auth_url != GOOGLE_AUTH_URL,
+        "google_token_url": settings.google_token_url != GOOGLE_TOKEN_URL,
+        "google_userinfo_url": settings.google_userinfo_url != GOOGLE_USERINFO_URL,
     }
     return [field for field, bad in failed.items() if bad]
 

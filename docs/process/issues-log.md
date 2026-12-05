@@ -384,8 +384,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-link-api | Test that a 429 Chess.com plan makes no Chess.com request needs the browser fetcher | fixed | feat/chesscom-import-web: `browserImport` test in run-import.test.ts
 2026-12-05 | chesscom-link-api | The privacy page names Chess.com with a literal not-affiliated line. copy.ts arrives in 2c | fixed | feat/chesscom-import-web: the page uses NOT_AFFILIATED. copy.test.ts scans app/
 2026-12-05 | chesscom-link-api | Migration downgrade fails while Chess.com rows exist (old Lichess-only check) | accepted | Docstring says to delete Chess.com rows first. CI round trip runs on empty tables
-2026-12-05 | chesscom-import-web | Plan 2c step 8 stop: the e2e seed signs in only through fake Lichess, and Google URLs in auth/google.py are constants. No chesscom-import.spec.ts | open | Cowork: (a) configurable Google base URL plus fake Google in e2e, or (b) unit tests only until part 3
+2026-12-05 | chesscom-import-web | Plan 2c step 8 stop: the e2e seed signs in only through fake Lichess, and Google URLs in auth/google.py are constants. No chesscom-import.spec.ts | fixed | feat/google-e2e: option (a). Google URLs are settings, fake-google.mjs, chesscom-import.spec.ts
 2026-12-05 | chesscom-import-web | Added web/lib/auth/linked.ts (getLinkedAccounts, linkChesscom). Not in the plan's file list | answered | Keeps API calls out of components, like lib/auth/me.ts
 2026-12-05 | chesscom-import-web | A failed Chess.com archive fails the whole read, with no partial upload | answered | A partial upload would move last_synced_at past the missing older games
 2026-12-05 | chesscom-import-web | Every signed-in open now makes two plan calls, one per site. session.spec.ts expects both | answered | Plan design: the other site's 404 skips quietly
-2026-12-05 | chesscom-import-web | The home prompt runs in an async server component, so only e2e could cover it. No test yet | open | Covered once the E2E route is decided
+2026-12-05 | chesscom-import-web | The home prompt runs in an async server component, so only e2e could cover it. No test yet | fixed | feat/google-e2e: chesscom-import.spec.ts and sign-in.spec.ts
+2026-12-05 | google-e2e | The spec expected 200 from the Chess.com upload. The route answers 201 | fixed | feat/google-e2e second commit
+2026-12-05 | google-e2e | DB tests not run locally. Docker stayed off on the laptop | workaround | CI python job ran them green
+2026-12-05 | google-e2e | Plan built in the same session on Shrish's instruction, before a Cowork review | open | Cowork: review plans/google-e2e.md with the diff

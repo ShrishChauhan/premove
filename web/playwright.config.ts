@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // so the run needs the dev server and no API.
 const labBench = !!process.env.LAB_BENCH;
 
-// Starts a fake Lichess, the API and the web app. The API needs Postgres and Valkey running
+// Starts a fake Lichess, a fake Google, the API and the web app. The API needs Postgres and Valkey running
 // (`docker compose up -d` locally, service containers in CI).
 // Run `npm run build` first. Use 127.0.0.1, not localhost (slow IPv6 lookup on Windows).
 export default defineConfig({
@@ -32,6 +32,12 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
         },
         {
+          // Fake Google for sign-in. Test-only, see e2e/fake-google.mjs.
+          command: "node e2e/fake-google.mjs",
+          port: 8091,
+          reuseExistingServer: !process.env.CI,
+        },
+        {
           command: "uv run uvicorn premove.main:app --host 127.0.0.1 --port 8000",
           // The API reads .env from the repo root. These values win over .env.
           // A reused local API keeps its own values, so stop it before a sign-in run.
@@ -41,6 +47,12 @@ export default defineConfig({
             COOKIE_SECURE: "false",
             LICHESS_URL: "http://127.0.0.1:8090",
             LICHESS_CLIENT_ID: "premove-e2e",
+            // The client values fake-google.mjs expects.
+            GOOGLE_CLIENT_ID: "premove-e2e-google",
+            GOOGLE_CLIENT_SECRET: "premove-e2e-google-secret",
+            GOOGLE_AUTH_URL: "http://127.0.0.1:8091/auth",
+            GOOGLE_TOKEN_URL: "http://127.0.0.1:8091/token",
+            GOOGLE_USERINFO_URL: "http://127.0.0.1:8091/userinfo",
           },
           url: "http://127.0.0.1:8000/healthz",
           reuseExistingServer: !process.env.CI,

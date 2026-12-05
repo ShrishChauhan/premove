@@ -292,3 +292,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 3) F6 PR 3: the privacy page ships with no contact section until a dedicated project address exists. Deletion clears only the premove IndexedDB database on the device (Cowork review).
 - (Dec 3) F7: authorization cases live in api/tests/test_authz.py. Every new signed-in route needs a CASES entry, or the guard test fails. Seed helpers live in api/tests/user_seed.py (Cowork review).
 - (Dec 5) CC2 PR 2b: Chess.com adds the clock increment on every move, the first included. `Game.provider` selects the rule in `timeSpentCs` and `time_spent_cs`. Lichess keeps no increment on each side's first move (Cowork check of real 3+1 games).
+- (Dec 5) Google e2e: Google OAuth URLs are settings. Production refuses non-default values. E2E signs in through web/e2e/fake-google.mjs (issues-log option a).

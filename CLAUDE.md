@@ -154,3 +154,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - No CI run after push: dispatch CI, then rerun the cancelled push run.
 - Job tmp keeps old scripts across sessions. Give each script a unique name.
 - gh pr list can lag a merge. Confirm a base PR with gh pr view.
+- Import upload routes answer 201, not 200. Check status codes before e2e asserts.

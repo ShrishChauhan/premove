@@ -73,6 +73,9 @@ def test_valid_production_settings_pass() -> None:
         ({"vapid_subject": "mailto:changeme@example.com"}, "vapid_subject"),
         ({"google_client_id": "changeme"}, "google_client_id"),
         ({"google_client_secret": "changeme"}, "google_client_secret"),
+        ({"google_auth_url": "http://127.0.0.1:8091/auth"}, "google_auth_url"),
+        ({"google_token_url": "http://127.0.0.1:8091/token"}, "google_token_url"),
+        ({"google_userinfo_url": "http://127.0.0.1:8091/userinfo"}, "google_userinfo_url"),
     ],
 )
 def test_one_broken_rule_names_its_field(change: dict[str, Any], field: str) -> None:

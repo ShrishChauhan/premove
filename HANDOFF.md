@@ -4,35 +4,36 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-05
-- Task: Chess.com onboarding part 2, PR 2c (web link and browser import). Plan: `plans/pasted-content-id-6552-pickup-kind-parasol-of-bb987887-862d-40ca-9043-48740acb8e5d.md`.
-- Branch: feat/chesscom-import-web. PR #135 open, CI green.
-- Status: PR 2c built except step 8 (E2E spec). Waits for Cowork diff review and merge.
+- Task: Google e2e, option (a) of the chesscom-import-web issues-log line. Plan: `plans/google-e2e.md`.
+- Branch: feat/google-e2e. PR #136 open, CI green.
+- Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- `web/lib/chesscom/games.ts`: `playerExists`, `fetchArchiveLines` (serial, newest first, stops at `max`, `since` month, `MAX_ARCHIVES` 24).
-- `web/lib/import/api.ts`: `site` option on `fetchImportPlan`, `uploadLines`. `run-import.ts`: `browserImport(signal, {fetch, baseUrl})` runs Lichess then Chess.com, plan first. Test: a 429 plan makes no Chess.com request.
-- `web/lib/analysis/run-pending.ts`: `parse(pending)` picks `parseChesscomGame` for `chesscom`.
-- `web/lib/auth/linked.ts`: `getLinkedAccounts`, `linkChesscom`, `CHESSCOM_NAME`.
-- `web/app/account/linked-accounts.tsx`: link form, change confirm, Lichess view. Wired in `account-view.tsx`, `page.tsx`.
-- Home `app/page.tsx`: "Link your Chess.com username" prompt. Session empty text drops "on Lichess".
-- `web/lib/chesscom/copy.ts` `NOT_AFFILIATED`, `copy.test.ts` scan. Privacy page uses it.
-- Docs: ARCHITECTURE import rows, glossary "Rating map". Issues log closed the 2026-11-30 billing line.
+- `api/src/premove/settings.py`: `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL`, `GOOGLE_USERINFO_URL` defaults. Fields `google_auth_url`, `google_token_url`, `google_userinfo_url`.
+- `production_problems` names any Google URL that differs from its default. 3 cases in `test_settings_production.py`.
+- `auth/google.py`: `exchange_code(token_url=...)`, `read_account(client, userinfo_url, token)`. `google_oauth.py` passes settings URLs.
+- `.env.example` lists the 3 URLs with Google's real values.
+- `web/e2e/fake-google.mjs` (port 8091): auth, token (PKCE plus secret), userinfo. Cookie `fake_google_sub` picks the account.
+- `web/playwright.config.ts` starts the fake. The API gets Google client and URL env.
+- `web/e2e/chesscom-import.spec.ts`: Google sign-in, home prompt, link on /account, home import upload (201, 1 new game), prompt gone.
+- `web/e2e/sign-in.spec.ts`: Lichess user sees no prompt. "Not set up" test opens `/?signin=unavailable` directly.
+- Issues log: both open chesscom-import-web lines marked fixed.
 
 ## In progress (exact stopping point)
-- Plan 2c step 8 not built: `web/e2e/chesscom-import.spec.ts`. Stop condition hit: e2e signs in only via fake Lichess. Google URLs are constants in `api/src/premove/auth/google.py`.
+- None.
 
 ## Decisions made
-- A failed archive fails the whole Chess.com read. No partial upload.
-- New helper file `web/lib/auth/linked.ts` (not in plan list).
+- Google URLs are settings. Production refuses non-default values.
+- The API redirect to `?signin=unavailable` stays covered only by `test_google_oauth.py`.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-05 chesscom-import-web, 5 lines. E2E route needs a Cowork decision.
+- Issues: docs/process/issues-log.md, 2026-12-05 google-e2e, 3 lines.
 
 ## Tests
-- `npm run test -w web -- --run`: 585 passed. Typecheck, lint, format:check clean.
-- CI on #135 green, e2e included (session.spec.ts updated for the second plan call).
+- Local: ruff, mypy, eslint, tsc clean. `test_settings_production.py` 21 passed. DB tests skipped locally (Docker off).
+- CI on #136 green: python, web, e2e (25 passed, 1 skipped), docker, lint, secrets.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/chesscom-import-web` and picks the E2E route (fake Google, or skip until part 3).
-2. Shrish merges #135 with tools/merge-pr.ps1. Then the E2E follow-up or CC3.
+1. Cowork reviews `git diff main...feat/google-e2e`.
+2. Shrish merges #136 with tools/merge-pr.ps1. Then CC3.
