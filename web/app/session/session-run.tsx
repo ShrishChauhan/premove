@@ -9,9 +9,11 @@ import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
 import { SignIn } from "@/app/sign-in";
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { type Card, getCollection } from "@/lib/concepts/api";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
+import type { Provider } from "@/lib/report/store";
 import { type ItemResult, nextGameFocus } from "@/lib/session/focus";
 import { createSync, type Sync, type SyncCalls, type SyncState } from "@/lib/session/sync";
 
@@ -47,11 +49,31 @@ export type SessionRunProps = {
   calls: SyncCalls;
   /** False for a guest. Saves then stay on this device until sign-in. */
   signedIn: boolean;
+  /** The guest report site. Lichess by default. */
+  guestSite?: Provider;
 };
 
-/** The sign-in form a guest sees after the session. */
-export function GuestSignIn() {
-  return <SignIn label="Sign in with Lichess to save this session" />;
+/**
+ * The sign-in form a guest sees after the session. A Chess.com guest signs in with Google,
+ * then links the username.
+ *
+ * @param props - The component props.
+ * @param props.site - The guest report site.
+ */
+export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
+  return (
+    <>
+      {site === "chesscom" && (
+        <>
+          <p data-testid="guest-chesscom-sign-in">
+            Chess.com players: sign in with Google, then link your username.
+          </p>
+          <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>
+        </>
+      )}
+      <SignIn label="Sign in with Lichess to save this session" />
+    </>
+  );
 }
 
 /**
@@ -71,8 +93,9 @@ export function GuestSignIn() {
  * @param props.started - True when the session was started before.
  * @param props.calls - Where start, each attempt and complete are saved.
  * @param props.signedIn - False for a guest.
+ * @param props.guestSite - The guest report site.
  */
-export function SessionRun({ items, started, calls, signedIn }: SessionRunProps) {
+export function SessionRun({ items, started, calls, signedIn, guestSite }: SessionRunProps) {
   const [engine, setEngine] = useState<EngineState>({ status: "loading" });
   const [engineTry, setEngineTry] = useState(0);
   const [stage, setStage] = useState<Stage>("intro");
@@ -163,7 +186,7 @@ export function SessionRun({ items, started, calls, signedIn }: SessionRunProps)
         )}
         {library && <ConceptsMet cards={met.flatMap((key) => library.get(key) ?? [])} />}
         {save === "signed-out" && <SignIn />}
-        {!signedIn && <GuestSignIn />}
+        {!signedIn && <GuestSignIn site={guestSite} />}
         {/* The import ran on open. Only the analysis runs here. */}
         {signedIn && <AnalyzeOnOpen importFirst={false} />}
         <PushPrompt signedIn={signedIn} />

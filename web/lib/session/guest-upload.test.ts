@@ -47,7 +47,7 @@ function answer(status: number, body: unknown = { client_id: CLIENT_ID, stored: 
 }
 
 describe("uploadGuest", () => {
-  it("posts the client id, the report and the attempts without item ids", async () => {
+  it("posts the client id, the report with its site and the attempts without item ids", async () => {
     const { fetch, requests } = answer(201);
 
     await uploadGuest(RECORD, REPORT, fetch, BASE);
@@ -56,7 +56,8 @@ describe("uploadGuest", () => {
     expect(requests[0]!.url).toBe(`${BASE}/guest-upload`);
     expect(await requests[0]!.json()).toEqual({
       client_id: CLIENT_ID,
-      report: REPORT,
+      // A record saved before Chess.com has no provider. It is a Lichess report.
+      report: { ...REPORT, provider: "lichess" },
       attempts: [
         {
           correct: false,
@@ -84,8 +85,25 @@ describe("uploadGuest", () => {
     expect(await uploadGuest(RECORD, REPORT, answer(status).fetch, BASE)).toBe(expected);
   });
 
+  it("sends the record's site", async () => {
+    const { fetch, requests } = answer(201);
+
+    await uploadGuest({ ...RECORD, provider: "chesscom" }, REPORT, fetch, BASE);
+
+    expect(((await requests[0]!.json()) as { report: unknown }).report).toEqual({
+      ...REPORT,
+      provider: "chesscom",
+    });
+  });
+
+  it("gives waiting for the API's 409, so the record waits for a link on the report site", async () => {
+    const waiting = { detail: "No linked account for this site" };
+
+    expect(await uploadGuest(RECORD, REPORT, answer(409, waiting).fetch, BASE)).toBe("waiting");
+  });
+
   it("gives refused for the API's player mismatch 422", async () => {
-    const mismatch = { detail: "The report is for another Lichess player" };
+    const mismatch = { detail: "The report is for another player" };
 
     expect(await uploadGuest(RECORD, REPORT, answer(422, mismatch).fetch, BASE)).toBe("refused");
   });

@@ -37,6 +37,13 @@ function body(itemId: string, fields: Partial<AttemptBody> = {}): AttemptBody {
 
 const record = (): GuestRecord => newGuestRecord("FakeUser", PLAN, CLIENT, NOW);
 
+// A record saved before Chess.com: no provider key.
+function withoutProvider(r: GuestRecord): GuestRecord {
+  const old = { ...r };
+  delete old.provider;
+  return old;
+}
+
 describe("newGuestRecord", () => {
   it("starts scheduled with a pending upload and no attempts", () => {
     const r = record();
@@ -48,6 +55,11 @@ describe("newGuestRecord", () => {
       upload: "pending",
       attempts: [],
     });
+  });
+
+  it("names the report site, Lichess by default", () => {
+    expect(record().provider).toBe("lichess");
+    expect(newGuestRecord("FakeUser", PLAN, CLIENT, NOW, "chesscom").provider).toBe("chesscom");
   });
 
   it("turns each planned item into a user-game TodayItem with its game and ply", () => {
@@ -136,6 +148,18 @@ describe("shouldRebuild", () => {
     expect(shouldRebuild(record(), " fakeuser ")).toBe(true);
   });
 
+  it("rebuilds a started record for the same name on another site", () => {
+    const started = withStatus(record(), "started");
+    expect(shouldRebuild(started, "FakeUser", "chesscom")).toBe(true);
+    expect(shouldRebuild(started, "FakeUser", "lichess")).toBe(false);
+  });
+
+  it("reads a record saved before Chess.com as Lichess", () => {
+    const old = withoutProvider(withStatus(record(), "started"));
+    expect(shouldRebuild(old, "FakeUser")).toBe(false);
+    expect(shouldRebuild(old, "FakeUser", "chesscom")).toBe(true);
+  });
+
   it("rebuilds a scheduled record with no attempts", () => {
     expect(shouldRebuild(record(), "FakeUser")).toBe(true);
   });
@@ -201,5 +225,11 @@ describe("isGuestRecord", () => {
     expect(isGuestRecord({ ...record(), version: 0 })).toBe(false);
     expect(isGuestRecord({ ...record(), items: undefined })).toBe(false);
     expect(isGuestRecord(undefined)).toBe(false);
+  });
+
+  it("accepts a record without a provider and rejects an unknown one", () => {
+    const old = withoutProvider(record());
+    expect(isGuestRecord(old)).toBe(true);
+    expect(isGuestRecord({ ...record(), provider: "fics" })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
+import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
 import { getLinkedAccounts } from "@/lib/auth/linked";
 import { getMe, signedInText } from "@/lib/auth/me";
@@ -38,6 +39,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
           </>
         )}
         <SignIn />
+        <ReportLinks />
       </>
     );
   }

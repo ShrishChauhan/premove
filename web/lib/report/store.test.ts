@@ -1,11 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { deleteDeviceData, isCurrent, reportKey, STORE_VERSION } from "@/lib/report/store";
+import {
+  deleteDeviceData,
+  isCurrent,
+  providerOf,
+  reportKey,
+  STORE_VERSION,
+} from "@/lib/report/store";
 
 // jsdom has no IndexedDB. The Playwright report-flow spec covers saving and loading.
 describe("reportKey", () => {
   it("ignores case and spaces around the username", () => {
     expect(reportKey("  Thibault ")).toBe("thibault");
+  });
+
+  it("keeps the bare name for Lichess, so reports saved before Chess.com still load", () => {
+    expect(reportKey("Thibault", "lichess")).toBe("thibault");
+  });
+
+  it("prefixes a Chess.com name, so the same name on two sites keeps two reports", () => {
+    expect(reportKey(" Hikaru ", "chesscom")).toBe("chesscom:hikaru");
+    expect(reportKey("Hikaru", "chesscom")).not.toBe(reportKey("Hikaru", "lichess"));
+  });
+});
+
+describe("providerOf", () => {
+  it("reads a record without a provider as Lichess", () => {
+    expect(providerOf({})).toBe("lichess");
+    expect(providerOf({ provider: "chesscom" })).toBe("chesscom");
   });
 });
 

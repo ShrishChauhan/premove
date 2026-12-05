@@ -10,9 +10,14 @@ const STORE = "reports";
 /** Every object store. An upgrade creates the missing ones and keeps the rest. */
 const STORES = [STORE, "guest"];
 
+/** The site a guest report reads games from. */
+export type Provider = "lichess" | "chesscom";
+
 /** One saved report, on the visitor's device only (Phase C decision "Report storage"). */
 export type SavedReport = {
   version: number;
+  /** The report site. A record saved before Chess.com has none and is a Lichess report. */
+  provider?: Provider;
   /** The username as the visitor typed it. */
   username: string;
   kind: "partial" | "full";
@@ -22,13 +27,28 @@ export type SavedReport = {
 };
 
 /**
- * Gives the storage key for a username. Lichess usernames ignore case.
+ * Gives the site of a saved report or guest record.
+ *
+ * @param record - A record that may name its site.
+ * @param record.provider - The site, if the record names one.
+ * @returns The site. Lichess for a record saved before Chess.com.
+ */
+export function providerOf(record: { provider?: Provider }): Provider {
+  return record.provider ?? "lichess";
+}
+
+/**
+ * Gives the storage key for a username on a site. Usernames ignore case on both sites.
+ *
+ * A Lichess key is the bare lowercase name, so reports saved before Chess.com still load.
  *
  * @param username - The username, any case.
- * @returns The lowercase username.
+ * @param provider - The report site. Lichess by default.
+ * @returns The lowercase username, prefixed with `chesscom:` for Chess.com.
  */
-export function reportKey(username: string): string {
-  return username.trim().toLowerCase();
+export function reportKey(username: string, provider: Provider = "lichess"): string {
+  const name = username.trim().toLowerCase();
+  return provider === "lichess" ? name : `${provider}:${name}`;
 }
 
 /**
@@ -56,7 +76,10 @@ export async function saveReport(record: SavedReport): Promise<boolean> {
   try {
     const db = await openDb();
     await request(
-      db.transaction(STORE, "readwrite").objectStore(STORE).put(record, reportKey(record.username)),
+      db
+        .transaction(STORE, "readwrite")
+        .objectStore(STORE)
+        .put(record, reportKey(record.username, providerOf(record))),
     );
     db.close();
     return true;
@@ -66,16 +89,20 @@ export async function saveReport(record: SavedReport): Promise<boolean> {
 }
 
 /**
- * Reads the saved report for a username.
+ * Reads the saved report for a username on a site.
  *
  * @param username - The username, any case.
+ * @param provider - The report site. Lichess by default.
  * @returns The record, or undefined when there is none, it has an old shape or storage fails.
  */
-export async function loadReport(username: string): Promise<SavedReport | undefined> {
+export async function loadReport(
+  username: string,
+  provider: Provider = "lichess",
+): Promise<SavedReport | undefined> {
   try {
     const db = await openDb();
     const value = await request(
-      db.transaction(STORE, "readonly").objectStore(STORE).get(reportKey(username)),
+      db.transaction(STORE, "readonly").objectStore(STORE).get(reportKey(username, provider)),
     );
     db.close();
     return isCurrent(value) ? value : undefined;

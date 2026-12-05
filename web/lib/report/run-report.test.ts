@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { analysisJobs, type Game, parseGames, userColor } from "@premove/chess-core";
+import {
+  analysisJobs,
+  type Game,
+  parseChesscomGame,
+  parseGames,
+  userColor,
+} from "@premove/chess-core";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
@@ -100,7 +106,7 @@ describe("runReport", () => {
   it.each<[FetchResult, string, boolean]>([
     [{ ok: false, status: 404, ms: 1, error: "not-found" }, "unknown-user", true],
     [{ ok: false, status: 429, ms: 1, error: "rate-limited" }, "rate-limited", true],
-    [{ ok: false, status: 500, ms: 1, error: "http" }, "lichess-error", true],
+    [{ ok: false, status: 500, ms: 1, error: "http" }, "site-error", true],
     [{ ok: false, ms: 1, error: "cors-or-network" }, "network", true],
     [{ ok: false, ms: 1, error: "cors-or-network" }, "offline", false],
     [fetched([]), "no-games", true],
@@ -152,5 +158,41 @@ describe("runReport", () => {
     expect(await runReport(USER, d)).toEqual({ kind: "cancelled" });
     expect(states.at(-1)).toEqual({ kind: "cancelled" });
     expect(states.filter((s) => s.kind === "cancelled")).toHaveLength(1);
+  });
+});
+
+describe("runReport on Chess.com games", () => {
+  // A Chess.com archive game with the moves of a fixture game. The fixture's own Chess.com
+  // games are too short to analyze. A daily time control keeps the PGN free of clocks.
+  const source = games.find((g) => userColor(g, USER) === "white" && g.moves.length > 40)!;
+  const movetext = source.moves
+    .map((m) => (m.color === "white" ? `${m.ply / 2 + 1}. ${m.san}` : m.san))
+    .join(" ");
+  const raw = {
+    uuid: "f1c7a000-0000-4000-8000-0000000000aa",
+    pgn: `[White "Fixture_Alpha"]\n[Black "fixture-bravo"]\n\n${movetext} *`,
+    time_control: "1/86400",
+    time_class: "daily",
+    rated: true,
+    rules: "chess",
+    initial_setup: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    end_time: 1796100000,
+    white: { username: "Fixture_Alpha", rating: 1500, result: "win" },
+    black: { username: "fixture-bravo", rating: 1500, result: "resigned" },
+  };
+
+  it("matches the player in any case and builds a report", async () => {
+    const parsed = parseChesscomGame(raw);
+    if (!("players" in parsed)) throw new Error(`fixture game skipped: ${parsed.reason}`);
+    const { deps: d } = deps({ fetchGames: async () => fetched([parsed]) });
+
+    const final = await runReport("FIXTURE_ALPHA", d);
+
+    expect(final.kind).toBe("done");
+    if (final.kind !== "done") return;
+    expect(final.report.sample.games).toBe(1);
+    expect(final.report.sample.positions).toBeGreaterThan(0);
+    expect(final.guestMoves.length).toBeGreaterThan(0);
+    expect(final.guestMoves.every((m) => m.gameId === raw.uuid)).toBe(true);
   });
 });

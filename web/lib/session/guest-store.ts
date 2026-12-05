@@ -1,6 +1,6 @@
 import type { components } from "@premove/api-client";
 
-import { openDb, reportKey, request } from "@/lib/report/store";
+import { openDb, type Provider, providerOf, reportKey, request } from "@/lib/report/store";
 import type { AttemptBody, CallOutcome } from "@/lib/session/api";
 import type { GuestKind, PlannedGuestItem } from "@/lib/session/guest-plan";
 import type { SyncCalls } from "@/lib/session/sync";
@@ -26,11 +26,16 @@ export type GuestAttempt = AttemptBody & {
   solution_uci: string[];
 };
 
-/** The guest session, on the visitor's device only. One record at a time. */
+/**
+ * The guest session, on the visitor's device only. One record at a time, named by the report
+ * site and username.
+ */
 export type GuestRecord = {
   version: number;
   /** The upload key. A repeat upload with the same key stores nothing new. */
   clientId: string;
+  /** The report site. A record saved before Chess.com has none and is a Lichess record. */
+  provider?: Provider;
   /** The username of the report, as the visitor typed it. */
   username: string;
   /** ISO 8601 time the record was built. */
@@ -53,6 +58,7 @@ const STATUS_ORDER: GuestRecord["status"][] = ["scheduled", "started", "complete
  * @param items - The plan, from `withGuestClose(planGuest(...))`.
  * @param clientId - A new UUID, from `newClientId`.
  * @param now - The build time.
+ * @param provider - The report site. Lichess by default.
  * @returns A scheduled record with a pending upload and no attempts.
  */
 export function newGuestRecord(
@@ -60,10 +66,12 @@ export function newGuestRecord(
   items: PlannedGuestItem[],
   clientId: string,
   now: Date,
+  provider: Provider = "lichess",
 ): GuestRecord {
   return {
     version: GUEST_VERSION,
     clientId,
+    provider,
     username,
     createdAt: now.toISOString(),
     status: "scheduled",
@@ -126,10 +134,18 @@ export function withStatus(record: GuestRecord, status: GuestRecord["status"]): 
  *
  * @param record - The saved record, if any.
  * @param username - The username of the new report.
- * @returns True with no record, for another username, or for a scheduled record with no attempts.
+ * @param provider - The site of the new report. Lichess by default.
+ * @returns True with no record, for another site or username, or for a scheduled record with
+ *   no attempts.
  */
-export function shouldRebuild(record: GuestRecord | undefined, username: string): boolean {
-  if (!record || reportKey(record.username) !== reportKey(username)) return true;
+export function shouldRebuild(
+  record: GuestRecord | undefined,
+  username: string,
+  provider: Provider = "lichess",
+): boolean {
+  if (!record) return true;
+  const saved = reportKey(record.username, providerOf(record));
+  if (saved !== reportKey(username, provider)) return true;
   return record.status === "scheduled" && record.attempts.length === 0;
 }
 
@@ -178,7 +194,8 @@ export function guestCalls(io: GuestIo = { load: loadGuest, save: saveGuest }): 
  * Checks that a stored value is a record this code can read.
  *
  * @param value - A value from IndexedDB.
- * @returns True for a record with the current `GUEST_VERSION`.
+ * @returns True for a record with the current `GUEST_VERSION`. A record without a provider
+ *   reads as Lichess.
  */
 export function isGuestRecord(value: unknown): value is GuestRecord {
   const record = value as GuestRecord;
@@ -186,6 +203,7 @@ export function isGuestRecord(value: unknown): value is GuestRecord {
     typeof value === "object" &&
     value !== null &&
     record.version === GUEST_VERSION &&
+    [undefined, "lichess", "chesscom"].includes(record.provider) &&
     Array.isArray(record.items) &&
     Array.isArray(record.attempts)
   );

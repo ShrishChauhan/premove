@@ -25,7 +25,7 @@ export type ReportError =
   | "rate-limited"
   | "offline"
   | "network"
-  | "lichess-error"
+  | "site-error"
   | "engine-failed";
 
 /** Where the report flow stands. `done`, `error` and `cancelled` end the flow. */
@@ -56,8 +56,10 @@ export type ReportDeps = {
  * It holds only games whose moves are all analyzed. The done state also holds the planner's
  * moves (`guestMoves`), since the move facts and engine lines are not kept after the report.
  *
- * @param username - The Lichess username, any case.
+ * @param username - The Lichess or Chess.com username, any case. Both parsers lowercase
+ *   player ids, so `userColor` matches on either site.
  * @param deps - The fetch, the engine factory, the cancel signal and the update callback.
+ *   The fetch picks the site.
  * @returns The final state. `onUpdate` also gets it, and no update comes after it.
  */
 export async function runReport(username: string, deps: ReportDeps): Promise<ReportState> {
@@ -132,7 +134,7 @@ function fetchError(result: Extract<FetchResult, { ok: false }>, online: boolean
     case "rate-limited":
       return "rate-limited";
     case "http":
-      return "lichess-error";
+      return "site-error";
     case "cors-or-network":
       return online ? "network" : "offline";
   }
