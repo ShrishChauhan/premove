@@ -77,6 +77,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Motif | A tactical pattern, for example a hanging piece | `motif` |
 | Center type | The pawns on the d and e files. Closed: a white and a black pawn block each other. Open: no block and at most 2 pawns. Mixed: the rest | `center` |
 | Hanging piece | A knight, bishop, rook or queen that is attacked, and undefended or attacked by a cheaper piece. Pawns and kings never hang. Pins are ignored in v1 | `hangingPieces`, `hangsPiece` |
+| Horizon | The tilted board behind the landing hero, with the knight route in purple. It fades out before the text | `Horizon`, `ROUTE` |
 | Missed capture | The engine's best move takes a hanging piece, and the played move does not | `missedCapture` |
 | Conversion miss | A move that threw away a result in the mover's win chance. Winning (70 or more) to 65 or less, or a draw (35 to 65) to 25 or less. Inaccuracies or worse only | `conversion_misses` |
 | Forcing move | A capture, a check or a promotion | `is_forcing` |

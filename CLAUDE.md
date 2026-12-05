@@ -156,3 +156,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - gh pr list can lag a merge. Confirm a base PR with gh pr view.
 - Import upload routes answer 201, not 200. Check status codes before e2e asserts.
 - A Playwright fill before hydration can be lost. Retry fill and submit with toPass.
+- Bash heredocs on Windows write non-ASCII as cp1252. Use Write for such text.
