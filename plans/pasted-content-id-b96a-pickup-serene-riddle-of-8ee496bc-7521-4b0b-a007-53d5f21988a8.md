@@ -1,6 +1,6 @@
 # F2: Landing, sign-in, report and guest upload to the design system
 
-- Status: approved, F2a built
+- Status: done (F2a). F2b plans again after F2a merges.
 - Session: F2 (Phase F, `docs/product/phase-f-decisions.md` row F2)
 - Task: Restyle the landing page, sign-in form, report page (both sites) and guest-upload states to the approved design system.
 - Branch: `feat/design-landing-report` (F2a). `feat/design-report` (F2b) branches from main after F2a merges.

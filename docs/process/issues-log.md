@@ -396,3 +396,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-guest-report | chesscom-import.spec.ts failed in CI: the link fill ran before hydration and was lost | fixed | linkOnAccountPage retries fill and click with toPass
 2026-12-05 | chesscom-guest-report | The e2e spec skips the guest items in IndexedDB instead of playing them. Engine-dependent play would flake | open | Cowork: confirm guest-session.spec.ts coverage is enough
 2026-12-05 | chesscom-guest-report | Analyze on a saved full Chess.com report shows it again with no fetch. A player cannot refresh a Chess.com report on the device | open | Cowork: decide if a refresh control is needed later
+2026-12-05 | design-landing-report | CI build failed: a Bash heredoc wrote the page ellipsis as one Windows-1252 byte | fixed | Python edit scripts now replace that byte. Lesson added
+2026-12-05 | design-landing-report | Error colour, focus ring and disabled state are not on the v1 token card | open | Cowork: define them in the design system before F3
+2026-12-05 | design-landing-report | The v1 horizon uses faint white squares, not Slate. The plan said Slate | open | Cowork: confirm the v1 look is intended

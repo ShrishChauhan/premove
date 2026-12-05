@@ -4,34 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-05
-- Task: CC3, guest report for Chess.com usernames. Plan: `plans/pasted-content-id-cf01-pickup-graceful-scone-of-9b962993-28fe-41ad-9729-401a5ca7a19e.md`.
-- Branch: feat/chesscom-guest-report. PR #137 open, CI green.
+- Task: F2a, landing, sign-in and guest upload to Premove Design System v1. Plan: `plans/pasted-content-id-b96a-pickup-serene-riddle-of-8ee496bc-7521-4b0b-a007-53d5f21988a8.md`.
+- Branch: feat/design-landing-report. PR #138 open, CI green.
 - Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- API `profile/router.py`: `GuestReport.provider` (default lichess). `GameId` takes a Lichess id or lowercase uuid. `_game_ids_fit_the_site` validator. No link on the site: 409 "No linked account for this site". Other name: 422 "The report is for another player". Report stored as sent.
-- `sessions/guest.py`: `_stored_games` keyed by (provider, game id). `games/imports.py`: `upload_chesscom_games` calls `convert_guest_uploads`.
-- `test_no_lichess.py`: Google-only guest upload expects 409. API client regenerated.
-- Web: `fetchChesscomGames` in `lib/chesscom/games.ts`. `ReportError` `site-error`. `reportKey(username, provider)`, `providerOf`, optional `provider` on `SavedReport` and `GuestRecord`. `shouldRebuild(record, username, provider)`. `uploadGuest` sends the site, 409 gives `waiting`.
-- `app/report/report-client.tsx`: site radio, `?site=`. A saved full Chess.com report shows with no request, also on Analyze. `app/report-links.tsx` on the signed-out landing page. `GuestSignIn({site})` Chess.com line. `guest-upload.tsx` waiting messages.
-- E2E: `web/e2e/chesscom-guest.spec.ts`, shared `web/e2e/chesscom-api.ts` with `mockChesscom`, `archiveGame`, `linkOnAccountPage`.
-- Docs: F11 line, glossary Guest upload, privacy guest paragraph, chesscom-design item 3 built, design-notes line.
+- `web/app/horizon.tsx`: `Horizon` (SVG, v1 projection `project`, `quad`) and `ROUTE` b1 to b6. Final frame only. Test first: `horizon.test.tsx`.
+- `web/app/globals.css`: `--pm-*` tokens from the v1 token card. Dark only. `.btn-primary`, `.btn-secondary`, `.field`, `.link`, `.eyebrow`, `.notice`, `hz-*` classes. Provisional block: error colour, focus ring, disabled.
+- `web/app/layout.tsx`: Outfit 700 and Manrope 400/600 via `next/font/google`. `viewport` dark, theme colour.
+- `page.tsx`, `sign-in.tsx`, `report-links.tsx`, `guest-upload.tsx` restyled. Test ids, labels and messages unchanged.
+- Pieces: `docs/design/chess-set/` committed, copied to `web/public/pieces/`.
+- CI: "Purple only through tokens" step in the web job. `web/e2e/screenshots.spec.ts` at 390 px, artifact `landing-screenshots-390px`.
+- Docs: phase-f F2 and F8 rows, glossary Horizon, chess-set README, design-notes line.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made
-- Decisions 1 to 3 as recommended. `runReport` signature unchanged: the injected fetch picks the site.
-- The e2e spec marks the guest session finished in IndexedDB with skipped attempts. guest-session.spec.ts covers play.
+- Decisions 1 to 6 as recommended. h1 stays "Premove". The kept subline sits under it.
+- v1 replaced: type scale, radii (controls 14 px, not a 32 px pill), spacing, input and secondary styles.
+- Horizon follows the v1 SVG projection, not the planned CSS grid tilt.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-05 chesscom-guest-report, 4 lines.
+- Issues: docs/process/issues-log.md, 2026-12-05 design-landing-report, 3 lines.
 
 ## Tests
-- Local: ruff, mypy, eslint, tsc, format:check clean. pytest api/tests 984 passed. Web vitest 606 passed.
-- CI on #137 green: python, web, e2e, docker, lint, secrets.
+- Local: eslint, tsc, format:check clean. Web vitest app/ 145 passed.
+- CI on #138 green: web, e2e, docker, lint, secrets, python, ml.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/chesscom-guest-report`.
-2. Shrish merges #137 with tools/merge-pr.ps1. Then CC4 (link both sites) after the soft launch.
+1. Cowork reviews `git diff main...feat/design-landing-report` and the screenshot artifact.
+2. Shrish merges #138 with tools/merge-pr.ps1. Then /pickup F2b on `feat/design-report`.
