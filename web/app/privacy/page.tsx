@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1">
@@ -63,7 +65,7 @@ export default function PrivacyPage() {
           Premove reads your public Chess.com games from your browser. It holds no Chess.com login.
           If you change the linked username, Premove removes the old name&apos;s games.
         </p>
-        <p>Premove is not affiliated with Chess.com.</p>
+        <p>{NOT_AFFILIATED}</p>
       </Section>
       <Section title="Google access">
         <p>

@@ -6,18 +6,19 @@ import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GuestUpload } from "@/app/guest-upload";
 import { SignIn } from "@/app/sign-in";
+import { getLinkedAccounts } from "@/lib/auth/linked";
 import { getMe, signedInText } from "@/lib/auth/me";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie";
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 async function Account({ searchParams }: { searchParams: SearchParams }) {
   // Cache Components is on. Cookies and searchParams are read here, inside Suspense.
   const [cookieStore, params] = await Promise.all([cookies(), searchParams]);
-  const me = await getMe(
-    process.env.API_URL ?? "http://127.0.0.1:8000",
-    sessionCookieHeader(cookieStore),
-  );
+  const apiUrl = process.env.API_URL ?? "http://127.0.0.1:8000";
+  const cookie = sessionCookieHeader(cookieStore);
+  const me = await getMe(apiUrl, cookie);
 
   if (me === "unreachable") return <p>Sign-in is not available right now.</p>;
   if (me === "signed-out") {
@@ -40,9 +41,19 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       </>
     );
   }
+  // An unreachable list shows no prompt. The account page says what failed.
+  const linked = await getLinkedAccounts(apiUrl, cookie);
   return (
     <>
       <p>{signedInText(me)}</p>
+      {Array.isArray(linked) && linked.length === 0 && (
+        <div data-testid="link-chesscom" className="flex flex-col items-start gap-1">
+          <a className="underline" href="/account">
+            Link your Chess.com username
+          </a>
+          <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>
+        </div>
+      )}
       <GuestUpload />
       <AnalyzeOnOpen />
       <FocusLink>
@@ -71,7 +82,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
-/** Landing page, with the Lichess sign-in state. */
+/** Landing page, with the sign-in state. */
 export default function Page({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-2 p-6">

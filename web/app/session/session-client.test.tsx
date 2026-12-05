@@ -125,7 +125,7 @@ test.each([
 });
 
 test.each([
-  ["empty", "No session today yet. Play a few rated games on Lichess, then come back."],
+  ["empty", "No session today yet. Play a few rated games, then come back."],
   ["completed", "Today's session is done."],
   ["missed", "This session was missed."],
 ] as const)("a %s session shows its text and starts no engine", async (status, text) => {

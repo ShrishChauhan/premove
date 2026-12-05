@@ -32,7 +32,8 @@ flowchart LR
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
 | `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
 | `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`, `fetchLines`, `exportUrl`) |
-| `web/lib/import/` | Browser import on open: ask the API for the export window, fetch the raw lines from Lichess, upload them in one request. A 429 or 404 skips quietly | `web/lib/import/run-import.ts` (`runImport`, `browserImport`), `web/lib/import/api.ts` |
+| `web/lib/import/` | Browser import on open, Lichess then Chess.com: ask the API for the site's window first, fetch the raw games from the site, upload them in one request. A 429 or 404 plan skips the site quietly, with no site request | `web/lib/import/run-import.ts` (`runImport`, `browserImport`), `web/lib/import/api.ts` |
+| `web/lib/chesscom/` | Chess.com from the browser. `games.ts`: `playerExists`, and `fetchArchiveLines` reads monthly archives one request at a time, newest first, and stops at `max`, the `since` month or 24 archives. `copy.ts`: `NOT_AFFILIATED`, which every app file naming Chess.com shows | `web/lib/chesscom/games.ts`, `web/lib/chesscom/copy.ts` |
 | `web/lib/push/` | Web push in the browser: support check, turn on reminders, save the subscription again. The service worker is `web/public/sw.js` | `web/lib/push/push.ts` (`enablePush`, `refreshPush`) |
 | `web/lib/concepts/` | The concept cards API call and the category names | `web/lib/concepts/api.ts` (`getCollection`, `CATEGORY_LABELS`) |
 | `web/app/collection/` | The `/collection` page: unlocked over available per category, then each card. Locked cards show their text marked Locked | `web/app/collection/collection-client.tsx` (`CollectionClient`) |

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { LinesResult } from "@/lib/lichess/games";
+import { exportUrl, type LinesResult } from "@/lib/lichess/games";
 import type { PlanResult, UploadResult } from "@/lib/import/api";
-import { type ImportDeps, runImport } from "@/lib/import/run-import";
+import { browserImport, type ImportDeps, runImport } from "@/lib/import/run-import";
 
 const PLAN = { username: "alice", since_ms: 1764547200000, max: 200 };
 
@@ -98,5 +98,91 @@ describe("runImport", () => {
     d.fetchPlan.mockRejectedValue(new Error("boom"));
 
     expect(await runImport(d)).toEqual({ kind: "error" });
+  });
+});
+
+const BASE = "http://api.test";
+const CHESSCOM = "https://api.chess.com/pub/player/fixture_alpha";
+const GAME = { uuid: "g1", end_time: 1796100000 };
+
+// A fake API and Chess.com behind one fetch. Answers by URL, records every request URL.
+function world(routes: Record<string, { status: number; body?: unknown }>) {
+  const urls: string[] = [];
+  const posts: unknown[] = [];
+  const fetch = async (input: string | URL | Request) => {
+    const request = input instanceof Request ? input : new Request(String(input));
+    urls.push(request.url);
+    if (request.method === "POST") posts.push(await request.json());
+    const route = routes[`${request.method} ${request.url}`] ?? { status: 404 };
+    return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
+      status: route.status,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, urls, posts };
+}
+
+const CHESSCOM_PLAN = { username: "Fixture_Alpha", since_ms: null, max: 100 };
+
+describe("browserImport", () => {
+  it("asks the server for the Chess.com plan before any Chess.com request", async () => {
+    const w = world({
+      [`GET ${BASE}/games/import/chesscom`]: { status: 200, body: CHESSCOM_PLAN },
+      [`GET ${CHESSCOM}/games/archives`]: {
+        status: 200,
+        body: { archives: [`${CHESSCOM}/games/2026/12`] },
+      },
+      [`GET ${CHESSCOM}/games/2026/12`]: { status: 200, body: { games: [GAME] } },
+      [`POST ${BASE}/games/import/chesscom`]: { status: 201, body: { new_games: 1, skipped: 0 } },
+    });
+
+    expect(await browserImport(undefined, { fetch: w.fetch, baseUrl: BASE })).toEqual({
+      kind: "done",
+      newGames: 1,
+    });
+    expect(w.urls).toEqual([
+      `${BASE}/games/import`,
+      `${BASE}/games/import/chesscom`,
+      `${CHESSCOM}/games/archives`,
+      `${CHESSCOM}/games/2026/12`,
+      `${BASE}/games/import/chesscom`,
+    ]);
+    expect(w.posts).toEqual([{ lines: [JSON.stringify(GAME)] }]);
+  });
+
+  it("makes no Chess.com request after a 429 plan", async () => {
+    const w = world({ [`GET ${BASE}/games/import/chesscom`]: { status: 429 } });
+
+    expect(await browserImport(undefined, { fetch: w.fetch, baseUrl: BASE })).toEqual({
+      kind: "skipped",
+    });
+    expect(w.urls.filter((url) => url.startsWith("https://api.chess.com"))).toEqual([]);
+    expect(w.posts).toEqual([]);
+  });
+
+  it("keeps a Lichess import when the Chess.com plan is a 404", async () => {
+    const w = world({
+      [`GET ${BASE}/games/import`]: { status: 200, body: PLAN },
+      [`GET ${exportUrl("alice", { max: 200, since: PLAN.since_ms })}`]: {
+        status: 200,
+        body: { id: "a" },
+      },
+      [`POST ${BASE}/games/import`]: { status: 201, body: { new_games: 1, skipped: 0 } },
+    });
+
+    expect(await browserImport(undefined, { fetch: w.fetch, baseUrl: BASE })).toEqual({
+      kind: "done",
+      newGames: 1,
+    });
+    expect(w.urls.filter((url) => url.startsWith("https://api.chess.com"))).toEqual([]);
+  });
+
+  it("stops before Chess.com when Lichess says signed out", async () => {
+    const w = world({ [`GET ${BASE}/games/import`]: { status: 401 } });
+
+    expect(await browserImport(undefined, { fetch: w.fetch, baseUrl: BASE })).toEqual({
+      kind: "signed-out",
+    });
+    expect(w.urls).toEqual([`${BASE}/games/import`]);
   });
 });

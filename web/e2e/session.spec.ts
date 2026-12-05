@@ -248,7 +248,7 @@ test("an empty day shows the empty text and starts no engine", async ({ page }) 
   });
   await page.goto("/session");
   await expect(
-    page.getByText("No session today yet. Play a few rated games on Lichess, then come back."),
+    page.getByText("No session today yet. Play a few rated games, then come back."),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Home" })).toBeVisible();
   // The open still imports, with no engine.

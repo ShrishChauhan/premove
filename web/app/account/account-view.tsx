@@ -1,14 +1,23 @@
 import { DeleteForm } from "@/app/account/delete-form";
+import { LinkedAccounts } from "@/app/account/linked-accounts";
 import { SignIn } from "@/app/sign-in";
+import type { LinkedAccount } from "@/lib/auth/linked";
 import { type MeResult, signedInText } from "@/lib/auth/me";
 
 /**
- * The account screen: the data download and the account deletion.
+ * The account screen: the linked accounts, the data download and the account deletion.
  *
  * @param props - The component props.
  * @param props.me - Who the visitor is, from `getMe`.
+ * @param props.linked - The linked accounts, from `getLinkedAccounts`.
  */
-export function AccountView({ me }: { me: MeResult }) {
+export function AccountView({
+  me,
+  linked = "unreachable",
+}: {
+  me: MeResult;
+  linked?: LinkedAccount[] | "unreachable";
+}) {
   if (me === "unreachable") return <p>Your account is not available right now.</p>;
   if (me === "signed-out") {
     return (
@@ -21,6 +30,11 @@ export function AccountView({ me }: { me: MeResult }) {
   return (
     <>
       <p>{signedInText(me)}</p>
+      {linked === "unreachable" ? (
+        <p>Linked accounts are not available right now.</p>
+      ) : (
+        <LinkedAccounts accounts={linked} />
+      )}
       <section className="flex flex-col items-start gap-1">
         <h2 className="text-xl font-semibold">Your data</h2>
         <p className="text-muted-foreground">

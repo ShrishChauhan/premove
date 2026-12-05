@@ -81,3 +81,33 @@ describe("uploadLines", () => {
     expect(await uploadLines([], {}, offline, BASE)).toBe("error");
   });
 });
+
+describe("Chess.com site", () => {
+  it("asks GET /games/import/chesscom for the plan", async () => {
+    const { fetch, requests } = answer(200, PLAN);
+
+    expect(await fetchImportPlan({ site: "chesscom" }, fetch, BASE)).toEqual({
+      ok: true,
+      plan: PLAN,
+    });
+    expect(requests[0]!.url).toBe(`${BASE}/games/import/chesscom`);
+  });
+
+  it("maps a 429 plan to skip", async () => {
+    const { fetch } = answer(429, { detail: "x" });
+
+    expect(await fetchImportPlan({ site: "chesscom" }, fetch, BASE)).toBe("skip");
+  });
+
+  it("posts the lines to /games/import/chesscom", async () => {
+    const { fetch, requests } = answer(201, { new_games: 2, skipped: 0 });
+
+    expect(await uploadLines(["a", "b"], { site: "chesscom" }, fetch, BASE)).toEqual({
+      ok: true,
+      newGames: 2,
+    });
+    expect(requests[0]!.method).toBe("POST");
+    expect(requests[0]!.url).toBe(`${BASE}/games/import/chesscom`);
+    expect(await requests[0]!.json()).toEqual({ lines: ["a", "b"] });
+  });
+});

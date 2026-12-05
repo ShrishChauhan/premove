@@ -29,7 +29,7 @@ function playable(session: TodaySession): session is TodaySession & { session_id
  * Its saves stay on the device. The engine starts only when a session has items. The API and
  * the guest record keep the first saved attempt per item.
  *
- * A signed-in open also imports new Lichess games once, with no engine. Its result changes
+ * A signed-in open also imports new games once, with no engine. Its result changes
  * nothing on this page, and a failure stays quiet. The end screen analyzes them.
  */
 export function SessionClient() {
@@ -108,7 +108,7 @@ export function SessionClient() {
   const status = today === "error" ? "error" : today.session.status;
   if (status === "empty" || status === "completed" || status === "missed") {
     const text = {
-      empty: "No session today yet. Play a few rated games on Lichess, then come back.",
+      empty: "No session today yet. Play a few rated games, then come back.",
       completed: "Today's session is done.",
       missed: "This session was missed.",
     }[status];
