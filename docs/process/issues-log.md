@@ -389,3 +389,6 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | chesscom-import-web | A failed Chess.com archive fails the whole read, with no partial upload | answered | A partial upload would move last_synced_at past the missing older games
 2026-12-05 | chesscom-import-web | Every signed-in open now makes two plan calls, one per site. session.spec.ts expects both | answered | Plan design: the other site's 404 skips quietly
 2026-12-05 | chesscom-import-web | The home prompt runs in an async server component, so only e2e could cover it. No test yet | fixed | feat/google-e2e: chesscom-import.spec.ts and sign-in.spec.ts
+2026-12-05 | google-e2e | The spec expected 200 from the Chess.com upload. The route answers 201 | fixed | feat/google-e2e second commit
+2026-12-05 | google-e2e | DB tests not run locally. Docker stayed off on the laptop | workaround | CI python job ran them green
+2026-12-05 | google-e2e | Plan built in the same session on Shrish's instruction, before a Cowork review | open | Cowork: review plans/google-e2e.md with the diff

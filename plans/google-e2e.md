@@ -14,6 +14,9 @@ Cover Google sign-in, the Chess.com link, the browser import and the home link p
 8. web/e2e/chesscom-import.spec.ts: sign in with Google as a fresh sub, see the home prompt, follow it to /account, link a name (api.chess.com mocked by page.route), open home, check the upload answer and that the prompt is gone.
 9. issues-log: mark the two open chesscom-import-web lines fixed.
 
+## Status
+Done. All 9 steps built. PR #136 CI green.
+
 ## No new dependency, service or folder. About 250 changed lines.
 
 ## Cowork Review
