@@ -8,8 +8,8 @@ import { SessionClient } from "@/app/session/session-client";
  */
 export default function SessionPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col gap-2 p-6">
-      <Suspense fallback={<p>Loading…</p>}>
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-4 p-6">
+      <Suspense fallback={<p className="label-muted">Loading…</p>}>
         <SessionClient />
       </Suspense>
     </main>

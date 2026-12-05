@@ -39,6 +39,16 @@ export type BoardProps = {
 export type Cell = { square: Square; label: string; text: string };
 
 /**
+ * Tells the square colour. a1 is dark: file index plus rank is odd on dark squares.
+ *
+ * @param square - The square name.
+ * @returns True for a dark square.
+ */
+export function isDark(square: Square): boolean {
+  return (square.charCodeAt(0) - 97 + Number(square[1])) % 2 === 1;
+}
+
+/**
  * Builds the 64 squares in display order.
  *
  * @param chess - The position.
@@ -61,8 +71,45 @@ export function cells(chess: Chess, orientation: "white" | "black"): Cell[] {
 }
 
 /**
- * A plain board of 64 buttons. Tap a piece of the side to move, then a target square.
- * A pawn move to the last rank opens a promotion picker. Unstyled: C6b adds the look.
+ * Finds the legal targets of the picked piece. En passant counts as a capture (flag `e`).
+ *
+ * @param chess - The position.
+ * @param from - The picked square, or null.
+ * @returns Each target square with its mark.
+ */
+function targetsOf(chess: Chess, from: Square | null): Map<string, "move" | "capture"> {
+  const marks = new Map<string, "move" | "capture">();
+  if (!from) return marks;
+  for (const move of chess.moves({ square: from, verbose: true })) {
+    const capture = move.flags.includes("c") || move.flags.includes("e");
+    marks.set(move.to, capture ? "capture" : "move");
+  }
+  return marks;
+}
+
+/**
+ * Finds the king of the side to move when it is in check. Display only.
+ *
+ * @param chess - The position.
+ * @returns The king square, or null.
+ */
+function checkedKing(chess: Chess): Square | null {
+  if (!chess.inCheck()) return null;
+  const turn = chess.turn();
+  const king = chess
+    .board()
+    .flat()
+    .find((p) => p?.type === "k" && p.color === turn);
+  return king?.square ?? null;
+}
+
+/**
+ * The session board: 64 buttons on Slate squares with the approved pieces. Tap a piece of the
+ * side to move, then a target square. A pawn move to the last rank opens a promotion picker.
+ *
+ * It shows the v1 round 2 states the app can show: the hatched last move, the selected frame,
+ * legal dots and capture rings for the picked piece, and the check tint. Marks are data
+ * attributes, styled in globals.css under "Session board".
  *
  * @param props - See {@link BoardProps}.
  * @returns The board.
@@ -77,6 +124,11 @@ export function Board(props: BoardProps) {
   const from = !readOnly && picked?.fen === fen ? picked.from : null;
   const pending = !readOnly && promotion?.fen === fen ? promotion.uci : null;
   const marked = lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : [];
+  const targets = useMemo(() => targetsOf(chess, from), [chess, from]);
+  const check = useMemo(() => checkedKing(chess), [chess]);
+  const all = cells(chess, orientation);
+  const leftFile = all[0]?.square[0];
+  const bottomRank = all[63]?.square[1];
 
   function tap(square: Square) {
     if (readOnly || pending) return;
@@ -99,31 +151,58 @@ export function Board(props: BoardProps) {
   }
 
   return (
-    <div>
-      <div className="grid grid-cols-8">
-        {cells(chess, orientation).map((cell) => (
-          <button
-            key={cell.square}
-            type="button"
-            className="aspect-square"
-            aria-label={cell.label}
-            aria-pressed={cell.square === from}
-            data-last-move={marked.includes(cell.square) ? "true" : undefined}
-            disabled={readOnly}
-            onClick={() => tap(cell.square)}
-          >
-            {cell.text}
-          </button>
-        ))}
+    <div className="flex flex-col gap-3">
+      <div className="board grid aspect-square w-full grid-cols-8 rounded-sm">
+        {all.map((cell) => {
+          const dark = isDark(cell.square);
+          const side = cell.text === cell.text.toUpperCase() ? "w" : "b";
+          return (
+            <button
+              key={cell.square}
+              type="button"
+              className={`board-square ${dark ? "bg-board-dark" : "bg-board-light"}`}
+              aria-label={cell.label}
+              aria-pressed={cell.square === from}
+              data-shade={dark ? "dark" : "light"}
+              data-piece={cell.text || undefined}
+              data-last-move={marked.includes(cell.square) ? "true" : undefined}
+              data-target={targets.get(cell.square)}
+              data-check={cell.square === check ? "true" : undefined}
+              disabled={readOnly}
+              onClick={() => tap(cell.square)}
+            >
+              {cell.text && (
+                // Plain img: tiny static SVGs, and next/image adds nothing here.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/pieces/${side}${cell.text.toUpperCase()}.svg`}
+                  alt=""
+                  className="board-piece"
+                  draggable={false}
+                />
+              )}
+              {cell.square[0] === leftFile && (
+                <span aria-hidden="true" className="board-rank">
+                  {cell.square[1]}
+                </span>
+              )}
+              {cell.square[1] === bottomRank && (
+                <span aria-hidden="true" className="board-file">
+                  {cell.square[0]}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       {pending && (
-        <div role="group" aria-label="Promote to">
+        <div role="group" aria-label="Promote to" className="flex flex-wrap gap-2">
           {PROMOTIONS.map((p) => (
-            <button key={p.letter} type="button" onClick={() => promote(p.letter)}>
+            <button key={p.letter} type="button" className="pill" onClick={() => promote(p.letter)}>
               {p.name}
             </button>
           ))}
-          <button type="button" onClick={() => promote(null)}>
+          <button type="button" className="pill" onClick={() => promote(null)}>
             Cancel
           </button>
         </div>

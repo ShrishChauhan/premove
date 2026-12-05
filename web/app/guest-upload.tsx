@@ -67,7 +67,13 @@ export function GuestUpload() {
         {shown.outcome === "done" && <span aria-hidden="true">✓</span>}
         <p
           data-testid="guest-upload-status"
-          className={shown.outcome === "done" ? "font-semibold" : "text-muted-foreground"}
+          className={
+            shown.outcome === "done"
+              ? "font-semibold"
+              : shown.outcome === "error"
+                ? "error-text"
+                : "text-muted-foreground"
+          }
         >
           {text}
         </p>

@@ -6,6 +6,12 @@ import { Board } from "@/app/session/board";
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 // White pawn on e7, e8 empty, kings on a2 and e1.
 const PROMOTE = "8/4P3/8/8/8/8/k7/4K3 w - - 0 1";
+// After 1. e4 d5: exd5 captures.
+const CAPTURE = "rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+// After 1. e4 d5 2. e5 f5: exf6 en passant lands on an empty square.
+const EN_PASSANT = "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3";
+// Fool's mate: the white king on e1 is in check.
+const CHECKED = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
 
 afterEach(cleanup);
 
@@ -22,7 +28,7 @@ test("white orientation shows 64 squares with a8 first", () => {
   const all = squares();
   expect(all).toHaveLength(64);
   expect(all[0]?.getAttribute("aria-label")).toBe("a8 black rook");
-  expect(all[0]?.textContent).toBe("r");
+  expect(all[0]?.dataset.piece).toBe("r");
   expect(all[63]?.getAttribute("aria-label")).toBe("h1 white rook");
 });
 
@@ -30,7 +36,7 @@ test("black orientation shows h1 first", () => {
   render(<Board fen={START} orientation="black" onMove={() => {}} />);
   const all = squares();
   expect(all[0]?.getAttribute("aria-label")).toBe("h1 white rook");
-  expect(all[0]?.textContent).toBe("R");
+  expect(all[0]?.dataset.piece).toBe("R");
   expect(all[63]?.getAttribute("aria-label")).toBe("a8 black rook");
 });
 
@@ -116,4 +122,85 @@ test("the last move marks its two squares", () => {
   expect(square("e2").dataset.lastMove).toBe("true");
   expect(square("e4").dataset.lastMove).toBe("true");
   expect(square("d4").dataset.lastMove).toBeUndefined();
+});
+
+function targets(): Record<string, string> {
+  return Object.fromEntries(
+    squares()
+      .filter((s) => s.dataset.target)
+      .map((s) => [s.getAttribute("aria-label")?.slice(0, 2) ?? "", s.dataset.target ?? ""]),
+  );
+}
+
+test("each piece shows its image and FEN letter, empty squares show none", () => {
+  render(<Board fen={START} orientation="white" onMove={() => {}} />);
+  const rook = square("a1");
+  expect(rook.dataset.piece).toBe("R");
+  expect(rook.querySelector("img")?.getAttribute("src")).toBe("/pieces/wR.svg");
+  expect(square("e7").querySelector("img")?.getAttribute("src")).toBe("/pieces/bP.svg");
+  expect(square("e4").dataset.piece).toBeUndefined();
+  expect(square("e4").querySelector("img")).toBeNull();
+});
+
+test("square names stay plain after the image swap", () => {
+  render(<Board fen={START} orientation="white" onMove={() => {}} />);
+  const pawn = screen.getByRole("button", { name: "e2 white pawn" });
+  expect(pawn.querySelector("img")?.getAttribute("alt")).toBe("");
+  expect(screen.getByRole("button", { name: "e4" })).toBeDefined();
+});
+
+test("each square has a shade and a1 is dark", () => {
+  render(<Board fen={START} orientation="white" onMove={() => {}} />);
+  expect(square("a1").dataset.shade).toBe("dark");
+  expect(square("h1").dataset.shade).toBe("light");
+  expect(square("a8").dataset.shade).toBe("light");
+  expect(square("e4").dataset.shade).toBe("light");
+  expect(squares().filter((s) => s.dataset.shade === "dark")).toHaveLength(32);
+});
+
+test("coordinates sit on the left file and the bottom rank, hidden from screen readers", () => {
+  render(<Board fen={START} orientation="black" onMove={() => {}} />);
+  // Black at the bottom: h is the left file and rank 8 the bottom rank.
+  const coords = (name: string) =>
+    Array.from(square(name).querySelectorAll("[aria-hidden='true']"), (e) => e.textContent);
+  expect(coords("h1")).toEqual(["1"]);
+  expect(coords("h8")).toEqual(["8", "h"]);
+  expect(coords("a8")).toEqual(["a"]);
+  expect(coords("d4")).toEqual([]);
+});
+
+test("picking a piece marks its legal targets", () => {
+  render(<Board fen={START} orientation="white" onMove={() => {}} />);
+  expect(targets()).toEqual({});
+  fireEvent.click(square("e2"));
+  expect(targets()).toEqual({ e3: "move", e4: "move" });
+});
+
+test("a target with an enemy piece is a capture", () => {
+  render(<Board fen={CAPTURE} orientation="white" onMove={() => {}} />);
+  fireEvent.click(square("e4"));
+  expect(targets()).toEqual({ d5: "capture", e5: "move" });
+});
+
+test("an en passant target (flag e) is a capture though its square is empty", () => {
+  render(<Board fen={EN_PASSANT} orientation="white" onMove={() => {}} />);
+  fireEvent.click(square("e5"));
+  expect(targets()).toEqual({ e6: "move", f6: "capture" });
+});
+
+test("a read-only board marks no targets", () => {
+  render(<Board fen={START} orientation="white" />);
+  fireEvent.click(square("e2"));
+  expect(targets()).toEqual({});
+});
+
+test("the king of the side to move in check is marked", () => {
+  render(<Board fen={CHECKED} orientation="white" />);
+  expect(square("e1").dataset.check).toBe("true");
+  expect(squares().filter((s) => s.dataset.check)).toHaveLength(1);
+});
+
+test("no square is marked when nobody is in check", () => {
+  render(<Board fen={START} orientation="white" onMove={() => {}} />);
+  expect(squares().filter((s) => s.dataset.check)).toHaveLength(0);
 });

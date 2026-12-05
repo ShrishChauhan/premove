@@ -295,3 +295,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 5) Google e2e: Google OAuth URLs are settings. Production refuses non-default values. E2E signs in through web/e2e/fake-google.mjs (issues-log option a).
 - (Dec 5) CC3: a guest upload with no link on its report site answers 409 and waits. It no longer refuses at once. A saved full Chess.com report never refetches.
 - (Dec 5) F2a: v1 token card sets controls to a 14 px radius, not a 32 px pill. The horizon follows the v1 SVG projection. The build needs network to Google Fonts (F8 row).
+- (Dec 6) F3a: the v1 States tokens (error, focus, disabled, hover, pressed) replace the F2a provisional styles. The board shows the hatched last move, selected frame, legal dots, capture rings and check. Premove marks and the hint arrow wait for their features. Square focus is an inset ring, so edge squares never clip it.

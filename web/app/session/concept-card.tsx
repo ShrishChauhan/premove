@@ -32,16 +32,16 @@ export type ConceptCardProps = {
  */
 export function ConceptCard({ cards, onContinue }: ConceptCardProps) {
   return (
-    <section aria-label="Concept met">
+    <section aria-label="Concept met" className="flex flex-1 flex-col gap-3">
       {cards.map((card) => (
-        <article key={card.key}>
-          <p>New card</p>
-          <h2>{card.title}</h2>
-          <p>{CATEGORY_LABELS[card.category]}</p>
+        <article key={card.key} className="card flex flex-col gap-2">
+          <p className="eyebrow">New card</p>
+          <h2 className="font-display text-2xl leading-tight">{card.title}</h2>
+          <p className="label-muted">{CATEGORY_LABELS[card.category]}</p>
           <p>{card.summary}</p>
         </article>
       ))}
-      <button type="button" onClick={onContinue}>
+      <button type="button" className="btn-primary mt-auto w-full" onClick={onContinue}>
         Continue
       </button>
     </section>

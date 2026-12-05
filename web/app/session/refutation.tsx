@@ -30,22 +30,25 @@ export function Refutation(props: RefutationProps) {
   const current = shown > 0 ? steps[shown - 1] : undefined;
 
   return (
-    <section>
-      <h2>Why not my move</h2>
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-2xl leading-tight">Why not my move</h2>
       <Board fen={current?.fen ?? fen} orientation={orientation} lastMove={pv[shown - 1]} />
-      <ol aria-label="Refutation moves">
+      <ol aria-label="Refutation moves" className="flex min-h-8 flex-wrap gap-2">
         {steps.slice(0, shown).map((step, i) => (
-          <li key={i}>{step.san}</li>
+          <li key={i} className="bg-raised rounded-full px-3 py-1 text-sm font-semibold">
+            {step.san}
+          </li>
         ))}
       </ol>
       <button
         type="button"
+        className="btn-secondary w-full"
         disabled={shown >= steps.length}
         onClick={() => setShown((n) => Math.min(n + 1, steps.length))}
       >
         Next move
       </button>
-      <button type="button" onClick={onRetry}>
+      <button type="button" className="btn-primary w-full" onClick={onRetry}>
         Try again
       </button>
     </section>

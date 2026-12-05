@@ -110,7 +110,7 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 |---|---|---|---|
 | F1 | none (Cowork and Claude Design) | 2 or 3 directions on a canvas, Shrish picks one, then a Design System artifact | Shrish approves one direction and the design system |
 | F2 | feat/design-landing-report (F2a), feat/design-report (F2b) | F2a: tokens, fonts, pieces, horizon, landing, sign-in, guest upload. F2b: the report page. Result: F2a merged as #138. F2b done on feat/design-report: report cards, static leak board, report screenshots at 390 px | Playwright passes, anti-slop review passes |
-| F3 | feat/design-session | Session, end screen and setup screens | Playwright passes, review passes |
+| F3 | feat/design-session (F3a), feat/design-session-end (F3b) | F3a: States tokens, session board, intro, play, refutation, concept card. F3b: end screen with `round(8 × solved ÷ total)` route squares lit, push prompt, session messages, setup. Result: F3a done on feat/design-session. Account links keep `opacity-50` until the account restyle | Playwright passes, review passes |
 | F4 | feat/design-motion | Motion, reduced motion, accessibility pass | Guidelines review passes |
 | F5 | feat/prod-hardening | Cookie, docs, healthz, logs, processes per core, rate limits | Tests and a prod-config check pass |
 | F6 | feat/privacy | Privacy page, account deletion, data export, the 18+ checkbox and `age_confirmed_at` | API tests cover deletion of every user table. Sign-in stays disabled until the box is ticked |
