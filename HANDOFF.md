@@ -25,7 +25,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-06 design-session-end, 4 lines.
+- Issues: docs/process/issues-log.md, 2026-12-06 design-session-end, 5 lines.
 
 ## Tests
 - Local: lint, typecheck, format:check clean. Vitest `app`: 23 files, 181 passed. `lib/setup`: 17 passed.

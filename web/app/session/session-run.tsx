@@ -224,7 +224,7 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
           Session complete · {solved} of {counted.length} solved
         </p>
         <h1 className="font-display text-[44px] leading-none tracking-[-0.02em]">Session done</h1>
-        <p className="label-muted">Each solved position lit one square of the route.</p>
+        <p className="label-muted">Each solve lights more of the route.</p>
         <div className="card flex flex-col gap-1">
           <p className="eyebrow">Next game</p>
           <p data-testid="next-game-focus">{nextGameFocus(results)}</p>
