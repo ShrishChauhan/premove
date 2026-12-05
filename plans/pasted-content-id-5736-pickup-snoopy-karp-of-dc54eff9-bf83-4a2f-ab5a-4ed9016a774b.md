@@ -1,6 +1,6 @@
 # F3a: session board and play screens to Premove Design System v1
 
-- Status: approved, built on feat/design-session
+- Status: done (PR #140, CI green)
 - Session: F3a (Phase F, first half of F3)
 - Task: Restyle the session board, the intro and play screens, and replace F2a's provisional error, focus and disabled styles with the v1 States tokens.
 - Branch: feat/design-session (from main, after #139 merged on 2026-12-05)

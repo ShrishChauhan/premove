@@ -403,3 +403,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | design-report | Cards leave out slow flexible moves and play frequency. The plan listed neither | open | Cowork: confirm or add them in a later card pass
 2026-12-06 | design-report | The report-kind tag shows the raw words full or partial, since e2e checks them | open | Later session: friendlier label with a test change
 2026-12-06 | design-report | The report status line has no live region for screen readers | open | F4 accessibility pass
+2026-12-06 | design-session | The diff adds about 580 lines, over the 420 estimate. Tests, board CSS and the moved seed helper make most of it | open | Cowork: accept or ask for a split
+2026-12-06 | design-session | Square focus uses an inset ring, not the planned outer shadow with z-index. Edge squares would clip an outer ring | open | Cowork: confirm in session-focus PNGs
+2026-12-06 | design-session | A selected square that is also the last move shows the frame, not the hatch. Focus replaces the frame shadow | open | Cowork: confirm the layer order
+2026-12-06 | design-session | Board coordinates use a fixed 10 px font, not 22% of the square as in v1 | open | F4: scale with container units if needed
+2026-12-06 | design-session | Item status lines ("Checking your move") have no live region. Left out to keep behaviour unchanged | open | F4 accessibility pass
