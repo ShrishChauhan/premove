@@ -91,7 +91,7 @@ test("sign in with Google, link Chess.com from the home prompt, import its games
   );
   await page.goto("/");
   const uploaded = await upload;
-  expect(uploaded.status()).toBe(200);
+  expect(uploaded.status()).toBe(201);
   expect(await uploaded.json()).toEqual({ new_games: 1, skipped: 0 });
   expect(chesscom).toEqual([PLAYER, `${PLAYER}/games/archives`, ARCHIVE]);
   // A linked user sees no prompt.
