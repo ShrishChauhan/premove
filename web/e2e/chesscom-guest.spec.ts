@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { type ArchiveGame, mockChesscom, playerUrl } from "./chesscom-api";
+import { type ArchiveGame, linkOnAccountPage, mockChesscom, playerUrl } from "./chesscom-api";
 import { emptyExport } from "./lichess-export";
 
 // A Chess.com guest: the report from the landing page, the guest session, Google sign-in, the
@@ -166,9 +166,7 @@ test("a Chess.com guest keeps the report and first session after Google sign-in 
 
   // Link the same name. Home then stores the upload and imports the games.
   await page.goto("/account");
-  await page.getByLabel("Chess.com username").fill(USERNAME);
-  await page.getByRole("button", { name: "Link username" }).click();
-  await expect(page.getByTestId("chesscom-linked")).toHaveText(`Chess.com: ${USERNAME}`);
+  await linkOnAccountPage(page, USERNAME);
   const stored = page.waitForResponse(isPost("/api/guest-upload"));
   const imported = page.waitForResponse(isPost("/api/games/import/chesscom"));
   await page.goto("/");

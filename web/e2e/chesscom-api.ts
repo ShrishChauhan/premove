@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 // Chess.com sends this header. The browser blocks the mocked reply without it.
 const CORS = { "access-control-allow-origin": "*" };
@@ -87,4 +87,21 @@ export async function mockChesscom(
     });
   });
   return urls;
+}
+
+/**
+ * Links a Chess.com username on the account page. A fill before hydration can be lost, so
+ * the fill and the click retry until the linked name shows.
+ *
+ * @param page - A page on `/account`, signed in with no Chess.com link.
+ * @param username - The Chess.com username.
+ */
+export async function linkOnAccountPage(page: Page, username: string): Promise<void> {
+  await expect(async () => {
+    await page.getByLabel("Chess.com username").fill(username);
+    await page.getByRole("button", { name: "Link username" }).click();
+    await expect(page.getByTestId("chesscom-linked")).toHaveText(`Chess.com: ${username}`, {
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 30_000 });
 }

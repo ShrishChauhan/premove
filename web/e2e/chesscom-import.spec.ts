@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { archiveGame, archiveUrl, mockChesscom, playerUrl } from "./chesscom-api";
+import {
+  archiveGame,
+  archiveUrl,
+  linkOnAccountPage,
+  mockChesscom,
+  playerUrl,
+} from "./chesscom-api";
 import { emptyExport } from "./lichess-export";
 
 // Google sign-in against fake-google.mjs, then a Chess.com link and the browser import. The
@@ -33,9 +39,7 @@ test("sign in with Google, link Chess.com from the home prompt, import its games
 
   await prompt.getByRole("link", { name: "Link your Chess.com username" }).click();
   await expect(page).toHaveURL("/account");
-  await page.getByLabel("Chess.com username").fill(USERNAME);
-  await page.getByRole("button", { name: "Link username" }).click();
-  await expect(page.getByTestId("chesscom-linked")).toHaveText(`Chess.com: ${USERNAME}`);
+  await linkOnAccountPage(page, USERNAME);
 
   // Home imports on open: the plan, the archives from the browser, then one upload.
   const upload = page.waitForResponse(
