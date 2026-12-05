@@ -47,11 +47,22 @@ export function PushPrompt({ signedIn }: PushPromptProps) {
   }
 
   if (state === "hidden") return null;
-  if (state === "on") return <p data-testid="push-prompt">Reminders are on</p>;
+  if (state === "on") {
+    return (
+      <p className="label-muted text-center" data-testid="push-prompt">
+        Reminders are on
+      </p>
+    );
+  }
   return (
-    <div data-testid="push-prompt">
-      {state === "failed" && <p>Could not turn on reminders.</p>}
-      <button type="button" disabled={state === "asking"} onClick={enable}>
+    <div className="card flex flex-col gap-3" data-testid="push-prompt">
+      {state === "failed" && <p className="notice-error">Could not turn on reminders.</p>}
+      <button
+        type="button"
+        className="btn-secondary w-full"
+        disabled={state === "asking"}
+        onClick={enable}
+      >
         Remind me at my cue time
       </button>
     </div>
