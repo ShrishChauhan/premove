@@ -148,8 +148,10 @@ async def chesscom_import_plan(user: CurrentUser, db: Db, now: Now) -> ImportPla
 async def upload_chesscom_games(
     body: ImportUpload, user: CurrentUser, db: Db, now: Now
 ) -> ImportResult:
-    """Import the games in the request transaction. Guest uploads stay Lichess-only."""
-    return await _upload(db, user, now, CHESSCOM, body)
+    """Import the games in the request transaction, then convert waiting guest uploads."""
+    done = await _upload(db, user, now, CHESSCOM, body)
+    await convert_guest_uploads(db, user.user_id)
+    return done
 
 
 async def _plan(db: Db, user: CurrentUser, now: datetime, provider: str) -> ImportPlan:

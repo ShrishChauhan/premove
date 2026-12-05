@@ -108,8 +108,8 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("POST", "/jobs/ping"): Case(post("/jobs/ping"), 202, memory_broker),
     ("POST", "/me/delete"): Case(post("/me/delete"), 303),
     ("GET", "/me/export"): Case(get("/me/export"), 200),
-    # The guest report is for a Lichess username the user has not linked.
-    ("POST", "/guest-upload"): Case(post("/guest-upload", GUEST_UPLOAD), 422),
+    # The guest report waits until the user links an account on the report site.
+    ("POST", "/guest-upload"): Case(post("/guest-upload", GUEST_UPLOAD), 409),
     ("GET", "/push/key"): Case(get("/push/key"), 404),
     ("PUT", "/push/subscription"): Case(put("/push/subscription", SUBSCRIPTION), 204),
     ("GET", "/sessions/today"): Case(get("/sessions/today"), 200),

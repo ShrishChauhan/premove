@@ -699,7 +699,7 @@
             "type": "string"
           },
           "game_id": {
-            "pattern": "^[A-Za-z0-9]{8}$",
+            "pattern": "^([A-Za-z0-9]{8}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
             "title": "Game Id",
             "type": "string"
           },
@@ -771,8 +771,17 @@
       },
       "GuestReport": {
         "additionalProperties": true,
-        "description": "The instant report. Only `username` is checked. The rest is stored as sent.",
+        "description": "The instant report. Only `provider` and `username` are checked. The rest is stored as sent.\n\nA report without `provider` comes from a client before Chess.com, so it is Lichess.",
         "properties": {
+          "provider": {
+            "default": "lichess",
+            "enum": [
+              "lichess",
+              "chesscom"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
           "username": {
             "title": "Username",
             "type": "string"
@@ -2287,7 +2296,7 @@
     },
     "/guest-upload": {
       "post": {
-        "description": "Store the guest's report and attempts once per client id.\n\nRaises:\n    HTTPException: 422 when the report is for another Lichess player.",
+        "description": "Store the guest's report and attempts once per client id.\n\nThe report must match the user's linked account on the report site. Both sites\ncompare lowercase names. A Chess.com link stores the lowercase name as its id.\n\nRaises:\n    HTTPException: 409 when the user has no link on the report site yet. The client\n        keeps the report and sends it again after linking. 422 when the report is for\n        another player.",
         "operationId": "guest_upload_guest_upload_post",
         "requestBody": {
           "content": {
@@ -2319,6 +2328,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "description": "No linked account for the report site yet"
           },
           "422": {
             "content": {

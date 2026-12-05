@@ -1,6 +1,7 @@
 """Guest upload: what a visitor made before sign-in, sent once after sign-in."""
 
 import json
+import re
 from collections.abc import Callable, Coroutine
 from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
@@ -16,10 +17,11 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from premove.auth.dependencies import CurrentUser
-from premove.db.models import UCI_MOVE, GuestUpload
+from premove.db.models import UCI_MOVE, GuestUpload, LinkedAccount
 from premove.db.session import Db
 from premove.sessions.guest import convert_guest_uploads
 from premove.sessions.schemas import MAX_ITEM_MS, check_unaided
@@ -30,7 +32,13 @@ MAX_REPORT_BYTES = 64 * 1024
 MAX_ATTEMPTS = 30
 
 UciMove = Annotated[str, StringConstraints(pattern=f"^{UCI_MOVE}$")]
-LichessGameId = Annotated[str, StringConstraints(pattern="^[A-Za-z0-9]{8}$")]
+# A Lichess game id or a Chess.com game uuid. `GuestUploadIn` checks it fits the report site.
+LICHESS_GAME_ID = re.compile(r"[A-Za-z0-9]{8}")
+CHESSCOM_GAME_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+GameId = Annotated[
+    str, StringConstraints(pattern=f"^({LICHESS_GAME_ID.pattern}|{CHESSCOM_GAME_ID.pattern})$")
+]
+GAME_IDS = {"lichess": LICHESS_GAME_ID, "chesscom": CHESSCOM_GAME_ID}
 
 
 class LimitedBodyRoute(APIRoute):
@@ -78,7 +86,7 @@ class GuestAttempt(BaseModel):
     kind: Literal["better_move", "which_blunder", "anything_here", "conversion"]
     # The guest session has no stretch item.
     role: Literal["warm_up", "core", "close"]
-    game_id: LichessGameId
+    game_id: GameId
     ply: int = Field(ge=1)
     # The position, without move counters.
     epd: str = Field(min_length=1, max_length=100)
@@ -95,10 +103,14 @@ class GuestAttempt(BaseModel):
 
 
 class GuestReport(BaseModel):
-    """The instant report. Only `username` is checked. The rest is stored as sent."""
+    """The instant report. Only `provider` and `username` are checked. The rest is stored as sent.
+
+    A report without `provider` comes from a client before Chess.com, so it is Lichess.
+    """
 
     model_config = ConfigDict(extra="allow")
 
+    provider: Literal["lichess", "chesscom"] = "lichess"
     username: str
 
 
@@ -117,6 +129,14 @@ class GuestUploadIn(BaseModel):
             raise ValueError(f"report is over {MAX_REPORT_BYTES} bytes")
         return report
 
+    @model_validator(mode="after")
+    def _game_ids_fit_the_site(self) -> "GuestUploadIn":
+        pattern = GAME_IDS[self.report.provider]
+        for attempt in self.attempts:
+            if not pattern.fullmatch(attempt.game_id):
+                raise ValueError(f"game id {attempt.game_id} is not a {self.report.provider} id")
+        return self
+
 
 class GuestUploadSaved(BaseModel):
     """Answer to a guest upload. `stored` is False when the client id was seen before."""
@@ -128,23 +148,43 @@ class GuestUploadSaved(BaseModel):
 @router.post(
     "/guest-upload",
     status_code=status.HTTP_201_CREATED,
-    responses={200: {"model": GuestUploadSaved, "description": "Uploaded before"}},
+    responses={
+        200: {"model": GuestUploadSaved, "description": "Uploaded before"},
+        409: {"description": "No linked account for the report site yet"},
+    },
 )
 async def guest_upload(
     body: GuestUploadIn, user: CurrentUser, db: Db, response: Response
 ) -> GuestUploadSaved:
     """Store the guest's report and attempts once per client id.
 
+    The report must match the user's linked account on the report site. Both sites
+    compare lowercase names. A Chess.com link stores the lowercase name as its id.
+
     Raises:
-        HTTPException: 422 when the report is for another Lichess player.
+        HTTPException: 409 when the user has no link on the report site yet. The client
+            keeps the report and sends it again after linking. 422 when the report is for
+            another player.
     """
-    linked = user.lichess_username
-    if linked is None or body.report.username.lower() != linked.lower():
+    linked = (
+        await db.execute(
+            select(LinkedAccount.username).where(
+                LinkedAccount.user_id == user.user_id,
+                LinkedAccount.provider == body.report.provider,
+            )
+        )
+    ).scalar_one_or_none()
+    if linked is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="No linked account for this site"
+        )
+    if body.report.username.lower() != linked.lower():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The report is for another Lichess player",
+            detail="The report is for another player",
         )
-    report: dict[str, Any] = body.report.model_dump()
+    # Stored as sent. A report without `provider` stays without it and reads as Lichess.
+    report: dict[str, Any] = body.report.model_dump(exclude_unset=True)
     attempts = [attempt.model_dump() for attempt in body.attempts]
     result = await db.execute(
         insert(GuestUpload)
