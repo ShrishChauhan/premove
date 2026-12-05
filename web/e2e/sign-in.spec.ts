@@ -18,6 +18,8 @@ test("sign in with Lichess, see the username, sign out", async ({ page }) => {
   await expect(page.getByText("Signed in as FakeUser")).toBeVisible();
   await expect(page.getByRole("link", { name: "Today's session" })).toBeVisible();
   await expect(page).toHaveURL("/");
+  // A Lichess user has a games site, so home shows no Chess.com prompt.
+  await expect(page.getByTestId("link-chesscom")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Sign out" }).click();
 
@@ -50,15 +52,13 @@ test("a start without the 18+ tick asks for it", async ({ page }) => {
 });
 
 test("Google sign-in without Google values says it is not set up", async ({ page }) => {
-  // E2E runs with the placeholder Google client, so the API sends the browser home.
+  // E2E runs with a fake Google client, so open the page the API redirects to.
+  // test_google_oauth.py covers that redirect.
   await page.goto("/");
   await expect(page.getByText("Use the same button each time.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeDisabled();
 
-  await page.getByRole("checkbox", { name: "I am 18 or older" }).check();
-  await page.getByRole("button", { name: "Sign in with Google" }).click();
-
-  await expect(page).toHaveURL("/?signin=unavailable");
+  await page.goto("/?signin=unavailable");
   await expect(page.getByTestId("signin-unavailable")).toHaveText(
     "Google sign-in is not set up yet.",
   );

@@ -15,9 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.auth import google_oauth
 from premove.auth.google import (
-    AUTH_URL,
-    TOKEN_URL,
-    USERINFO_URL,
     GoogleAccount,
     get_google_client,
 )
@@ -25,7 +22,13 @@ from premove.auth.google_oauth import link_google
 from premove.auth.oauth import OAUTH_COOKIE
 from premove.auth.pkce import challenge_s256
 from premove.auth.sessions import SESSION_COOKIE
-from premove.settings import PLACEHOLDER, get_settings
+from premove.settings import (
+    GOOGLE_AUTH_URL,
+    GOOGLE_TOKEN_URL,
+    GOOGLE_USERINFO_URL,
+    PLACEHOLDER,
+    get_settings,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -52,14 +55,14 @@ class FakeGoogle:
     userinfo_reads: int = 0
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "POST" and str(request.url) == TOKEN_URL:
+        if request.method == "POST" and str(request.url) == GOOGLE_TOKEN_URL:
             if self.token_network_error:
                 raise httpx.ConnectError("no route", request=request)
             self.token_forms.append(parse_qs(request.content.decode()))
             if self.token_status != 200:
                 return httpx.Response(self.token_status, json={"error": "invalid_grant"})
             return httpx.Response(200, json={"token_type": "Bearer", "access_token": GOOGLE_TOKEN})
-        if request.method == "GET" and str(request.url) == USERINFO_URL:
+        if request.method == "GET" and str(request.url) == GOOGLE_USERINFO_URL:
             assert request.headers["authorization"] == f"Bearer {GOOGLE_TOKEN}"
             self.userinfo_reads += 1
             return httpx.Response(200, json=self.userinfo)
@@ -137,7 +140,7 @@ async def test_start_redirects_to_google_with_pkce(api: httpx.AsyncClient) -> No
 
     assert response.status_code == 302
     url = urlsplit(response.headers["location"])
-    assert f"{url.scheme}://{url.netloc}{url.path}" == AUTH_URL
+    assert f"{url.scheme}://{url.netloc}{url.path}" == GOOGLE_AUTH_URL
     query = {key: values[0] for key, values in parse_qs(url.query).items()}
     provider, state, verifier = api.cookies[OAUTH_COOKIE].split(".")
     assert provider == "google"

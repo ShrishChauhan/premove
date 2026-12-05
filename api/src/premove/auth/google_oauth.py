@@ -17,7 +17,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.auth.google import (
-    AUTH_URL,
     SCOPE,
     GoogleAccount,
     GoogleError,
@@ -76,7 +75,7 @@ async def start(settings: SettingsDep, age_confirmed: bool = False) -> RedirectR
             "state": state,
         }
     )
-    response = RedirectResponse(f"{AUTH_URL}?{query}", status.HTTP_302_FOUND)
+    response = RedirectResponse(f"{settings.google_auth_url}?{query}", status.HTTP_302_FOUND)
     set_oauth_cookie(response, settings, PROVIDER, state, verifier)
     return response
 
@@ -103,13 +102,14 @@ async def callback(
         )
         token = await exchange_code(
             google,
+            token_url=settings.google_token_url,
             code=code,
             verifier=verifier,
             redirect_uri=callback_url(settings),
             client_id=settings.google_client_id,
             client_secret=settings.google_client_secret,
         )
-        account = await read_account(google, token)
+        account = await read_account(google, settings.google_userinfo_url, token)
         if not account.email_verified:
             raise SignInFailed("email not verified")
         user_id = await link_google(db, account)

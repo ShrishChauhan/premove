@@ -10,9 +10,6 @@ from dataclasses import dataclass
 
 import httpx
 
-AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-TOKEN_URL = "https://oauth2.googleapis.com/token"
-USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 # The account id and the email. No name or photo.
 SCOPE = "openid email"
 TIMEOUT_S = 10.0
@@ -40,6 +37,7 @@ async def get_google_client() -> AsyncIterator[httpx.AsyncClient]:
 async def exchange_code(
     client: httpx.AsyncClient,
     *,
+    token_url: str,
     code: str,
     verifier: str,
     redirect_uri: str,
@@ -59,20 +57,20 @@ async def exchange_code(
         "client_id": client_id,
         "client_secret": client_secret,
     }
-    body = await _call(client, "POST", TOKEN_URL, data=form)
+    body = await _call(client, "POST", token_url, data=form)
     token = body.get("access_token")
     if not isinstance(token, str) or not token:
         raise GoogleError("token body has no access_token")
     return token
 
 
-async def read_account(client: httpx.AsyncClient, token: str) -> GoogleAccount:
+async def read_account(client: httpx.AsyncClient, userinfo_url: str, token: str) -> GoogleAccount:
     """Read the signed-in account from the userinfo endpoint.
 
     Raises:
         GoogleError: The call failed or the body lacks `sub` or `email`.
     """
-    body = await _call(client, "GET", USERINFO_URL, headers={"Authorization": f"Bearer {token}"})
+    body = await _call(client, "GET", userinfo_url, headers={"Authorization": f"Bearer {token}"})
     sub, email = body.get("sub"), body.get("email")
     if not isinstance(sub, str) or not sub or not isinstance(email, str) or not email:
         raise GoogleError("userinfo body lacks sub or email")
