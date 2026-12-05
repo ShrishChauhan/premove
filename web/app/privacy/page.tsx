@@ -50,8 +50,9 @@ export default function PrivacyPage() {
       </Section>
       <Section title="Without an account">
         <p>
-          Games you analyze as a guest stay on your device. If you then sign in, that report and
-          your first session&apos;s answers move to your account.
+          A guest report reads public Lichess or Chess.com games from your browser. Games you
+          analyze as a guest stay on your device. If you then sign in, that report and your first
+          session&apos;s answers move to your account.
         </p>
       </Section>
       <Section title="Lichess access">
