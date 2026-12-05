@@ -30,6 +30,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Tests
 - Local: lint, typecheck, format:check clean. Vitest `app`: 23 files, 181 passed. `lib/setup`: 17 passed.
 - CI on #141 green: web, e2e, docker, lint, secrets. First run failed `setup.spec.ts` (sr-only radio check). Fixed in 30cf0b5.
+- 197e175 (route line copy, F4 log line): Vitest `app` 181 passed. CI on #141 green again.
 
 ## Next step (first thing the next session does)
 1. Cowork reviews `git diff main...feat/design-session-end` and the PNGs against v1 screens 07 and 16.
