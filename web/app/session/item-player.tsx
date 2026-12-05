@@ -38,7 +38,7 @@ const TIMED = ["move", "threat-pending", "checking", "refutation", "choose"];
 const SKIPPABLE = TIMED;
 
 /**
- * Plays one session item on a plain board, from the item search to the attempt body.
+ * Plays one session item on the session board, from the item search to the attempt body.
  *
  * Engine searches run in effects, by phase: the item search on mount, the threat search in
  * `threat-pending` and `why-pending`, and the after-move search in `checking`. Each effect
@@ -134,15 +134,14 @@ export function ItemPlayer(props: ItemPlayerProps) {
   const canSkip = item.role !== "close" && SKIPPABLE.includes(phase.name);
 
   return (
-    <section aria-label="Item">
-      <p>Time {display}</p>
-      {state.lastReply && <p>Opponent played {state.lastReply}</p>}
-      {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
+    <section aria-label="Item" className="flex flex-1 flex-col gap-4">
+      <p className="label-muted text-center tabular-nums">Time {display}</p>
       {failed && (
-        <p data-testid="engine-error">
-          The engine stopped.{" "}
+        <div data-testid="engine-error" className="notice-error flex flex-col gap-3">
+          <p>The engine stopped.</p>
           <button
             type="button"
+            className="btn-secondary w-full"
             onClick={() => {
               setFailed(false);
               setAttempt((n) => n + 1);
@@ -150,7 +149,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
           >
             Search again
           </button>
-        </p>
+        </div>
       )}
       {phase.name === "refutation" ? (
         <Refutation
@@ -167,18 +166,27 @@ export function ItemPlayer(props: ItemPlayerProps) {
           onMove={phase.name === "move" ? (uci) => dispatch({ type: "move", uci }) : undefined}
         />
       )}
-      {phase.name === "checking" && !failed && <p>Checking your move</p>}
-      {phase.name === "threat-pending" && <p>Finding a hint</p>}
-      {hint && <p data-testid="hint">{hint}</p>}
+      <div className="label-muted text-center">
+        {state.lastReply && <p>Opponent played {state.lastReply}</p>}
+        {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
+        {phase.name === "checking" && !failed && <p>Checking your move</p>}
+        {phase.name === "threat-pending" && <p>Finding a hint</p>}
+      </div>
+      {hint && (
+        <p data-testid="hint" className="card">
+          {hint}
+        </p>
+      )}
       {phase.name === "choose" && (
-        <div role="group" aria-label="Choices">
-          <p>Which move lost the most?</p>
+        <div role="group" aria-label="Choices" className="flex flex-col gap-2">
+          <p className="font-display text-xl">Which move lost the most?</p>
           {phase.choices.map((choice) => {
             const wrong = phase.wrong.includes(choice.uci);
             return (
               <button
                 key={choice.uci}
                 type="button"
+                className="btn-secondary w-full"
                 disabled={wrong}
                 aria-label={wrong ? `${choice.san}, wrong` : choice.san}
                 onClick={() => dispatch({ type: "pick", uci: choice.uci })}
@@ -190,24 +198,41 @@ export function ItemPlayer(props: ItemPlayerProps) {
         </div>
       )}
       {phase.name === "why" && (
-        <div role="group" aria-label="Why">
-          <p>Why is this move best?</p>
+        <div role="group" aria-label="Why" className="flex flex-col gap-2">
+          <p className="font-display text-xl">Why is this move best?</p>
           {phase.check.choices.map((fact) => (
-            <button key={fact} type="button" onClick={() => dispatch({ type: "answer", fact })}>
+            <button
+              key={fact}
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => dispatch({ type: "answer", fact })}
+            >
               {FACT_TEXT[fact]}
             </button>
           ))}
         </div>
       )}
-      {canHint && (
-        <button type="button" onClick={() => dispatch({ type: "hint" })}>
-          Hint
-        </button>
-      )}
-      {canSkip && (
-        <button type="button" onClick={() => dispatch({ type: "skip" })}>
-          Skip
-        </button>
+      {(canHint || canSkip) && (
+        <div className="mt-auto flex gap-2">
+          {canHint && (
+            <button
+              type="button"
+              className="btn-secondary flex-1"
+              onClick={() => dispatch({ type: "hint" })}
+            >
+              Hint
+            </button>
+          )}
+          {canSkip && (
+            <button
+              type="button"
+              className="btn-secondary flex-1"
+              onClick={() => dispatch({ type: "skip" })}
+            >
+              Skip
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

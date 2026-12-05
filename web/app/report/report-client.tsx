@@ -204,10 +204,7 @@ export function ReportClient({
           <legend className="sr-only">Site</legend>
           {(["lichess", "chesscom"] as const).map((value) => (
             // The native radio stays, visually hidden, so the label and arrow keys work.
-            <label
-              key={value}
-              className="flex h-11 cursor-pointer items-center rounded-full px-4 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--pm-outline)] has-[:checked]:bg-[var(--pm-text)] has-[:checked]:text-[var(--pm-base)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)]"
-            >
+            <label key={value} className="pill">
               <input
                 type="radio"
                 name="site"
@@ -257,11 +254,7 @@ export function ReportClient({
         {statusText(state, SITES[site].name)}
       </p>
       {state?.kind === "error" && (
-        <p
-          role="alert"
-          data-testid="report-error"
-          className="notice shadow-[inset_3px_0_0_var(--pm-error)]"
-        >
+        <p role="alert" data-testid="report-error" className="notice-error">
           {errorText(state.error, SITES[site].name)}
         </p>
       )}

@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 
-import { cells } from "@/app/session/board";
+import { cells, isDark } from "@/app/session/board";
 
 /** Props of {@link LeakBoard}. */
 export type LeakBoardProps = {
@@ -31,8 +31,7 @@ export function LeakBoard(props: LeakBoardProps) {
       className="grid aspect-square w-full grid-cols-8 overflow-hidden rounded-sm"
     >
       {cells(chess, color).map(({ square, text }) => {
-        // a1 is dark: file index plus rank is odd on dark squares.
-        const dark = (square.charCodeAt(0) - 97 + Number(square[1])) % 2 === 1;
+        const dark = isDark(square);
         const side = text === text.toUpperCase() ? "w" : "b";
         return (
           <div

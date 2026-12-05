@@ -39,3 +39,13 @@ test("Try again calls onRetry at any time", () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
+
+test("a step that gives check marks the checked king", () => {
+  // After 1. e4 f5: the line answers 2. Qh5+.
+  const fen = "rnbqkbnr/ppppp1pp/8/5p2/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+  render(<Refutation fen={fen} pv={["d1h5"]} orientation="white" onRetry={() => {}} />);
+  const king = () => screen.getByRole("button", { name: "e8 black king" });
+  expect(king().dataset.check).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Next move" }));
+  expect(king().dataset.check).toBe("true");
+});

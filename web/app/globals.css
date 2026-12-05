@@ -31,11 +31,8 @@
  * Radii by role: 6 board, 14 control, 18 card, 28 sheet.
  * Spacing: 4, 8, 12, 16, 20, 24, 32, 48. Screen margin 24.
  * Purple marks only the chess element and one primary button per screen.
- *
- * Provisional. The v1 card does not define these yet:
- * - Error colour: the board check colour.
- * - Focus ring: 2px in the text colour.
- * - Disabled: 50% opacity.
+ * Error, focus, disabled, hover and pressed: the v1 States section (Dec 5, 2026).
+ * Board marks: the v1 round 2 board legend.
  */
 :root {
   color-scheme: dark;
@@ -51,8 +48,28 @@
   --pm-accent-to: #ff4fd8;
   --pm-line: rgb(244 242 248 / 0.08);
   --pm-outline: rgb(244 242 248 / 0.22);
-  --pm-field-edge: rgb(244 242 248 / 0.12);
-  --pm-error: oklch(0.62 0.1 25);
+  --pm-input-edge: rgb(244 242 248 / 0.12);
+  --pm-error: #bb6d67;
+  --pm-focus: #f4f2f8;
+  --pm-focus-gap: #08070c;
+  --pm-disabled-bg: #1e1b27;
+  --pm-disabled-fg: #8a8698;
+  --pm-disabled-edge: #2e2a3a;
+  --pm-hover-from: #c287ff;
+  --pm-hover-to: #ff6de0;
+  --pm-pressed-from: #a35cf0;
+  --pm-pressed-to: #ec45c8;
+  --pm-secondary-hover: #1a1722;
+  --pm-secondary-hover-edge: rgb(244 242 248 / 0.45);
+  --pm-secondary-pressed: #24212d;
+  --pm-secondary-pressed-edge: rgb(244 242 248 / 0.6);
+  --pm-hatch-strong: rgb(240 212 140 / 0.62);
+  --pm-hatch-soft: rgb(240 212 140 / 0.28);
+  --pm-select-fill: rgb(244 242 248 / 0.2);
+  --pm-select-line: rgb(8 7 12 / 0.55);
+  --pm-mark: rgb(8 7 12 / 0.5);
+  --pm-check-tint: rgb(190 90 80 / 0.32);
+  --pm-check-wedge: #a84a45;
 
   --background: var(--pm-base);
   --foreground: var(--pm-text);
@@ -62,8 +79,8 @@
   --muted-foreground: var(--pm-muted);
   --destructive: var(--pm-error);
   --border: var(--pm-line);
-  --input: var(--pm-field-edge);
-  --ring: var(--pm-text);
+  --input: var(--pm-input-edge);
+  --ring: var(--pm-focus);
 }
 
 @layer base {
@@ -109,23 +126,78 @@
     font: 600 15px var(--font-sans);
     transition: transform 140ms;
   }
-  .btn-primary:active:not(:disabled),
-  .btn-secondary:active:not(:disabled) {
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(90deg, var(--pm-hover-from), var(--pm-hover-to));
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--pm-secondary-hover);
+      border-color: var(--pm-secondary-hover-edge);
+    }
+  }
+  .btn-primary:active:not(:disabled) {
+    background: linear-gradient(90deg, var(--pm-pressed-from), var(--pm-pressed-to));
     transform: scale(0.98);
   }
+  .btn-secondary:active:not(:disabled) {
+    background: var(--pm-secondary-pressed);
+    border-color: var(--pm-secondary-pressed-edge);
+    transform: scale(0.98);
+  }
+  /* Disabled: own colours, no opacity, no hover or press. */
   .btn-primary:disabled,
   .btn-secondary:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    border: 1px solid var(--pm-disabled-edge);
+    background: var(--pm-disabled-bg);
+    color: var(--pm-disabled-fg);
   }
   .field {
     height: 54px;
     padding: 0 16px;
     border-radius: 14px;
     background: var(--pm-surface);
-    box-shadow: inset 0 0 0 1px var(--pm-field-edge);
+    box-shadow: inset 0 0 0 1px var(--pm-input-edge);
     color: var(--pm-text);
     font: 600 16px var(--font-sans);
+  }
+  .field[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 1px var(--pm-error);
+  }
+  /* v1 States card 5: the edge turns white, then a base gap and a white ring. */
+  .field:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 1px var(--pm-focus),
+      0 0 0 2px var(--pm-focus-gap),
+      0 0 0 4px var(--pm-focus);
+  }
+  /* A round toggle: site radios on the report, promotion choices on the board. */
+  .pill {
+    display: inline-flex;
+    height: 44px;
+    cursor: pointer;
+    align-items: center;
+    padding: 0 16px;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1px var(--pm-outline);
+    color: var(--pm-text);
+    font: 600 14px var(--font-sans);
+  }
+  .pill:has(:checked) {
+    background: var(--pm-text);
+    color: var(--pm-base);
+  }
+  .pill:has(:focus-visible) {
+    outline: 2px solid var(--pm-focus);
+    outline-offset: 2px;
+  }
+  .pill:has(:disabled),
+  .pill:disabled {
+    cursor: not-allowed;
+    background: var(--pm-disabled-bg);
+    box-shadow: inset 0 0 0 1px var(--pm-disabled-edge);
+    color: var(--pm-disabled-fg);
   }
   .link {
     color: var(--pm-text);
@@ -144,11 +216,110 @@
     background: var(--pm-surface);
     padding: 14px 18px;
   }
+  .notice-error {
+    border-radius: 18px;
+    background: var(--pm-surface);
+    box-shadow: inset 0 0 0 1px var(--pm-error);
+    padding: 14px 18px;
+  }
+  .error-text {
+    color: var(--pm-error);
+  }
+  .label-muted {
+    color: var(--pm-muted);
+    font: 600 14px var(--font-sans);
+  }
   /* Report cards and stats (v1 screen 14). */
   .card {
     border-radius: 18px;
     background: var(--pm-surface);
     padding: 14px 16px;
+  }
+
+  /* Session board (board.tsx). Marks are data attributes. Layers, top first: focus, frame,
+     select fill, check wedges and tint, hatch, square colour. Dots and rings sit over pieces. */
+  .board {
+    overflow: hidden;
+  }
+  .board-square {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+  }
+  .board-piece {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .board-rank,
+  .board-file {
+    position: absolute;
+    font: 700 10px/1 var(--font-sans);
+    pointer-events: none;
+  }
+  .board-rank {
+    top: 3px;
+    left: 3px;
+  }
+  .board-file {
+    right: 3px;
+    bottom: 3px;
+  }
+  .board-square[data-shade="dark"] :is(.board-rank, .board-file) {
+    color: var(--pm-board-light);
+  }
+  .board-square[data-shade="light"] :is(.board-rank, .board-file) {
+    color: var(--pm-board-dark);
+  }
+  .board-square[data-last-move] {
+    background-image: repeating-linear-gradient(
+      45deg,
+      var(--pm-hatch-strong) 0 3px,
+      var(--pm-hatch-soft) 3px 7px
+    );
+  }
+  /* Four corner wedges, each 34% of the side, over the muted red tint. */
+  .board-square[data-check] {
+    background-image:
+      linear-gradient(135deg, var(--pm-check-wedge) 17%, transparent 17%),
+      linear-gradient(225deg, var(--pm-check-wedge) 17%, transparent 17%),
+      linear-gradient(45deg, var(--pm-check-wedge) 17%, transparent 17%),
+      linear-gradient(315deg, var(--pm-check-wedge) 17%, transparent 17%),
+      linear-gradient(var(--pm-check-tint), var(--pm-check-tint));
+  }
+  .board-square[aria-pressed="true"] {
+    background-image: linear-gradient(var(--pm-select-fill), var(--pm-select-fill));
+    box-shadow:
+      inset 0 0 0 3px var(--pm-text),
+      inset 0 0 0 4px var(--pm-select-line);
+  }
+  /* Inset, so an edge square or a neighbour never clips it: base gap, then a white ring. */
+  .board-square:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 2px var(--pm-focus-gap),
+      inset 0 0 0 4px var(--pm-focus);
+  }
+  .board-square[data-target]::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+  .board-square[data-target="move"]::after {
+    inset: 0;
+    background: radial-gradient(circle closest-side, var(--pm-mark) 28%, transparent 29%);
+  }
+  .board-square[data-target="capture"]::after {
+    inset: 2px;
+    background: radial-gradient(
+      circle closest-side,
+      transparent 79%,
+      var(--pm-mark) 80%,
+      var(--pm-mark) 99%,
+      transparent 100%
+    );
   }
 
   /* Landing horizon (horizon.tsx). */

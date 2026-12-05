@@ -39,6 +39,42 @@ export function Home() {
   );
 }
 
+/**
+ * The v1 session progress bar: one segment per item. Done items are white, the current one
+ * 42% and the rest 16%. Hidden from screen readers, since the text names the position.
+ *
+ * @param props - The component props.
+ * @param props.total - The item count.
+ * @param props.done - Items finished. The next one is current while playing.
+ * @param props.playing - False on the intro, where no item is current.
+ */
+export function Segments({
+  total,
+  done,
+  playing,
+}: {
+  total: number;
+  done: number;
+  playing: boolean;
+}) {
+  return (
+    <div aria-hidden="true" data-testid="segments" className="flex gap-1">
+      {Array.from({ length: total }, (_, i) => (
+        <div
+          key={i}
+          className={`h-[3px] flex-1 rounded-[2px] ${
+            i < done
+              ? "bg-foreground"
+              : i === done && playing
+                ? "bg-foreground/42"
+                : "bg-foreground/16"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Props of `SessionRun`. */
 export type SessionRunProps = {
   /** The items in play order. At least one. */
@@ -215,7 +251,8 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
   if (stage === "playing" && engine.status === "ready" && item) {
     return (
       <>
-        <p>
+        <Segments total={items.length} done={index} playing />
+        <p className="label-muted text-center">
           Item {index + 1} of {items.length}
         </p>
         <ItemPlayer
@@ -238,29 +275,33 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
 
   return (
     <>
-      <p>
+      <Segments total={items.length} done={0} playing={false} />
+      <h1 className="font-display mt-6 text-[32px] leading-tight tracking-[-0.01em]">
         Today&apos;s session: {items.length} {items.length === 1 ? "item" : "items"}
-      </p>
-      {engine.status === "failed" ? (
-        <p>
-          The engine did not load.{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setEngine({ status: "loading" });
-              setEngineTry((n) => n + 1);
-            }}
-          >
-            Try again
+      </h1>
+      <div className="mt-auto flex flex-col gap-3">
+        {engine.status === "failed" ? (
+          <div className="notice-error flex flex-col items-start gap-3">
+            <p>The engine did not load.</p>
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => {
+                setEngine({ status: "loading" });
+                setEngineTry((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : engine.status === "loading" ? (
+          <p className="label-muted text-center">Loading the engine</p>
+        ) : (
+          <button type="button" className="btn-primary w-full" onClick={begin}>
+            {started ? "Continue" : "Start"}
           </button>
-        </p>
-      ) : engine.status === "loading" ? (
-        <p>Loading the engine</p>
-      ) : (
-        <button type="button" onClick={begin}>
-          {started ? "Continue" : "Start"}
-        </button>
-      )}
+        )}
+      </div>
     </>
   );
 }

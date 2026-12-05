@@ -29,7 +29,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
     return (
       <>
         {params.signin === "failed" && (
-          <p data-testid="signin-error" role="status" className="notice">
+          <p data-testid="signin-error" role="status" className="notice-error">
             Sign-in failed. Try again.
           </p>
         )}

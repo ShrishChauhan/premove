@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { guestStore, seed } from "./guest-seed";
+
 // A guest plays the first session from a seeded IndexedDB record, with the real Stockfish WASM.
 // No cookie is sent, so the API answers today's session with 401. Engine runs can differ, so
 // every outcome rests on stored moves, and the which-blunder move hangs the queen.
@@ -56,40 +58,6 @@ const EXPECTED = [
   { item_id: ITEMS[2]!.item_id, correct: false, hints_used: 0, skipped: true },
   { item_id: ITEMS[3]!.item_id, correct: true, hints_used: 0, skipped: false },
 ];
-
-// Runs in the page: puts or reads the guest record. It opens the app's database at version 2
-// and creates both stores, as `openDb` in lib/report/store.ts does.
-function guestStore(value: unknown): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const opening = indexedDB.open("premove", 2);
-    opening.onupgradeneeded = () => {
-      for (const name of ["reports", "guest"]) {
-        if (!opening.result.objectStoreNames.contains(name)) {
-          opening.result.createObjectStore(name);
-        }
-      }
-    };
-    opening.onerror = () => reject(opening.error);
-    opening.onsuccess = () => {
-      const db = opening.result;
-      const tx = db.transaction("guest", "readwrite");
-      const req =
-        value === undefined
-          ? tx.objectStore("guest").get("current")
-          : tx.objectStore("guest").put(value, "current");
-      tx.oncomplete = () => {
-        db.close();
-        resolve(req.result);
-      };
-      tx.onerror = () => reject(tx.error);
-    };
-  });
-}
-
-async function seed(page: Page, record: unknown) {
-  await page.goto("/");
-  await page.evaluate(guestStore, record);
-}
 
 async function readRecord(page: Page) {
   const value = await page.evaluate(guestStore, undefined);

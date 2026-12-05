@@ -3,9 +3,10 @@ import { resolve } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
+import { seed } from "./guest-seed";
 import { emptyExport } from "./lichess-export";
 
-// Landing and report screenshots at phone width. CI uploads test-results/screenshots as an artifact,
+// Landing, report and session screenshots at phone width. CI uploads test-results/screenshots as an artifact,
 // so a reviewer sees the design without a phone.
 test.use({ viewport: { width: 390, height: 844 } });
 test.beforeEach(({ page }) => emptyExport(page));
@@ -69,4 +70,58 @@ test("report at 390 px, empty and with the golden report", async ({ page }) => {
   await expect(page.getByTestId("report-summary")).toBeVisible();
   await expect(page.getByRole("img", { name: /^Position, Black to move/ })).toBeVisible();
   await page.screenshot({ path: `${DIR}/report-full.png`, fullPage: true });
+});
+
+test("session at 390 px: intro, picked piece and square focus", async ({ page }) => {
+  test.setTimeout(120_000);
+  // A guest record with one item: the white rook on d1 can take the queen on d8.
+  await seed(page, {
+    version: 1,
+    clientId: "6f1c1a52-6a43-4a6e-9a39-6e1f6f0c2b12",
+    username: "FakeUser",
+    createdAt: "2026-12-06T10:00:00.000Z",
+    status: "scheduled",
+    upload: "pending",
+    items: [
+      {
+        item_id: "ccccccc3:33:anything_here",
+        epd: "3q2k1/5p1p/6p1/8/8/8/5PPP/3R2K1 w - -",
+        kind: "anything_here",
+        role: "core",
+        rating: null,
+        solution_uci: ["d1d8"],
+        source: "user_game",
+        themes: [],
+        game_id: "ccccccc3",
+        ply: 33,
+      },
+    ],
+    attempts: [],
+  });
+  await page.goto("/session");
+  const start = page.getByRole("button", { name: "Start" });
+  await expect(start).toBeVisible({ timeout: 60_000 });
+  await page.screenshot({ path: `${DIR}/session-intro.png`, fullPage: true });
+
+  await start.click();
+  // The click waits until the board takes moves, after the item search.
+  await page.getByRole("button", { name: "d1 white rook" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "d8 black queen" })).toHaveAttribute(
+    "data-target",
+    "capture",
+  );
+  await page.screenshot({ path: `${DIR}/session-item.png`, fullPage: true });
+
+  // Keyboard focus: Tab moves on from d1 to e1 (dark), f1 (light), g1, h1 (light corner).
+  const board = page.locator(".board");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "e1", exact: true })).toBeFocused();
+  await board.screenshot({ path: `${DIR}/session-focus-dark.png` });
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "f1", exact: true })).toBeFocused();
+  await board.screenshot({ path: `${DIR}/session-focus.png` });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "h1", exact: true })).toBeFocused();
+  await board.screenshot({ path: `${DIR}/session-focus-corner.png` });
 });
