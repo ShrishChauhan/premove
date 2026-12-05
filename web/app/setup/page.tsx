@@ -13,11 +13,13 @@ async function SetupFromApi() {
     sessionCookieHeader(await cookies()),
   );
 
-  if (settings === "unreachable") return <p>Setup is not available right now.</p>;
+  if (settings === "unreachable") {
+    return <p className="notice-error">Setup is not available right now.</p>;
+  }
   if (settings === "signed-out") {
     return (
       <>
-        <p>Sign in to set up training.</p>
+        <p className="label-muted">Sign in to set up training.</p>
         <SignIn />
       </>
     );
@@ -25,12 +27,14 @@ async function SetupFromApi() {
   return <SetupForm saved={settings === "not-set" ? null : settings} />;
 }
 
-/** Setup page: the training settings on a plain screen (D2). Later sessions add the design. */
+/** Setup page: the training settings (D2), styled after the v1 Account screen 16. */
 export default function SetupPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-semibold">Training settings</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+    <main className="mx-auto flex min-h-dvh max-w-[430px] flex-col gap-5 p-6">
+      <h1 className="font-display mt-6 text-[32px] leading-tight tracking-[-0.01em]">
+        Training settings
+      </h1>
+      <Suspense fallback={<p className="label-muted">Loading…</p>}>
         <SetupFromApi />
       </Suspense>
     </main>

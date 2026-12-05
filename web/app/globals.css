@@ -363,4 +363,14 @@
   .hz-dot {
     fill: var(--pm-text);
   }
+  .hz-step-off {
+    stroke: rgb(244 242 248 / 0.24);
+  }
+  .hz-mark-off {
+    fill: rgb(244 242 248 / 0.04);
+    stroke: rgb(244 242 248 / 0.3);
+  }
+  .hz-dot-off {
+    fill: rgb(244 242 248 / 0.5);
+  }
 }

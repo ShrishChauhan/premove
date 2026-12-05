@@ -408,3 +408,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | design-session | A selected square that is also the last move shows the frame, not the hatch. Focus replaces the frame shadow | open | Cowork: confirm the layer order
 2026-12-06 | design-session | Board coordinates use a fixed 10 px font, not 22% of the square as in v1 | open | F4: scale with container units if needed
 2026-12-06 | design-session | Item status lines ("Checking your move") have no live region. Left out to keep behaviour unchanged | open | F4 accessibility pass
+2026-12-06 | design-session-end | Board squares share one box-shadow for focus and the selection frame. Split them into separate layers | open | F4
+2026-12-06 | design-session-end | The push prompt card has no muted line. A new line would change copy, which waits for the copy pass | open | Copy pass
+2026-12-06 | design-session-end | The diff is about 443 lines, over the 400 split line. Setup stayed in the last commits (e1a57dd, 30cf0b5) | open | Cowork: accept, or drop both commits and plan F3c
+2026-12-06 | design-session-end | Playwright check() timed out on sr-only setup radios. Setup pills lay a clear radio over the pill instead. The report site picker still uses sr-only | open | Cowork: align the report picker in F4 if wanted
+2026-12-06 | design-session-end | The report site picker uses sr-only radios. Move it to the clear overlay radio used in setup | open | F4

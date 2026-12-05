@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { Horizon, ROUTE } from "@/app/horizon";
+import { Horizon, litSquares, ROUTE } from "@/app/horizon";
 
 const FILES = "abcdefgh";
 
@@ -35,4 +35,49 @@ test("draws 64 squares, marks the 8 route squares, and hides from screen readers
   );
   expect(marked).toEqual([...ROUTE]);
   expect(container.querySelectorAll("[data-step]")).toHaveLength(7);
+});
+
+test.each([
+  [0, 0, 0],
+  [0, 5, 0],
+  [6, 8, 6],
+  [1, 2, 4],
+  [1, 3, 3],
+  [2, 3, 5],
+  [5, 5, 8],
+  [1, 17, 1],
+  [15, 16, 7],
+])("litSquares(%i, %i) lights %i", (solved, total, lit) => {
+  expect(litSquares(solved, total)).toBe(lit);
+});
+
+test("a partial route lights the first marks and the steps between them", () => {
+  const { container } = render(<Horizon lit={3} />);
+  const marks = [...container.querySelectorAll("[data-route]")];
+  expect(marks.map((el) => el.hasAttribute("data-lit"))).toEqual([
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const steps = [...container.querySelectorAll("[data-step]")];
+  expect(steps.map((el) => el.hasAttribute("data-lit"))).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+test("the default horizon lights the whole route", () => {
+  const { container } = render(<Horizon />);
+  expect(container.querySelectorAll("[data-route][data-lit]")).toHaveLength(8);
+  expect(container.querySelectorAll("[data-step][data-lit]")).toHaveLength(7);
 });

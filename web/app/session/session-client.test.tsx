@@ -17,16 +17,20 @@ import type { SyncCalls } from "@/lib/session/sync";
 type TodayItem = components["schemas"]["TodayItem"];
 type TodaySession = components["schemas"]["TodaySession"];
 
-// The item player stands in as two buttons that end the item: Finish skips it, Play plays it.
+// The item player stands in as buttons that end the item: Solve solves it, Finish skips it,
+// Play plays it and misses.
 vi.mock("@/app/session/item-player", () => ({
   ItemPlayer: ({ item, onDone }: ItemPlayerProps) => {
-    const end = (skipped: boolean) =>
+    const end = (skipped: boolean, correct = false) =>
       onDone(
-        { item_id: item.item_id, correct: false, hints_used: 0, skipped, time_ms: 5 },
+        { item_id: item.item_id, correct, hints_used: 0, skipped, time_ms: 5 },
         { dropped: false },
       );
     return (
       <>
+        <button type="button" onClick={() => end(false, true)}>
+          Solve {item.item_id}
+        </button>
         <button type="button" onClick={() => end(true)}>
           Finish {item.item_id}
         </button>
@@ -170,6 +174,18 @@ test("start posts once, plays each item, then shows the end screen", async () =>
   expect(api.saveAttempt).toHaveBeenCalledTimes(2);
   expect(api.startSession).toHaveBeenCalledTimes(1);
   expect(await screen.findByText("Results saved")).toBeTruthy();
+});
+
+test("the end screen counts solves and lights the route by the solved share", async () => {
+  answer(today());
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Solve item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-2" }));
+
+  expect(await screen.findByText("Session done")).toBeTruthy();
+  expect(screen.getByTestId("end-count").textContent).toBe("Session complete · 1 of 2 solved");
+  expect(document.querySelectorAll("[data-route][data-lit]")).toHaveLength(4);
 });
 
 test("a failed save shows the next item at once", async () => {

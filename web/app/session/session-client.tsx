@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { GuestSignIn, Home, SessionRun } from "@/app/session/session-run";
 import { SignIn } from "@/app/sign-in";
@@ -21,6 +21,22 @@ import { guestCalls, type GuestRecord, loadGuest } from "@/lib/session/guest-sto
 function playable(session: TodaySession): session is TodaySession & { session_id: string } {
   const open = session.status === "scheduled" || session.status === "started";
   return open && session.session_id !== null && session.items.length > 0;
+}
+
+/**
+ * A screen with no session to play: a display heading, then its actions at the bottom.
+ *
+ * @param props - The component props.
+ * @param props.title - The heading text.
+ * @param props.children - The actions.
+ */
+function Message({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h1 className="font-display mt-6 text-[28px] leading-tight tracking-[-0.01em]">{title}</h1>
+      <div className="mt-auto flex flex-col gap-3">{children}</div>
+    </>
+  );
 }
 
 /**
@@ -65,14 +81,13 @@ export function SessionClient() {
     };
   }, [loadTry]);
 
-  if (today === "loading") return <p>Loading today&apos;s session</p>;
+  if (today === "loading") return <p className="label-muted">Loading today&apos;s session</p>;
   if (today === "signed-out") {
     if (guest?.status === "completed") {
       return (
-        <>
-          <p>First session done</p>
+        <Message title="First session done">
           <GuestSignIn site={providerOf(guest)} />
-        </>
+        </Message>
       );
     }
     if (guest && guest.items.length > 0) {
@@ -88,23 +103,21 @@ export function SessionClient() {
       );
     }
     return (
-      <>
-        <p>Sign in to train.</p>
+      <Message title="Sign in to train.">
         <SignIn />
-        <Link className="underline" href="/report">
+        <Link className="link self-center" href="/report">
           Get your report
         </Link>
-      </>
+      </Message>
     );
   }
   if (today === "setup") {
     return (
-      <>
-        <p>Finish setup first.</p>
-        <Link className="underline" href="/setup">
+      <Message title="Finish setup first.">
+        <Link className="btn-primary w-full" href="/setup">
           Training settings
         </Link>
-      </>
+      </Message>
     );
   }
   const status = today === "error" ? "error" : today.session.status;
@@ -115,19 +128,19 @@ export function SessionClient() {
       missed: "This session was missed.",
     }[status];
     return (
-      <>
-        <p>{text}</p>
-        <Home />
-      </>
+      <Message title={text}>
+        <Home className="btn-primary w-full" />
+      </Message>
     );
   }
   const session = typeof today === "object" && playable(today.session) ? today.session : null;
   if (!session) {
     return (
-      <>
+      <div className="notice-error flex flex-col items-start gap-3">
         <p>Could not load today&apos;s session.</p>
         <button
           type="button"
+          className="btn-secondary w-full"
           onClick={() => {
             setToday("loading");
             setLoadTry((n) => n + 1);
@@ -135,7 +148,7 @@ export function SessionClient() {
         >
           Try again
         </button>
-      </>
+      </div>
     );
   }
 

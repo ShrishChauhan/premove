@@ -45,11 +45,25 @@ const [HORIZON_LEFT, HORIZON_Y] = project(0, 8);
 const [HORIZON_RIGHT] = project(8, 8);
 
 /**
+ * How many route squares a session lights: 8 times the solved share, rounded.
+ * Any solve lights at least 1. A session with any unsolved item lights at most 7.
+ * @param solved Items solved without a skip.
+ * @param total Items counted, without dropped ones.
+ */
+export function litSquares(solved: number, total: number): number {
+  if (total <= 0 || solved <= 0) return 0;
+  if (solved >= total) return ROUTE.length;
+  return Math.min(ROUTE.length - 1, Math.max(1, Math.round((ROUTE.length * solved) / total)));
+}
+
+/**
  * The tilted board behind the landing hero, with the knight route drawn in purple.
  * Decoration only. It fades to the page colour before the text starts.
  * This draws the final frame. The trace-once motion comes later (F4).
+ * @param props - The component props.
+ * @param props.lit - Route squares to light, from b1 on. Unlit ones draw dim and dashed.
  */
-export function Horizon() {
+export function Horizon({ lit = ROUTE.length }: { lit?: number }) {
   return (
     <div aria-hidden="true" className="pointer-events-none mx-auto w-full max-w-[390px]">
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="block h-auto w-full overflow-visible">
@@ -130,35 +144,63 @@ export function Horizon() {
         </g>
         {STOPS.slice(1).map((to, i) => {
           const from = STOPS[i] ?? to;
+          const on = i + 1 < lit;
           return (
-            <g key={to.square} data-step={i + 1}>
-              <line
-                x1={from.x}
-                y1={from.y}
-                x2={to.x}
-                y2={to.y}
-                className="hz-step-glow"
-                strokeWidth="5"
-                strokeLinecap="round"
+            <g key={to.square} data-step={i + 1} data-lit={on || undefined}>
+              {on ? (
+                <>
+                  <line
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    className="hz-step-glow"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    stroke="url(#pm-hz-route)"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <line
+                  x1={from.x}
+                  y1={from.y}
+                  x2={to.x}
+                  y2={to.y}
+                  className="hz-step-off"
+                  strokeWidth="1"
+                  strokeDasharray="2 3"
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
+          );
+        })}
+        {STOPS.map(({ square, file, rank, x, y, depth }, i) => {
+          const on = i < lit;
+          return (
+            <g key={square} data-route={square} data-lit={on || undefined}>
+              <polygon
+                points={quad(file, rank, 0.07)}
+                className={on ? "hz-mark" : "hz-mark-off"}
+                strokeWidth={on ? 1 : 0.8}
               />
-              <line
-                x1={from.x}
-                y1={from.y}
-                x2={to.x}
-                y2={to.y}
-                stroke="url(#pm-hz-route)"
-                strokeWidth="1.4"
-                strokeLinecap="round"
+              <circle
+                cx={x}
+                cy={y}
+                r={Math.max(1.3, 2.6 / depth)}
+                className={on ? "hz-dot" : "hz-dot-off"}
               />
             </g>
           );
         })}
-        {STOPS.map(({ square, file, rank, x, y, depth }) => (
-          <g key={square} data-route={square}>
-            <polygon points={quad(file, rank, 0.07)} className="hz-mark" strokeWidth="1" />
-            <circle cx={x} cy={y} r={Math.max(1.3, 2.6 / depth)} className="hz-dot" />
-          </g>
-        ))}
       </svg>
     </div>
   );
