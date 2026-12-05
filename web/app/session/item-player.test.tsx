@@ -158,3 +158,13 @@ test("an answer after unmount changes nothing", async () => {
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(onDone).not.toHaveBeenCalled();
 });
+
+test("item status lines sit in a status region that stays mounted", async () => {
+  const engine = fakeEngine();
+  engine.searchAfter = vi.fn(() => new Promise<Line[]>(() => {}));
+  render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
+  const status = screen.getByRole("status");
+  await play("a2a3");
+  expect(await within(status).findByText("Checking your move")).toBeTruthy();
+  expect(screen.getByRole("status")).toBe(status);
+});

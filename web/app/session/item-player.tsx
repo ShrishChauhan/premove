@@ -166,7 +166,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
           onMove={phase.name === "move" ? (uci) => dispatch({ type: "move", uci }) : undefined}
         />
       )}
-      <div className="label-muted text-center">
+      <div role="status" className="label-muted text-center">
         {state.lastReply && <p>Opponent played {state.lastReply}</p>}
         {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
         {phase.name === "checking" && !failed && <p>Checking your move</p>}
