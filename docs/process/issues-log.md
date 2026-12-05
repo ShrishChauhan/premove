@@ -415,3 +415,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | design-session-end | The report site picker uses sr-only radios. Move it to the clear overlay radio used in setup | fixed | feat/design-motion
 2026-12-06 | design-motion | Page transitions (roadmap line) stay out of F4. React ViewTransition in Next needs an experimental flag | open | Later pass
 2026-12-06 | design-motion | The engine loading line sits in an always-mounted status paragraph, hidden while empty, so its change is announced | fixed | session-run.tsx
+2026-12-06 | design-motion | chesscom-guest.spec.ts flaked in CI (also on F3b): a lost pre-hydration Analyze click, and a reload before the guest session saved | fixed | The spec retries Analyze with toPass and waits for the session link before the reload

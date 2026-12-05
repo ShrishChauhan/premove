@@ -131,12 +131,18 @@ test("a Chess.com guest keeps the report and first session after Google sign-in 
   await expect(page).toHaveURL("/report?site=chesscom");
   await expect(page.getByText(NOT_AFFILIATED)).toBeVisible();
 
-  await page.getByLabel("Chess.com username").fill(USERNAME);
-  await page.getByRole("button", { name: "Analyze" }).click();
+  // A fill or click before hydration is lost, so retry until the run starts.
+  await expect(async () => {
+    await page.getByLabel("Chess.com username").fill(USERNAME);
+    await page.getByRole("button", { name: "Analyze" }).click();
+    await expect(page.getByTestId("report-status")).not.toHaveText("Ready", { timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full", {
     timeout: 270_000,
   });
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
+  // The session link shows once the guest session is saved. A reload before it loses it.
+  await expect(page.getByRole("link", { name: "Play your first session" })).toBeVisible();
   await expect(page).toHaveURL(`/report?site=chesscom&user=${USERNAME}`);
 
   // A reload shows the saved report with no new Chess.com request.
