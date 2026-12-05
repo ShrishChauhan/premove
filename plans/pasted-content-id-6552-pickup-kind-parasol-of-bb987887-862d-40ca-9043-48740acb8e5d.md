@@ -1,6 +1,6 @@
 # Chess.com onboarding, part 2: Chess.com link and browser import, with the rating map
 
-- Status: in progress. PR 2a done (step 11, #133). PR 2b built (steps 1 to 15). Next: 2c step 1.
+- Status: in progress. PR 2a done (#133). PR 2b done (#134). PR 2c built (steps 1 to 7, 9 to 11, #135). Step 8 (E2E spec) stopped: the e2e seed cannot make a user without Lichess.
 - Session: CC2 in `docs/product/phase-f-decisions.md` (build order item 2 in `docs/product/chesscom-design.md`)
 - Task: A Google-only user links a Chess.com username. The browser imports their public games. The planner reads their ratings on the Lichess scale.
 - Branch: three PRs, each from main after the previous one merges. `feat/chesscom-parse` (2a), `feat/chesscom-link-api` (2b), `feat/chesscom-import-web` (2c).
