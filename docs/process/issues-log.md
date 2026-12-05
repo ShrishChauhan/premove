@@ -399,3 +399,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | design-landing-report | CI build failed: a Bash heredoc wrote the page ellipsis as one Windows-1252 byte | fixed | Python edit scripts now replace that byte. Lesson added
 2026-12-05 | design-landing-report | Error colour, focus ring and disabled state are not on the v1 token card | open | Cowork: define them in the design system before F3
 2026-12-05 | design-landing-report | The v1 horizon uses faint white squares, not Slate. The plan said Slate | open | Cowork: confirm the v1 look is intended
+2026-12-06 | design-report | Cancel stays visible and disabled when no analysis runs. Kept to avoid a behaviour change | open | Cowork: decide in F4 whether to hide it when idle
+2026-12-06 | design-report | Cards leave out slow flexible moves and play frequency. The plan listed neither | open | Cowork: confirm or add them in a later card pass
+2026-12-06 | design-report | The report-kind tag shows the raw words full or partial, since e2e checks them | open | Later session: friendlier label with a test change
+2026-12-06 | design-report | The report status line has no live region for screen readers | open | F4 accessibility pass

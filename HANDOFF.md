@@ -3,36 +3,34 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-12-05
-- Task: F2a, landing, sign-in and guest upload to Premove Design System v1. Plan: `plans/pasted-content-id-b96a-pickup-serene-riddle-of-8ee496bc-7521-4b0b-a007-53d5f21988a8.md`.
-- Branch: feat/design-landing-report. PR #138 open, CI green.
+- Date: 2026-12-06
+- Task: F2b, report page to Premove Design System v1. Plan: `plans/pasted-content-id-9350-pickup-refactored-kahn-of-96606abb-4371-415e-9479-cf37d1414855.md`.
+- Branch: feat/design-report. PR #139 open, CI green.
 - Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- `web/app/horizon.tsx`: `Horizon` (SVG, v1 projection `project`, `quad`) and `ROUTE` b1 to b6. Final frame only. Test first: `horizon.test.tsx`.
-- `web/app/globals.css`: `--pm-*` tokens from the v1 token card. Dark only. `.btn-primary`, `.btn-secondary`, `.field`, `.link`, `.eyebrow`, `.notice`, `hz-*` classes. Provisional block: error colour, focus ring, disabled.
-- `web/app/layout.tsx`: Outfit 700 and Manrope 400/600 via `next/font/google`. `viewport` dark, theme colour.
-- `page.tsx`, `sign-in.tsx`, `report-links.tsx`, `guest-upload.tsx` restyled. Test ids, labels and messages unchanged.
-- Pieces: `docs/design/chess-set/` committed, copied to `web/public/pieces/`.
-- CI: "Purple only through tokens" step in the web job. `web/e2e/screenshots.spec.ts` at 390 px, artifact `landing-screenshots-390px`.
-- Docs: phase-f F2 and F8 rows, glossary Horizon, chess-set README, design-notes line.
+- `web/lib/report/format.ts`: `percent`, `rateText`, `count`, `NOT_ENOUGH`. Test first: `format.test.ts`.
+- `web/app/report/leak-board.tsx`: `LeakBoard({ fen, color, caption })`, static Slate grid, `role="img"` label. Test first: `leak-board.test.tsx`.
+- `web/app/report/report-cards.tsx`: `ReportCards` (summary `report-summary`, leak, style, clock, areas), `LEAK_TEXT`. Count-and-total rule as a comment. Test first: `report-cards.test.tsx`.
+- `web/app/report/report-client.tsx`: v1 header, radio pills, `.field`, primary switches to "Play your first session" once ready.
+- `web/app/session/board.tsx`: exports `cells` and `Cell` only. `globals.css`: `.card`.
+- E2E: `report-flow.spec.ts` reads the saved report from IndexedDB. `screenshots.spec.ts` adds `report-empty.png`, `report-full.png`.
+- Docs: phase-f F2 row result.
 
 ## In progress (exact stopping point)
 - None.
 
 ## Decisions made
-- Decisions 1 to 6 as recommended. h1 stays "Premove". The kept subline sits under it.
-- v1 replaced: type scale, radii (controls 14 px, not a 32 px pill), spacing, input and secondary styles.
-- Horizon follows the v1 SVG projection, not the planned CSS grid tilt.
+- Decisions 1 to 4 as recommended (Shrish approved). `report-json` removed.
 
 ## Open problems / failing tests
 - No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-05 design-landing-report, 3 lines.
+- Issues: docs/process/issues-log.md, 2026-12-06 design-report, 4 lines.
 
 ## Tests
-- Local: eslint, tsc, format:check clean. Web vitest app/ 145 passed.
-- CI on #138 green: web, e2e, docker, lint, secrets, python, ml.
+- Local: lint, typecheck, format:check clean. Vitest app/ lib/report/: 26 files, 187 passed.
+- CI on #139 green: web, e2e, docker, lint, secrets. Artifact holds both report screenshots.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/design-landing-report` and the screenshot artifact.
-2. Shrish merges #138 with tools/merge-pr.ps1. Then /pickup F2b on `feat/design-report`.
+1. Cowork reviews `git diff main...feat/design-report` and artifact `landing-screenshots-390px`.
+2. Shrish merges #139 with tools/merge-pr.ps1. Then /pickup F3 on `feat/design-session`.

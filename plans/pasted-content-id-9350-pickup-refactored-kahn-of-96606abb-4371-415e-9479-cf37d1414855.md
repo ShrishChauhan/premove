@@ -1,6 +1,6 @@
 # F2b: Report page to Premove Design System v1
 
-- Status: draft
+- Status: done
 - Session: F2b (Phase F, `docs/product/phase-f-decisions.md` row F2)
 - Task: Restyle the report page and render the report as cards, with a static Slate board for the leak position.
 - Branch: `feat/design-report`, from main. `gh pr view 138` shows MERGED (2026-12-05 13:07 UTC).
