@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { seed } from "./guest-seed";
 import { emptyExport } from "./lichess-export";
@@ -12,6 +12,30 @@ test.use({ viewport: { width: 390, height: 844 } });
 test.beforeEach(({ page }) => emptyExport(page));
 
 const DIR = "test-results/screenshots";
+
+// A correct critical item may ask the why check. Engine runs differ, so answer it when shown.
+async function answerWhy(page: Page, next: Locator) {
+  const why = page.getByRole("group", { name: "Why" });
+  await expect(why.or(next)).toBeVisible({ timeout: 60_000 });
+  if (await why.isVisible()) await why.getByRole("button").first().click();
+  await expect(next).toBeVisible({ timeout: 60_000 });
+}
+
+// Both items: the white rook on d1 can take the queen on d8.
+function rookItem(game: string, ply: number) {
+  return {
+    item_id: `${game}:${ply}:anything_here`,
+    epd: "3q2k1/5p1p/6p1/8/8/8/5PPP/3R2K1 w - -",
+    kind: "anything_here",
+    role: "core",
+    rating: null,
+    solution_uci: ["d1d8"],
+    source: "user_game",
+    themes: [],
+    game_id: game,
+    ply,
+  };
+}
 
 test("landing at 390 px, signed out and signed in", async ({ page }) => {
   await page.goto("/");
@@ -72,9 +96,9 @@ test("report at 390 px, empty and with the golden report", async ({ page }) => {
   await page.screenshot({ path: `${DIR}/report-full.png`, fullPage: true });
 });
 
-test("session at 390 px: intro, picked piece and square focus", async ({ page }) => {
+test("session at 390 px: intro, picked piece, square focus and end", async ({ page }) => {
   test.setTimeout(120_000);
-  // A guest record with one item: the white rook on d1 can take the queen on d8.
+  // A guest record with two items. Item 1 is solved and item 2 skipped: 4 of 8 squares lit.
   await seed(page, {
     version: 1,
     clientId: "6f1c1a52-6a43-4a6e-9a39-6e1f6f0c2b12",
@@ -82,20 +106,7 @@ test("session at 390 px: intro, picked piece and square focus", async ({ page })
     createdAt: "2026-12-06T10:00:00.000Z",
     status: "scheduled",
     upload: "pending",
-    items: [
-      {
-        item_id: "ccccccc3:33:anything_here",
-        epd: "3q2k1/5p1p/6p1/8/8/8/5PPP/3R2K1 w - -",
-        kind: "anything_here",
-        role: "core",
-        rating: null,
-        solution_uci: ["d1d8"],
-        source: "user_game",
-        themes: [],
-        game_id: "ccccccc3",
-        ply: 33,
-      },
-    ],
+    items: [rookItem("ccccccc3", 33), rookItem("ccccccc4", 35)],
     attempts: [],
   });
   await page.goto("/session");
@@ -124,4 +135,15 @@ test("session at 390 px: intro, picked piece and square focus", async ({ page })
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "h1", exact: true })).toBeFocused();
   await board.screenshot({ path: `${DIR}/session-focus-corner.png` });
+
+  // The rook is still picked. Take the queen, then skip item 2.
+  await page.getByRole("button", { name: "d8 black queen" }).click();
+  await answerWhy(page, page.getByText("Item 2 of 2"));
+  await page.getByRole("button", { name: "Skip" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Session done" })).toBeVisible();
+  await expect(page.getByTestId("end-count")).toHaveText("Session complete · 1 of 2 solved");
+  await expect(page.getByTestId("save-state")).toHaveText("Saved on this device", {
+    timeout: 30_000,
+  });
+  await page.screenshot({ path: `${DIR}/session-end.png`, fullPage: true });
 });

@@ -408,3 +408,5 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | design-session | A selected square that is also the last move shows the frame, not the hatch. Focus replaces the frame shadow | open | Cowork: confirm the layer order
 2026-12-06 | design-session | Board coordinates use a fixed 10 px font, not 22% of the square as in v1 | open | F4: scale with container units if needed
 2026-12-06 | design-session | Item status lines ("Checking your move") have no live region. Left out to keep behaviour unchanged | open | F4 accessibility pass
+2026-12-06 | design-session-end | Board squares share one box-shadow for focus and the selection frame. Split them into separate layers | open | F4
+2026-12-06 | design-session-end | The push prompt card has no muted line. A new line would change copy, which waits for the copy pass | open | Copy pass
