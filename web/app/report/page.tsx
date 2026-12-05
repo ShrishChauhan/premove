@@ -15,7 +15,7 @@ async function ReportFromUrl({ searchParams }: Pick<PageProps<"/report">, "searc
 }
 
 /**
- * Report page: the report flow on plain screens (C7a). C7 and C8 build the design.
+ * Report page: the report flow and the report cards in the v1 design (F2b).
  *
  * `?site=` holds the report site, `lichess` or `chesscom`. `?user=` holds the username on it.
  * A reload shows the saved report.
@@ -24,7 +24,13 @@ async function ReportFromUrl({ searchParams }: Pick<PageProps<"/report">, "searc
  */
 export default function ReportPage(props: PageProps<"/report">) {
   return (
-    <Suspense fallback={<p className="p-6">Loading…</p>}>
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-[480px] px-6 pt-6">
+          <p className="text-muted-foreground text-sm">Loading…</p>
+        </main>
+      }
+    >
       <ReportFromUrl searchParams={props.searchParams} />
     </Suspense>
   );

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import type { Report } from "@premove/chess-core";
 import { expect, type Page, test } from "@playwright/test";
 
 // The report flow (C7a) with a mocked Lichess export and the real engine.
@@ -19,6 +20,26 @@ const CORS = { "access-control-allow-origin": "*" };
 async function mockExport(page: Page, status = 200, body = NDJSON) {
   await page.route(EXPORT, (route) =>
     route.fulfill({ status, headers: CORS, contentType: "application/x-ndjson", body }),
+  );
+}
+
+// Reads the saved report from IndexedDB: what a reload shows (F2b Decision 2).
+async function savedReport(page: Page, key: string) {
+  return page.evaluate(
+    (name) =>
+      new Promise<{ kind: string; report: Report }>((done, fail) => {
+        const open = indexedDB.open("premove");
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction("reports").objectStore("reports").get(name);
+          get.onerror = () => fail(get.error);
+          get.onsuccess = () => {
+            open.result.close();
+            done(get.result);
+          };
+        };
+      }),
+    key,
   );
 }
 
@@ -42,8 +63,9 @@ test("reaches the full report after a partial report, and a reload keeps it", as
     "href",
     "/session",
   );
-  const json = await page.getByTestId("report-json").textContent();
-  const report = JSON.parse(json ?? "{}");
+  const saved = await savedReport(page, "thibault");
+  expect(saved.kind).toBe("full");
+  const report = saved.report;
   expect(report.username).toBe("thibault");
   expect(report.sample.games).toBeGreaterThan(20);
   expect(report.sample.games).toBeLessThanOrEqual(25);
@@ -51,10 +73,13 @@ test("reaches the full report after a partial report, and a reload keeps it", as
   // Line searches give Lichess moves a criticality, so the rate rests on more than engine moves.
   expect(report.style.criticalShare.total).toBeGreaterThan(report.sample.engineMoves);
 
+  const summary = await page.getByTestId("report-summary").textContent();
+  expect(summary).toContain(String(report.sample.games));
+
   await page.reload();
   await expect(page.getByTestId("report-kind")).toHaveText("full");
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
-  await expect(page.getByTestId("report-json")).toHaveText(json!);
+  await expect(page.getByTestId("report-summary")).toHaveText(summary!);
 });
 
 test("stops the analysis on cancel", async ({ page }) => {

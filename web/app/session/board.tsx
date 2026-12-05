@@ -35,7 +35,8 @@ export type BoardProps = {
   onMove?: (uci: string) => void;
 };
 
-type Cell = { square: Square; label: string; text: string };
+/** One square in display order: its name, its accessible label and its FEN letter. */
+export type Cell = { square: Square; label: string; text: string };
 
 /**
  * Builds the 64 squares in display order.
@@ -44,7 +45,7 @@ type Cell = { square: Square; label: string; text: string };
  * @param orientation - The side at the bottom.
  * @returns Rows from top to bottom, files from left to right.
  */
-function cells(chess: Chess, orientation: "white" | "black"): Cell[] {
+export function cells(chess: Chess, orientation: "white" | "black"): Cell[] {
   const ranks = orientation === "white" ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
   const files = orientation === "white" ? FILES : [...FILES].reverse();
   return ranks.flatMap((rank) =>

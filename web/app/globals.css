@@ -144,6 +144,12 @@
     background: var(--pm-surface);
     padding: 14px 18px;
   }
+  /* Report cards and stats (v1 screen 14). */
+  .card {
+    border-radius: 18px;
+    background: var(--pm-surface);
+    padding: 14px 16px;
+  }
 
   /* Landing horizon (horizon.tsx). */
   .hz-glow-core {

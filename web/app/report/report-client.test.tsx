@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import type { Report } from "@premove/chess-core";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -7,13 +10,20 @@ import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import * as run from "@/lib/report/run-report";
 import * as reports from "@/lib/report/store";
 
+const GOLDEN: Report = JSON.parse(
+  readFileSync(
+    resolve(process.cwd(), "../packages/chess-core/fixtures/golden-report.json"),
+    "utf8",
+  ),
+);
+
 const SAVED: reports.SavedReport = {
   version: reports.STORE_VERSION,
   provider: "chesscom",
   username: "CCGuest",
   kind: "full",
   savedAt: "2026-12-05T10:00:00.000Z",
-  report: { username: "CCGuest" } as unknown as Report,
+  report: { ...GOLDEN, username: "CCGuest" },
 };
 
 let fetchSpy: ReturnType<typeof vi.fn>;
@@ -76,4 +86,15 @@ test("Analyze on a new Chess.com name runs the report and keeps the site in the 
   await waitFor(() => expect(runReport).toHaveBeenCalledTimes(1));
   expect(runReport.mock.calls[0]![0]).toBe("CCGuest");
   expect(window.location.search).toBe("?site=chesscom&user=CCGuest");
+});
+
+test("a saved full report shows the summary cards", async () => {
+  vi.mocked(reports.loadReport).mockResolvedValue(SAVED);
+
+  render(<ReportClient initialSite="chesscom" initialUser="CCGuest" />);
+
+  const summary = await screen.findByTestId("report-summary");
+  expect(summary.textContent).toContain("1,402");
+  expect(screen.getByTestId("report-kind").textContent).toBe("full");
+  expect(screen.getByRole("button", { name: "Analyze" }).className).toContain("btn-primary");
 });
