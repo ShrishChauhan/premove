@@ -1,6 +1,14 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { fetchArchiveLines, MAX_ARCHIVES, playerExists } from "@/lib/chesscom/games";
+import {
+  fetchArchiveLines,
+  fetchChesscomGames,
+  MAX_ARCHIVES,
+  playerExists,
+} from "@/lib/chesscom/games";
 
 const PLAYER = "https://api.chess.com/pub/player/fixture_alpha";
 const month = (y: number, m: number) => `${PLAYER}/games/${y}/${String(m).padStart(2, "0")}`;
@@ -183,5 +191,51 @@ describe("playerExists", () => {
     const { fetch } = chesscom({ [PLAYER]: { status } });
 
     expect(await playerExists("fixture_alpha", {}, fetch)).toBe(expected);
+  });
+});
+
+describe("fetchChesscomGames", () => {
+  // Fixture games, as one archive lists them: oldest first. One chess960 game skips.
+  const raws: unknown[] = (
+    JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "../packages/chess-core/fixtures/chesscom/games.json"),
+        "utf8",
+      ),
+    ) as { games: unknown[] }
+  ).games;
+  const routes = {
+    [`${PLAYER}/games/archives`]: { body: { archives: [month(2026, 12)] } },
+    [month(2026, 12)]: { body: { games: raws } },
+  };
+
+  it("parses each archive game and counts the skips", async () => {
+    const { fetch } = chesscom(routes);
+
+    const result = await fetchChesscomGames("Fixture_Alpha", { max: 50 }, fetch);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.status).toBe(200);
+    expect(result.games.length + result.skipped).toBe(raws.length);
+    expect(result.skipped).toBeGreaterThan(0);
+    expect(result.games.every((g) => g.provider === "chesscom")).toBe(true);
+    expect(result.games.some((g) => g.players.white.userId === "fixture_alpha")).toBe(true);
+  });
+
+  it("asks for at most max games", async () => {
+    const { fetch } = chesscom(routes);
+
+    const result = await fetchChesscomGames("Fixture_Alpha", { max: 3 }, fetch);
+
+    expect(result.ok && result.games.length + result.skipped).toBe(3);
+  });
+
+  it("passes the failure through", async () => {
+    const { fetch } = chesscom({});
+
+    const result = await fetchChesscomGames("nobody", { max: 50 }, fetch);
+
+    expect(result).toMatchObject({ ok: false, status: 404, error: "not-found" });
   });
 });

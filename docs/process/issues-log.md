@@ -392,3 +392,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-05 | google-e2e | The spec expected 200 from the Chess.com upload. The route answers 201 | fixed | feat/google-e2e second commit
 2026-12-05 | google-e2e | DB tests not run locally. Docker stayed off on the laptop | workaround | CI python job ran them green
 2026-12-05 | google-e2e | Plan built in the same session on Shrish's instruction, before a Cowork review | open | Cowork: review plans/google-e2e.md with the diff
+2026-12-05 | chesscom-guest-report | The Chess.com fixture games are too short to analyze. Tests build long games from Lichess fixture moves | workaround | run-report.test.ts and chesscom-guest.spec.ts
+2026-12-05 | chesscom-guest-report | chesscom-import.spec.ts failed in CI: the link fill ran before hydration and was lost | fixed | linkOnAccountPage retries fill and click with toPass
+2026-12-05 | chesscom-guest-report | The e2e spec skips the guest items in IndexedDB instead of playing them. Engine-dependent play would flake | open | Cowork: confirm guest-session.spec.ts coverage is enough
+2026-12-05 | chesscom-guest-report | Analyze on a saved full Chess.com report shows it again with no fetch. A player cannot refresh a Chess.com report on the device | open | Cowork: decide if a refresh control is needed later

@@ -155,3 +155,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Job tmp keeps old scripts across sessions. Give each script a unique name.
 - gh pr list can lag a merge. Confirm a base PR with gh pr view.
 - Import upload routes answer 201, not 200. Check status codes before e2e asserts.
+- A Playwright fill before hydration can be lost. Retry fill and submit with toPass.

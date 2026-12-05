@@ -7,6 +7,7 @@ import pytest
 from conftest import sign_in
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
+from test_linked_accounts import link, sign_in_google
 
 pytestmark = pytest.mark.anyio
 
@@ -83,6 +84,7 @@ async def test_report_of_another_player_is_rejected(
     response = await api.post(URL, json=upload(report={"username": "hikaru"}))
 
     assert response.status_code == 422
+    assert response.json()["detail"] == "The report is for another player"
     assert await rows(db) == 0
 
 
@@ -233,3 +235,95 @@ async def test_body_without_content_length_is_refused(
     response = await api.post(URL, content=chunks(), headers={"Content-Type": "application/json"})
 
     assert response.status_code == 411
+
+
+# Chess.com guest reports (CC3).
+UUID_ID = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b"
+
+
+def chesscom_upload(username: str = "ccguest", **overrides: Any) -> dict[str, Any]:
+    report = {"provider": "chesscom", "username": username, "sample": {"games": 3}}
+    return upload(report=report, attempts=[attempt(game_id=UUID_ID)]) | overrides
+
+
+async def test_chesscom_report_with_the_same_link_is_stored(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in_google(db, api)
+    await link(api, "CCGuest")
+
+    response = await api.post(URL, json=chesscom_upload("ccguest"))
+
+    assert response.status_code == 201
+    assert await rows(db) == 1
+
+
+async def test_chesscom_report_without_a_chesscom_link_waits(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in_google(db, api)
+
+    response = await api.post(URL, json=chesscom_upload())
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "No linked account for this site"
+    assert await rows(db) == 0
+
+
+async def test_chesscom_report_of_another_name_is_rejected(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in_google(db, api)
+    await link(api, "someone_else")
+
+    response = await api.post(URL, json=chesscom_upload())
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The report is for another player"
+    assert await rows(db) == 0
+
+
+async def test_lichess_report_of_a_chesscom_only_user_waits(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in_google(db, api)
+    await link(api, "magnus")
+
+    response = await api.post(URL, json=upload())
+
+    assert response.status_code == 409
+    assert await rows(db) == 0
+
+
+async def test_lichess_report_with_provider_is_stored(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api, "Magnus")
+
+    response = await api.post(
+        URL, json=upload(report={"provider": "lichess", "username": "magnus"})
+    )
+
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        chesscom_upload(attempts=[attempt(game_id="AbCd1234")]),
+        upload(attempts=[attempt(game_id=UUID_ID)]),
+        chesscom_upload(attempts=[attempt(game_id=UUID_ID.upper())]),
+        upload(report={"provider": "fics", "username": "magnus"}),
+    ],
+    ids=["lichess-id-in-chesscom-report", "uuid-in-lichess-report", "upper-uuid", "bad-site"],
+)
+async def test_game_id_must_fit_the_report_site(
+    db: AsyncConnection, api: httpx.AsyncClient, body: dict[str, Any]
+) -> None:
+    await sign_in_google(db, api)
+    await link(api, "ccguest")
+
+    response = await api.post(URL, json=body)
+
+    assert response.status_code == 422
+    assert await rows(db) == 0

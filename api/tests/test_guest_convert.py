@@ -10,8 +10,11 @@ from conftest import sign_in
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
+from test_chesscom_import import mate_game
+from test_chesscom_import import upload as upload_chesscom
 from test_games_import import game
-from test_guest_upload import attempt
+from test_guest_upload import UUID_ID, attempt
+from test_linked_accounts import link, sign_in_google
 from test_sessions_today import add_puzzles, set_up
 
 from premove.sessions.guest import convert_guest_uploads
@@ -284,3 +287,21 @@ async def test_today_never_returns_the_guest_session(
     assert today["day"] == DAY.isoformat()
     assert today["status"] == "scheduled"
     assert today["session_id"] not in (None, str(guest.id))
+
+
+async def test_chesscom_guest_upload_after_the_chesscom_import_converts(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in_google(db, api)
+    await link(api, "Fixture_Alpha")
+    assert (await upload_chesscom(api, [mate_game(UUID_ID)])).status_code == 201
+    body = {
+        "client_id": str(uuid4()),
+        "report": {"provider": "chesscom", "username": "fixture_alpha"},
+        "attempts": [attempt(game_id=UUID_ID)],
+    }
+
+    assert (await api.post("/guest-upload", json=body)).status_code == 201
+
+    assert len(await guest_sessions(db)) == 1
+    assert await count(db, "attempts") == 1

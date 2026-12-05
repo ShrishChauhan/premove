@@ -2,7 +2,7 @@
 
 import json
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from test_chesscom_mapping import line
 from test_games import stored_rows, upload_body, uploaded_move
 from test_games_import import NOW, Clock, clock, count, last_synced
+from test_guest_upload import UUID_ID, attempt
 from test_linked_accounts import sign_in_google
 
 from premove.db.models import Game, GameExport, LinkedAccount
@@ -192,3 +193,21 @@ async def test_analysis_refuses_a_black_ply_for_white(
     response = await api.post(f"/games/{game}/analysis", json=upload_body([uploaded_move(1)]))
 
     assert response.status_code == 422
+
+
+async def test_chesscom_import_converts_a_waiting_guest_upload(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await linked_user(db, api)
+    body = {
+        "client_id": str(uuid4()),
+        "report": {"provider": "chesscom", "username": "fixture_alpha"},
+        "attempts": [attempt(game_id=UUID_ID)],
+    }
+    assert (await api.post("/guest-upload", json=body)).status_code == 201
+    assert await count(db, "sessions") == 0
+
+    assert (await upload(api, [mate_game(UUID_ID)])).status_code == 201
+
+    assert await count(db, "sessions") == 1
+    assert await count(db, "attempts") == 1

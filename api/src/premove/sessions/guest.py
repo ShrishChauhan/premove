@@ -1,9 +1,10 @@
 """Guest sessions (D3 follow-up): a guest upload's attempts become rows once.
 
 The guest plays before sign-in, so the server stores the attempts as JSONB in
-`guest_uploads`. Each attempt names its Lichess game and ply. Once those games are stored,
-the attempts become one completed session with `items` and `attempts` rows. The import
-and the guest upload both call `convert_guest_uploads`, so whichever lands second converts.
+`guest_uploads`. Each attempt names its game and ply. The report names the site: Lichess
+or Chess.com. Once those games are stored, the attempts become one completed session with
+`items` and `attempts` rows. Both imports and the guest upload call
+`convert_guest_uploads`, so whichever lands second converts.
 """
 
 from collections.abc import Sequence
@@ -12,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import exists, func, select, tuple_
+from sqlalchemy import exists, func, literal, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -22,6 +23,9 @@ from premove.importer.sync import PROVIDER
 
 type _ItemKey = tuple[UUID, int, str]
 """An own-game item: game id, ply and kind. The `ix_items_user_game_move` key."""
+
+type _GameKey = tuple[str, str]
+"""A site game: provider and provider game id."""
 
 
 async def convert_guest_uploads(conn: AsyncConnection, user_id: UUID) -> int:
@@ -40,7 +44,15 @@ async def convert_guest_uploads(conn: AsyncConnection, user_id: UUID) -> int:
     """
     uploads = (
         await conn.execute(
-            select(GuestUpload.id, GuestUpload.attempts, GuestUpload.created_at)
+            select(
+                GuestUpload.id,
+                GuestUpload.attempts,
+                GuestUpload.created_at,
+                # A report from before Chess.com has no provider.
+                func.coalesce(GuestUpload.report["provider"].astext, literal(PROVIDER)).label(
+                    "provider"
+                ),
+            )
             .where(
                 GuestUpload.user_id == user_id,
                 func.jsonb_array_length(GuestUpload.attempts) > 0,
@@ -51,10 +63,16 @@ async def convert_guest_uploads(conn: AsyncConnection, user_id: UUID) -> int:
     ).all()
     if not uploads:
         return 0
-    games = await _stored_games(conn, user_id, {a["game_id"] for u in uploads for a in u.attempts})
+    wanted = {(u.provider, a["game_id"]) for u in uploads for a in u.attempts}
+    stored = await _stored_games(conn, user_id, wanted)
     zone = await _zone(conn, user_id)
     made = 0
     for upload in uploads:
+        games = {
+            game_id: stored[(provider, game_id)]
+            for provider, game_id in wanted
+            if provider == upload.provider and (provider, game_id) in stored
+        }
         kept = [a for a in upload.attempts if a["game_id"] in games]
         if kept and await _convert(conn, user_id, upload.id, upload.created_at, kept, games, zone):
             made += 1
@@ -117,18 +135,19 @@ async def _convert(
     return True
 
 
-async def _stored_games(conn: AsyncConnection, user_id: UUID, wanted: set[str]) -> dict[str, UUID]:
-    """The user's stored games among `wanted` Lichess ids. Returns the game id per Lichess id."""
+async def _stored_games(
+    conn: AsyncConnection, user_id: UUID, wanted: set[_GameKey]
+) -> dict[_GameKey, UUID]:
+    """The user's stored games among `wanted` site games. Returns the game id per site game."""
     result = await conn.execute(
-        select(Game.provider_game_id, Game.id)
+        select(LinkedAccount.provider, Game.provider_game_id, Game.id)
         .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
         .where(
             LinkedAccount.user_id == user_id,
-            LinkedAccount.provider == PROVIDER,
-            Game.provider_game_id.in_(sorted(wanted)),
+            tuple_(LinkedAccount.provider, Game.provider_game_id).in_(sorted(wanted)),
         )
     )
-    return {row.provider_game_id: row.id for row in result}
+    return {(row.provider, row.provider_game_id): row.id for row in result}
 
 
 async def _zone(conn: AsyncConnection, user_id: UUID) -> tzinfo:

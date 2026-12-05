@@ -1,4 +1,6 @@
-import type { FetchError, LinesResult } from "@/lib/lichess/games";
+import { parseChesscomGame } from "@premove/chess-core";
+
+import type { FetchError, FetchResult, LinesResult } from "@/lib/lichess/games";
 
 /** Most monthly archives one import reads (plan Decision 6). */
 export const MAX_ARCHIVES = 24;
@@ -121,4 +123,34 @@ export async function fetchArchiveLines(
     }
   }
   return { ok: true, lines };
+}
+
+/**
+ * Reads and parses a player's recent Chess.com games, for the guest report in the browser.
+ *
+ * Gives the same result as the Lichess `fetchGames`, so the report flow takes either.
+ *
+ * @param username - The Chess.com username.
+ * @param options - Request options.
+ * @param options.max - The most games to read. 50 by default, as for Lichess.
+ * @param options.signal - Cancels the read.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @returns The games chess-core could parse, or the kind of failure. `skipped` counts the rest.
+ * @throws An `AbortError` when `signal` aborts.
+ */
+export async function fetchChesscomGames(
+  username: string,
+  options: { max?: number; signal?: AbortSignal } = {},
+  fetch: typeof globalThis.fetch = globalThis.fetch,
+): Promise<FetchResult> {
+  const { max = 50, signal } = options;
+  const start = performance.now();
+  const result = await fetchArchiveLines(username, { max, signal }, fetch);
+  const ms = performance.now() - start;
+  if (!result.ok) return { ...result, ms };
+  const games = result.lines
+    .map((line) => parseChesscomGame(JSON.parse(line)))
+    .filter((game) => "players" in game);
+  // Every request answered 200, or the read would have failed.
+  return { ok: true, status: 200, ms, games, skipped: result.lines.length - games.length };
 }

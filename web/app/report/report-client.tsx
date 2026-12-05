@@ -4,11 +4,13 @@ import type { Report } from "@premove/chess-core";
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
+import { fetchChesscomGames } from "@/lib/chesscom/games";
 import { poolSize } from "@/lib/engine/pool";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { fetchGames } from "@/lib/lichess/games";
 import { type ReportError, type ReportState, runReport } from "@/lib/report/run-report";
-import { loadReport, saveReport, STORE_VERSION } from "@/lib/report/store";
+import { loadReport, type Provider, saveReport, STORE_VERSION } from "@/lib/report/store";
 import { type GuestMove, planGuest, withGuestClose } from "@/lib/session/guest-plan";
 import {
   loadGuest,
@@ -18,23 +20,40 @@ import {
   shouldRebuild,
 } from "@/lib/session/guest-store";
 
-const MESSAGES: Record<ReportError, string> = {
-  "unknown-user": "No Lichess player has this username.",
-  "no-games": "This player has no finished standard games to analyze.",
-  "rate-limited": "Lichess is limiting requests. Try again in one minute.",
-  offline: "You are offline. Connect to the internet and try again.",
-  network: "Lichess did not answer. Try again.",
-  "lichess-error": "Lichess sent an error. Try again later.",
-  "engine-failed": "The chess engine stopped. Reload the page and try again.",
+const SITES: Record<Provider, { name: string; fetchGames: typeof fetchGames }> = {
+  lichess: { name: "Lichess", fetchGames },
+  chesscom: {
+    name: "Chess.com",
+    fetchGames: (username, options) => fetchChesscomGames(username, options),
+  },
 };
+
+function errorText(error: ReportError, site: string): string {
+  switch (error) {
+    case "unknown-user":
+      return `No ${site} player has this username.`;
+    case "no-games":
+      return "This player has no finished standard games to analyze.";
+    case "rate-limited":
+      return `${site} is limiting requests. Try again in one minute.`;
+    case "offline":
+      return "You are offline. Connect to the internet and try again.";
+    case "network":
+      return `${site} did not answer. Try again.`;
+    case "site-error":
+      return `${site} sent an error. Try again later.`;
+    case "engine-failed":
+      return "The chess engine stopped. Reload the page and try again.";
+  }
+}
 
 type Shown = { kind: "partial" | "full"; report: Report };
 
-function statusText(state: ReportState | null): string {
+function statusText(state: ReportState | null, site: string): string {
   if (!state) return "Ready";
   switch (state.kind) {
     case "fetching":
-      return "Fetching games from Lichess";
+      return `Fetching games from ${site}`;
     case "analyzing": {
       const p = state.progress;
       const lines = p.linesTotal ? `, ${p.linesDone} of ${p.linesTotal} line searches` : "";
@@ -50,13 +69,24 @@ function statusText(state: ReportState | null): string {
 }
 
 /**
- * The report flow without visual design: username form, progress, cancel, error states,
- * the partial and the full report as JSON. Reports are saved in IndexedDB.
+ * The report flow without visual design: site choice, username form, progress, cancel, error
+ * states, the partial and the full report as JSON. Reports are saved in IndexedDB.
+ *
+ * A saved full Chess.com report is shown again, with no new Chess.com request. Chess.com has
+ * no server plan or cooldown in front of the guest report.
  *
  * @param props - The component props.
+ * @param props.initialSite - The site from `?site=`.
  * @param props.initialUser - The username from `?user=`, empty when there is none.
  */
-export function ReportClient({ initialUser }: { initialUser: string }) {
+export function ReportClient({
+  initialSite,
+  initialUser,
+}: {
+  initialSite: Provider;
+  initialUser: string;
+}) {
+  const [site, setSite] = useState<Provider>(initialSite);
   const [username, setUsername] = useState(initialUser);
   const [state, setState] = useState<ReportState | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -70,7 +100,7 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
   useEffect(() => {
     let live = true;
     if (initialUser) {
-      void loadReport(initialUser).then((saved) => {
+      void loadReport(initialUser, initialSite).then((saved) => {
         if (!live || !saved) return;
         setShown({ kind: saved.kind, report: saved.report });
         setSaveNote("Saved on this device");
@@ -80,12 +110,13 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
       live = false;
       abortRef.current?.abort();
     };
-  }, [initialUser]);
+  }, [initialSite, initialUser]);
 
-  function save(name: string, kind: Shown["kind"], report: Report) {
+  function save(provider: Provider, name: string, kind: Shown["kind"], report: Report) {
     savingRef.current = savingRef.current.then(async () => {
       const saved = await saveReport({
         version: STORE_VERSION,
+        provider,
         username: name,
         kind,
         savedAt: new Date().toISOString(),
@@ -96,12 +127,12 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
   }
 
   // Plans the first session from the full report. A started session is kept, as on the server.
-  function saveSession(name: string, moves: GuestMove[]) {
+  function saveSession(provider: Provider, name: string, moves: GuestMove[]) {
     savingRef.current = savingRef.current.then(async () => {
       let record = await loadGuest();
-      if (shouldRebuild(record, name)) {
+      if (shouldRebuild(record, name, provider)) {
         const items = withGuestClose(planGuest(moves, 10));
-        const next = newGuestRecord(name, items, newClientId(), new Date());
+        const next = newGuestRecord(name, items, newClientId(), new Date(), provider);
         record = (await saveGuest(next)) ? next : undefined;
       }
       setGuestReady(!!record && record.items.length > 0);
@@ -112,16 +143,31 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
     event.preventDefault();
     const name = username.trim();
     if (!name) return;
-    window.history.replaceState(null, "", `/report?user=${encodeURIComponent(name)}`);
+    const provider = site;
+    window.history.replaceState(
+      null,
+      "",
+      `/report?site=${provider}&user=${encodeURIComponent(name)}`,
+    );
     setShown(null);
     setPartialAt(null);
     setSaveNote(null);
     setGuestReady(false);
+    if (provider === "chesscom") {
+      // A saved full report needs no new Chess.com request.
+      const saved = await loadReport(name, provider);
+      if (saved?.kind === "full") {
+        setState(null);
+        setShown({ kind: "full", report: saved.report });
+        setSaveNote("Saved on this device");
+        return;
+      }
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     let partialShown = false;
     const final = await runReport(name, {
-      fetchGames,
+      fetchGames: SITES[provider].fetchGames,
       createEngine: () => startEngine(ENGINE_URL),
       size: poolSize(navigator.hardwareConcurrency),
       isOnline: () => navigator.onLine,
@@ -133,14 +179,14 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
         const { movesDone, movesTotal } = next.progress;
         setShown({ kind: "partial", report: next.partial });
         setPartialAt(`Partial report after ${movesDone} of ${movesTotal} moves`);
-        save(name, "partial", next.partial);
+        save(provider, name, "partial", next.partial);
       },
     });
     abortRef.current = null;
     if (final.kind === "done") {
       setShown({ kind: "full", report: final.report });
-      save(name, "full", final.report);
-      saveSession(name, final.guestMoves);
+      save(provider, name, "full", final.report);
+      saveSession(provider, name, final.guestMoves);
     }
   }
 
@@ -150,7 +196,25 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
       <h1 className="text-3xl font-semibold">Report</h1>
       <form className="flex flex-wrap items-center gap-2" onSubmit={onAnalyze}>
-        <label htmlFor="username">Lichess username</label>
+        <fieldset className="flex w-full gap-3" disabled={running}>
+          <legend className="sr-only">Site</legend>
+          {(["lichess", "chesscom"] as const).map((value) => (
+            <label key={value} className="flex items-center gap-1">
+              <input
+                type="radio"
+                name="site"
+                value={value}
+                checked={site === value}
+                onChange={() => {
+                  setSite(value);
+                  setState(null);
+                }}
+              />
+              {SITES[value].name}
+            </label>
+          ))}
+        </fieldset>
+        <label htmlFor="username">{SITES[site].name} username</label>
         <input
           id="username"
           className="rounded border px-2 py-1"
@@ -169,10 +233,11 @@ export function ReportClient({ initialUser }: { initialUser: string }) {
           Cancel
         </button>
       </form>
-      <p data-testid="report-status">{statusText(state)}</p>
+      {site === "chesscom" && <p className="text-muted-foreground text-sm">{NOT_AFFILIATED}</p>}
+      <p data-testid="report-status">{statusText(state, SITES[site].name)}</p>
       {state?.kind === "error" && (
         <p role="alert" data-testid="report-error">
-          {MESSAGES[state.error]}
+          {errorText(state.error, SITES[site].name)}
         </p>
       )}
       {partialAt && <p data-testid="report-partial-at">{partialAt}</p>}

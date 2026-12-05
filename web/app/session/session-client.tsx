@@ -14,6 +14,7 @@ import {
   type TodaySession,
 } from "@/lib/session/api";
 import { browserImport } from "@/lib/import/run-import";
+import { providerOf } from "@/lib/report/store";
 import { guestCalls, type GuestRecord, loadGuest } from "@/lib/session/guest-store";
 
 // Only a scheduled or started session with an id has items to play.
@@ -70,7 +71,7 @@ export function SessionClient() {
       return (
         <>
           <p>First session done</p>
-          <GuestSignIn />
+          <GuestSignIn site={providerOf(guest)} />
         </>
       );
     }
@@ -82,6 +83,7 @@ export function SessionClient() {
           started={guest.status === "started"}
           calls={guestCalls()}
           signedIn={false}
+          guestSite={providerOf(guest)}
         />
       );
     }

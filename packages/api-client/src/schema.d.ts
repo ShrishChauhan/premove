@@ -327,8 +327,13 @@ export interface paths {
          * Guest Upload
          * @description Store the guest's report and attempts once per client id.
          *
+         *     The report must match the user's linked account on the report site. Both sites
+         *     compare lowercase names. A Chess.com link stores the lowercase name as its id.
+         *
          *     Raises:
-         *         HTTPException: 422 when the report is for another Lichess player.
+         *         HTTPException: 409 when the user has no link on the report site yet. The client
+         *             keeps the report and sends it again after linking. 422 when the report is for
+         *             another player.
          */
         post: operations["guest_upload_guest_upload_post"];
         delete?: never;
@@ -1002,9 +1007,17 @@ export interface components {
         };
         /**
          * GuestReport
-         * @description The instant report. Only `username` is checked. The rest is stored as sent.
+         * @description The instant report. Only `provider` and `username` are checked. The rest is stored as sent.
+         *
+         *     A report without `provider` comes from a client before Chess.com, so it is Lichess.
          */
         GuestReport: {
+            /**
+             * Provider
+             * @default lichess
+             * @enum {string}
+             */
+            provider: "lichess" | "chesscom";
             /** Username */
             username: string;
         } & {
@@ -1961,6 +1974,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GuestUploadSaved"];
                 };
+            };
+            /** @description No linked account for the report site yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

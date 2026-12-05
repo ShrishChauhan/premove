@@ -71,7 +71,7 @@ The planner, the puzzle difficulty and the planned style axes all use Lichess ra
 ## 8. Build order (draft)
 1. Google sign-in and accounts without Lichess.
 2. Chess.com link and browser import, with the rating map.
-3. The guest report for Chess.com usernames.
+3. The guest report for Chess.com usernames. Built in #137.
 4. Linking both sites on one account.
 
 ## 9. Risks

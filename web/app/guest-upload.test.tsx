@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { GuestUpload } from "@/app/guest-upload";
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import * as reports from "@/lib/report/store";
 import * as guest from "@/lib/session/guest-store";
 import * as upload from "@/lib/session/guest-upload";
@@ -88,6 +89,32 @@ test("sends nothing without a saved report", async () => {
 
   render(<GuestUpload />);
 
-  await waitFor(() => expect(reports.loadReport).toHaveBeenCalledWith("FakeUser"));
+  await waitFor(() => expect(reports.loadReport).toHaveBeenCalledWith("FakeUser", "lichess"));
   expect(uploadGuest).not.toHaveBeenCalled();
+});
+
+test("keeps a Chess.com record pending until the user links the name", async () => {
+  vi.mocked(guest.loadGuest).mockResolvedValue({ ...RECORD, provider: "chesscom" });
+  uploadGuest.mockResolvedValue("waiting");
+
+  render(<GuestUpload />);
+
+  expect(
+    await screen.findByText(
+      "Link your Chess.com username on the Account page to keep your report.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(NOT_AFFILIATED)).toBeTruthy();
+  expect(reports.loadReport).toHaveBeenCalledWith("FakeUser", "chesscom");
+  expect(saveGuest).not.toHaveBeenCalled();
+});
+
+test("asks a Lichess guest without a Lichess link to sign in with Lichess", async () => {
+  uploadGuest.mockResolvedValue("waiting");
+
+  render(<GuestUpload />);
+
+  expect(await screen.findByText("Sign in with Lichess to keep your report.")).toBeTruthy();
+  expect(reports.loadReport).toHaveBeenCalledWith("FakeUser", "lichess");
+  expect(saveGuest).not.toHaveBeenCalled();
 });

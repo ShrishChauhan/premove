@@ -9,7 +9,7 @@ import { sideToMove, toFen } from "@/lib/session/position";
  * The planner reads only these fields. `guestMoves` builds them from the report.
  */
 export type GuestMove = {
-  /** The Lichess game id. */
+  /** The game id: a Lichess id or a Chess.com uuid. */
   gameId: string;
   /** When the game was played, in Unix milliseconds. */
   playedAt: number;

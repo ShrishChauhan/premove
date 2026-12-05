@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { ItemPlayerProps } from "@/app/session/item-player";
 import { SessionClient } from "@/app/session/session-client";
+import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { runPending } from "@/lib/analysis/run-pending";
 import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
 import { type Card, getCollection } from "@/lib/concepts/api";
@@ -291,6 +292,18 @@ test("a completed guest session asks for sign-in and starts no engine", async ()
     screen.getByRole("button", { name: "Sign in with Lichess to save this session" }),
   ).toBeTruthy();
   expect(startEngine).not.toHaveBeenCalled();
+});
+
+test("a completed Chess.com guest session says to sign in with Google, then link", async () => {
+  vi.mocked(api.fetchToday).mockResolvedValue("signed-out");
+  vi.mocked(guest.loadGuest).mockResolvedValue({
+    ...guestRecord("completed"),
+    provider: "chesscom",
+  });
+  render(<SessionClient />);
+  expect(await screen.findByTestId("guest-chesscom-sign-in")).toBeTruthy();
+  expect(screen.getByText(NOT_AFFILIATED)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in with Google" })).toBeTruthy();
 });
 
 test.each([
