@@ -121,7 +121,7 @@ Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stag
 | CC1 | feat/google-signin, feat/google-signin-web | Google sign-in, accounts without Lichess (`chesscom-design.md` build order item 1) | A Google-only user gets no 500 on any signed-in route |
 | CC2 | feat/chesscom-parse, feat/chesscom-link-api, feat/chesscom-import-web | Chess.com link and browser import, with the rating map (item 2) | A Chess.com user gets a session from their games |
 | CC3 | to be planned | The guest report for Chess.com usernames (item 3) | Playwright passes for a Chess.com guest report |
-| F11 | none | Load test, go-live checklist, real secrets, soft launch. Waits for CC1 to CC3 | Exit test 1 passes |
+| F11 | none | Load test, go-live checklist, real secrets, soft launch. Waits for CC1 to CC3. Manual login test before go-live: Lichess, Google, Chess.com link, export, delete, sign-out (build tools/dev-up.ps1 and a run-locally how-to first). | Exit test 1 passes |
 
 Estimate: 14 sessions with CC1 to CC3, with F2 and F3 the least predictable. Each session plans first and follows the usual loop.
 
