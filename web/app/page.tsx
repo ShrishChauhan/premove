@@ -118,7 +118,7 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
         Privacy
       </a>
       <div className="mt-6 flex flex-col gap-3">
-        <Suspense fallback={<p className="text-muted-foreground">Checking sign-in…</p>}>
+        <Suspense fallback={<p className="text-muted-foreground">Checking sign-inâ€¦</p>}>
           <Account searchParams={searchParams} />
         </Suspense>
       </div>
