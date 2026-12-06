@@ -34,7 +34,7 @@ Switches for `dev-up.ps1`:
 | `-FakeGoogle` | Starts the e2e fake Google and points Google sign-in at it. Laptop only |
 | `-Lan` | Serves the app to your Wi-Fi network for a phone. Sets `APP_URL` to the LAN URL |
 | `-LanIp <ip>` | Uses this address instead of the detected one. Implies `-Lan` |
-| `-AppUrl <https url>` | Sets `APP_URL` to a tunnel URL and turns on Secure cookies |
+| `-AppUrl <https url>` | Sets `APP_URL` to a tunnel URL and sets Secure cookies |
 
 Switch values go into the started processes only. Your `.env` stays unchanged.
 
@@ -82,7 +82,7 @@ Limits:
 If the phone cannot load the page:
 
 - Check the network profile: run `Get-NetConnectionProfile` and read `NetworkCategory`. A Public network blocks node when you allowed it on Private only. Switch a trusted network to Private in Settings, Network and internet, then the network's properties.
-- Campus Wi-Fi often blocks traffic between devices. Turn on the phone's hotspot, join the laptop to it and rerun with `-Lan`.
+- Campus Wi-Fi often blocks traffic between devices. Start the phone's hotspot, join the laptop to it and rerun with `-Lan`.
 - The script picked the wrong address: pass `-LanIp <ip>` with the address from `ipconfig`.
 
 ## Optional quick tunnel

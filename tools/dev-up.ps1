@@ -5,7 +5,7 @@
 #   -Lan         Bind web to 0.0.0.0 and set APP_URL to the LAN URL, for a phone on the same network.
 #   -LanIp       Use this IPv4 address instead of the detected one. Implies -Lan.
 #   -FakeGoogle  Start the e2e fake Google and point Google sign-in at it. Laptop only.
-#   -AppUrl      Set APP_URL to an https tunnel URL and turn on Secure cookies.
+#   -AppUrl      Set APP_URL to an https tunnel URL and set Secure cookies.
 #
 # Never writes .env. Overrides go into the child processes' environment only.
 # Logs and the PID file go to .dev/ (gitignored). Stop everything with tools/dev-down.ps1.
