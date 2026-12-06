@@ -101,10 +101,11 @@ images_exist() {
 }
 
 # next/font downloads the fonts while the web image builds.
+# Any HTTP answer proves egress. The bare hosts answer 404, so no -f.
 fonts_preflight() {
   local host
   for host in fonts.googleapis.com fonts.gstatic.com; do
-    if ! curl -sSfI --max-time 10 -o /dev/null "https://$host"; then
+    if ! curl -sSI --max-time 10 -o /dev/null "https://$host"; then
       fail "The web build downloads fonts from Google. Allow egress to fonts.googleapis.com and fonts.gstatic.com."
     fi
   done
