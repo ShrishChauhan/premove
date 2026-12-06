@@ -33,6 +33,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Tests
 - Local: `check_sizes.py` three OK lines, negative check fails 1g at 1120 of 900 MB. shellcheck clean. Prod `config --quiet` at 12g exits 0.
 - CI #143 green: deploy 1g, 12g and rollback each print "Production config OK" and the smoke lines `/ 200`, `/api/healthz 200`, `/api/docs 404`.
+- CI #143 green again on 1b8655d: both deploys print the Alembic revision `fbe12e487962 (head)`. Rollback skips migrations.
 
 ## Next step (first thing the next session does)
 1. Cowork reviews `git diff main...feat/deploy`.
