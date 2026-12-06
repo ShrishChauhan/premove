@@ -2,6 +2,8 @@
 
 A habit-first chess trainer for players who won't sit through lessons: 10 minutes a day, built from your own Lichess games, with progress proven in your real games.
 
+Source available for viewing. All rights reserved.
+
 Status (Oct 2026): Phase C (instant report and documentation) is in progress. Phase B (foundations) is done: API, worker and web skeletons, schema v1, Docker Compose and CI. Name, domain and positioning are deferred until there is a working product.
 
 ## Quick start
@@ -57,6 +59,10 @@ CI runs only the jobs whose files changed. Main runs every job. The `ml` job typ
 - Phase 1 hosting: Cloudflare free, R2, one Oracle Always Free VM. Only fixed cost: a domain.
 - Grow only when demand is proven (waitlist + spend gate); otherwise it stays a zero-cost portfolio project.
 - Own ML work: mistake theme classifier, expected think-time model, blunder-risk model, grounded-coach evaluation.
+
+## How it was built
+
+One developer built Premove. AI coding assistants helped during development.
 
 ## Open decisions
 

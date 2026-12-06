@@ -72,6 +72,7 @@ The laptop has 8 GB RAM and a faulty system SSD that stalls. Crashes come from m
 - One name per thing. Active voice. Verbs for actions.
 - Max ~20 words per instruction, ~25 per sentence. No semicolons. No em dashes.
 - No marketing adjectives, hedging stacks or phrasal verbs.
+- The repo is public. Keep personal, payment and hardware details out of tracked files. Describe them generically.
 
 ## Compact instructions
 When compacting, keep: current task, decisions made, files changed, failing tests, next step.
