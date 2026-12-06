@@ -1,6 +1,6 @@
 # F8: production deploy (F8a builds and tests in CI, F8b runbook and go-live)
 
-- Status: draft
+- Status: F8a done (step 14, PR #143). F8b not started
 - Session: F8 (Phase F, `docs/product/phase-f-decisions.md` row F8)
 - Task: F8a: production Compose override, VM size presets, deploy and rollback scripts, CI test of the prod stack. F8b: runbook, docs and the first real deploy.
 - Branch: `feat/deploy` (F8a). `feat/deploy-runbook` (F8b, from main after F8a merges. No stacking).

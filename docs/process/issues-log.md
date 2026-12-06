@@ -61,6 +61,11 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-10-22 | Shrish (design) | Define the sandbox: what a visitor can do after the report, without a tour | open | Decide in the design session or Phase D planning
 2026-12-06 | F8 | Oracle may reclaim an idle Always Free VM: CPU, network and memory all low for 7 days. A1 checks memory too. Shared buffers count only once touched | open | F8b runbook: check the instance's utilisation in the Oracle console after week one. No keep-alive load
 2026-12-06 | F8 | The A1 limit of 2 OCPU and 12 GB since June 2026 has no source. Oracle's Always Free page answered 404 | open | Marked unverified in phase-f-decisions.md. F8b checks the console limit before sizing
+2026-12-06 | F8 | The fonts preflight failed in CI: bare fonts.googleapis.com and fonts.gstatic.com answer 404, so curl -f failed | fixed | 0169f98: any HTTP answer passes. Only a network failure stops the deploy
+2026-12-06 | F8 | pre-commit check-yaml rejects the Compose `!reset` tag | answered | check-yaml skips compose.prod.yaml. CI checks it with docker compose config. Not in the plan
+2026-12-06 | F8 | rollback.sh defaults to the newest entry with a different commit, not the second-last entry. The fonts preflight runs only before a build | open | Cowork: confirm both plan changes
+2026-12-06 | F8 | Alembic prints nothing in the deploy, since pyproject.toml has no logging config. Only the exit code shows success | open | F8b runbook could add `alembic current` after the upgrade
+2026-12-06 | F8 | The diff is about 500 lines with the plan file (about 150), over the 400 estimate | open | Cowork: accept or ask for a split
 
 ## Closed
 2026-10-22 | Session C6a | Golden user `thibault` has 1,222 Lichess-eval moves and 180 engine moves. Only engine moves get a criticality | fixed | Sharp area (10) and rushed critical (10) say "not enough data" in the golden. Real reports with Lichess evals will often lack these rates. Cowork: decide if C7 should ignore Lichess evals for criticality. C7a: line searches on Lichess-eval moves (ADR 0012, follow-up C7a)
