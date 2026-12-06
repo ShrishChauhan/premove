@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import type { Report } from "@premove/chess-core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ReportClient } from "@/app/report/report-client";
@@ -168,4 +169,17 @@ test("the site radios are clear overlays, not visually hidden", () => {
     expect(radio.className).toContain("opacity-0");
     expect(radio.className).not.toContain("sr-only");
   }
+});
+
+test("Analyze is disabled in the server HTML and enabled once hydrated", () => {
+  const html = renderToString(<ReportClient initialSite="lichess" initialUser="" />);
+  const page = new DOMParser().parseFromString(html, "text/html");
+  const serverButton = [...page.querySelectorAll("button")].find(
+    (button) => button.textContent === "Analyze",
+  );
+  expect(serverButton?.disabled).toBe(true);
+
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+
+  expect(screen.getByRole("button", { name: "Analyze" }).hasAttribute("disabled")).toBe(false);
 });

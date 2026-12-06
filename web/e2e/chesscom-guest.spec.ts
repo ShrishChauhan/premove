@@ -131,12 +131,10 @@ test("a Chess.com guest keeps the report and first session after Google sign-in 
   await expect(page).toHaveURL("/report?site=chesscom");
   await expect(page.getByText(NOT_AFFILIATED)).toBeVisible();
 
-  // A fill or click before hydration is lost, so retry until the run starts.
-  await expect(async () => {
-    await page.getByLabel("Chess.com username").fill(USERNAME);
-    await page.getByRole("button", { name: "Analyze" }).click();
-    await expect(page.getByTestId("report-status")).not.toHaveText("Ready", { timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
+  // Analyze is enabled only after hydration. Filling earlier can lose the name.
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeEnabled();
+  await page.getByLabel("Chess.com username").fill(USERNAME);
+  await page.getByRole("button", { name: "Analyze" }).click();
   await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full", {
     timeout: 270_000,
   });

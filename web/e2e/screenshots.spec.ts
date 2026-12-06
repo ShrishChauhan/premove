@@ -62,7 +62,7 @@ test("setup at 390 px", async ({ page }) => {
 
 test("report at 390 px, empty and with the golden report", async ({ page }) => {
   await page.goto("/report?site=lichess&user=thibault");
-  await expect(page.getByRole("button", { name: "Analyze" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeEnabled();
   await page.screenshot({ path: `${DIR}/report-empty.png`, fullPage: true });
 
   // A saved report shows on load, so no engine run: the test stays fast in CI.

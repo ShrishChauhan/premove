@@ -14,7 +14,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `report-client.tsx`: `announceText` (phase words only, sr-only status), Cancel only while running, focus to Analyze via `cancelFocusRef`, `KIND_LABEL` plus `data-kind`, overlay site radios.
 - `globals.css` board: focus ring on `::before`, frame at 7 to 8 px under focus, coordinates `clamp(8px, 2.75cqi, 12px)`.
 - e2e: new `motion.spec.ts`. `screenshots.spec.ts` uses reduced motion and adds `session-focus-selected.png`. Report specs read `data-kind`.
-- `chesscom-guest.spec.ts`: retries Analyze with `toPass`, waits for the session link before reload (flaked on F3b too).
+- `report-client.tsx`: Analyze stays disabled until hydration (`useSyncExternalStore`, as in `setup-form.tsx`). A click before it was lost.
+- `chesscom-guest.spec.ts` and `report-flow.spec.ts` wait for Analyze to be enabled, then fill and click once. `chesscom-guest.spec.ts` waits for the session link before reload.
 
 ## In progress (exact stopping point)
 - None.

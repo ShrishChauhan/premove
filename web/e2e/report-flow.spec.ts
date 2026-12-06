@@ -43,8 +43,14 @@ async function savedReport(page: Page, key: string) {
   );
 }
 
+// Analyze is enabled only after hydration. Filling earlier can lose the name.
+async function waitForHydration(page: Page) {
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeEnabled();
+}
+
 async function analyze(page: Page, username = "thibault") {
   await page.goto("/report");
+  await waitForHydration(page);
   await page.getByLabel("Lichess username").fill(username);
   await page.getByRole("button", { name: "Analyze" }).click();
 }
@@ -113,6 +119,7 @@ test("shows the message for a network failure", async ({ page }) => {
 
 test("shows the message when offline", async ({ page, context }) => {
   await page.goto("/report");
+  await waitForHydration(page);
   await context.setOffline(true);
   await page.getByLabel("Lichess username").fill("thibault");
   await page.getByRole("button", { name: "Analyze" }).click();

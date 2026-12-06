@@ -2,7 +2,7 @@
 
 import type { Report } from "@premove/chess-core";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ReportCards } from "@/app/report/report-cards";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
@@ -28,6 +28,10 @@ const SITES: Record<Provider, { name: string; fetchGames: typeof fetchGames }> =
     fetchGames: (username, options) => fetchChesscomGames(username, options),
   },
 };
+
+function noChange() {
+  return () => {};
+}
 
 function errorText(error: ReportError, site: string): string {
   switch (error) {
@@ -113,6 +117,13 @@ export function ReportClient({
   initialSite: Provider;
   initialUser: string;
 }) {
+  // False in the server HTML. A click before hydration would send a native form submit
+  // and lose the run, so Analyze stays disabled until React hydrates.
+  const hydrated = useSyncExternalStore(
+    noChange,
+    () => true,
+    () => false,
+  );
   const [site, setSite] = useState<Provider>(initialSite);
   const [username, setUsername] = useState(initialUser);
   const [state, setState] = useState<ReportState | null>(null);
@@ -274,7 +285,7 @@ export function ReportClient({
           ref={analyzeRef}
           type="submit"
           className={guestReady ? "btn-secondary w-full" : "btn-primary w-full"}
-          disabled={running}
+          disabled={running || !hydrated}
         >
           Analyze
         </button>
