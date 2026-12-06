@@ -4,35 +4,30 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-06
-- Task: local test scripts and checklist. Plan: `plans/pasted-content-id-e724-pickup-wiggly-squirrel-of-4bcbd70d-becb-44fc-8678-acfa5ead5310.md`.
-- Branch: feat/dev-scripts. PR #144 open. CI green on a41c32b.
-- Status: checks 1 to 9 pass. Waits for Cowork diff review and merge.
+- Task: public repo README and writing rule. Direct instruction from Shrish, no plan file.
+- Branch: feat/public-readme. PR #145 open. CI green on 1a27694.
+- Status: done. Waits for Cowork diff review and merge.
 
 ## Done
-- `tools/dev-up.ps1`: gates for `.env`, Docker, RAM (exit < 2000 MB, warn < 3000 MB), desktop app, ports. Starts compose postgres/valkey, alembic, engine copy, api, worker, scheduler, web, optional fake-google. Switches `-Lan`, `-LanIp`, `-FakeGoogle`, `-AppUrl`. Logs and `pids.json` in `.dev/`.
-- `tools/dev-down.ps1`: PID tree kill after a start-time check, stray node/python listeners on 3000/8000/8091, `docker compose stop`.
-- Check fixes: dev-up checks ports before RAM. dev-down reads the PID array right in PowerShell 5.1.
-- `docs/how-to/test-locally.md`. `web/next.config.ts` dev origins add `10.*.*.*`, `172.*.*.*`, `*.trycloudflare.com`. `.gitignore` adds `.dev/`. Index lines in `docs/README.md`, `ARCHITECTURE.md`.
+- `README.md`: "Source available for viewing. All rights reserved." under the intro. New section "How it was built" before "Open decisions".
+- `CLAUDE.md` Writing rules: public repo line. Keep personal, payment and hardware details out of tracked files.
+- `docs/process/issues-log.md`: dev-scripts CI line resolution now reads "Repo made public, so Actions minutes are free."
 
 ## In progress (exact stopping point)
-- None. Code complete at 1a9cdbf.
+- None.
 
 ## Decisions made
-- Decisions 1 to 5 as recommended. Required change applied: default-route private IPv4 detection, `-LanIp`, 10/172 dev origins, campus and hotspot doc. Tunnel risk names `/api/docs` and `/api/jobs/ping`.
+- None beyond the instruction. Build note names no tools or workflow.
 
 ## Open problems / failing tests
 - No failing tests. CI green.
-- Issues: docs/process/issues-log.md, 2026-12-06 dev-scripts, 4 lines.
+- Issues: none.
+- Untracked `plans/public-repo-audit-2026-12-06.md` and other untracked plans left untouched.
 
 ## Tests
-- Check 1: parser, zero errors on both scripts. Prettier and eslint clean on `next.config.ts`.
-- Check 2: Docker stopped, dev-up printed "Start Docker Desktop, then rerun." and exited 1. No `.dev/`.
-- Check 3: desktop app quit, 2385 MB available. Ready at http://127.0.0.1:3000 in 127 s. `.dev/logs/` holds 11 logs (stdout and stderr apart).
-- Check 4: healthz returned 200.
-- Check 5: first rerun hit the RAM gate (1414 MB) before the port check. Fixed the order. Rerun printed the port 3000 refusal, exit 1.
-- Check 6: first dev-down left worker and scheduler running. Fixed the PID parse. Rerun stopped all four, no listener, no service, RAM 2126 to 2378 MB.
-- Check 7: `-Lan` printed http://192.168.1.8:3000. Laptop curl 200. Shrish's phone loaded the landing page.
-- Check 8: no `.env` change, no `.dev/` files. LAN detection found 192.168.1.8.
+- Docs only. Pre-commit hooks passed (gitleaks, vale warnings pre-existing only).
+- PR #145 CI: changes, lint, secrets pass. Other jobs skipped by path rules.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/dev-scripts`. Shrish merges with tools/merge-pr.ps1. Then /pickup F8b.
+1. Cowork reviews `git diff main...feat/public-readme`. Shrish merges with tools/merge-pr.ps1.
+2. If #144 is still open, finish its review and merge. Then /pickup F8b.
