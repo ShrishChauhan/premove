@@ -423,7 +423,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | design-motion | Page transitions (roadmap line) stay out of F4. React ViewTransition in Next needs an experimental flag | open | Later pass
 2026-12-06 | design-motion | The engine loading line sits in an always-mounted status paragraph, hidden while empty, so its change is announced | fixed | session-run.tsx
 2026-12-06 | design-motion | chesscom-guest.spec.ts flaked in CI (also on F3b): a lost pre-hydration Analyze click, and a reload before the guest session saved | fixed | `ReportClient` keeps Analyze disabled until hydration. The spec waits for it, then for the session link before the reload
-2026-12-06 | dev-scripts | GitHub refused every CI job on #144: recent account payments failed or the spending limit is reached | fixed | Billing fixed. CI green on a41c32b
+2026-12-06 | dev-scripts | GitHub refused every CI job on #144: recent account payments failed or the spending limit is reached | fixed | Repo made public, so Actions minutes are free. CI green on a41c32b
 2026-12-06 | dev-scripts | The plan named six GOOGLE_* fake values. playwright.config.ts sets five. dev-up uses those five | fixed | tools/dev-up.ps1
 2026-12-06 | dev-scripts | Check 5 could not run end to end: the RAM gate stopped dev-up at 1673 MB. The port block ran alone against a held port | fixed | tools/dev-up.ps1 now checks ports before RAM. Rerun refused port 3000 and exited 1
 2026-12-06 | dev-scripts | dev-down left worker and scheduler running: PowerShell 5.1 ConvertFrom-Json emits the PID array as one object | fixed | tools/dev-down.ps1
