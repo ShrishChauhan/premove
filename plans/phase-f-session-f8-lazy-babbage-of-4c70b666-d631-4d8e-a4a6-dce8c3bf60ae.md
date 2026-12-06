@@ -8,7 +8,7 @@
 
 ## Context
 - PR #142 (F4) merged on 2026-12-06 at 06:34 UTC. Main is at 0aa11f3.
-- Phase F decisions fixed: Next.js standalone on the VM (1), Always Free (2), Cloudflare Tunnel (3), a deploy script on the VM, no CI deploys (4), domain premovechess.com (6).
+- Phase F decisions fixed: Next.js standalone on the VM (1), Always Free (2), Cloudflare Tunnel (3), a deploy script on the VM, no CI deploys (4), domain under review (6).
 - F5 left hooks for F8: `WEB_CONCURRENCY` in `api/Dockerfile`, `premove.config_check`, the Valkey password rule in `production_problems`, the `/api/auth/*` Cloudflare rule in `rate-limits.md`.
 - Gaps found: the API image has no `api/migrations` or root `pyproject.toml`, so Alembic cannot run in a container. Compose passes only `DATABASE_URL` and `VALKEY_URL` to the app containers. Valkey has no password. Every service publishes a host port.
 - F8 row: `next/font/google` downloads Outfit and Manrope at build time. The VM build needs network to Google Fonts. A firewalled build fails at the font step.
@@ -81,9 +81,9 @@
 ## Manual steps Shrish does once (F8b runbook lists each with screens)
 1. Oracle: create an Ampere A1 Flex VM, Ubuntu 24.04 aarch64, 2 OCPU and 12 GB, SSH key only. Ingress: SSH only. Keep default egress open (Google Fonts, GitHub, Docker Hub).
 2. VM: install Docker Engine and the Compose plugin (2.24 or newer for `!reset`) from Docker's apt repo. Add a 2 GB swap file. Clone the repo (read-only deploy key if the repo is private).
-3. Domain: buy premovechess.com after the trademark search (Decision 6). Add it to Cloudflare free. Switch the registrar's nameservers.
-4. Cloudflare: create a tunnel in Zero Trust. Copy its token. Public hostname premovechess.com to `http://web:3000`. Add the `/api/auth/*` rate rule.
-5. Google Cloud: add `https://premovechess.com/api/auth/google/callback` to the OAuth client.
+3. Domain: buy the domain after the trademark search (Decision 6). Add it to Cloudflare free. Switch the registrar's nameservers.
+4. Cloudflare: create a tunnel in Zero Trust. Copy its token. Public hostname <domain> to `http://web:3000`. Add the `/api/auth/*` rate rule.
+5. Google Cloud: add `https://<domain>/api/auth/google/callback` to the OAuth client.
 6. VM `.env`: copy `.env.example`, then write real values once: `APP_ENV=production`, `APP_URL`, `COOKIE_SECURE=true`, `LICHESS_CLIENT_ID`, unique Postgres user and hex password, `VALKEY_PASSWORD` (hex), `CLOUDFLARE_TUNNEL_TOKEN`, Google id and secret, VAPID keys from `uv run python -m premove.push.keys` on the laptop, `DEPLOY_SIZE=12g`. Never paste values into chat.
 7. Run `tools/deploy/deploy.sh`. Open the domain on a phone. Send Claude the `docker stats --no-stream` output.
 
@@ -102,7 +102,7 @@
 - Laptop: `python tools/deploy/check_sizes.py` prints three OK lines.
 - Laptop: `docker compose up -d` (dev) still starts postgres and valkey without a password. Dev compose is unchanged.
 - CI on `feat/deploy`: lint (shellcheck), docker (check_sizes, deploy 1g, deploy 12g, rollback), secrets all green.
-- F8b exit (row F8): `https://premovechess.com` loads on a phone and `/api/healthz` answers 200.
+- F8b exit (row F8): `https://<domain>` loads on a phone and `/api/healthz` answers 200.
 
 ## Docs
 - F8a: `environment.md`, `versions.md`, `ARCHITECTURE.md`, comments in `compose.prod.yaml` and the scripts.
