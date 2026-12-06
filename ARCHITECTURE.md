@@ -55,6 +55,7 @@ flowchart LR
 | `compose.yaml` | Postgres and Valkey for local work. The `full` profile adds api, worker, scheduler and web | |
 | `compose.prod.yaml` | Production override, merged after `compose.yaml` on the VM: restart policy, log limits, memory limits from a size preset, no host ports, the Valkey password, tagged images. The `tunnel` profile adds `cloudflared` | |
 | `tools/deploy/` | Production deploy on the VM. `deploy.sh` checks out a commit, builds missing images, checks the config, migrates, restarts and smoke tests. `rollback.sh` redeploys an earlier commit without migrating. `sizes/` holds the 1g, 12g and 24g presets. `check_sizes.py` checks them. `ci-prod.env` holds fake values for the CI deploy | `tools/deploy/deploy.sh`, `tools/deploy/rollback.sh` |
+| `tools/dev-up.ps1`, `tools/dev-down.ps1` | Local hand testing. `dev-up.ps1` checks RAM, Docker and ports, starts Postgres and Valkey, migrates, then starts api, worker, scheduler and web as hidden processes with logs in `.dev/`. `dev-down.ps1` stops them. Guide: `docs/how-to/test-locally.md` | `tools/dev-up.ps1` |
 | `.github/` | CI workflow, the CI path rules and Dependabot | `.github/workflows/ci.yml` |
 | `docs/` | Documentation, sorted by reader need (see `docs/README.md`) | |
 

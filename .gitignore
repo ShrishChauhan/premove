@@ -34,6 +34,8 @@ data/
 ml/mlruns/
 
 # Local tools and OS
+# Logs and PIDs from tools/dev-up.ps1
+.dev/
 .claude/settings.local.json
 Thumbs.db
 .DS_Store
