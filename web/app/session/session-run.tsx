@@ -323,13 +323,18 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
               Try again
             </button>
           </div>
-        ) : engine.status === "loading" ? (
-          <p className="label-muted text-center">Loading the engine</p>
-        ) : (
+        ) : engine.status === "ready" ? (
           <button type="button" className="btn-primary w-full" onClick={begin}>
             {started ? "Continue" : "Start"}
           </button>
-        )}
+        ) : null}
+        {/* Stays mounted, so screen readers hear the loading line. Hidden while empty. */}
+        <p
+          role="status"
+          className={engine.status === "loading" ? "label-muted text-center" : "sr-only"}
+        >
+          {engine.status === "loading" ? "Loading the engine" : ""}
+        </p>
       </div>
     </>
   );

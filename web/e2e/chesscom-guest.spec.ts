@@ -131,16 +131,22 @@ test("a Chess.com guest keeps the report and first session after Google sign-in 
   await expect(page).toHaveURL("/report?site=chesscom");
   await expect(page.getByText(NOT_AFFILIATED)).toBeVisible();
 
+  // Analyze is enabled only after hydration. Filling earlier can lose the name.
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeEnabled();
   await page.getByLabel("Chess.com username").fill(USERNAME);
   await page.getByRole("button", { name: "Analyze" }).click();
-  await expect(page.getByTestId("report-kind")).toHaveText("full", { timeout: 270_000 });
+  await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full", {
+    timeout: 270_000,
+  });
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
+  // The session link shows once the guest session is saved. A reload before it loses it.
+  await expect(page.getByRole("link", { name: "Play your first session" })).toBeVisible();
   await expect(page).toHaveURL(`/report?site=chesscom&user=${USERNAME}`);
 
   // A reload shows the saved report with no new Chess.com request.
   const asked = chesscom.length;
   await page.reload();
-  await expect(page.getByTestId("report-kind")).toHaveText("full");
+  await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full");
   expect(chesscom).toHaveLength(asked);
 
   // The guest session is the report's. It plays on this device.

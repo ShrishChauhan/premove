@@ -8,7 +8,8 @@ import { emptyExport } from "./lichess-export";
 
 // Landing, report and session screenshots at phone width. CI uploads test-results/screenshots as an artifact,
 // so a reviewer sees the design without a phone.
-test.use({ viewport: { width: 390, height: 844 } });
+// Reduced motion, so each PNG shows the final horizon frame, not a half-drawn route.
+test.use({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
 test.beforeEach(({ page }) => emptyExport(page));
 
 const DIR = "test-results/screenshots";
@@ -61,7 +62,7 @@ test("setup at 390 px", async ({ page }) => {
 
 test("report at 390 px, empty and with the golden report", async ({ page }) => {
   await page.goto("/report?site=lichess&user=thibault");
-  await expect(page.getByRole("button", { name: "Analyze" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeEnabled();
   await page.screenshot({ path: `${DIR}/report-empty.png`, fullPage: true });
 
   // A saved report shows on load, so no engine run: the test stays fast in CI.
@@ -145,6 +146,10 @@ test("session at 390 px: intro, picked piece, square focus and end", async ({ pa
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "h1", exact: true })).toBeFocused();
   await board.screenshot({ path: `${DIR}/session-focus-corner.png` });
+  // Back to d1, the picked rook: the focus ring and the frame inside it.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "d1 white rook" })).toBeFocused();
+  await board.screenshot({ path: `${DIR}/session-focus-selected.png` });
 
   // The rook is still picked. Take the queen, then skip item 2.
   await page.getByRole("button", { name: "d8 black queen" }).click();

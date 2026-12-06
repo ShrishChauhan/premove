@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type { Report } from "@premove/chess-core";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ReportClient } from "@/app/report/report-client";
@@ -95,6 +96,90 @@ test("a saved full report shows the summary cards", async () => {
 
   const summary = await screen.findByTestId("report-summary");
   expect(summary.textContent).toContain("1,402");
-  expect(screen.getByTestId("report-kind").textContent).toBe("full");
+  const kind = screen.getByTestId("report-kind");
+  expect(kind.textContent).toBe("Full report");
+  expect(kind.dataset.kind).toBe("full");
   expect(screen.getByRole("button", { name: "Analyze" }).className).toContain("btn-primary");
+});
+
+/** A run that fetches until its signal aborts, then ends cancelled. */
+function runUntilCancel() {
+  runReport.mockImplementation(async (_name: string, deps: run.ReportDeps) => {
+    deps.onUpdate?.({ kind: "fetching" });
+    await new Promise((resolve) => deps.signal?.addEventListener("abort", resolve));
+    deps.onUpdate?.({ kind: "cancelled" });
+    return { kind: "cancelled" };
+  });
+}
+
+function analyze(name: string) {
+  fireEvent.change(screen.getByLabelText("Lichess username"), { target: { value: name } });
+  fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+}
+
+test("Cancel shows only while a report runs, and focus moves to Analyze after it", async () => {
+  runUntilCancel();
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+
+  analyze("guest");
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  cancel.focus();
+  fireEvent.click(cancel);
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Analyze" }));
+  });
+});
+
+test("the status region holds phase words only, never move counts", async () => {
+  let deps: run.ReportDeps | undefined;
+  let finish: (state: run.ReportState) => void = () => {};
+  runReport.mockImplementation(async (_name: string, given: run.ReportDeps) => {
+    deps = given;
+    given.onUpdate?.({ kind: "fetching" });
+    return new Promise<run.ReportState>((resolve) => (finish = resolve));
+  });
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  const status = screen.getByRole("status");
+  expect(status.className).toContain("sr-only");
+  expect(status.textContent).toBe("");
+
+  analyze("guest");
+  await waitFor(() => expect(status.textContent).toBe("Fetching games from Lichess"));
+
+  const progress = { movesDone: 3, movesTotal: 40, gamesDone: 1, gamesTotal: 5 };
+  act(() => deps?.onUpdate?.({ kind: "analyzing", progress } as run.ReportState));
+  expect(status.textContent).toBe("Analyzing your games");
+  expect(screen.getByTestId("report-status").textContent).toContain("3 of 40 moves");
+
+  const done = { kind: "cancelled" } as const;
+  await act(async () => {
+    deps?.onUpdate?.(done);
+    finish(done);
+  });
+  expect(status.textContent).toBe("Cancelled");
+});
+
+test("the site radios are clear overlays, not visually hidden", () => {
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  for (const name of ["Lichess", "Chess.com"]) {
+    const radio = screen.getByRole("radio", { name });
+    expect(radio.className).toContain("opacity-0");
+    expect(radio.className).not.toContain("sr-only");
+  }
+});
+
+test("Analyze is disabled in the server HTML and enabled once hydrated", () => {
+  const html = renderToString(<ReportClient initialSite="lichess" initialUser="" />);
+  const page = new DOMParser().parseFromString(html, "text/html");
+  const serverButton = [...page.querySelectorAll("button")].find(
+    (button) => button.textContent === "Analyze",
+  );
+  expect(serverButton?.disabled).toBe(true);
+
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+
+  expect(screen.getByRole("button", { name: "Analyze" }).hasAttribute("disabled")).toBe(false);
 });

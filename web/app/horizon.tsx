@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 /** The knight route on the landing horizon, in order. Each step is a knight move. */
 export const ROUTE = ["b1", "c3", "e4", "g5", "h7", "f8", "d7", "b6"] as const;
 
@@ -45,6 +47,15 @@ const [HORIZON_LEFT, HORIZON_Y] = project(0, 8);
 const [HORIZON_RIGHT] = project(8, 8);
 
 /**
+ * Trace props for a lit route part. `--hz-i` is its place in the trace: marks at whole
+ * numbers, steps halfway between their two marks. globals.css turns it into a delay.
+ * @param order Place in the trace.
+ */
+function trace(order: number): { className: string; style: CSSProperties } {
+  return { className: "hz-trace", style: { "--hz-i": order } as CSSProperties };
+}
+
+/**
  * How many route squares a session lights: 8 times the solved share, rounded.
  * Any solve lights at least 1. A session with any unsolved item lights at most 7.
  * @param solved Items solved without a skip.
@@ -59,7 +70,8 @@ export function litSquares(solved: number, total: number): number {
 /**
  * The tilted board behind the landing hero, with the knight route drawn in purple.
  * Decoration only. It fades to the page colour before the text starts.
- * This draws the final frame. The trace-once motion comes later (F4).
+ * Lit marks and steps fade in once, in route order, when it mounts (CSS in globals.css).
+ * With reduced motion, or before the CSS loads, it shows the final frame at once.
  * @param props - The component props.
  * @param props.lit - Route squares to light, from b1 on. Unlit ones draw dim and dashed.
  */
@@ -146,7 +158,12 @@ export function Horizon({ lit = ROUTE.length }: { lit?: number }) {
           const from = STOPS[i] ?? to;
           const on = i + 1 < lit;
           return (
-            <g key={to.square} data-step={i + 1} data-lit={on || undefined}>
+            <g
+              key={to.square}
+              data-step={i + 1}
+              data-lit={on || undefined}
+              {...(on ? trace(i + 0.5) : {})}
+            >
               {on ? (
                 <>
                   <line
@@ -186,7 +203,12 @@ export function Horizon({ lit = ROUTE.length }: { lit?: number }) {
         {STOPS.map(({ square, file, rank, x, y, depth }, i) => {
           const on = i < lit;
           return (
-            <g key={square} data-route={square} data-lit={on || undefined}>
+            <g
+              key={square}
+              data-route={square}
+              data-lit={on || undefined}
+              {...(on ? trace(i) : {})}
+            >
               <polygon
                 points={quad(file, rank, 0.07)}
                 className={on ? "hz-mark" : "hz-mark-off"}
