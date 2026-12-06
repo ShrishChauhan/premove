@@ -30,8 +30,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Issues: docs/process/issues-log.md, 2026-12-06 design-motion, 3 lines.
 
 ## Tests
-- Local: Vitest `app` 23 files, 187 passed. lint, typecheck, format:check clean.
-- CI on #142 green: web, e2e (incl. motion.spec.ts), docker, lint, secrets. First run failed `chesscom-guest.spec.ts` twice. Fixed in 2b1f458.
+- Local: Vitest `app` 23 files, 188 passed (new: Analyze disabled in server HTML). lint, typecheck, format:check clean.
+- CI on #142 green at 0ce8009: web, e2e, docker, lint, secrets. Earlier `chesscom-guest.spec.ts` flakes came from a lost pre-hydration Analyze click. 0ce8009 fixes it in the product.
 
 ## Next step (first thing the next session does)
 1. Cowork reviews `git diff main...feat/design-motion`, runs the web interface guidelines review, checks the PNGs.
