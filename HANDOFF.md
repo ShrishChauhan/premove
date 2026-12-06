@@ -5,8 +5,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 ## Last session
 - Date: 2026-12-06
 - Task: local test scripts and checklist. Plan: `plans/pasted-content-id-e724-pickup-wiggly-squirrel-of-4bcbd70d-becb-44fc-8678-acfa5ead5310.md`.
-- Branch: feat/dev-scripts. PR #144 open. CI did not run: GitHub refused the jobs for an account billing problem.
-- Status: checks 1 to 8 pass. Waits for CI, Cowork diff review and merge.
+- Branch: feat/dev-scripts. PR #144 open. CI green on a41c32b.
+- Status: checks 1 to 9 pass. Waits for Cowork diff review and merge.
 
 ## Done
 - `tools/dev-up.ps1`: gates for `.env`, Docker, RAM (exit < 2000 MB, warn < 3000 MB), desktop app, ports. Starts compose postgres/valkey, alembic, engine copy, api, worker, scheduler, web, optional fake-google. Switches `-Lan`, `-LanIp`, `-FakeGoogle`, `-AppUrl`. Logs and `pids.json` in `.dev/`.
@@ -21,7 +21,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Decisions 1 to 5 as recommended. Required change applied: default-route private IPv4 detection, `-LanIp`, 10/172 dev origins, campus and hotspot doc. Tunnel risk names `/api/docs` and `/api/jobs/ping`.
 
 ## Open problems / failing tests
-- No failing tests. CI blocked by billing: fix in GitHub Billing and plans, then rerun run 47627106113.
+- No failing tests. CI green.
 - Issues: docs/process/issues-log.md, 2026-12-06 dev-scripts, 4 lines.
 
 ## Tests
@@ -35,5 +35,4 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - Check 8: no `.env` change, no `.dev/` files. LAN detection found 192.168.1.8.
 
 ## Next step (first thing the next session does)
-1. Shrish fixes GitHub billing and reruns CI on #144.
-2. Cowork reviews `git diff main...feat/dev-scripts`. Shrish merges with tools/merge-pr.ps1. Then /pickup F8b.
+1. Cowork reviews `git diff main...feat/dev-scripts`. Shrish merges with tools/merge-pr.ps1. Then /pickup F8b.
