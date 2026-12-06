@@ -23,6 +23,9 @@ The API and worker read `.env` from the working directory. Run them from the rep
 | `VAPID_PUBLIC_KEY` | api | `changeme` | Web push public key, base64url. Push stays off while it is `changeme` |
 | `VAPID_PRIVATE_KEY` | api, worker | `changeme` | Web push private key. Push stays off while it is `changeme` |
 | `VAPID_SUBJECT` | worker | `mailto:changeme@example.com` | Contact the push services see in the VAPID claim |
+| `DEPLOY_SIZE` | `tools/deploy/deploy.sh` | `12g` | Size preset: `1g`, `12g` or `24g`. Picks memory limits and process counts from `tools/deploy/sizes/`. Local dev ignores it |
+| `VALKEY_PASSWORD` | `compose.prod.yaml` | `changeme` | Valkey password in production. The prod Compose file builds `VALKEY_URL` from it. Local dev ignores it |
+| `CLOUDFLARE_TUNNEL_TOKEN` | `compose.prod.yaml` (`cloudflared`) | `changeme` | Token of the Cloudflare Tunnel from the Zero Trust dashboard. The deploy skips the tunnel while it is `changeme` |
 
 Optional settings. They are not in `.env.example` because the defaults fit every mode:
 
@@ -32,7 +35,7 @@ Optional settings. They are not in `.env.example` because the defaults fit every
 | `DB_POOL_SIZE` | api, worker | `5` | SQLAlchemy pool size per process. See `connection-budget.md` |
 | `DB_MAX_OVERFLOW` | api, worker | `5` | Extra connections a pool opens for bursts |
 | `RATE_LIMIT_PER_MINUTE` | api | `120` | Requests per user per minute on signed-in routes. See `rate-limits.md` |
-| `WEB_CONCURRENCY` | `api/Dockerfile` (uvicorn) | `1` | API processes in the container. F8's production Compose sets `2` |
+| `WEB_CONCURRENCY` | `api/Dockerfile` (uvicorn) | `1` | API processes in the container. `compose.prod.yaml` sets it from the size preset: `1` at 1g, `2` at 12g and 24g |
 
 Variables that only tools set:
 
@@ -44,7 +47,7 @@ Variables that only tools set:
 
 Before production:
 - Write a unique Postgres user and password.
-- Add a Valkey password.
+- Add a Valkey password in `VALKEY_PASSWORD`.
 - Set `COOKIE_SECURE=true`, the real `APP_URL` and the real `LICHESS_CLIENT_ID`.
 - Put the real `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` into `.env`. See `docs/how-to/set-up-google-sign-in.md`.
 - Put a real VAPID key pair and subject into `.env`. Make the pair once in a terminal with `uv run python -m premove.push.keys`. It prints a `VAPID_PUBLIC_KEY=` and a `VAPID_PRIVATE_KEY=` line. Copy both into `.env`. Keep the private key out of chat and out of git.

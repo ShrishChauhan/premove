@@ -33,7 +33,7 @@ Options:
 Why A: it ships the same build CI tests, with no adapter. Revisit B or C at stage 1, when the VM becomes a bottleneck. This changes a line in `architecture-stack-and-costs.md`, so Shrish decides.
 
 ### The VM
-- Oracle Always Free gives 2 OCPUs and 12 GB on Ampere A1 since June 15, 2026. That fits Postgres, Valkey, the API, the worker, the scheduler and the web server.
+- Oracle Always Free gives 2 OCPUs and 12 GB on Ampere A1 since June 15, 2026. Unverified: Oracle's Always Free resources page answered 404 on 2026-12-06. The F8b runbook checks the limit in the Oracle console before the VM is sized. That fits Postgres, Valkey, the API, the worker, the scheduler and the web server.
 - Oracle may reclaim an Always Free instance that stays idle for 7 days: CPU 95th percentile, network and memory all under 20 %. A small app can look idle.
 - Decided: stay on Always Free. Oracle's upgrade docs accept only credit cards and place a 100-dollar hold, and Shrish has a RuPay debit card and UPI only.
 - The idle rule needs CPU, network and memory all under 20 %. The full stack should hold more than 20 % of the 12 GB memory on its own. F8 measures memory after the deploy and records it.

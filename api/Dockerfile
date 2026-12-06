@@ -25,9 +25,12 @@ RUN useradd --system --uid 10001 app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
+# The deploy runs `alembic upgrade head` in this image. Alembic reads [tool.alembic] in pyproject.toml.
+COPY pyproject.toml ./
+COPY api/migrations api/migrations
 USER app
 EXPOSE 8000
 # Uvicorn reads WEB_CONCURRENCY as its default worker count, so no --workers flag.
-# One process locally. F8's production Compose sets 2, one per OCPU.
+# One process locally. compose.prod.yaml sets it from the size preset.
 ENV WEB_CONCURRENCY=1
 CMD ["uvicorn", "premove.main:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]

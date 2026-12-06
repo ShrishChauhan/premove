@@ -159,3 +159,5 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Bash heredocs on Windows write non-ASCII as cp1252. Use Write for such text.
 - Playwright check() times out on sr-only radios. Overlay a clear radio instead.
 - Passive effects can run after waitFor sees the DOM. Assert focus inside waitFor.
+- pre-commit check-yaml rejects Compose !reset. Exclude the file, CI runs compose config.
+- Bare Google Fonts hosts answer 404. Probe egress without curl -f.

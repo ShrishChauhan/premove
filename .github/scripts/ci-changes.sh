@@ -19,7 +19,8 @@ ml=$(matches '^(ml/|packages/chess-core-py/|pyproject\.toml$|uv\.lock$|\.python-
 chess_py=$(matches '^(packages/chess-core-py/|packages/chess-core/fixtures/|pyproject\.toml$|uv\.lock$|\.python-version$)')
 # The web guest planner reads the API's guest session cases.
 web=$(matches '^(web/|packages/|package\.json$|package-lock\.json$|\.nvmrc$|api/tests/fixtures/sessions/guest_sessions\.json$)')
-compose=$(matches '^(compose\.yaml|\.dockerignore|\.env\.example)$')
+# The docker job also deploys the production stack (compose.prod.yaml, tools/deploy/).
+compose=$(matches '^(compose\.yaml$|compose\.prod\.yaml$|\.dockerignore$|\.env\.example$|tools/deploy/)')
 
 if [ "$all" = true ]; then
   python=true ml=true web=true compose=true chess_py=true
