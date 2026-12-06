@@ -7,6 +7,8 @@
 # for one release (Phase F decision), so the old code runs on the newer schema.
 set -euo pipefail
 
+# The body sits in main(), because deploy.sh checks out an older commit that rewrites this file.
+# bash reads the rewritten file after main returns, so exit on the same line.
 main() {
   [ -f .deploy-history ] || fail "No .deploy-history. Nothing to roll back to."
   local current sha
@@ -26,4 +28,4 @@ fail() {
   exit 1
 }
 
-main "$@"
+main "$@"; exit

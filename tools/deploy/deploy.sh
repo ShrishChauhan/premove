@@ -7,6 +7,7 @@
 set -euo pipefail
 
 # The body sits in main(), because git checkout rewrites this file while bash reads it.
+# bash reads the rewritten file after main returns, so exit on the same line.
 main() {
   local ref=origin/main migrate=true arg
   for arg in "$@"; do
@@ -56,6 +57,7 @@ main() {
   compose up -d --wait postgres valkey
   if [ "$migrate" = true ]; then
     compose run --rm api alembic upgrade head
+    compose run --rm api alembic current
   fi
 
   compose up -d --no-deps --wait api worker scheduler web
@@ -141,4 +143,4 @@ prune_images() {
   done
 }
 
-main "$@"
+main "$@"; exit
