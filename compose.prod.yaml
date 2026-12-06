@@ -1,0 +1,117 @@
+# Production override. Merge it after compose.yaml. Never use it on the dev laptop.
+# tools/deploy/deploy.sh runs Compose with .env, a size preset and both files:
+#   docker compose --env-file .env --env-file tools/deploy/sizes/12g.env \
+#     -f compose.yaml -f compose.prod.yaml --profile full [--profile tunnel] ...
+# Memory limits and process counts come from the size preset (tools/deploy/sizes/).
+# No service publishes a host port. The tunnel reaches web over the Compose network.
+# `!reset` needs Docker Compose 2.24 or newer.
+
+x-prod: &prod
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+# Settings for api, worker and scheduler. env_file passes every .env variable.
+# DATABASE_URL comes from compose.yaml (host postgres). It overrides the .env value.
+x-app-prod-env: &app-prod-env
+  APP_ENV: production
+  VALKEY_URL: redis://:${VALKEY_PASSWORD:?set in .env}@valkey:6379/0
+
+services:
+  postgres:
+    <<: *prod
+    mem_limit: ${POSTGRES_MEM:?set by the size preset}
+    ports: !reset []
+    # Postgres shared memory lives in /dev/shm. Docker's default of 64 MB is too small.
+    shm_size: 256m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:?set by the size preset}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:?set by the size preset}
+      # docs/reference/connection-budget.md sums the pools against this.
+      - -c
+      - max_connections=100
+
+  valkey:
+    <<: *prod
+    mem_limit: ${VALKEY_MEM:?set by the size preset}
+    ports: !reset []
+    # noeviction: evicting a queued job would lose work. A full Valkey refuses writes.
+    # The password shows in docker inspect and ps. Only root on the VM can read those.
+    command:
+      - valkey-server
+      - --requirepass
+      - ${VALKEY_PASSWORD:?set in .env}
+      - --maxmemory
+      - ${VALKEY_MAXMEMORY:?set by the size preset}
+      - --maxmemory-policy
+      - noeviction
+      - --appendonly
+      - "yes"
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?set in .env}
+    healthcheck:
+      # valkey-cli exits 0 on an error reply, so check for PONG.
+      test: ["CMD-SHELL", "valkey-cli --no-auth-warning -a \"$$VALKEY_PASSWORD\" ping | grep -q PONG"]
+
+  api:
+    <<: *prod
+    # Tagged per deploy, so a rollback reuses the old image without a build.
+    image: premove-api:${PREMOVE_TAG:-dev}
+    mem_limit: ${API_MEM:?set by the size preset}
+    ports: !reset []
+    env_file: .env
+    environment:
+      <<: *app-prod-env
+      # Uvicorn reads WEB_CONCURRENCY as its worker count.
+      WEB_CONCURRENCY: ${API_PROCS:?set by the size preset}
+
+  worker:
+    <<: *prod
+    image: premove-worker:${PREMOVE_TAG:-dev}
+    mem_limit: ${WORKER_MEM:?set by the size preset}
+    env_file: .env
+    environment: *app-prod-env
+    command:
+      - taskiq
+      - worker
+      - premove_workers.worker:broker
+      - --log-level
+      - INFO
+      - --workers
+      - ${WORKER_PROCS:?set by the size preset}
+
+  scheduler:
+    <<: *prod
+    # Same image as worker. Only worker builds it.
+    image: premove-worker:${PREMOVE_TAG:-dev}
+    build: !reset null
+    pull_policy: never
+    mem_limit: ${SCHEDULER_MEM:?set by the size preset}
+    env_file: .env
+    environment: *app-prod-env
+
+  web:
+    <<: *prod
+    image: premove-web:${PREMOVE_TAG:-dev}
+    mem_limit: ${WEB_MEM:?set by the size preset}
+    ports: !reset []
+
+  cloudflared:
+    # Cloudflare Tunnel: an outbound connection to Cloudflare, so the VM needs no inbound port.
+    # The tunnel and its public hostname live in the Cloudflare dashboard. The token is the only secret.
+    <<: *prod
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    mem_limit: ${CLOUDFLARED_MEM:?set by the size preset}
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set in .env}
+    depends_on:
+      web:
+        condition: service_healthy

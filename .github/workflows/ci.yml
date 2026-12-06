@@ -70,6 +70,9 @@ jobs:
       - name: Run pre-commit hooks
         # The secrets job covers gitleaks. The web job runs ESLint, which needs node_modules.
         run: SKIP=gitleaks-system,eslint-web,eslint-packages uvx pre-commit run --all-files --show-diff-on-failure
+      - name: Check shell scripts
+        # shellcheck ships on GitHub's ubuntu runners.
+        run: shellcheck tools/deploy/*.sh .github/scripts/*.sh
 
   python:
     needs: changes
@@ -302,3 +305,21 @@ jobs:
           docker run --rm -e DATABASE_URL -e VALKEY_URL premove-api:ci python -c "import premove.main"
           docker run --rm -e DATABASE_URL -e VALKEY_URL premove-worker:ci python -c "import premove_workers.worker"
           docker run --rm premove-web:ci node -e "require('fs').statSync('web/server.js')"
+      # The production stack on arm64 with fake values (tools/deploy/ci-prod.env).
+      - name: Use the CI production .env
+        run: cp tools/deploy/ci-prod.env .env
+      - name: Check size presets
+        run: python3 tools/deploy/check_sizes.py
+      - name: Deploy at 1g
+        run: PREMOVE_NO_FETCH=1 tools/deploy/deploy.sh HEAD
+      - name: Redeploy at 12g
+        run: DEPLOY_SIZE=12g PREMOVE_NO_FETCH=1 tools/deploy/deploy.sh HEAD
+      - name: Roll back
+        # Every entry in .deploy-history is HEAD here, so pass the sha.
+        run: PREMOVE_NO_FETCH=1 tools/deploy/rollback.sh "$(git rev-parse --short HEAD)"
+      - name: Show logs
+        if: failure()
+        run: docker compose --env-file .env --env-file tools/deploy/sizes/1g.env -f compose.yaml -f compose.prod.yaml --profile full logs --no-color --tail 100
+      - name: Stop the production stack
+        if: always()
+        run: test ! -f .env || docker compose --env-file .env --env-file tools/deploy/sizes/1g.env -f compose.yaml -f compose.prod.yaml --profile full down -v

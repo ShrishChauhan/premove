@@ -59,6 +59,8 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-10-22 | Shrish (C6a) | Openings are not a self-rating area, because analysis starts at the middlegame | open | Later idea: the eval at the first middlegame position as "how you leave the opening" (no extra engine time), plus an Openings answer. Decide later
 2026-10-22 | Shrish (design) | Idea: the style card names a famous player whose style the user's data resembles (like Wrapped's listening personality) | open | Must rest on the user's tags and show the sample. Research in docs/product/design-brief.md section 8: unnamed archetypes are lowest risk. Decide in C8 or later
 2026-10-22 | Shrish (design) | Define the sandbox: what a visitor can do after the report, without a tour | open | Decide in the design session or Phase D planning
+2026-12-06 | F8 | Oracle may reclaim an idle Always Free VM: CPU, network and memory all low for 7 days. A1 checks memory too. Shared buffers count only once touched | open | F8b runbook: check the instance's utilisation in the Oracle console after week one. No keep-alive load
+2026-12-06 | F8 | The A1 limit of 2 OCPU and 12 GB since June 2026 has no source. Oracle's Always Free page answered 404 | open | Marked unverified in phase-f-decisions.md. F8b checks the console limit before sizing
 
 ## Closed
 2026-10-22 | Session C6a | Golden user `thibault` has 1,222 Lichess-eval moves and 180 engine moves. Only engine moves get a criticality | fixed | Sharp area (10) and rushed critical (10) say "not enough data" in the golden. Real reports with Lichess evals will often lack these rates. Cowork: decide if C7 should ignore Lichess evals for criticality. C7a: line searches on Lichess-eval moves (ADR 0012, follow-up C7a)

@@ -25,6 +25,8 @@ repos:
         args: [--fix=lf]
         exclude: ^diagrams/
       - id: check-yaml
+        # Compose's !reset tag is not plain YAML. CI checks the file with docker compose config.
+        exclude: ^compose\.prod\.yaml$
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict
