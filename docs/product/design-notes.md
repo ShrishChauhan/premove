@@ -299,3 +299,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 6) F3b: the end screen lights `round(8 × solved ÷ total)` route squares. Any solve lights at least 1, and any unsolved item caps it at 7. Dropped items do not count, skips count as unsolved. Setup follows v1 Account screen 16, since v1 has no setup screen.
 - (Dec 6) F4: the horizon route fades in once, opacity only, and shows the final frame under reduced motion. The report kind tag reads Full report or Partial report. Page transitions wait for a later pass.
 - (Dec 6) F8a: rollback.sh with no sha picks the newest deploy of a different commit. The fonts preflight runs only before an image build. The A1 limit stays unverified until the F8b console check.
+- (Dec 6) dev-scripts: dev-only allowedDevOrigins now covers 192.168, 10, 172 and trycloudflare.com origins. Hand testing uses tools/dev-up.ps1.

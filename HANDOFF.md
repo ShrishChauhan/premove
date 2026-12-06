@@ -4,37 +4,35 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-06
-- Task: F8a, production Compose override, size presets, deploy and rollback scripts. Plan: `plans/phase-f-session-f8-lazy-babbage-of-4c70b666-d631-4d8e-a4a6-dce8c3bf60ae.md`.
-- Branch: feat/deploy. PR #143 open, CI green at 0169f98 (run 47622066962).
-- Status: F8a done. Waits for Cowork diff review and merge. F8b not started.
+- Task: local test scripts and checklist. Plan: `plans/pasted-content-id-e724-pickup-wiggly-squirrel-of-4bcbd70d-becb-44fc-8678-acfa5ead5310.md`.
+- Branch: feat/dev-scripts. PR #144 open. CI green on a41c32b.
+- Status: checks 1 to 9 pass. Waits for Cowork diff review and merge.
 
 ## Done
-- `compose.prod.yaml`: `x-prod` restart and log limits, `mem_limit` from presets, `ports: !reset []`, tagged images, Valkey password and `noeviction`, `cloudflared` 2026.12.0 by digest (profile `tunnel`).
-- `tools/deploy/sizes/{1g,12g,24g}.env`, `tools/deploy/check_sizes.py` (`check`, `main`).
-- `tools/deploy/deploy.sh` (`main`, `fonts_preflight`, `smoke_test`, `prune_images`), `tools/deploy/rollback.sh`, `tools/deploy/ci-prod.env`.
-- `api/Dockerfile` copies `pyproject.toml` and `api/migrations`. `.env.example`: `DEPLOY_SIZE`, `VALKEY_PASSWORD`, `CLOUDFLARE_TUNNEL_TOKEN`.
-- CI: shellcheck in lint. Docker job deploys at 1g, redeploys at 12g, rolls back. `ci-changes.sh` adds `compose.prod.yaml` and `tools/deploy/`.
-- `.pre-commit-config.yaml`: check-yaml skips `compose.prod.yaml` (`!reset` tag).
-- Docs: `environment.md`, `versions.md`, `ARCHITECTURE.md`. A1 numbers marked unverified in `phase-f-decisions.md`.
+- `tools/dev-up.ps1`: gates for `.env`, Docker, RAM (exit < 2000 MB, warn < 3000 MB), desktop app, ports. Starts compose postgres/valkey, alembic, engine copy, api, worker, scheduler, web, optional fake-google. Switches `-Lan`, `-LanIp`, `-FakeGoogle`, `-AppUrl`. Logs and `pids.json` in `.dev/`.
+- `tools/dev-down.ps1`: PID tree kill after a start-time check, stray node/python listeners on 3000/8000/8091, `docker compose stop`.
+- Check fixes: dev-up checks ports before RAM. dev-down reads the PID array right in PowerShell 5.1.
+- `docs/how-to/test-locally.md`. `web/next.config.ts` dev origins add `10.*.*.*`, `172.*.*.*`, `*.trycloudflare.com`. `.gitignore` adds `.dev/`. Index lines in `docs/README.md`, `ARCHITECTURE.md`.
 
 ## In progress (exact stopping point)
-- None.
+- None. Code complete at 1a9cdbf.
 
 ## Decisions made
-- Decisions 1 to 4 as recommended. Decision 5: private repo, read-only deploy key (F8b runbook).
-- Required changes 1 and 2 applied: idle reclaim and A1 source in the issues log.
-- No domain hardcoded. CI uses `https://ci.invalid`.
-- Rollback default: newest entry with a different commit. Fonts preflight runs only before a build.
+- Decisions 1 to 5 as recommended. Required change applied: default-route private IPv4 detection, `-LanIp`, 10/172 dev origins, campus and hotspot doc. Tunnel risk names `/api/docs` and `/api/jobs/ping`.
 
 ## Open problems / failing tests
-- No failing tests.
-- Issues: docs/process/issues-log.md, 2026-12-06 F8, 7 lines.
+- No failing tests. CI green.
+- Issues: docs/process/issues-log.md, 2026-12-06 dev-scripts, 4 lines.
 
 ## Tests
-- Local: `check_sizes.py` three OK lines, negative check fails 1g at 1120 of 900 MB. shellcheck clean. Prod `config --quiet` at 12g exits 0.
-- CI #143 green: deploy 1g, 12g and rollback each print "Production config OK" and the smoke lines `/ 200`, `/api/healthz 200`, `/api/docs 404`.
-- CI #143 green again on 1b8655d: both deploys print the Alembic revision `fbe12e487962 (head)`. Rollback skips migrations.
+- Check 1: parser, zero errors on both scripts. Prettier and eslint clean on `next.config.ts`.
+- Check 2: Docker stopped, dev-up printed "Start Docker Desktop, then rerun." and exited 1. No `.dev/`.
+- Check 3: desktop app quit, 2385 MB available. Ready at http://127.0.0.1:3000 in 127 s. `.dev/logs/` holds 11 logs (stdout and stderr apart).
+- Check 4: healthz returned 200.
+- Check 5: first rerun hit the RAM gate (1414 MB) before the port check. Fixed the order. Rerun printed the port 3000 refusal, exit 1.
+- Check 6: first dev-down left worker and scheduler running. Fixed the PID parse. Rerun stopped all four, no listener, no service, RAM 2126 to 2378 MB.
+- Check 7: `-Lan` printed http://192.168.1.8:3000. Laptop curl 200. Shrish's phone loaded the landing page.
+- Check 8: no `.env` change, no `.dev/` files. LAN detection found 192.168.1.8.
 
 ## Next step (first thing the next session does)
-1. Cowork reviews `git diff main...feat/deploy`.
-2. Shrish merges #143 with tools/merge-pr.ps1. Then /pickup F8b (runbook from main on `feat/deploy-runbook`).
+1. Cowork reviews `git diff main...feat/dev-scripts`. Shrish merges with tools/merge-pr.ps1. Then /pickup F8b.
