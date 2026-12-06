@@ -12,7 +12,9 @@ $PidFile = Join-Path $Root ".dev\pids.json"
 
 # 1. Processes from the PID file. A matching start time proves the PID was not reused.
 if (Test-Path $PidFile) {
-    $Entries = @(Get-Content -Raw $PidFile | ConvertFrom-Json)
+    # PowerShell 5.1 emits a JSON array as one object. Assign first, then wrap, to get one entry per process.
+    $Entries = Get-Content -Raw $PidFile | ConvertFrom-Json
+    $Entries = @($Entries)
     foreach ($E in $Entries) {
         $Proc = Get-Process -Id $E.pid -ErrorAction SilentlyContinue
         if (-not $Proc) {

@@ -17,7 +17,7 @@ Start the stack from the repo root:
 powershell -ExecutionPolicy Bypass -File tools/dev-up.ps1
 ```
 
-The script checks Docker, RAM, the desktop app and the ports. Then it starts Postgres and Valkey, migrates the database and starts api, worker, scheduler and web as hidden processes. It prints `Ready: http://127.0.0.1:3000` when the app answers. The first compile takes up to 3 minutes.
+The script checks Docker, the ports, RAM and the desktop app. Then it starts Postgres and Valkey, migrates the database and starts api, worker, scheduler and web as hidden processes. It prints `Ready: http://127.0.0.1:3000` when the app answers. The first compile takes up to 3 minutes.
 
 Stop everything:
 

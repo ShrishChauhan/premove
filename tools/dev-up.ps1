@@ -51,7 +51,18 @@ if ($DockerBytes -gt 3.2GB) {
     Write-Host "Warning: Docker may use $DockerGb GB. CLAUDE.md caps it at 3 GB (.wslconfig)." -ForegroundColor Yellow
 }
 
-# 3. RAM. Available memory counts the standby cache, so it is the number that matters.
+# 3. Ports. Checked before RAM, so a running stack gets this message.
+$Ports = @(3000, 8000)
+if ($FakeGoogle) { $Ports += 8091 }
+foreach ($Port in $Ports) {
+    $Conn = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($Conn) {
+        $Owner = (Get-Process -Id $Conn.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+        Stop-Up "Port $Port is in use by PID $($Conn.OwningProcess) ($Owner). Run tools/dev-down.ps1"
+    }
+}
+
+# 4. RAM. Available memory counts the standby cache, so it is the number that matters.
 try {
     $AvailMb = [int](Get-Counter '\Memory\Available MBytes' -ErrorAction Stop).CounterSamples[0].CookedValue
 } catch {
@@ -67,22 +78,11 @@ if ($AvailMb -lt 3000) {
     Write-Host "Warning: under 3000 MB RAM available. Close apps you do not need." -ForegroundColor Yellow
 }
 
-# 4. Desktop app. The CLI lives in ~\.local\bin and does not match these paths.
+# 5. Desktop app. The CLI lives in ~\.local\bin and does not match these paths.
 $Desktop = Get-Process claude -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "*\WindowsApps\Claude_*" -or $_.Path -like "*\AnthropicClaude\*" }
 if ($Desktop) {
     Write-Host "Warning: the Claude desktop app is running. Quit it before testing with Docker." -ForegroundColor Yellow
-}
-
-# 5. Ports.
-$Ports = @(3000, 8000)
-if ($FakeGoogle) { $Ports += 8091 }
-foreach ($Port in $Ports) {
-    $Conn = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($Conn) {
-        $Owner = (Get-Process -Id $Conn.OwningProcess -ErrorAction SilentlyContinue).ProcessName
-        Stop-Up "Port $Port is in use by PID $($Conn.OwningProcess) ($Owner). Run tools/dev-down.ps1"
-    }
 }
 
 # LAN address: the private IPv4 on the interface that holds the default route.
