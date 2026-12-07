@@ -1,3 +1,4 @@
+import datetime
 import email.message
 import io
 import json
@@ -20,6 +21,7 @@ from premove_ml.dump_extract import (
     iter_games,
     main,
     phase_of,
+    player_key,
     run,
     speed_of,
 )
@@ -28,6 +30,8 @@ from premove_ml.split import split_of
 START_FEN = chess.STARTING_FEN
 OPENING = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5"]
 MATE = ["f3", "e5", "g4", "Qh4#"]
+V = f"positions-{dump_extract.POSITIONS_VERSION}"
+"""Output folder name of the current positions version."""
 
 
 def clk(seconds: int) -> str:
@@ -39,6 +43,8 @@ def pgn(
     *,
     tc: str = "600+0",
     elos: tuple[str, str] = ("1800", "1700"),
+    names: tuple[str, str] = ("a", "b"),
+    date: str = "2026.10.05",
     title: str | None = None,
     site: str = "abcd1234",
     evals: list[str | None] | None = None,
@@ -52,8 +58,9 @@ def pgn(
     tags = {
         "Event": "Rated Rapid game",
         "Site": f"https://lichess.org/{site}",
-        "White": "a",
-        "Black": "b",
+        "White": names[0],
+        "Black": names[1],
+        "UTCDate": date,
         "Result": result,
         "WhiteElo": elos[0],
         "BlackElo": elos[1],
@@ -96,7 +103,9 @@ def write_dump(path: Path, games: list[str]) -> Path:
         (pgn(tc="180+2"), "speed"),
         (pgn(tc="479+0"), "speed"),
         (pgn(tc="-"), "speed"),
-        (pgn(elos=("1599", "1800")), "rating"),
+        (pgn(elos=("800", "1599")), "kept"),
+        (pgn(elos=("799", "1800")), "rating"),
+        (pgn(elos=("1800", "799")), "rating"),
         (pgn(elos=("1800", "?")), "rating"),
         (pgn(title="BOT"), "bot"),
         (pgn(evals=[None] * 6), "no_eval"),
@@ -132,6 +141,25 @@ def test_rows_of_a_six_ply_game() -> None:
     assert rows[0]["game_id"] == "abcd1234"
     assert rows[0]["split"] == split_of("abcd1234")
     assert rows[0]["speed"] == "rapid" and rows[0]["base_s"] == 600
+
+
+def test_player_keys_match_across_colours_and_case() -> None:
+    first, _, _ = game_rows(pgn(names=("Alice", "Bob")))
+    second, _, _ = game_rows(pgn(names=("bob", "ALICE"), site="efgh5678"))
+    alice, bob = player_key("Alice"), player_key("Bob")
+    assert len(alice) == 16 and alice != bob
+    assert (first[0]["mover_id"], first[0]["opp_id"]) == (alice, bob)
+    assert (first[1]["mover_id"], first[1]["opp_id"]) == (bob, alice)
+    assert (second[0]["mover_id"], second[1]["mover_id"]) == (bob, alice)
+
+
+def test_rows_carry_the_game_date() -> None:
+    rows, _, _ = game_rows(pgn(date="2026.10.31"))
+    assert {r["played_on"] for r in rows} == {datetime.date(2026, 10, 31)}
+
+
+def test_a_bad_date_skips_the_game() -> None:
+    assert game_rows(pgn(date="????.??.??"))[1] == "bad_header"
 
 
 def test_evals_shift_by_one_ply_and_mates_parse() -> None:
@@ -240,7 +268,7 @@ def job(source: Path | str, out: Path, **kw: Any) -> int:
 def test_job_writes_shards_progress_and_manifest(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
     assert job(src, tmp_path / "out") == 0
-    folder = tmp_path / "out" / "positions-v1" / "2026-10"
+    folder = tmp_path / "out" / V / "2026-10"
     assert sorted(p.name for p in folder.glob("shard-*.parquet")) == [
         "shard-0000.parquet",
         "shard-0001.parquet",
@@ -262,7 +290,7 @@ def test_no_eval_games_are_counted(tmp_path: Path) -> None:
     games = [pgn(site="a"), pgn(site="b", evals=[None] * 6), pgn(site="c", tc="60+0")]
     src = write_dump(tmp_path / "d.pgn.zst", games)
     assert job(src, tmp_path / "out") == 0
-    folder = tmp_path / "out" / "positions-v1" / "2026-10"
+    folder = tmp_path / "out" / V / "2026-10"
     manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
     progress = json.loads((folder / "progress.json").read_text("utf-8"))
     assert manifest["no_eval"] == 1 == progress["no_eval"]
@@ -271,7 +299,7 @@ def test_no_eval_games_are_counted(tmp_path: Path) -> None:
 def test_limit_games_caps_raw_games(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
     assert job(src, tmp_path / "out", limit_games=5) == 0
-    folder = tmp_path / "out" / "positions-v1" / "2026-10-sample"
+    folder = tmp_path / "out" / V / "2026-10-sample"
     manifest = json.loads((folder / "manifest.json").read_text("utf-8"))
     assert manifest["games_raw"] == 5 and manifest["limit_games"] == 5
 
@@ -280,7 +308,7 @@ def test_stop_early_then_resume_skips_done_shards(
     tmp_path: Path, fixture_games: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
-    folder = tmp_path / "out" / "positions-v1" / "2026-10"
+    folder = tmp_path / "out" / V / "2026-10"
     assert job(src, tmp_path / "out", stop_after_s=0) == 0
     progress = json.loads((folder / "progress.json").read_text("utf-8"))
     assert progress["stopped_early"] is True and progress["shards_done"] == 0
@@ -314,12 +342,12 @@ def test_stop_early_then_resume_skips_done_shards(
 def test_sha256_mismatch_stops_without_manifest(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
     assert job(src, tmp_path / "out", expect_sha256="0" * 64) == 1
-    assert not (tmp_path / "out" / "positions-v1" / "2026-10" / "manifest.json").exists()
+    assert not (tmp_path / "out" / V / "2026-10" / "manifest.json").exists()
 
 
 def test_lock_refuses_a_second_run(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
-    folder = tmp_path / "out" / "positions-v1" / "2026-10"
+    folder = tmp_path / "out" / V / "2026-10"
     folder.mkdir(parents=True)
     (folder / "job.lock").write_text(str(os.getpid()), "utf-8")
     assert job(src, tmp_path / "out") == 1
@@ -394,8 +422,8 @@ def test_range_resume_gives_the_same_output(tmp_path: Path, server: FakeServer) 
     server.fail_at = len(server.data) // 2
     assert job(URL, tmp_path / "dropped") == 0
     assert server.ranges[-1] == f"bytes={len(server.data) // 2}-"
-    a = json.loads((tmp_path / "clean/positions-v1/2026-10/manifest.json").read_text("utf-8"))
-    b = json.loads((tmp_path / "dropped/positions-v1/2026-10/manifest.json").read_text("utf-8"))
+    a = json.loads((tmp_path / "clean" / V / "2026-10/manifest.json").read_text("utf-8"))
+    b = json.loads((tmp_path / "dropped" / V / "2026-10/manifest.json").read_text("utf-8"))
     assert a["rows"] == b["rows"] and a["input"]["sha256"] == b["input"]["sha256"]
     assert b["input"]["last_modified"] == server.modified
 
@@ -414,7 +442,7 @@ def test_cli_rejects_zero_workers(capsys: pytest.CaptureFixture[str]) -> None:
 def test_shard_rows_have_the_schema(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
     assert job(src, tmp_path / "out") == 0
-    folder = tmp_path / "out" / "positions-v1" / "2026-10"
+    folder = tmp_path / "out" / V / "2026-10"
     cols = [
         r[0]
         for r in duckdb.execute(
@@ -422,14 +450,15 @@ def test_shard_rows_have_the_schema(tmp_path: Path, fixture_games: list[str]) ->
         ).fetchall()
     ]
     assert cols == list(dump_extract.SCHEMA.names)
+    assert {"mover_id", "opp_id", "played_on"} <= set(cols)
 
 
 def test_two_workers_give_the_same_rows_as_one(tmp_path: Path, fixture_games: list[str]) -> None:
     src = write_dump(tmp_path / "d.pgn.zst", fixture_games)
     assert job(src, tmp_path / "one") == 0
     assert job(src, tmp_path / "two", workers=2, shard_games=2) == 0
-    a = json.loads((tmp_path / "one/positions-v1/2026-10/manifest.json").read_text("utf-8"))
-    b = json.loads((tmp_path / "two/positions-v1/2026-10/manifest.json").read_text("utf-8"))
+    a = json.loads((tmp_path / "one" / V / "2026-10/manifest.json").read_text("utf-8"))
+    b = json.loads((tmp_path / "two" / V / "2026-10/manifest.json").read_text("utf-8"))
     assert a["rows"] == b["rows"] and b["shards"] == 5
 
 
@@ -444,8 +473,8 @@ def test_a_clean_early_close_resumes_with_range(tmp_path: Path, server: FakeServ
     server.close_at = len(server.data) // 3
     assert job(URL, tmp_path / "closed") == 0
     assert server.ranges[-1] == f"bytes={len(server.data) // 3}-"
-    a = json.loads((tmp_path / "clean/positions-v1/2026-10/manifest.json").read_text("utf-8"))
-    b = json.loads((tmp_path / "closed/positions-v1/2026-10/manifest.json").read_text("utf-8"))
+    a = json.loads((tmp_path / "clean" / V / "2026-10/manifest.json").read_text("utf-8"))
+    b = json.loads((tmp_path / "closed" / V / "2026-10/manifest.json").read_text("utf-8"))
     assert a["rows"] == b["rows"] and a["games_raw"] == b["games_raw"] == 10
 
 
@@ -455,4 +484,4 @@ def test_a_stream_that_keeps_closing_fails_without_manifest(
     server.close_at, server.close_every_time = len(server.data) // 3, True
     assert job(URL, tmp_path / "out") == 1
     assert "failed at byte" in capsys.readouterr().err
-    assert not (tmp_path / "out/positions-v1/2026-10/manifest.json").exists()
+    assert not (tmp_path / "out" / V / "2026-10/manifest.json").exists()

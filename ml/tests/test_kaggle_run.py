@@ -6,8 +6,10 @@ from typing import Any
 
 import pytest
 
-from premove_ml import kaggle_run
+from premove_ml import dump_extract, kaggle_run
 from premove_ml.kaggle_run import CODE_DATASET, KERNEL, PUZZLE_DATASET, kernel_metadata, main
+
+POSITIONS = f"positions-{dump_extract.POSITIONS_VERSION}"
 
 USER = "someone"
 
@@ -235,13 +237,13 @@ def test_fetch_dump_places_shards_and_reports_an_early_stop(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     shell = setup()
-    target = data / "dumps" / "positions-v1" / "2026-10"
+    target = data / "dumps" / POSITIONS / "2026-10"
     target.mkdir(parents=True)
     (target / "shard-0000.parquet").write_bytes(b"local")
 
     def output(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
         if cmd[:3] == ["kaggle", "kernels", "output"]:
-            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / "positions-v1" / "2026-10"
+            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / POSITIONS / "2026-10"
             got.mkdir(parents=True)
             (got / "shard-0000.parquet").write_bytes(b"remote")
             (got / "shard-0001.parquet").write_bytes(b"remote")
@@ -273,7 +275,7 @@ def test_status_of_a_finished_dump_reports_an_early_stop(
             return subprocess.CompletedProcess(cmd, 0, out, "")
         if cmd[:3] == ["kaggle", "kernels", "output"]:
             assert "--file-pattern" in cmd
-            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / "positions-v1" / "2026-10"
+            got = Path(cmd[cmd.index("-p") + 1]) / "dumps" / POSITIONS / "2026-10"
             got.mkdir(parents=True)
             (got / "progress.json").write_text(json.dumps(EARLY), "utf-8")
         return shell(cmd, **kw)

@@ -40,7 +40,8 @@ from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.split import SPLIT_RULE_VERSION, split_of
 from premove_ml.theme_features import _code_state, _read_json, _take_lock, _write_json
 
-POSITIONS_VERSION = "v1"
+POSITIONS_VERSION = "v2"
+"""v2 adds player keys and the game date, and lowers the rating floor from 1600 to 800."""
 DUMP_URL = "https://database.lichess.org/standard/lichess_db_standard_rated_{month}.pgn.zst"
 SHA256_URL = "https://database.lichess.org/standard/sha256sums.txt"
 
@@ -50,11 +51,11 @@ PHASE_RULE = (
     " 10 or fewer such pieces. Else opening. Our approximation: dumps have no Lichess division."
 )
 FILTERS = (
-    "rapid or classical (base + 40 x increment >= 480 s), both ratings >= 1600, no BOT,"
+    "rapid or classical (base + 40 x increment >= 480 s), both ratings >= 800, no BOT,"
     " %clk and %eval on every move (the last move of a mate or stalemate may lack %eval)"
 )
 
-MIN_ELO = 1600
+MIN_ELO = 800
 SHARD_GAMES = 1_000_000
 CHUNK_BYTES = 16 << 20
 ROW_GROUP = 50_000
@@ -87,6 +88,9 @@ SCHEMA = pa.schema(
         ("phase", pa.string()),
         ("result", pa.string()),
         ("termination", pa.string()),
+        ("mover_id", pa.string()),
+        ("opp_id", pa.string()),
+        ("played_on", pa.date32()),
     ]
 )
 """One row per ply: the position before the move. Evals are from White's view."""
@@ -99,6 +103,15 @@ _now = time.perf_counter
 
 class DumpError(Exception):
     """The download failed or changed under us. The message never holds a game."""
+
+
+def player_key(username: str) -> str:
+    """Join key for one player: the first 16 hex characters of md5 of the lowercased name.
+
+    Lichess names ignore case. The dump is public, so this is a key, not anonymisation. It keeps
+    names out of our tables. 64 bits make a collision among a month's players very unlikely.
+    """
+    return hashlib.md5(username.lower().encode()).hexdigest()[:16]
 
 
 # Header pass: bytes only, no PGN parsing.
@@ -200,10 +213,15 @@ def game_rows(text: str) -> tuple[list[dict[str, Any]], str | None, int]:
         return [], "from_position", 0
     timing = speed_of(h.get("TimeControl", ""))
     elos = (h.get("WhiteElo", ""), h.get("BlackElo", ""))
-    if timing is None or not all(e.isdigit() for e in elos):
+    try:
+        played_on = datetime.strptime(h.get("UTCDate", ""), "%Y.%m.%d").date()
+    except ValueError:
+        played_on = None
+    if timing is None or not all(e.isdigit() for e in elos) or played_on is None:
         return [], "bad_header", 0
     speed, base, inc = timing
     elo = {chess.WHITE: int(elos[0]), chess.BLACK: int(elos[1])}
+    key = {chess.WHITE: player_key(h.get("White", "")), chess.BLACK: player_key(h.get("Black", ""))}
     nodes = list(game.mainline())
     if not nodes:
         return [], "no_moves", 0
@@ -259,6 +277,9 @@ def game_rows(text: str) -> tuple[list[dict[str, Any]], str | None, int]:
                 "phase": phase,
                 "result": h.get("Result", ""),
                 "termination": h.get("Termination", ""),
+                "mover_id": key[mover],
+                "opp_id": key[not mover],
+                "played_on": played_on,
             }
         )
         last_clock[mover] = clock
