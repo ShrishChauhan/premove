@@ -41,7 +41,7 @@ from premove_ml.split import SPLIT_RULE_VERSION, split_of
 from premove_ml.theme_features import _code_state, _read_json, _take_lock, _write_json
 
 POSITIONS_VERSION = "v2"
-"""v2 adds player keys and the game date, and lowers the rating floor from 1600 to 800."""
+"""v2 adds player keys and the game start time, and lowers the rating floor from 1600 to 800."""
 DUMP_URL = "https://database.lichess.org/standard/lichess_db_standard_rated_{month}.pgn.zst"
 SHA256_URL = "https://database.lichess.org/standard/sha256sums.txt"
 
@@ -90,7 +90,7 @@ SCHEMA = pa.schema(
         ("termination", pa.string()),
         ("mover_id", pa.string()),
         ("opp_id", pa.string()),
-        ("played_on", pa.date32()),
+        ("played_at", pa.timestamp("s", tz="UTC")),
     ]
 )
 """One row per ply: the position before the move. Evals are from White's view."""
@@ -214,10 +214,11 @@ def game_rows(text: str) -> tuple[list[dict[str, Any]], str | None, int]:
     timing = speed_of(h.get("TimeControl", ""))
     elos = (h.get("WhiteElo", ""), h.get("BlackElo", ""))
     try:
-        played_on = datetime.strptime(h.get("UTCDate", ""), "%Y.%m.%d").date()
+        start = f"{h.get('UTCDate', '')} {h.get('UTCTime', '')}"
+        played_at = datetime.strptime(start, "%Y.%m.%d %H:%M:%S").replace(tzinfo=UTC)
     except ValueError:
-        played_on = None
-    if timing is None or not all(e.isdigit() for e in elos) or played_on is None:
+        played_at = None
+    if timing is None or not all(e.isdigit() for e in elos) or played_at is None:
         return [], "bad_header", 0
     speed, base, inc = timing
     elo = {chess.WHITE: int(elos[0]), chess.BLACK: int(elos[1])}
@@ -279,7 +280,7 @@ def game_rows(text: str) -> tuple[list[dict[str, Any]], str | None, int]:
                 "termination": h.get("Termination", ""),
                 "mover_id": key[mover],
                 "opp_id": key[not mover],
-                "played_on": played_on,
+                "played_at": played_at,
             }
         )
         last_clock[mover] = clock
