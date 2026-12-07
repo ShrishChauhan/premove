@@ -7,9 +7,9 @@
 ## Version v2 (H0a)
 
 - Session: H0a, 2026-12-07. Status: code merged, Kaggle counts pending.
-- Changes from v1: the rating floor is 800 for both players, not 1600. New columns `mover_id`, `opp_id` and `played_on`.
+- Changes from v1: the rating floor is 800 for both players, not 1600. New columns `mover_id`, `opp_id` and `played_at`.
 - `mover_id` and `opp_id`: the first 16 hex characters of md5 of the lowercased Lichess name. It is a join key for H0 to H2, not anonymisation: names are public in the dump. Tables hold no names.
-- `played_on`: the `UTCDate` header. A game without a valid date counts as `bad_header`.
+- `played_at`: the game start in UTC, from the `UTCDate` and `UTCTime` headers. H1 replays each player's attempts in this order. A game without a valid start counts as `bad_header`.
 - Laptop slice: the first 20,000 raw games, `--shard-games 10000`. It kept 639 games, 2.7 times the v1 rate. It wrote 40,327 rows for 1,194 players. A mover under 1600 makes 60% of rows.
 - Expected full month: about 3.2 million games and 6.8 GB. Output `ml/data/dumps/positions-v2/2026-10/`.
 - v1 below stays the input of E5 and E6. Its counts and Reproduce commit do not change.

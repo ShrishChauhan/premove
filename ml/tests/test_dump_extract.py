@@ -45,6 +45,7 @@ def pgn(
     elos: tuple[str, str] = ("1800", "1700"),
     names: tuple[str, str] = ("a", "b"),
     date: str = "2026.10.05",
+    time: str = "13:05:09",
     title: str | None = None,
     site: str = "abcd1234",
     evals: list[str | None] | None = None,
@@ -61,6 +62,7 @@ def pgn(
         "White": names[0],
         "Black": names[1],
         "UTCDate": date,
+        "UTCTime": time,
         "Result": result,
         "WhiteElo": elos[0],
         "BlackElo": elos[1],
@@ -153,13 +155,15 @@ def test_player_keys_match_across_colours_and_case() -> None:
     assert (second[0]["mover_id"], second[1]["mover_id"]) == (bob, alice)
 
 
-def test_rows_carry_the_game_date() -> None:
-    rows, _, _ = game_rows(pgn(date="2026.10.31"))
-    assert {r["played_on"] for r in rows} == {datetime.date(2026, 10, 31)}
+def test_rows_carry_the_game_start_in_utc() -> None:
+    rows, _, _ = game_rows(pgn(date="2026.10.31", time="23:59:58"))
+    start = datetime.datetime(2026, 10, 31, 23, 59, 58, tzinfo=datetime.UTC)
+    assert {r["played_at"] for r in rows} == {start}
 
 
-def test_a_bad_date_skips_the_game() -> None:
-    assert game_rows(pgn(date="????.??.??"))[1] == "bad_header"
+@pytest.mark.parametrize(("date", "time"), [("????.??.??", "13:05:09"), ("2026.10.05", "??:??:??")])
+def test_a_bad_start_skips_the_game(date: str, time: str) -> None:
+    assert game_rows(pgn(date=date, time=time))[1] == "bad_header"
 
 
 def test_evals_shift_by_one_ply_and_mates_parse() -> None:
@@ -450,7 +454,7 @@ def test_shard_rows_have_the_schema(tmp_path: Path, fixture_games: list[str]) ->
         ).fetchall()
     ]
     assert cols == list(dump_extract.SCHEMA.names)
-    assert {"mover_id", "opp_id", "played_on"} <= set(cols)
+    assert {"mover_id", "opp_id", "played_at"} <= set(cols)
 
 
 def test_two_workers_give_the_same_rows_as_one(tmp_path: Path, fixture_games: list[str]) -> None:

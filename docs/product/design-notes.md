@@ -301,4 +301,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 6) F8a: rollback.sh with no sha picks the newest deploy of a different commit. The fonts preflight runs only before an image build. The A1 limit stays unverified until the F8b console check.
 - (Dec 6) dev-scripts: dev-only allowedDevOrigins now covers 192.168, 10, 172 and trycloudflare.com origins. Hand testing uses tools/dev-up.ps1.
 - (Dec 7) Phase F is on hold: no budget phones for F12a. F8b to F12 wait. Phases G and H go ahead, starting with H0. Builds now run in one thread that codes and self-reviews, replacing the Cowork review step.
-- (Dec 7) H0a: dump positions v2 keeps both players rated 800 or more and adds `mover_id`, `opp_id` (md5 key of the lowercased name) and `played_on`. v1 stays the input of E5 and E6.
+- (Dec 7) H0a: dump positions v2 keeps both players rated 800 or more and adds `mover_id`, `opp_id` (md5 key of the lowercased name) and `played_at` (game start in UTC). v1 stays the input of E5 and E6.
