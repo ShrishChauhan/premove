@@ -12,6 +12,7 @@
 - `played_at`: the game start in UTC, from the `UTCDate` and `UTCTime` headers. H1 replays each player's attempts in this order. A game without a valid start counts as `bad_header`.
 - Laptop slice: the first 20,000 raw games, `--shard-games 10000`. It kept 639 games, 2.7 times the v1 rate. It wrote 40,327 rows for 1,194 players. A mover under 1600 makes 60% of rows.
 - Expected full month: about 3.2 million games and 6.8 GB. Output `ml/data/dumps/positions-v2/2026-10/`.
+- Another month runs in its own kernel, `premove-dump-extract-<month>`. Add `--month 2026-11` to `kaggle_run push`, `status` and `fetch`. H2 uses 2026-11 for its 8 weeks.
 - v1 below stays the input of E5 and E6. Its counts and Reproduce commit do not change.
 
 ## Task

@@ -291,3 +291,37 @@ def test_status_of_a_running_job_downloads_nothing(
     shell = setup()
     assert main(["status", "--job", "dump", "--user", USER]) == 0
     assert not any(c[:3] == ["kaggle", "kernels", "output"] for c in shell.calls)
+
+
+def test_push_dump_for_another_month_uses_its_own_kernel(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "dump", "--month", "2026-11", "--user", USER]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["args"][:2] == ["--month", "2026-11"]
+    meta = json.loads((data / "kaggle" / "kernel" / "kernel-metadata.json").read_text("utf-8"))
+    assert meta["id"] == f"{USER}/premove-dump-extract-2026-11"
+    assert meta["title"] == "premove-dump-extract-2026-11"
+
+
+def test_the_default_month_keeps_the_first_kernel(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "dump", "--user", USER]) == 0
+    meta = json.loads((data / "kaggle" / "kernel" / "kernel-metadata.json").read_text("utf-8"))
+    assert meta["id"] == f"{USER}/premove-dump-extract"
+
+
+@pytest.mark.parametrize("command", ["status", "fetch"])
+def test_status_and_fetch_follow_the_month(setup: Callable[..., FakeShell], command: str) -> None:
+    shell = setup()
+    assert main([command, "--job", "dump", "--month", "2026-11", "--user", USER]) == 0
+    kaggle = [c for c in shell.calls if c[:2] == ["kaggle", "kernels"]]
+    assert kaggle and all(f"{USER}/premove-dump-extract-2026-11" in c for c in kaggle)
+
+
+def test_month_is_for_the_dump_job_only(setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--user", USER, "--month", "2026-11"]) == 1
