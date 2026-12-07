@@ -10,7 +10,7 @@
 - Changes from v1: the rating floor is 800 for both players, not 1600. New columns `mover_id`, `opp_id` and `played_on`.
 - `mover_id` and `opp_id`: the first 16 hex characters of md5 of the lowercased Lichess name. It is a join key for H0 to H2, not anonymisation: names are public in the dump. Tables hold no names.
 - `played_on`: the `UTCDate` header. A game without a valid date counts as `bad_header`.
-- Laptop slice, first 20,000 raw games, `--shard-games 10000`: 639 games kept (v1 rate times 2.7), 40,327 rows, 1,194 players, 60% of rows with a mover under 1600.
+- Laptop slice: the first 20,000 raw games, `--shard-games 10000`. It kept 639 games, 2.7 times the v1 rate. It wrote 40,327 rows for 1,194 players. A mover under 1600 makes 60% of rows.
 - Expected full month: about 3.2 million games and 6.8 GB. Output `ml/data/dumps/positions-v2/2026-10/`.
 - v1 below stays the input of E5 and E6. Its counts and Reproduce commit do not change.
 
