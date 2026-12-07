@@ -4,34 +4,33 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-07
-- Task: H0a, dump positions v2 (plan `plans/h0-implicit-attempts.md`, self-reviewed).
-- Branch: feat/implicit-attempts-dump. Committed locally. Not pushed: waits for Shrish's OK.
-- Status: built and reviewed. Phase F is on hold (no budget phones for F12a). G and H go ahead.
+- Task: H0a, H0b1 and H0b2 (plans `plans/h0-implicit-attempts.md`, `plans/h0b-implicit-attempts.md`).
+- Branches: PR #146, #147 (dump v2), #148 (attempt rules) merged. `feat/implicit-attempts-run` (runner) in its PR.
+- Status: code done. Waits for the Kaggle dump, then the full run and the data card.
+- Phase F is on hold (no budget phones). G and H go ahead.
 
 ## Done
-- `ml/src/premove_ml/dump_extract.py`: `POSITIONS_VERSION` v2, `MIN_ELO` 800, `player_key()`, columns `mover_id`, `opp_id`, `played_on`. A bad `UTCDate` counts as `bad_header`.
-- Tests: band edges, keys across colours and case, game date, schema. Folder paths follow the version.
-- `ml/model-cards/dump-positions.md`: v2 section with the laptop slice numbers.
-- `docs/product/design-notes.md`: Phase F hold and the v2 decision.
+- `dump_extract.py` v2: 800 rating floor, `mover_id`, `opp_id`, `played_at` (UTC start).
+- `implicit_attempts.py`: rules (`is_opportunity`, `attempts`, `search_pv`), `sample_players`, `opportunities`, sharded resumable `run`, manifest, MLflow, CLI.
+- Laptop slice (10,000 raw games, `--per-band 200 --min-games 2 --limit 3000`): 19 players, 131 opportunities, 24 attempts, 25.8 ms per search.
 
 ## In progress (exact stopping point)
-- H0a plan steps 1 to 5 done. Step 6 left: push, PR, CI, merge, then `kaggle_run push --job dump` from main.
+- Kaggle kernel `premove-dump-extract` version 5 runs dump v2 for 2026-10. Launched 2026-12-07 about 17:05 UTC, about 7.5 h.
+- Version 4 (pushed before #147) may still run. Ignore its output.
 
 ## Decisions made
-- One Kaggle run for all players rated 800 or more, month 2026-10. 5,000 players, 2,500 per band, for H0b.
-- `played_on` added now, so H0b and H2 need no second run of the same month.
-- E5, E6 and coach eval keep reading `positions-v1`.
+- One run for all players rated 800 or more. 2,500 players per band, 10 or more analysed games. Month 2026-10.
+- Data card, glossary and ml-plan row move to a last H0 docs PR after the full run.
 
 ## Open problems / failing tests
-- No failing tests.
-- Issues: none.
-- Kaggle push overwrites the dump kernel's latest output. v1 data is already on the laptop and kernel version 3 keeps it.
+- No failing tests. Issues: none.
+- `feat/implicit-attempts-run` is about 530 changed lines, over the 400 guide. Runner and its tests belong together.
 
 ## Tests
-- `pytest ml/tests`: 309 passed. ruff and mypy clean.
-- Slice run, first 20,000 raw games: 639 games, 40,327 rows, 1,194 players.
+- `pytest ml/tests`: 329 passed. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. With Shrish's OK: push, open the PR, merge after CI, then launch the Kaggle dump job (about 7.5 h).
-2. H0b on `feat/implicit-attempts` from main: attempts module, tests first on fixture games.
-3. Then G0 and G1, one H session per two G sessions.
+1. `kaggle_run status --job dump`. When done: `kaggle_run fetch --job dump --user shrishchauhan`.
+2. `python -m premove_ml.implicit_attempts --month 2026-10 --workers 2` (about 1 h).
+3. Write `ml/model-cards/implicit-attempts.md`, glossary entry, ml-plan H0 row. PR, merge.
+4. Then G0 and G1.
