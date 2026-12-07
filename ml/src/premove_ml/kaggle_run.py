@@ -16,13 +16,14 @@ never reads the token. Every Kaggle call goes through the CLI.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
 import tomllib
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -95,6 +96,24 @@ JOBS = {
     ),
 }
 
+
+def job_spec(job: str, month: str | None = None) -> Job:
+    """The job, with the dump month applied. Each month other than `DUMP_MONTH` has its own kernel.
+
+    A push to a kernel starts a new version and replaces its output. So a second month in its own
+    kernel runs next to the first one, and `fetch` of the first month still finds its shards.
+    """
+    spec = JOBS[job]
+    if month is None or month == DUMP_MONTH and job == "dump":
+        return spec
+    if job != "dump":
+        raise KaggleError("--month works with --job dump only.")
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise KaggleError("--month takes a month like 2026-11.")
+    args = ("--month", month, "--stop-after-s", str(DUMP_STOP_AFTER_S))
+    return replace(spec, kernel=f"{DUMP_KERNEL}-{month}", args=args)
+
+
 _shell = subprocess.run
 """Runs one command. Tests replace it, so no test touches the network."""
 
@@ -121,9 +140,9 @@ def _check_cli() -> None:
         raise KaggleError(f"kaggle CLI 1.8.0 or later needed, found {out.strip() or 'none'}.")
 
 
-def kernel_metadata(user: str, job: str = "theme") -> dict[str, Any]:
+def kernel_metadata(user: str, job: str = "theme", month: str | None = None) -> dict[str, Any]:
     """Return `kernel-metadata.json` for a job's kernel: private CPU script, internet on."""
-    spec = JOBS[job]
+    spec = job_spec(job, month)
     return {
         "id": f"{user}/{spec.kernel}",
         "title": spec.kernel,
@@ -183,10 +202,15 @@ def data(user: str) -> None:
 
 
 def push(
-    user: str, job: str, workers: int | None, limit: int | None, shard_games: int | None
+    user: str,
+    job: str,
+    workers: int | None,
+    limit: int | None,
+    shard_games: int | None,
+    month: str | None = None,
 ) -> None:
     """Upload the code as a wheel with `job.json`, then start the job's kernel."""
-    spec = JOBS[job]
+    spec = job_spec(job, month)
     if shard_games is not None and job != "dump":
         raise KaggleError("--shard-games works with --job dump only.")
     _check_cli()
@@ -220,7 +244,7 @@ def push(
     _upload(user, CODE_DATASET, code, f"commit {commit}")
     kernel = _fresh(stage / "kernel")
     shutil.copy2(ML_ROOT / "kaggle" / "kernel.py", kernel / "kernel.py")
-    _write_json(kernel / "kernel-metadata.json", kernel_metadata(user, job))
+    _write_json(kernel / "kernel-metadata.json", kernel_metadata(user, job, month))
     print(_run(["kaggle", "kernels", "push", "-p", str(kernel)]).stdout.strip())
 
 
@@ -232,10 +256,11 @@ def _early_stops(paths: list[Path]) -> None:
             print(f"{path.parent.name}: {note}. The run is not complete.")
 
 
-def status(user: str, job: str) -> None:
+def status(user: str, job: str, month: str | None = None) -> None:
     """Print the kernel status. For a finished kernel, also report an early stop."""
+    spec = job_spec(job, month)
     _check_cli()
-    slug = f"{user}/{JOBS[job].kernel}"
+    slug = f"{user}/{spec.kernel}"
     out = _run(["kaggle", "kernels", "status", slug]).stdout.strip()
     print(out)
     if "COMPLETE" in out.upper():
@@ -245,13 +270,13 @@ def status(user: str, job: str) -> None:
         _early_stops(sorted(folder.rglob("progress.json")))
 
 
-def fetch(user: str, job: str, mlruns_dir: Path) -> None:
+def fetch(user: str, job: str, mlruns_dir: Path, month: str | None = None) -> None:
     """Download the kernel output and place new shards under `ml/data/<out>/`.
 
     Shards that exist on the laptop stay. Each manifest that arrived logs one MLflow run.
     """
+    spec = job_spec(job, month)
     _check_cli()
-    spec = JOBS[job]
     download = _fresh(DATA_DIR / "kaggle" / "output")
     _run(["kaggle", "kernels", "output", f"{user}/{spec.kernel}", "-p", str(download)])
     placed = 0
@@ -290,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, help="default: 4 for theme, 3 for dump")
     parser.add_argument("--limit", type=int, help="run a sample on Kaggle")
     parser.add_argument("--shard-games", type=int, help="raw games per shard (dump job)")
+    parser.add_argument("--month", help=f"dump month (dump job, default {DUMP_MONTH})")
     parser.add_argument("--mlruns-dir", type=Path, default=MLRUNS_DIR, help="MLflow store")
     args = parser.parse_args(argv)
     if not args.user:
@@ -299,11 +325,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "data":
             data(args.user)
         elif args.command == "push":
-            push(args.user, args.job, args.workers, args.limit, args.shard_games)
+            push(args.user, args.job, args.workers, args.limit, args.shard_games, args.month)
         elif args.command == "status":
-            status(args.user, args.job)
+            status(args.user, args.job, args.month)
         else:
-            fetch(args.user, args.job, args.mlruns_dir)
+            fetch(args.user, args.job, args.mlruns_dir, args.month)
     except KaggleError as err:
         print(f"error: {err}", file=sys.stderr)
         return 1
