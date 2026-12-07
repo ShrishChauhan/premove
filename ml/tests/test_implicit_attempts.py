@@ -1,10 +1,24 @@
+import datetime
+import json
+from pathlib import Path
 from typing import Any
 
 import chess
 import chess.engine
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
 
 from premove_chess import Cp, Eval, Mate
-from premove_ml.implicit_attempts import PvLine, attempts, is_opportunity, search_pv
+from premove_ml import dump_extract
+from premove_ml.implicit_attempts import (
+    PvLine,
+    attempts,
+    is_opportunity,
+    run,
+    sample_players,
+    search_pv,
+)
 
 # Hanging knight: Black's knight lands on d4, where White's queen takes it for free.
 HANG_PREV = "4k3/8/4n3/8/8/8/8/3QK3 b - - 0 1"
@@ -145,3 +159,122 @@ def pov(cp: int) -> chess.engine.PovScore:
 def test_search_pv_keeps_order_moves_and_white_evals() -> None:
     got = search_pv(FakeEngine(), FORK)
     assert got == [PvLine(("b5c7", "e8d8", "c7a8"), Cp(400)), PvLine(("e1e2",), Cp(0))]
+
+
+QUIET: dict[str, Any] = {"mlruns_dir": None, "commit": "test", "engine_info": {}}
+
+# Runner: a synthetic dump with the schema of positions v2.
+
+
+def game(
+    game_id: str, white: str, black: str, elos: tuple[int, int], found: bool
+) -> list[dict[str, Any]]:
+    """Three plies. Black hangs the knight on ply 2. White takes it on ply 3, or does not."""
+    start = datetime.datetime(2026, 10, 1, 12, tzinfo=datetime.UTC)
+    plies = [
+        ("4k3/4n3/8/8/8/8/8/3QK3 w - - 0 1", "e1f1", None, Cp(-50)),
+        (HANG_PREV, "e6d4", Cp(-50), Cp(400)),
+        (HANG, "d1d4" if found else "e1e2", Cp(400), Cp(390) if found else Cp(-50)),
+    ]
+    out = []
+    for ply, (fen, uci, before, after) in enumerate(plies, start=1):
+        white_moves = ply % 2 == 1
+        out.append(
+            dict.fromkeys(dump_extract.SCHEMA.names)
+            | row(fen, uci, before, after)
+            | {
+                "game_id": game_id,
+                "split": "train",
+                "ply": ply,
+                "speed": "rapid",
+                "mover_elo": elos[0] if white_moves else elos[1],
+                "opp_elo": elos[1] if white_moves else elos[0],
+                "mover_id": white if white_moves else black,
+                "opp_id": black if white_moves else white,
+                "played_at": start + datetime.timedelta(hours=ply),
+                "phase": "middlegame",
+                "think_s": 3.0,
+            }
+        )
+    return out
+
+
+def write_dump(folder: Path, rows: list[dict[str, Any]]) -> Path:
+    folder.mkdir(parents=True)
+    table = pa.Table.from_pylist(rows, schema=dump_extract.SCHEMA)
+    pq.write_table(table, folder / "shard-0000.parquet")
+    (folder / "manifest.json").write_text("{}", "utf-8")
+    return folder
+
+
+@pytest.fixture
+def dump(tmp_path: Path) -> Path:
+    rows = []
+    for k in range(3):
+        rows += game(f"low{k}", "w-low", "b-low", (1200, 1210), found=k != 0)
+        rows += game(f"high{k}", "w-high", "b-high", (1800, 1810), found=True)
+    rows += game("once", "w-once", "b-once", (1200, 1200), found=True)
+    return write_dump(tmp_path / "dump", rows)
+
+
+class BoardEngine:
+    """Knows one position: the hanging knight. Every search gets the same two lines."""
+
+    def __init__(self) -> None:
+        self.searches = 0
+
+    def analyse(self, board: chess.Board, limit: Any, **kw: Any) -> list[dict[str, Any]]:
+        self.searches += 1
+        assert board.fen() == HANG
+        return [
+            {"multipv": 1, "pv": [chess.Move.from_uci("d1d4")], "score": pov(400)},
+            {"multipv": 2, "pv": [chess.Move.from_uci("e1e2")], "score": pov(-50)},
+        ]
+
+    def quit(self) -> None:
+        pass
+
+
+def test_sample_players_takes_frequent_players_per_band(dump: Path) -> None:
+    got = sample_players(dump, per_band=5, min_games=3).to_pylist()
+    assert sorted((p["band"], p["games"]) for p in got) == [("high", 3)] * 2 + [("low", 3)] * 2
+    assert all(p["player_id"] != "w-once" for p in got)
+
+
+def test_sample_players_is_fixed_and_caps_each_band(dump: Path) -> None:
+    one = sample_players(dump, per_band=1, min_games=3).to_pylist()
+    assert one == sample_players(dump, per_band=1, min_games=3).to_pylist()
+    assert sorted(p["band"] for p in one) == ["high", "low"]
+
+
+def test_run_writes_attempts_and_a_manifest(dump: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    code = run(dump, out, per_band=5, min_games=3, engine_factory=BoardEngine, **QUIET)
+    assert code == 0
+    table = pq.read_table(out / "shard-0000.parquet").to_pylist()
+    white = {r["player_id"] for r in table}
+    assert white == {"w-low", "w-high"}
+    assert all(r["theme"] == "hangingPiece" and r["ply"] == 3 for r in table)
+    manifest = json.loads((out / "manifest.json").read_text("utf-8"))
+    assert manifest["players"] == {"high": 2, "low": 2}
+    assert manifest["attempts"] == {"high": {"hangingPiece": 3}, "low": {"hangingPiece": 3}}
+    assert manifest["found"] == {"high": {"hangingPiece": 3}, "low": {"hangingPiece": 2}}
+
+
+def test_rerun_searches_nothing_new(dump: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert run(dump, out, per_band=5, min_games=3, engine_factory=BoardEngine, **QUIET) == 0
+    engines: list[BoardEngine] = []
+
+    def counting() -> BoardEngine:
+        engines.append(BoardEngine())
+        return engines[-1]
+
+    assert run(dump, out, per_band=5, min_games=3, engine_factory=counting, **QUIET) == 0
+    assert sum(e.searches for e in engines) == 0
+
+
+def test_a_rerun_with_other_settings_is_refused(dump: Path, tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert run(dump, out, per_band=5, min_games=3, engine_factory=BoardEngine, **QUIET) == 0
+    assert run(dump, out, per_band=4, min_games=3, engine_factory=BoardEngine, **QUIET) == 1
