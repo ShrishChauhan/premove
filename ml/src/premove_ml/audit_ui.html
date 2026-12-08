@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coach eval audit</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #f6f6f4; color: #1c1c1c; }
+  main { max-width: 1000px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+  header { max-width: 1000px; margin: 0 auto; padding: 16px 20px 0; display: flex; justify-content: space-between; align-items: center; }
+  .bar { height: 6px; background: #ddd; border-radius: 3px; margin: 8px 20px 0; max-width: 960px; }
+  .bar > div { height: 100%; background: #2f7d4f; border-radius: 3px; }
+  h1 { font-size: 18px; margin: 0; }
+  .label { font-size: 13px; color: #666; text-transform: uppercase; letter-spacing: .04em; margin-top: 14px; }
+  .box { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; white-space: pre-wrap; }
+  .ask { font-weight: 600; margin-top: 18px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  button { font: inherit; padding: 8px 16px; border-radius: 6px; border: 1px solid #aaa; background: #fff; cursor: pointer; }
+  button.on { background: #1c1c1c; color: #fff; border-color: #1c1c1c; }
+  input[type=number] { font: inherit; width: 80px; padding: 6px; }
+  textarea { font: inherit; width: 100%; min-height: 60px; box-sizing: border-box; }
+  .status { min-height: 24px; margin-top: 8px; }
+  .error { color: #b00020; }
+  a { color: #1d5fa8; }
+  kbd { border: 1px solid #bbb; border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; font-size: 13px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1 id="title">Coach eval audit</h1><span id="count"></span></header>
+<div class="bar"><div id="done" style="width:0"></div></div>
+<main>
+  <section>
+    <div id="board"></div>
+    <div><a id="lichess" target="_blank" rel="noopener noreferrer">Open in Lichess analysis</a></div>
+    <div class="label">Move</div><div id="move" class="box"></div>
+  </section>
+  <section>
+    <div class="label" id="sentence-label">Sentence</div><div id="sentence" class="box"></div>
+    <div class="label" id="claim-label">Claim the judge scored</div><div id="claim" class="box"></div>
+    <div id="ask-claim">
+      <div class="ask">Is this claim true in the position? <kbd>C</kbd> correct, <kbd>I</kbd> incorrect</div>
+      <div class="row"><button id="correct">Correct</button><button id="incorrect">Incorrect</button></div>
+    </div>
+    <div id="ask-answer">
+      <div class="ask">How many true, important claims did this answer leave out?</div>
+      <div class="row"><input id="missed" type="number" min="0" step="1"><button id="save-missed">Save</button></div>
+    </div>
+    <div class="label">Note (optional)</div><textarea id="note"></textarea>
+    <div class="row"><button id="prev">Back <kbd>P</kbd></button><button id="next">Next <kbd>N</kbd></button><button id="todo">Next empty</button></div>
+    <div id="status" class="status"></div>
+  </section>
+</main>
+<script>
+let items = [], at = 0;
+const $ = (id) => document.getElementById(id);
+
+async function load() {
+  const res = await fetch("/api/items");
+  items = await res.json();
+  const first = items.findIndex((i) => !i.value);
+  show(first < 0 ? 0 : first);
+}
+
+function show(i) {
+  at = Math.max(0, Math.min(items.length - 1, i));
+  const it = items[at];
+  const filled = items.filter((x) => x.value !== "").length;
+  $("count").textContent = `${at + 1} of ${items.length}. ${filled} answered`;
+  $("done").style.width = `${(100 * filled) / items.length}%`;
+  $("board").innerHTML = it.board;  // SVG made by python-chess on the server.
+  $("lichess").href = it.url;
+  $("move").textContent = it.move;
+  const claim = it.kind === "claim";
+  $("title").textContent = claim ? "Check one claim" : "Check one whole answer";
+  $("sentence-label").textContent = claim ? "Sentence" : "Answer sentences";
+  $("claim-label").textContent = claim ? "Claim the judge scored" : "Claims the judge found";
+  $("sentence").textContent = it.sentence;
+  $("claim").textContent = it.claim;
+  $("ask-claim").hidden = !claim;
+  $("ask-answer").hidden = claim;
+  $("correct").classList.toggle("on", it.value === "correct");
+  $("incorrect").classList.toggle("on", it.value === "incorrect");
+  $("missed").value = claim ? "" : it.value;
+  $("note").value = it.note;
+  $("status").textContent = "";
+}
+
+async function save(value) {
+  const it = items[at];
+  const res = await fetch("/api/answer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: it.key, value: String(value), note: $("note").value }),
+  });
+  const out = await res.json();
+  if (!res.ok) {
+    $("status").className = "status error";
+    $("status").textContent = out.error;
+    return false;
+  }
+  it.value = String(value).trim().toLowerCase();
+  it.note = $("note").value.trim();
+  return true;
+}
+
+async function answer(value) {
+  if (await save(value)) show(at + 1 < items.length ? at + 1 : at);
+  if (items.every((x) => x.value !== "")) {
+    $("status").className = "status";
+    $("status").textContent = "All answered. Tell Claude in the thread.";
+  }
+}
+
+$("correct").onclick = () => answer("correct");
+$("incorrect").onclick = () => answer("incorrect");
+$("save-missed").onclick = () => answer($("missed").value);
+$("prev").onclick = () => show(at - 1);
+$("next").onclick = () => show(at + 1);
+$("todo").onclick = () => { const j = items.findIndex((x) => !x.value); if (j >= 0) show(j); };
+$("note").onblur = () => { if (items[at].value) save(items[at].value); };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") {
+    if (e.key === "Enter" && e.target.id === "missed") answer($("missed").value);
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "c" && items[at].kind === "claim") answer("correct");
+  if (k === "i" && items[at].kind === "claim") answer("incorrect");
+  if (k === "n") show(at + 1);
+  if (k === "p") show(at - 1);
+});
+load();
+</script>
+</body>
+</html>

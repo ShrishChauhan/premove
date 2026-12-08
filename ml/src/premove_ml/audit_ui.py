@@ -1,0 +1,233 @@
+r"""Local page for a coach eval hand audit: one item at a time, saved to the audit CSV files.
+
+Run from the repo root, then open the printed address in a browser:
+
+    uv run --package premove-ml python -m premove_ml.audit_ui \
+        --dir ml/data/coach-eval/audit-v2-test-pairs-v2
+
+The page shows the position with the move as an arrow, then the claim (mark it correct or
+incorrect) or the whole answer (count the claims it missed). Each answer is written to
+`audit-claims.csv` or `audit-completeness.csv` at once, so `coach_eval audit-score` reads it
+as before. Notes go to `audit-notes.json`. The server listens on 127.0.0.1 only.
+"""
+
+import argparse
+import csv
+import json
+import os
+import sys
+import threading
+from collections.abc import Mapping
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlparse
+
+import chess
+import chess.svg
+
+CLAIMS = "audit-claims.csv"
+ANSWERS = "audit-completeness.csv"
+NOTES = "audit-notes.json"
+VERDICTS = ("correct", "incorrect")
+MAX_BODY = 64_000
+
+
+class AuditError(Exception):
+    """A bad answer or a missing file. The message says which."""
+
+
+def fen_of(analysis_url: str) -> str:
+    """The FEN in a lichess.org/analysis URL, where `_` stands for a space."""
+    return unquote(urlparse(analysis_url).path.removeprefix("/analysis/")).replace("_", " ")
+
+
+def board_svg(analysis_url: str, san: str) -> str:
+    """The position from White's side of the mover, with the move drawn as an arrow."""
+    board = chess.Board(fen_of(analysis_url))
+    arrows = []
+    try:
+        move = board.parse_san(san)
+        arrows = [chess.svg.Arrow(move.from_square, move.to_square)]
+    except ValueError:
+        pass  # Show the board without an arrow. The move text still shows.
+    return chess.svg.board(board, arrows=arrows, orientation=board.turn, size=360)
+
+
+def _read(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    if not path.exists():
+        raise AuditError(f"{path} is missing. Run coach_eval audit first.")
+    with path.open(encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def _write(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    os.replace(tmp, path)
+
+
+class Audit:
+    """The audit folder: items to show, and answers written back to the CSV files."""
+
+    def __init__(self, folder: Path) -> None:
+        """Open the folder. Raises AuditError when a CSV file is missing."""
+        self.folder = folder
+        self.lock = threading.Lock()
+        _read(folder / CLAIMS)
+        _read(folder / ANSWERS)
+
+    def _notes(self) -> dict[str, str]:
+        path = self.folder / NOTES
+        return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
+
+    def items(self) -> list[dict[str, Any]]:
+        """Claims first, then answers, each with its board and the saved answer."""
+        notes = self._notes()
+        out = []
+        for row in _read(self.folder / CLAIMS)[1]:
+            key = f"claim-{row['audit_id']}"
+            out.append(
+                {
+                    "key": key,
+                    "kind": "claim",
+                    "move": row["move"],
+                    "url": row["analysis_url"],
+                    "board": board_svg(row["analysis_url"], row["move"]),
+                    "sentence": row["sentence"],
+                    "claim": row["claim"],
+                    "value": row["your_verdict"],
+                    "note": notes.get(key, ""),
+                }
+            )
+        for row in _read(self.folder / ANSWERS)[1]:
+            key = f"answer-{row['answer_id']}"
+            out.append(
+                {
+                    "key": key,
+                    "kind": "answer",
+                    "move": row["move"],
+                    "url": row["analysis_url"],
+                    "board": board_svg(row["analysis_url"], row["move"]),
+                    "sentence": row["sentences"],
+                    "claim": row["claims"],
+                    "value": row["missed_claims"],
+                    "note": notes.get(key, ""),
+                }
+            )
+        return out
+
+    def save(self, key: str, value: str, note: str = "") -> None:
+        """Write one answer. A claim takes correct or incorrect, an answer a count from 0."""
+        kind, _, item_id = key.partition("-")
+        value = value.strip().lower()
+        if kind == "claim":
+            file, id_field, field = CLAIMS, "audit_id", "your_verdict"
+            if value not in VERDICTS:
+                raise AuditError("A claim takes correct or incorrect.")
+        elif kind == "answer":
+            file, id_field, field = ANSWERS, "answer_id", "missed_claims"
+            if not value.isdigit():
+                raise AuditError("Missed claims take a whole number from 0.")
+        else:
+            raise AuditError(f"Unknown item {key}.")
+        with self.lock:
+            fields, rows = _read(self.folder / file)
+            match = [r for r in rows if r[id_field] == item_id]
+            if not match:
+                raise AuditError(f"Unknown item {key}.")
+            match[0][field] = value
+            _write(self.folder / file, fields, rows)
+            notes = self._notes()
+            if note.strip():
+                notes[key] = note.strip()
+            else:
+                notes.pop(key, None)
+            tmp = self.folder / (NOTES + ".tmp")
+            tmp.write_text(json.dumps(notes, indent=2) + "\n", "utf-8")
+            os.replace(tmp, self.folder / NOTES)
+
+
+PAGE = (Path(__file__).with_name("audit_ui.html")).read_text("utf-8")
+
+
+def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
+    """A request handler bound to one audit folder."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args: Any) -> None:
+            pass  # Keep the terminal quiet. The page shows errors.
+
+        def _send(self, code: int, body: str, kind: str) -> None:
+            data = body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", f"{kind}; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _json(self, code: int, data: Any) -> None:
+            self._send(code, json.dumps(data), "application/json")
+
+        def do_GET(self) -> None:
+            if self.path == "/":
+                self._send(200, PAGE, "text/html")
+            elif self.path == "/api/items":
+                self._json(200, audit.items())
+            else:
+                self._json(404, {"error": "Not found."})
+
+        def do_POST(self) -> None:
+            if self.path != "/api/answer":
+                self._json(404, {"error": "Not found."})
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BODY:
+                self._json(413, {"error": "Answer too long."})
+                return
+            try:
+                body: Mapping[str, Any] = json.loads(self.rfile.read(length) or b"{}")
+                audit.save(str(body["key"]), str(body["value"]), str(body.get("note", "")))
+            except (AuditError, KeyError, ValueError) as err:
+                self._json(400, {"error": str(err)})
+                return
+            self._json(200, {"ok": True})
+
+    return Handler
+
+
+def serve(folder: Path, port: int) -> ThreadingHTTPServer:
+    """Start the server on 127.0.0.1. Port 0 picks a free port."""
+    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(Audit(folder)))
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Command line entry. See the module docstring."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--dir", type=Path, required=True, help="audit folder from coach_eval audit"
+    )
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args(argv)
+    try:
+        server = serve(args.dir, args.port)
+    except AuditError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(f"Audit page: http://127.0.0.1:{server.server_address[1]}/  (Ctrl+C stops it)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
