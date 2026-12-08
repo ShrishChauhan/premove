@@ -1,10 +1,87 @@
 # Model card: coach evaluation
 
-- Session: E7
-- Date: 2026-11-22
-- Status: final for E7. The noise test failed 3 of its 5 rules. Read Noise test and Limits before you quote a number.
+- Session: E7 (v1), G0 (v2, coach gateway PR 3b)
+- Date: 2026-11-22, v2 on 2026-12-09
+- Status: final for v2. The 3% gate fails. Read the v2 section first. The E7 sections below it are v1.
 
-## Task
+## Version v2 (G0)
+
+### What changed from v1
+- Facts at 100,000 nodes, the product's item depth (`ITEM_LIMIT`). The verifier runs 1,000,000 nodes.
+- Reasoning facts built by code, new claim types and check rules, prompts v2 frozen on validation before the test run.
+- Fresh test pairs: `pairs-v2-test`, 100 pairs by the v1 rule from positions not used in v1, sha256 `54b99ed80987833b6bd80221b61dd8fa4c28ec35b6dcd28d7db2f2561c8fd7ae`. The v1 changes were designed on the v1 test pairs, so a pass there would prove little.
+- Same writer and judge models as v1, Groq free tier.
+
+### Gate
+- Rule fixed in the plan: `grounded_post` under 3% incorrect claims, with fallback to the template in at most 30% of answers.
+- Result: **fail**. `grounded_post` is at 5.4% (3.1% to 8.1%). Fallback is 0%, so the LLM still does the work. Even the template arm misses 3%, so the gap is in the facts, not the writer.
+
+### Results on pairs-v2-test
+
+100 pairs. No judge reply failed to parse.
+
+| Arm | Incorrect | 95% interval | Checked claims per answer | Unverifiable | Theme incorrect | Fallback | Sentences dropped |
+|---|---|---|---|---|---|---|---|
+| raw | 63.3% | 58.3% to 68.7% | 3.76 | 36.9% | 100% (4 of 4) | 0% | |
+| grounded_pre | 5.3% | 3.1% to 8.1% | 5.26 | 9.6% | 14.3% | 0% | |
+| grounded_post | 5.4% | 3.1% to 8.1% | 5.22 | 7.9% | 14.3% | 0% | 4.0% |
+| template | 4.1% | 2.4% to 6.4% | 7.00 | 17.9% | 7.5% | 0% | |
+
+- Raw minus grounded_pre: 52.7 to 63.6 points, 95% interval.
+- Against v1 on its own pairs: grounded_post 10.8% to 5.4%, template 9.5% to 4.1%. The pairs differ, so read this as direction, not size.
+- The v2 pipeline did not run on the v1 pairs. The v1 rows below come from the E7 code.
+
+### Incorrect claims by type (v2)
+
+| Type | raw | grounded_post | template |
+|---|---|---|---|
+| best_move | 2 / 2 | 5 / 87 | 6 / 100 |
+| move_quality | 46 / 53 | 7 / 87 | 7 / 100 |
+| eval | | 4 / 63 | 5 / 100 |
+| line | | 4 / 24 | 7 / 97 |
+| piece_on | 7 / 65 | 3 / 89 | 0 / 59 |
+| capture | 30 / 53 | 2 / 41 | 0 / 41 |
+| hanging | 33 / 37 | 1 / 45 | 0 / 81 |
+| attacks | 38 / 54 | 0 / 21 | 0 / 31 |
+| threat | 40 / 44 | | |
+| purpose | 18 / 23 | 0 / 6 | 0 / 6 |
+| theme | 4 / 4 | 2 / 14 | 3 / 40 |
+| check | 2 / 20 | 0 / 33 | 0 / 33 |
+
+25 of the 29 template errors and 20 of the 28 grounded_post errors are engine-depth types: best_move, move_quality, eval and line. Facts at 100,000 nodes still disagree with the verifier at 1,000,000 nodes. G1 states a fact only when two depths agree.
+
+### Hand audit (v2)
+- Shrish checked 30 random judged claims on a one-item-at-a-time page (`premove_ml.audit_ui`).
+- Agreement as scored: 25 of 30, 83%. The noise test passes.
+- The 5 disagreements:
+  - Claim 5: the judge is wrong. The fact says White's rook on g6 hangs after Ne2+. The only attacker, the h7 pawn, is pinned to its king, and White is in check. `hanging_pieces` ignores pins, and the judge checks with the same function. So `hanging` error rates in all arms are too low.
+  - Claims 11, 25 and 27: the sentence gives a false reason, and the extracted claim is a true side fact. The audit rule scores claims, so these count as disagreements here and as true claims for the judge (v1 Limits, item 2).
+  - Claim 16: "Bxh3 is a good move. It costs 1 point." Shrish marked it incorrect and noted it is the engine's best move. A best move can cost 1 point when the Lichess eval and the engine disagree by depth.
+- Completeness (10 answers) was skipped. It measures claims the judge failed to extract, not the gate. Shrish found most raw answers wrong for reasons the claim types cannot express, such as attacks through blocking pieces. The v1 audit already showed raw answers lose claims (12 in 5 answers).
+
+### Cost
+- 0 dollars. 500 live calls. Tokens: writer 51,358, judge 430,801, over several daily chunks under Groq's 200,000 tokens per model per day.
+
+### Reproduce (v2)
+
+```
+uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v2 --min-interval 2 --max-tokens 180000
+uv run --package premove-ml python -m premove_ml.coach_eval score --split test --pairs v2
+uv run --package premove-ml python -m premove_ml.coach_eval audit --split test --pairs v2
+uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/coach-eval/audit-v2-test-pairs-v2
+uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split test --pairs v2
+```
+
+- Git commit of the last run: `a06c672`
+- MLflow run id: `f4ecc2e309f648c3a30e2c16cd87b467`
+
+### Limits (v2)
+1. `hanging` facts ignore pins and the side to move, and the judge shares the code. Errors of this kind are not counted.
+2. Engine depth still drives most errors in the grounded and template arms.
+3. False reasons pass when the claim types cannot express them.
+4. 100 pairs from one CC0 source, as in v1.
+
+## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.
 

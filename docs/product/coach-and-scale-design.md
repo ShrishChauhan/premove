@@ -55,7 +55,7 @@ Rules for the loop:
 
 The engine is the source of truth. The LLM only verbalizes engine facts. This is a fixed decision and stays.
 
-E7 measured the grounded pipeline at 10.8 % incorrect claims. That is acceptable for a one-line hint that the user can check on the board. It is not acceptable for a tutor that teaches openings and theory. So:
+E7 measured the grounded pipeline at 10.8 % incorrect claims. G0 (coach eval v2, fresh pairs) measured 5.4 %, so the 3 % gate still fails (`ml/model-cards/coach-eval.md`). That is acceptable for a one-line hint that the user can check on the board. It is not acceptable for a tutor that teaches openings and theory. So:
 
 - **The check-in and the Socratic prompts are a dialogue state machine:** propose, ask, hint, confirm, explain. Each turn fills a template from engine facts.
 - **The LLM has two jobs only.** It maps the user's free text to a question type (section 4.1), and it rephrases fact-built answers into natural language. It never decides a chess fact.

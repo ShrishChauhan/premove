@@ -1,6 +1,6 @@
 # Plan: Coach gateway row (E7 follow-ups, eval re-run, LLM gateway)
 
-- Status: in progress. PR 1 done (PR #113, merged). PR 2 done (PR #114). PR 3 split into 3a (tooling and frozen prompts, PR open) and 3b (card and docs, waits for both test runs at 100). v2 test pairs at 30 of 100. PR 4 done (PR #116, step 8 finished). PR 5 done (PR #117, step 4 finished). PR 3b remains.
+- Status: done. PR 3b (card v2) written on 2026-12-09. Gate fails at 5.4%.
 - Session: Coach gateway, planned Dec 1, 2026. Built over 6 sequential PRs, one session each.
 - Task: the Coach gateway row of `docs/product/coach-and-scale-design.md` section 6, scoped by Shrish: E7 follow-ups 1 to 3, the coach eval re-run with the 3 % gate, and the LLM gateway in the API. Position chat is the next row.
 - Branch: one per PR, each from main after the previous PR merges. Never stacked.
