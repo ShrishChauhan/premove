@@ -6,12 +6,27 @@
 
 ## Version v2 (H0a)
 
-- Session: H0a, 2026-12-07. Status: code merged, Kaggle counts pending.
+- Session: H0a, 2026-12-07. Status: final for 2026-10 and 2026-11.
 - Changes from v1: the rating floor is 800 for both players, not 1600. New columns `mover_id`, `opp_id` and `played_at`.
 - `mover_id` and `opp_id`: the first 16 hex characters of md5 of the lowercased Lichess name. It is a join key for H0 to H2, not anonymisation: names are public in the dump. Tables hold no names.
 - `played_at`: the game start in UTC, from the `UTCDate` and `UTCTime` headers. H1 replays each player's attempts in this order. A game without a valid start counts as `bad_header`.
 - Laptop slice: the first 20,000 raw games, `--shard-games 10000`. It kept 639 games, 2.7 times the v1 rate. It wrote 40,327 rows for 1,194 players. A mover under 1600 makes 60% of rows.
-- Expected full month: about 3.2 million games and 6.8 GB. Output `ml/data/dumps/positions-v2/2026-10/`.
+- Full months, from each `manifest.json`. Both inputs match the Lichess sha256.
+
+| Count | 2026-10 | 2026-11 |
+|---|---|---|
+| Raw games | 95,395,628 | 95,146,393 |
+| Failed speed | 78,175,855 | 77,201,873 |
+| Failed rating (under 800) | 899,219 | 1,041,498 |
+| BOT | 147,747 | 158,796 |
+| No eval | 13,132,485 | 13,554,672 |
+| Kept by the header pass | 3,040,322 | 3,189,554 |
+| Parse skips | 348 | 298 |
+| Rows | 202,117,982 | 210,231,950 |
+| Kaggle wall time | 18,294 s | 17,247 s |
+
+- Kernels: `premove-dump-extract` version 5 (2026-10) and `premove-dump-extract-2026-11` version 1. Commits b779446 and 926d69d. MLflow runs bebcb38dc4494f3c8dd96e10be5c71b5 (2026-10) and 9e715c5070444c28954979b46084d626 (2026-11), experiment `dump-extract`.
+- About 19% of eligible games carry an eval, close to v1. The selection bias of v1 holds for both bands.
 - Another month runs in its own kernel, `premove-dump-extract-<month>`. Add `--month 2026-11` to `kaggle_run push`, `status` and `fetch`. H2 uses 2026-11 for its 8 weeks.
 - v1 below stays the input of E5 and E6. Its counts and Reproduce commit do not change.
 

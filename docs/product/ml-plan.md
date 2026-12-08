@@ -42,6 +42,12 @@ Machine learning components that we build and evaluate ourselves (as opposed to 
 - **Metric:** share of incorrect atomic claims. Reference point: GPT-5.4 without tools made incorrect sub-claims 22% of the time; smaller models over 40%.
 - **Cost:** a few dollars of API usage planned. E7 spent 0 dollars on the Groq free tier.
 
+### 5. Implicit attempts (H0)
+- **Purpose:** learner data from real games before any user exists. Feeds the learner models (H1) and the transfer noise study (H2).
+- **Data:** dump positions v2, 2026-10, 5,000 players rated 800 and up (`ml/model-cards/implicit-attempts.md`).
+- **Method:** after an opponent's mistake, a critical position whose best line is a fork, pin or hanging piece is one attempt. Found when the played move loses under 5 points.
+- **Result:** 60,245 attempts. Found rates from 55.8% (low band, pin) to 85.0% (high band, hanging piece).
+
 ## Components that need real users
 
 | Component | Purpose | Approach | Metric |
