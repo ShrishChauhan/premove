@@ -15,6 +15,7 @@ from premove_ml.implicit_attempts import (
     PvLine,
     attempts,
     is_opportunity,
+    opportunities,
     run,
     sample_players,
     search_pv,
@@ -278,3 +279,23 @@ def test_a_rerun_with_other_settings_is_refused(dump: Path, tmp_path: Path) -> N
     out = tmp_path / "out"
     assert run(dump, out, per_band=5, min_games=3, engine_factory=BoardEngine, **QUIET) == 0
     assert run(dump, out, per_band=4, min_games=3, engine_factory=BoardEngine, **QUIET) == 1
+
+
+def test_shards_are_read_one_at_a_time_with_the_same_result(dump: Path, tmp_path: Path) -> None:
+    rows = pq.read_table(dump / "shard-0000.parquet").to_pylist()
+    split = tmp_path / "split"
+    split.mkdir()
+    # Whole games per shard, as in the dump: the first half of the games, then the rest.
+    pq.write_table(
+        pa.Table.from_pylist(rows[:9], schema=dump_extract.SCHEMA), split / "shard-0000.parquet"
+    )
+    pq.write_table(
+        pa.Table.from_pylist(rows[9:], schema=dump_extract.SCHEMA), split / "shard-0001.parquet"
+    )
+    (split / "manifest.json").write_text("{}", "utf-8")
+    players = sample_players(dump, per_band=5, min_games=3)
+    key = ["game_id", "ply"]
+    one = opportunities(dump, players).sort_by([(k, "ascending") for k in key])
+    two = opportunities(split, players).sort_by([(k, "ascending") for k in key])
+    assert two.num_rows == one.num_rows == 6
+    assert two.to_pylist() == one.to_pylist()
