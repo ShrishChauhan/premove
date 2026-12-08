@@ -153,8 +153,8 @@ Issue numbers are line numbers in `docs/process/issues-log.md` at this commit.
 
 Phase D:
 
-- 173, 177: facts engine depth for the D-phase coach. 10k nodes cause most grounded and template errors (E7 follow-up 1).
-- 178: claim types for reasoning sentences (E7 follow-up 2).
+- 173, 177: facts engine depth for the D-phase coach. 10k nodes cause most grounded and template errors (E7 follow-up 1). G0 (2026-12-09): facts now run 100k nodes. Depth still causes most errors. G1 states a fact only when two depths agree.
+- 178: claim types for reasoning sentences (E7 follow-up 2). G0 added reasoning facts. The v2 audit still found false reasons behind true claims. Carried to G1.
 - 145: should the time score drop the criticality class and use the think-time model alone.
 - 174: `coach_eval run` rewrites the results file with finished pairs only.
 - New, no issue line: group audit rows by position in `coach_eval.write_audit` (E7 follow-up 3).
