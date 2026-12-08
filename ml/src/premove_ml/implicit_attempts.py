@@ -214,23 +214,35 @@ def sample_players(
 
 
 def _candidate_batches(dump_dir: Path, players: pa.Table) -> Iterator[list[dict[str, Any]]]:
-    """Every move of a sampled player from ply 2 on, with the opponent's move before it."""
-    cols = ", ".join(f"s.{c}" for c in _ROW + _KEEP)
-    prev = ", ".join(f"p.{c} AS prev_{c}" for c in _ROW)
-    query = f"""
-        SELECT {cols}, s.mover_id AS player_id, x.band, {prev}
-        FROM read_parquet({_source(dump_dir)}) s
-        JOIN players x ON x.player_id = s.mover_id
-        JOIN read_parquet({_source(dump_dir)}) p ON p.game_id = s.game_id AND p.ply = s.ply - 1
-        ORDER BY s.game_id, s.ply
+    """Every move of a sampled player from ply 2 on, with the opponent's move before it.
+
+    One dump shard at a time. A shard holds whole games, so `lag()` over a game never needs
+    another shard. A join over the whole month ran out of the 512 MB DuckDB limit.
     """
+    cols = ", ".join(_ROW + _KEEP)
+    prev = ", ".join(f"lag({c}) OVER (PARTITION BY game_id ORDER BY ply) AS prev_{c}" for c in _ROW)
     with tempfile.TemporaryDirectory() as spill:
         con = _connect(spill)
         try:
+            con.execute("SET preserve_insertion_order = false")
             con.register("players", players)
-            reader = con.sql(query).to_arrow_reader(50_000)
-            for batch in reader:
-                yield batch.to_pylist()
+            for shard in sorted(dump_dir.glob("shard-*.parquet")):
+                source = "'" + shard.as_posix().replace("'", "''") + "'"
+                query = f"""
+                    WITH g AS (
+                        SELECT {cols}, mover_id, {prev}
+                        FROM read_parquet({source})
+                        WHERE game_id IN (
+                            SELECT game_id FROM read_parquet({source}) d
+                            JOIN players x ON x.player_id = d.mover_id WHERE d.ply <= 2
+                        )
+                    )
+                    SELECT g.* EXCLUDE (mover_id), g.mover_id AS player_id, x.band
+                    FROM g JOIN players x ON x.player_id = g.mover_id
+                    WHERE g.prev_fen_before IS NOT NULL
+                """
+                for batch in con.sql(query).to_arrow_reader(50_000):
+                    yield batch.to_pylist()
         finally:
             con.close()
 
