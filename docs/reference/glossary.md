@@ -68,6 +68,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Flexible position | Several good moves. The second-best move loses under 2 points | `"flexible"` |
 | Forced position | One legal move | `"forced"` |
 | Obvious move | A critical move that is easy to see: a check evasion with at most 2 legal moves, a recapture, or the only legal capture. `splitObvious` marks it | `"obvious"` |
+| Implicit attempt | A tactic chance in a real game, labelled found or missed. The opponent just made a mistake, one move wins, and the best line is a fork, pin or hanging piece. Learner data from games, not training sessions | `implicit_attempts` |
 | Clock bucket | Time left before the move: under 30 s, 30 to 120 s, over 120 s | `clockBucket` |
 | Time spent | The clock time a move took. Lichess adds no increment on each side's first move. Chess.com adds it on every move | `timeSpentCs` |
 | Move budget | The time for an average move: initial time plus 40 increments, over 40 moves | `moveBudgetCs` |

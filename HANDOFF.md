@@ -3,34 +3,32 @@
 Current state for the next session. Overwritten at the end of every session. Keep under 40 lines.
 
 ## Last session
-- Date: 2026-12-07
-- Task: H0a, H0b1 and H0b2 (plans `plans/h0-implicit-attempts.md`, `plans/h0b-implicit-attempts.md`).
-- Branches: PR #146, #147 (dump v2), #148 (attempt rules) merged. `feat/implicit-attempts-run` (runner) in its PR.
-- Status: code done. Waits for the Kaggle dump, then the full run and the data card.
+- Date: 2026-12-08
+- Task: H0 data card (plans `plans/h0-implicit-attempts.md`, `plans/h0b-implicit-attempts.md`). H0 is done.
+- Branch: feat/implicit-attempts-card, in its PR. Earlier: #146 to #151 merged.
 - Phase F is on hold (no budget phones). G and H go ahead.
 
 ## Done
-- `dump_extract.py` v2: 800 rating floor, `mover_id`, `opp_id`, `played_at` (UTC start).
-- `implicit_attempts.py`: rules (`is_opportunity`, `attempts`, `search_pv`), `sample_players`, `opportunities`, sharded resumable `run`, manifest, MLflow, CLI.
-- Laptop slice (10,000 raw games, `--per-band 200 --min-games 2 --limit 3000`): 19 players, 131 opportunities, 24 attempts, 25.8 ms per search.
+- `ml/model-cards/implicit-attempts.md`: 60,245 attempts from 4,973 players, found rates per band and theme.
+- `ml/model-cards/dump-positions.md`: v2 counts for 2026-10 and 2026-11.
+- Glossary "Implicit attempt". `docs/product/ml-plan.md` component 5.
+- Data on the laptop: `ml/data/dumps/positions-v2/2026-10` and `2026-11`, `ml/data/attempts/attempts-v1/2026-10`.
 
 ## In progress (exact stopping point)
-- Kaggle kernel `premove-dump-extract` version 5 runs dump v2 for 2026-10. Launched 2026-12-07 about 17:05 UTC, about 7.5 h.
-- Version 4 (pushed before #147) may still run. Ignore its output.
+- G0: coach eval v2 test run at 71 of 100 pairs (`ml/data/coach-eval/run-v2-test-pairs-v2.json`). One Groq chunk left.
+- G1 waits for the G0 card (coach-eval freeze rule in the coach gateway plan).
 
 ## Decisions made
-- One run for all players rated 800 or more. 2,500 players per band, 10 or more analysed games. Month 2026-10.
-- Data card, glossary and ml-plan row move to a last H0 docs PR after the full run.
+- None beyond the H0 plans.
 
 ## Open problems / failing tests
 - No failing tests. Issues: none.
-- `feat/implicit-attempts-run` is about 530 changed lines, over the 400 guide. Runner and its tests belong together.
+- Laptop RAM sat near 0.7 GB free during fetches. Run one heavy job at a time.
 
 ## Tests
-- `pytest ml/tests`: 329 passed. ruff and mypy clean.
+- Docs only in this PR. `pytest ml/tests` passed on #151.
 
 ## Next step (first thing the next session does)
-1. `kaggle_run status --job dump`. When done: `kaggle_run fetch --job dump --user shrishchauhan`.
-2. `python -m premove_ml.implicit_attempts --month 2026-10 --workers 2` (about 1 h).
-3. Write `ml/model-cards/implicit-attempts.md`, glossary entry, ml-plan H0 row. PR, merge.
-4. Then G0 and G1.
+1. G0: `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v2 --min-interval 2 --max-tokens 180000`. Then score, hand audit and card v2 (PR 3b plan).
+2. H2: attempts on 2026-11 (`implicit_attempts --month 2026-11`), then the noise and power study.
+3. G1 after the G0 card.
