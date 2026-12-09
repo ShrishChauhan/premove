@@ -785,6 +785,28 @@ export interface components {
             text: string;
         };
         /**
+         * CoachProbe
+         * @description One browser probe result (G2c): a piece removed, two removed, or the move passed.
+         *
+         *     The eval is from White's view, as in `CoachEngineLine`. Neither `cp` nor `mate` when the
+         *     probe position has no legal move. `effect` is the owner's loss in win chance, in points.
+         */
+        CoachProbe: {
+            /** Cp */
+            cp?: number | null;
+            /** Effect */
+            effect?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "key" | "pair" | "null";
+            /** Mate */
+            mate?: number | null;
+            /** Squares */
+            squares: components["schemas"]["SquareName"][];
+        };
+        /**
          * CoachSentence
          * @description One sentence of the answer and the ids of the facts it cites.
          */
@@ -888,6 +910,11 @@ export interface components {
             fen: string;
             /** @description The played move. */
             move_uci: components["schemas"]["Uci"];
+            /**
+             * Probes
+             * @description Browser probe results for the position before the move (G2c).
+             */
+            probes?: components["schemas"]["CoachProbe"][];
         };
         /** @enum {string} */
         Focus: "conversion" | "better_move" | "which_blunder" | "anything_here";
@@ -1250,6 +1277,7 @@ export interface components {
         };
         /** @enum {string} */
         Source: "user_game" | "lichess_puzzle";
+        SquareName: string;
         /** @enum {string} */
         State: "propose" | "ask";
         /** @enum {string} */

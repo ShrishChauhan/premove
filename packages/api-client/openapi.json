@@ -253,6 +253,74 @@
         "title": "CoachFact",
         "type": "object"
       },
+      "CoachProbe": {
+        "additionalProperties": false,
+        "description": "One browser probe result (G2c): a piece removed, two removed, or the move passed.\n\nThe eval is from White's view, as in `CoachEngineLine`. Neither `cp` nor `mate` when the\nprobe position has no legal move. `effect` is the owner's loss in win chance, in points.",
+        "properties": {
+          "cp": {
+            "anyOf": [
+              {
+                "maximum": 32000.0,
+                "minimum": -32000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cp"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": -100.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "kind": {
+            "enum": [
+              "key",
+              "pair",
+              "null"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "maximum": 128.0,
+                "minimum": -128.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          },
+          "squares": {
+            "items": {
+              "$ref": "#/components/schemas/SquareName"
+            },
+            "maxItems": 2,
+            "title": "Squares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "squares"
+        ],
+        "title": "CoachProbe",
+        "type": "object"
+      },
       "CoachSentence": {
         "description": "One sentence of the answer and the ids of the facts it cites.",
         "properties": {
@@ -508,6 +576,15 @@
           "move_uci": {
             "$ref": "#/components/schemas/Uci",
             "description": "The played move."
+          },
+          "probes": {
+            "description": "Browser probe results for the position before the move (G2c).",
+            "items": {
+              "$ref": "#/components/schemas/CoachProbe"
+            },
+            "maxItems": 40,
+            "title": "Probes",
+            "type": "array"
           }
         },
         "required": [
@@ -1231,6 +1308,10 @@
           "user_game",
           "lichess_puzzle"
         ],
+        "type": "string"
+      },
+      "SquareName": {
+        "pattern": "^[a-h][1-8]$",
         "type": "string"
       },
       "State": {

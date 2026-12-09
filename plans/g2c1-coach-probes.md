@@ -1,6 +1,6 @@
 # Plan: G2c1, key-piece, pair and null-move probes in the browser
 
-- Status: done. Built on 2026-12-09. Phone timing pending.
+- Status: done. Built on 2026-12-09. Phone timing pending. G2c2 adds the request field.
 - Session: G2c1 (Phase G). First part of G2c. G2b (#161) and H2 (#162) are merged.
 - Branch: `feat/coach-probes`
 - Date: 2026-12-09

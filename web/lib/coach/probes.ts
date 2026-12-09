@@ -1,3 +1,4 @@
+import type { components } from "@premove/api-client";
 import { effect, type Eval, keyProbes, pairProbes, type PieceEffect } from "@premove/chess-core";
 import { Chess, type Color, type Square } from "chess.js";
 
@@ -96,4 +97,23 @@ export async function runProbes(engine: Engine, fen: string): Promise<ProbeRun> 
 
 function done(fen: string, results: ProbeResult[]): ProbeRun {
   return { fen, results, totalMs: results.reduce((sum, r) => sum + r.ms, 0) };
+}
+
+/** One probe as the coach request carries it. */
+export type CoachProbe = components["schemas"]["CoachProbe"];
+
+/**
+ * The probe results in the shape of the coach request (G2c2). The base search is left out:
+ * the request carries it as `before`.
+ *
+ * @param run - The output of `runProbes`.
+ * @returns One entry per probe, effects rounded to 0.1 points.
+ */
+export function toCoachProbes(run: ProbeRun): CoachProbe[] {
+  return run.results.flatMap((r): CoachProbe[] => {
+    if (r.kind === "base") return [];
+    const value = r.eval?.kind === "mate" ? { mate: r.eval.mate } : r.eval ? { cp: r.eval.cp } : {};
+    const effect = r.effect === undefined ? {} : { effect: Math.round(r.effect * 10) / 10 };
+    return [{ kind: r.kind, squares: r.squares, ...value, ...effect }];
+  });
 }

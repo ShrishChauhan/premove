@@ -13,8 +13,13 @@ MAX_CP = 32_000
 MAX_MATE = 128
 """The longest mate distance the browser may send, in moves."""
 
+MAX_PROBES = 40
+"""The most probe results one request may carry. A full position gives about 25 (G2c)."""
+
 _UCI = r"^[a-h][1-8][a-h][1-8][qrbn]?$"
 type Uci = Annotated[str, StringConstraints(pattern=_UCI)]
+type SquareName = Annotated[str, StringConstraints(pattern=r"^[a-h][1-8]$")]
+_PROBE_SQUARES = {"key": 1, "pair": 2, "null": 0}
 
 
 class CoachEngineLine(BaseModel):
@@ -44,6 +49,41 @@ class CoachEngineLine(BaseModel):
         return Mate(self.mate) if self.mate is not None else Cp(self.cp or 0)
 
 
+class CoachProbe(BaseModel):
+    """One browser probe result (G2c): a piece removed, two removed, or the move passed.
+
+    The eval is from White's view, as in `CoachEngineLine`. Neither `cp` nor `mate` when the
+    probe position has no legal move. `effect` is the owner's loss in win chance, in points.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["key", "pair", "null"]
+    squares: list[SquareName] = Field(max_length=2)
+    cp: int | None = Field(default=None, ge=-MAX_CP, le=MAX_CP)
+    mate: int | None = Field(default=None, ge=-MAX_MATE, le=MAX_MATE)
+    effect: float | None = Field(default=None, ge=-100, le=100)
+
+    @model_validator(mode="after")
+    def _shape(self) -> "CoachProbe":
+        if len(set(self.squares)) != _PROBE_SQUARES[self.kind] or len(self.squares) != len(
+            set(self.squares)
+        ):
+            raise ValueError("key probes name 1 square, pairs 2 different ones, null none")
+        if self.cp is not None and self.mate is not None:
+            raise ValueError("send cp or mate, not both")
+        if self.mate == 0:
+            raise ValueError("mate must not be 0")
+        return self
+
+    @property
+    def value(self) -> Eval | None:
+        """The eval as `premove_chess` types it, or None."""
+        if self.mate is not None:
+            return Mate(self.mate)
+        return None if self.cp is None else Cp(self.cp)
+
+
 class ExplainRequest(BaseModel):
     """One move to explain, with the browser engine's output before and after it."""
 
@@ -55,6 +95,11 @@ class ExplainRequest(BaseModel):
         description="Best eval and line of the position before the move."
     )
     after: CoachEngineLine = Field(description="Best eval and line of the position after the move.")
+    probes: list[CoachProbe] = Field(
+        default_factory=list,
+        max_length=MAX_PROBES,
+        description="Browser probe results for the position before the move (G2c).",
+    )
 
 
 class CoachFact(BaseModel):
