@@ -118,3 +118,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-08 | H0: implicit attempts data card | 60,245 attempts from 4,973 players in 2026-10. Found 55.8% to 85.0% by band and theme. Dump v2 counts for both months. #151 fixed a DuckDB out-of-memory | G0 last chunk and card, then H2 on 2026-11
 2026-12-09 | G0: coach eval card v2 | Gate fails: grounded_post 5.4%, template 4.1%, raw 63.3%. Audit 83% agreement. Hanging fact ignores pins. Completeness audit skipped | Plan G1, then H2
 2026-12-09 | G1a: legal coach relations | relations.py (SEE, hanging, pins, discovered). Coach facts and judge use legal moves. Independent hanging check. Golden cases, claim 5 flips. Prompts v3 | Plan G1b
+2026-12-09 | G1b: two-depth coach facts | Engine facts need two depths to agree. Lichess cloud eval oracle. Template arm on E7 pairs 2.6%, gate passes. Cloud DB hits openings only | G2a

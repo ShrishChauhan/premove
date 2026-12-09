@@ -223,3 +223,60 @@ def test_mirror_suite(fen: str, move: str) -> None:
     flipped = chess.Board(fen).mirror().fen()
     want = [(f.kind, _flip_text(f.text)) for f in facts(fen, move, Level())]
     assert [(f.kind, f.text) for f in facts(flipped, _flip_move(move), Level())] == want
+
+
+# G1b: an engine fact is stated only when two depths agree.
+
+SHALLOW: dict[str, tuple[Eval, list[str]]] = {
+    FORK: (Cp(500), ["e4d6", "e8e7", "d6c8"]),
+    after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6c8"]),
+}
+
+
+def two(deep_rows: dict[str, tuple[Eval, list[str]]]) -> list[Fact]:
+    return facts(FORK, "e4d6", oracle(SHALLOW), deep=oracle({**SHALLOW, **deep_rows}))
+
+
+def of(found: list[Fact], kind: str) -> list[str]:
+    return [f.text for f in found if f.kind == kind]
+
+
+def test_same_answers_give_the_one_depth_facts() -> None:
+    assert two({}) == facts(FORK, "e4d6", oracle(SHALLOW))
+
+
+def test_best_and_quality_need_agreement() -> None:
+    found = two({FORK: (Cp(900), ["e4c5", "e8d8"])})
+    assert of(found, "best") == []
+    assert of(found, "quality") == []
+    assert of(found, "eval") == of(two({}), "eval")
+
+
+def test_eval_needs_win_chances_within_five_points() -> None:
+    far = two({after(FORK, "e4d6"): (Cp(100), ["e8e7", "d6c8"])})
+    assert of(far, "eval") == []
+    near_rows: dict[str, tuple[Eval, list[str]]] = {
+        after(FORK, "e4d6"): (Cp(540), ["e8e7", "d6c8"])
+    }
+    deep_only = facts(FORK, "e4d6", oracle({**SHALLOW, **near_rows}))
+    assert of(two(near_rows), "eval") == of(deep_only, "eval")
+
+
+def test_line_keeps_the_shared_plies_only() -> None:
+    found = two({after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6b7"])})
+    assert of(found, "line") == ["The engine line after Nd6+ is Ke7."]
+    assert of(found, "material") == []
+    assert of(found, "theme") == []
+
+
+def test_no_shared_first_ply_drops_the_line() -> None:
+    found = two({after(FORK, "e4d6"): (Cp(500), ["e8d8", "d6c8"])})
+    assert of(found, "line") == []
+
+
+def test_mate_needs_both_depths() -> None:
+    rows: dict[str, tuple[Eval, list[str]]] = {after(FORK, "e4d6"): (Mate(3), ["e8e7", "d6c8"])}
+    one = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle(SHALLOW))
+    assert [f for f in one if f.kind == "mate"] == []
+    both = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle({**SHALLOW, **rows}))
+    assert of(both, "mate") == ["After Nd6+, White mates in 3."]

@@ -37,6 +37,7 @@ import chess
 from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
 from premove_chess.coach_facts import EngineOracle, Oracle, facts, template_text
 from premove_chess.themes import puzzle_start
+from premove_ml.cloud_eval import CloudEvalOracle
 from premove_ml.coach_claims import is_reason, parse_claims, verify_all
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
@@ -56,6 +57,8 @@ SIZES = {"validation": (6, 4), "test": (50, 50)}
 """Puzzle pairs and dump pairs per split."""
 MONTH = "2026-10"
 FACTS_NODES = 100_000
+DEEP_NODES = 300_000
+"""The second depth of the facts (G1b), when the Lichess eval DB has no deep eval."""
 """Nodes per facts search: the session player's item depth (`ITEM_LIMIT` in
 web/lib/session/engine.ts), so the eval scores the facts the product shows."""
 VERIFY_FACTOR = 10
@@ -165,11 +168,23 @@ def _judge(
 
 
 def evaluate_pair(
-    pair: Pair, llm: Llm, config: Config, facts_oracle: Oracle, verify_oracle: Oracle
+    pair: Pair,
+    llm: Llm,
+    config: Config,
+    facts_oracle: Oracle,
+    verify_oracle: Oracle,
+    deep_oracle: Oracle | None = None,
+    template_only: bool = False,
 ) -> dict[str, Any]:
-    """All four arms for one pair, judged."""
+    """All four arms for one pair, judged. `template_only` skips the LLM-written arms."""
     args = _prompt_args(pair)
-    found = facts(pair.fen, pair.move_uci, facts_oracle)
+    found = facts(pair.fen, pair.move_uci, facts_oracle, deep=deep_oracle)
+    if template_only:
+        only = {
+            "text": template_text(found),
+            **_judge(llm, config, pair, [f.text for f in found], verify_oracle),
+        }
+        return {**asdict(pair), "facts": [asdict(f) for f in found], "arms": {"template": only}}
     listing = "\n".join(f"{f.id}: {f.text}" for f in found)
     raw = llm.chat(config.gen_model, RAW_PROMPT.format(**args))
     grounded = llm.chat(config.gen_model, GROUNDED_PROMPT.format(**args, facts=listing))
@@ -208,6 +223,8 @@ def run(
     verify_oracle: Oracle,
     out: Path,
     max_tokens: int | None = None,
+    deep_oracle: Oracle | None = None,
+    template_only: bool = False,
 ) -> int:
     """Evaluate pairs in order and merge one JSON line per finished pair into the results.
 
@@ -221,6 +238,8 @@ def run(
             stay, so a failed rerun never empties the file (issue 174).
         max_tokens: Live tokens any one model may use in this run. The run stops before a
             pair when the largest pair so far could pass it.
+        deep_oracle: The second depth of the facts (G1b). None trusts one depth.
+        template_only: Judge only the template arm, with no generation calls.
 
     Returns:
         The number of finished pairs. A call cap, the token budget or an LLM error stops the
@@ -234,7 +253,11 @@ def run(
             used = dict(getattr(llm, "tokens", {}))
             if max_tokens is not None and any(n + worst > max_tokens for n in used.values()):
                 raise BudgetError(f"Token budget {max_tokens} reached. Rerun later.")
-            rows.append(evaluate_pair(pair, llm, config, facts_oracle, verify_oracle))
+            rows.append(
+                evaluate_pair(
+                    pair, llm, config, facts_oracle, verify_oracle, deep_oracle, template_only
+                )
+            )
             now = getattr(llm, "tokens", {})
             worst = max([worst, *(now.get(m, 0) - used.get(m, 0) for m in now)])
     finally:
@@ -306,11 +329,12 @@ def score(
         to the template and the share of sentences the claim check dropped. Also the raw minus
         grounded_pre gap in points, and the share of invalid judge answers.
     """
-    per = {a: [_counts(r["arms"][a]) for r in rows] for a in ARMS}
+    present = [a for a in ARMS if rows and all(a in r["arms"] for r in rows)]
+    per = {a: [_counts(r["arms"][a]) for r in rows] for a in present}
     rng = random.Random(seed)
     draws = [[rng.randrange(len(rows)) for _ in rows] for _ in range(resamples)] if rows else []
     arms: dict[str, Any] = {}
-    for a in ARMS:
+    for a in present:
         c, i, u, tv, ti = (sum(p[k] for p in per[a]) for k in range(5))
         boot = [r for d in draws if (r := _rate([per[a][j] for j in d])) is not None]
         reasons = [_reason_counts(r["arms"][a]) for r in rows]
@@ -336,11 +360,11 @@ def score(
             "dropped_sentence_share": _dropped(rows, a),
         }
     diffs = []
-    for d in draws:
+    for d in draws if {"raw", "grounded_pre"} <= set(present) else []:
         raw, pre = _rate([per["raw"][j] for j in d]), _rate([per["grounded_pre"][j] for j in d])
         if raw is not None and pre is not None:
             diffs.append(100 * (raw - pre))
-    judged = [r["arms"][a]["parse_ok"] for r in rows for a in JUDGED_ARMS]
+    judged = [r["arms"][a]["parse_ok"] for r in rows for a in JUDGED_ARMS if a in present]
     return {
         "pairs": len(rows),
         "arms": arms,
@@ -509,13 +533,15 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
     return [Pair(**json.loads(line)) for line in path.read_text("utf-8").splitlines()]
 
 
-def file_stem(split: str, pairs: str) -> str:
+def file_stem(split: str, pairs: str, template_only: bool = False) -> str:
     """The name part of the results, run, summary and audit files of one run.
 
-    Pairs v1 keeps the E7 names. Other pairs versions add their name.
+    Pairs v1 keeps the E7 names. Other pairs versions add their name. A template-only run
+    ends in `-template`, so it never overwrites a full run.
     """
     stem = f"{PROMPTS_VERSION}-{split}"
-    return stem if pairs == "v1" else f"{stem}-pairs-{pairs}"
+    stem = stem if pairs == "v1" else f"{stem}-pairs-{pairs}"
+    return f"{stem}-template" if template_only else stem
 
 
 # Dry run
@@ -737,6 +763,9 @@ def _log_mlflow(
                 "judge_model": manifest.get("judge_model"),
                 "facts_nodes": manifest.get("facts_nodes"),
                 "verify_nodes": manifest.get("verify_nodes"),
+                "deep_nodes": manifest.get("deep_nodes"),
+                "arms": manifest.get("arms", "all"),
+                "cloud": manifest.get("cloud"),
             }
         )
         metrics = {
@@ -771,6 +800,13 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             default=PAIRS_VERSION,
             help="Pairs version. v2: test only.",
         )
+        if name in ("run", "score"):
+            s.add_argument(
+                "--arms",
+                choices=("all", "template"),
+                default="all",
+                help="template: judge only the template arm, with no generation calls.",
+            )
         if name == "run":
             s.add_argument("--limit", type=int, default=None)
             s.add_argument("--max-calls", type=int, default=None)
@@ -785,6 +821,15 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
                 default=FACTS_NODES,
                 help="Nodes per facts search. Lower it only for a quick laptop check.",
             )
+            s.add_argument(
+                "--deep-nodes",
+                type=int,
+                default=DEEP_NODES,
+                help="Nodes of the second facts depth. 0 trusts one depth.",
+            )
+            s.add_argument(
+                "--no-cloud", action="store_true", help="Skip the Lichess eval DB lookup."
+            )
     return p.parse_args(argv)
 
 
@@ -793,7 +838,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     from premove_ml.tracking import git_commit
 
     pairs = load_pairs(args.split, version=args.pairs)[: args.limit]
-    stem = file_stem(args.split, args.pairs)
+    template_only = args.arms == "template"
+    stem = file_stem(args.split, args.pairs, template_only)
     llm: Llm
     if args.dry_run:
         config = Config("https://dry.run/", "dry-run", "fake-gen", "fake-judge")
@@ -807,6 +853,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
         out = OUT_DIR / f"results-{stem}.jsonl"
     start = time.monotonic()
     facts_engine, verify_engine = open_engine(), open_engine()
+    deep_engine = open_engine() if args.deep_nodes else None
+    deep: Oracle | None = None
+    cloud: CloudEvalOracle | None = None
+    if deep_engine is not None:
+        deep = EngineOracle(deep_engine, args.deep_nodes)
+        if not args.no_cloud:
+            deep = cloud = CloudEvalOracle(deep, OUT_DIR / "cache" / "cloud-eval.json")
     status = 0
     try:
         done = run(
@@ -817,6 +870,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
             EngineOracle(verify_engine, args.facts_nodes * VERIFY_FACTOR),
             out,
             max_tokens=args.max_tokens,
+            deep_oracle=deep,
+            template_only=template_only,
         )
     except (BudgetError, CallCapError, LlmError) as err:
         print(err, file=sys.stderr)
@@ -824,6 +879,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     finally:
         facts_engine.quit()
         verify_engine.quit()
+        if deep_engine is not None:
+            deep_engine.quit()
     manifest_path = out.with_name(out.stem.replace("results", "run") + ".json")
     previous = json.loads(manifest_path.read_text("utf-8")) if manifest_path.exists() else {}
     manifest = {
@@ -849,6 +906,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "prompts_version": PROMPTS_VERSION,
         "facts_nodes": args.facts_nodes,
         "verify_nodes": args.facts_nodes * VERIFY_FACTOR,
+        "deep_nodes": args.deep_nodes,
+        "arms": args.arms,
+        "cloud": cloud is not None,
+        "cloud_hit_rates": cloud.hit_rates() if cloud is not None else None,
         "commit": git_commit(),
         "seconds_last_run": round(time.monotonic() - start, 1),
     }
@@ -877,7 +938,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "run":
         return _cmd_run(args)
-    stem = file_stem(args.split, args.pairs)
+    stem = file_stem(args.split, args.pairs, getattr(args, "arms", "all") == "template")
     results = OUT_DIR / f"results-{stem}.jsonl"
     # Each run keeps its own audit folder, so a new audit never overwrites a filled one.
     audit_dir = OUT_DIR / f"audit-{stem}"

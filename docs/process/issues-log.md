@@ -427,6 +427,7 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-06 | dev-scripts | The plan named six GOOGLE_* fake values. playwright.config.ts sets five. dev-up uses those five | fixed | tools/dev-up.ps1
 2026-12-06 | dev-scripts | Check 5 could not run end to end: the RAM gate stopped dev-up at 1673 MB. The port block ran alone against a held port | fixed | tools/dev-up.ps1 now checks ports before RAM. Rerun refused port 3000 and exited 1
 2026-12-06 | dev-scripts | dev-down left worker and scheduler running: PowerShell 5.1 ConvertFrom-Json emits the PID array as one object | fixed | tools/dev-down.ps1
-2026-12-09 | G0 | Coach eval v2 misses the 3% gate: grounded_post 5.4%, template 4.1%. Depth types cause most errors | carried: G1 | Facts only when two depths agree
-2026-12-09 | G0 | hanging_pieces ignores pins and the side to move. The judge checks with the same function, so it misses these errors | carried: G1 | Legal-capture hanging fact and an independent verifier
+2026-12-09 | G0 | Coach eval v2 misses the 3% gate: grounded_post 5.4%, template 4.1%. Depth types cause most errors | fixed | G1b: two-depth facts, template arm 2.6% on the E7 pairs
+2026-12-09 | G0 | hanging_pieces ignores pins and the side to move. The judge checks with the same function, so it misses these errors | fixed | G1a: relations.hanging (SEE) and a capture-line judge check
 2026-12-09 | G0 | Completeness audit (10 answers) skipped. It does not feed the gate | answered | Card v2 says so. Shrish found raw answers wrong for reasons the claim types cannot express
+2026-12-09 | G1b | 4 of 37 hanging claims fail the 1,000,000-node capture line. SEE and the engine disagree there | carried: G2a | Report agreement per relation kind, hold kinds under 98%

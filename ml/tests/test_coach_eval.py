@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 import chess
 import pytest
@@ -363,3 +364,35 @@ def test_pairs_sha256_is_the_file_digest(tmp_path: Path) -> None:
 def test_file_stem_names_the_pairs_version_only_when_not_v1() -> None:
     assert coach_eval.file_stem("test", "v1") == f"{coach_eval.PROMPTS_VERSION}-test"
     assert coach_eval.file_stem("test", "v2") == f"{coach_eval.PROMPTS_VERSION}-test-pairs-v2"
+
+
+# G1b: template-only runs and the deep oracle.
+
+
+def test_template_only_run_judges_one_arm(tmp_path: Path) -> None:
+    out = tmp_path / "results.jsonl"
+    llm = FakeLlm()
+    pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
+    assert run(pairs, llm, CONFIG, ORACLE, ORACLE, out, deep_oracle=ORACLE, template_only=True)
+    rows: list[dict[str, Any]] = rows_of(out)
+    assert set(rows[0]["arms"]) == {"template"}
+    summary = score(rows)
+    assert set(summary["arms"]) == {"template"}
+    assert summary["arms"]["template"]["incorrect"] == 0
+    assert summary["diff_interval"] is None
+
+
+def test_deep_oracle_drops_facts_the_depths_disagree_on(tmp_path: Path) -> None:
+    out = tmp_path / "results.jsonl"
+    deep = DictOracle({**ORACLE.rows, FORK: (Cp(900), ["e4c5", "e8d8"])})
+    pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
+    run(pairs, FakeLlm(), CONFIG, ORACLE, ORACLE, out, deep_oracle=deep, template_only=True)
+    row: dict[str, Any] = rows_of(out)[0]
+    kinds = [f["kind"] for f in row["facts"]]
+    assert "best" not in kinds
+    assert "line" in kinds
+
+
+def test_file_stem_marks_template_only_runs() -> None:
+    stem = coach_eval.file_stem("test", "v1", template_only=True)
+    assert stem == f"{coach_eval.PROMPTS_VERSION}-test-template"
