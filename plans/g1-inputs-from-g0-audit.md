@@ -24,4 +24,8 @@ Findings from Shrish's v2 audit (`ml/data/coach-eval/audit-v2-test-pairs-v2`), c
 
 ## Open audit items
 - Claim 16 (Bxh3) is marked incorrect, but the note says it is the engine's best move. Shrish to confirm.
-- Not marked yet: claims 11, 26, 28 and the 10 completeness answers.
+- Claims 11, 26 and 28 are now marked. The 10 completeness answers stay skipped.
+- Note check (2026-12-09): notes on claims 11, 16, 25 and 27 argue against their verdicts. See `plans/claim-judge-research-2026-12-09.md` section 6.
+
+## Added by the accepted design (2026-12-09)
+- G1 also adds the mirror test harness and the golden cases from the 30 audited claims. See `plans/coach-verified-fact-graph-design-2026-12-09.md` sections 9 and 10.
