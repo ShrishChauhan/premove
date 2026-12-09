@@ -123,3 +123,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-09 | G2a2: agreement per fact kind | Facts carry typed claims. Agreement on 210 positions: 12 kinds 100%, hanging 80% and saves 98.0% held. Server engine fallback pending after F12 | G2a3 TS port
 2026-12-09 | G2a3: relations in TypeScript | relations.ts ports relations.py. 33 shared fixtures pass in both ports | G2b tablebase
 2026-12-09 | G2b: tablebase facts and judge | Exact eval and result facts for 7 pieces or fewer. Golden claims 22 and 30 settle offline. 1 of 7 old win-chance facts in range was wrong | H session (H2)
+2026-12-09 | H2: transfer noise | 8 weeks, 3,024 players. Weekly theme rates flat. One-player power 4% to 24%. Placebo FPR 4.5%. 500 users per arm detect 5 points. CUPED theta 0.11, no gain | G2c pairwise probes
