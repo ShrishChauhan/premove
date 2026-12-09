@@ -41,6 +41,7 @@ from premove_chess.coach_facts import (
     evaluate,
     material_gain,
 )
+from premove_chess.tablebase import Outcome, Tablebase, flip, probe
 from premove_chess.themes import THEMES, tag_line
 from premove_chess.win_chance import mover_drop, win_chance
 
@@ -64,6 +65,7 @@ CLAIM_TYPES = (
     "best_move",
     "move_quality",
     "eval",
+    "result",
     "line",
     "material",
     "theme",
@@ -81,6 +83,21 @@ MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
 BETTER, WORSE = 55.0, 45.0
 """Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
+TABLEBASE_WIN, TABLEBASE_LOSS, TABLEBASE_DRAW_SLACK = 70.0, 30.0, 15.0
+"""With a tablebase result, a stated win chance must be at least 70 for a win, at most 30 for
+a loss, and within 15 points of 50 for a draw (G2b)."""
+_TABLEBASE_STATES: dict[str, Outcome] = {
+    "better": "win",
+    "winning": "win",
+    "advantage": "win",
+    "worse": "loss",
+    "losing": "loss",
+    "disadvantage": "loss",
+    "equal": "draw",
+    "balanced": "draw",
+    "drawn": "draw",
+    "draw": "draw",
+}
 WIN_CHANCE_SLACK = 10.0
 """A stated win chance within 10 points of the verifier's counts as correct."""
 COST_SLACK = 5.0
@@ -443,9 +460,59 @@ def _check_map(claim: Claim, fen: str, played: chess.Move) -> Verdict:
     )
 
 
-def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
+def _outcome(tablebase: Tablebase | None, board: chess.Board, color: chess.Color) -> Outcome:
+    """The tablebase outcome for `color`. Malformed when the tablebase does not know it."""
+    found = probe(tablebase, board)
+    if found is None:
+        raise _Malformed
+    return found if board.turn == color else flip(found)
+
+
+def _check_exact(claim: Claim, fen: str, played: chess.Move, tablebase: Tablebase) -> Verdict:
+    """An eval claim the tablebase decides (G2b)."""
+    f = claim.fields
+    board = _boards(fen, played, "after")[0]
+    result = _outcome(tablebase, board, _color(f.get("color")))
+    claimed = f.get("win_chance")
+    if claimed is not None:
+        if not isinstance(claimed, int | float) or isinstance(claimed, bool):
+            raise _Malformed
+        if result == "win":
+            return _verdict(claimed >= TABLEBASE_WIN)
+        if result == "loss":
+            return _verdict(claimed <= TABLEBASE_LOSS)
+        return _verdict(abs(claimed - 50) <= TABLEBASE_DRAW_SLACK)
+    state = _TABLEBASE_STATES.get(str(f.get("state", "")).lower())
+    if state is None:
+        raise _Malformed
+    return _verdict(state == result)
+
+
+def _check_result(
+    claim: Claim, fen: str, played: chess.Move, tablebase: Tablebase | None
+) -> Verdict:
+    """A claim that the move changes the endgame result with best play (G2b)."""
+    f = claim.fields
+    color = _color(f.get("color"))
+    said = (str(f.get("from", "")).lower(), str(f.get("to", "")).lower())
+    if any(x not in ("win", "draw", "loss") for x in said):
+        raise _Malformed
+    board = chess.Board(fen)
+    before = _outcome(tablebase, board, color)
+    now = _outcome(tablebase, _boards(fen, played, "after")[0], color)
+    return _verdict(said == (before, now))
+
+
+def _check(
+    claim: Claim, fen: str, played: chess.Move, oracle: Oracle, tablebase: Tablebase | None
+) -> Verdict:
     f = claim.fields
     kind = claim.type
+    if kind == "result":
+        return _check_result(claim, fen, played, tablebase)
+    if kind == "eval" and probe(tablebase, _boards(fen, played, "after")[0]) is not None:
+        assert tablebase is not None
+        return _check_exact(claim, fen, played, tablebase)
     if kind in REASON_TYPES:
         return _check_reason(claim, fen, played, oracle)
     if kind in ("fork", "skewer", "battery", "sole_defender", "overloaded", "blocks"):
@@ -563,7 +630,7 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
             return _verdict(chance > BETTER)
         if state in ("worse", "losing", "disadvantage"):
             return _verdict(chance < WORSE)
-        if state in ("equal", "balanced"):
+        if state in ("equal", "balanced", "drawn", "draw"):
             return _verdict(40 <= chance <= 60)
         raise _Malformed
     if kind == "line":
@@ -632,7 +699,9 @@ def _check_line(moves: Any, fen: str, played: chess.Move, oracle: Oracle) -> Ver
     )
 
 
-def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:
+def verify(
+    claim: Claim, fen: str, move_uci: str, oracle: Oracle, tablebase: Tablebase | None = None
+) -> Verdict:
     """Check one claim about a move.
 
     Args:
@@ -640,6 +709,8 @@ def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:
         fen: The position before the move.
         move_uci: The played move.
         oracle: The verifier engine. It should search deeper than the facts engine.
+        tablebase: Exact outcomes for 7 pieces or fewer. It decides eval claims there, and
+            result claims need it.
 
     Returns:
         The verdict.
@@ -647,11 +718,17 @@ def verify(claim: Claim, fen: str, move_uci: str, oracle: Oracle) -> Verdict:
     if claim.type not in CLAIM_TYPES:
         return "unverifiable"
     try:
-        return _check(claim, fen, chess.Move.from_uci(move_uci), oracle)
+        return _check(claim, fen, chess.Move.from_uci(move_uci), oracle, tablebase)
     except (_Malformed, KeyError, TypeError, ValueError):
         return "unverifiable"
 
 
-def verify_all(claims: Sequence[Claim], fen: str, move_uci: str, oracle: Oracle) -> list[Verdict]:
+def verify_all(
+    claims: Sequence[Claim],
+    fen: str,
+    move_uci: str,
+    oracle: Oracle,
+    tablebase: Tablebase | None = None,
+) -> list[Verdict]:
     """Check every claim of one answer."""
-    return [verify(c, fen, move_uci, oracle) for c in claims]
+    return [verify(c, fen, move_uci, oracle, tablebase) for c in claims]

@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from premove_chess.coach_facts import EngineOracle, Oracle, facts
+from premove_chess.tablebase import Tablebase
 from premove_ml.cloud_eval import CloudEvalOracle
 from premove_ml.coach_claims import Claim, Verdict, verify
 from premove_ml.coach_eval import (
@@ -27,6 +28,7 @@ from premove_ml.coach_eval import (
     VERIFY_FACTOR,
     load_pairs,
 )
+from premove_ml.tablebase import LichessTablebase
 
 GATE = 0.98
 """The least share of facts of one kind that must pass the judge's check."""
@@ -35,17 +37,27 @@ SETS = (("validation", "v1"), ("test", "v1"), ("test", "v2"))
 
 
 def fact_verdicts(
-    pairs: Iterable[tuple[str, str]], oracle: Oracle, deep: Oracle | None, verifier: Oracle
+    pairs: Iterable[tuple[str, str]],
+    oracle: Oracle,
+    deep: Oracle | None,
+    verifier: Oracle,
+    tablebase: Tablebase | None = None,
 ) -> list[tuple[str, Verdict]]:
-    """Each claim-carrying fact's kind and its judge verdict, over (FEN, move) pairs."""
+    """Each claim-carrying fact's kind and its judge verdict, over (FEN, move) pairs.
+
+    Tablebase facts pass by construction, since the tablebase is exact and is their check too.
+    """
     out: list[tuple[str, Verdict]] = []
     for fen, move in pairs:
-        for f in facts(fen, move, oracle, deep=deep):
+        for f in facts(fen, move, oracle, deep=deep, tablebase=tablebase):
             if f.claim is None:
                 continue
             fields = {k: v for k, v in f.claim.items() if k != "type"}
             out.append(
-                (f.kind, verify(Claim(1, str(f.claim["type"]), fields), fen, move, verifier))
+                (
+                    f.kind,
+                    verify(Claim(1, str(f.claim["type"]), fields), fen, move, verifier, tablebase),
+                )
             )
     return out
 
@@ -87,6 +99,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     pairs = all_pairs(args.limit)
     start = time.monotonic()
     engines = [open_engine() for _ in range(3)]
+    table = LichessTablebase(OUT_DIR / "cache" / "tablebase.json")
     try:
         deep = CloudEvalOracle(
             EngineOracle(engines[1], args.deep_nodes), OUT_DIR / "cache" / "cloud-eval.json"
@@ -96,6 +109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             EngineOracle(engines[0], args.facts_nodes),
             deep,
             EngineOracle(engines[2], args.facts_nodes * VERIFY_FACTOR),
+            table,
         )
     finally:
         for engine in engines:
@@ -110,6 +124,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "gate": GATE,
         "commit": git_commit(),
         "seconds": round(time.monotonic() - start, 1),
+        "tablebase_positions": table.asked,
         "kinds": kinds,
     }
     path: Path = OUT_DIR / f"agreement-{PROMPTS_VERSION}.json"

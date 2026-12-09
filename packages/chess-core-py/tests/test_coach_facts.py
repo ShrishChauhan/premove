@@ -7,6 +7,7 @@ import pytest
 
 from premove_chess import Cp, Eval, Mate
 from premove_chess.coach_facts import DictOracle, Fact, facts, material_gain, template_text
+from premove_chess.tablebase import DictTablebase
 
 FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
 HANG = "4k3/8/7p/8/8/8/8/2B1K3 w - - 0 1"
@@ -397,3 +398,58 @@ def test_held_kinds_are_never_stated(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(coach_facts, "HELD_KINDS", ("fork",))
     fen, move = MAP_CASES[0][0], MAP_CASES[0][1]
     assert facts_of(fen, move, "fork") == []
+
+
+# G2b: tablebase facts. Outcomes recorded from tablebase.lichess.org on 2026-12-09.
+
+PAWNS = "8/2k5/8/8/1ppP2P1/4K3/8/8 w - - 0 38"
+"""Golden claim 22. White wins only with g5. Kd2 loses."""
+DRAWN = "8/p6p/8/4k1PP/4p3/8/4K3/8 w - - 3 41"
+"""Golden claim 30. Ke3 keeps the draw."""
+
+
+def _flat(*fens: str) -> DictOracle:
+    return oracle({f: (Cp(0), []) for f in fens})
+
+
+def test_tablebase_states_the_exact_result_and_the_change() -> None:
+    table = DictTablebase({PAWNS: "win", after(PAWNS, "e3d2"): "win"})
+    found = facts(PAWNS, "e3d2", _flat(PAWNS, after(PAWNS, "e3d2")), tablebase=table)
+    (ev,) = [f for f in found if f.kind == "eval"]
+    assert ev.text == "After Kd2, White loses with best play."
+    assert ev.claim == {"type": "eval", "color": "white", "state": "losing"}
+    (res,) = [f for f in found if f.kind == "result"]
+    assert res.text == "Kd2 turns White's win into a loss."
+    assert res.claim == {"type": "result", "color": "white", "from": "win", "to": "loss"}
+    assert "win chance is" not in text(found)
+
+
+def test_tablebase_draw_wording_and_no_change() -> None:
+    table = DictTablebase({DRAWN: "draw", after(DRAWN, "e2e3"): "draw"})
+    found = facts(DRAWN, "e2e3", _flat(DRAWN, after(DRAWN, "e2e3")), tablebase=table)
+    assert [f.text for f in found if f.kind == "eval"] == [
+        "After Ke3, the position is a draw with best play."
+    ]
+    assert [f for f in found if f.kind == "result"] == []
+
+
+def test_no_tablebase_answer_keeps_the_win_chance() -> None:
+    rows = _flat(DRAWN, after(DRAWN, "e2e3"))
+    plain = facts(DRAWN, "e2e3", rows)
+    assert facts(DRAWN, "e2e3", rows, tablebase=DictTablebase({})) == plain
+    assert [f.text for f in plain if f.kind == "eval"] == ["After Ke3, White's win chance is 50%."]
+
+
+def test_tablebase_mirror_suite() -> None:
+    table = DictTablebase({PAWNS: "win", after(PAWNS, "e3d2"): "win"})
+    mirror = chess.Board(PAWNS).mirror().fen()
+    move = "e6d7"
+    flipped = DictTablebase({mirror: "win", after(mirror, move): "win"})
+    one = facts(PAWNS, "e3d2", _flat(PAWNS, after(PAWNS, "e3d2")), tablebase=table)
+    two = facts(mirror, move, _flat(mirror, after(mirror, move)), tablebase=flipped)
+    swap = {"White": "Black", "Black": "White", "white": "black"}
+    assert [f.text for f in two if f.kind in ("eval", "result")] == [
+        re.sub(r"White|Black", lambda m: swap[m.group()], f.text).replace("Kd2", "Kd7")
+        for f in one
+        if f.kind in ("eval", "result")
+    ]

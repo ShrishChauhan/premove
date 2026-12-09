@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from premove_chess import Cp, Eval
+from premove_chess.tablebase import DictTablebase
 from premove_ml.coach_claims import Claim, verify
 
 ROWS: list[dict[str, Any]] = json.loads(
@@ -58,3 +59,20 @@ def test_claim19_stays_correct() -> None:
     row = ROWS[18]
     assert row["claim"]["type"] == "hanging"
     assert _verdict(row) == "correct"
+
+
+TABLE = DictTablebase(
+    {
+        "8/2k5/8/8/1ppP2P1/8/3K4/8 b - - 1 38": "win",
+        "8/p6p/8/4k1PP/4p3/4K3/8/8 b - - 4 41": "draw",
+    }
+)
+"""Recorded from tablebase.lichess.org on 2026-12-09, for the positions after the move."""
+
+
+@pytest.mark.parametrize("audit_id", [22, 30])
+def test_endgame_claims_settle_by_the_tablebase(audit_id: int) -> None:
+    row = ROWS[audit_id - 1]
+    fields = {k: v for k, v in row["claim"].items() if k != "type"}
+    claim = Claim(1, row["claim"]["type"], fields)
+    assert verify(claim, row["fen"], row["move_uci"], Level(), TABLE) == row["hand"]

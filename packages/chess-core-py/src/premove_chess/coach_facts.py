@@ -34,6 +34,7 @@ from premove_chess.relations import (
     sole_defenders,
     threatened,
 )
+from premove_chess.tablebase import Outcome, Tablebase, flip, probe
 from premove_chess.themes import PIECE_VALUES, tag_line
 from premove_chess.win_chance import mover_drop, win_chance
 
@@ -530,7 +531,39 @@ def _themes(board: chess.Board, line: list[str]) -> frozenset[str]:
         return frozenset()
 
 
-def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -> list[Fact]:
+_STATES: dict[Outcome, str] = {"win": "winning", "draw": "drawn", "loss": "losing"}
+
+
+def _exact(board: chess.Board, san: str, now: Outcome, before: Outcome | None) -> list[Item]:
+    """Tablebase facts (G2b): the exact result after the move, and the change it makes.
+
+    `now` and `before` are the mover's outcomes with best play after and before the move.
+    """
+    side = _color(board.turn)
+    color = side.lower()
+    if now == "draw":
+        said = f"After {san}, the position is a draw with best play."
+    else:
+        said = f"After {san}, {side} {'wins' if now == 'win' else 'loses'} with best play."
+    out: list[Item] = [("eval", said, {"type": "eval", "color": color, "state": _STATES[now]})]
+    if before is not None and before != now:
+        out.append(
+            (
+                "result",
+                f"{san} turns {side}'s {before} into a {now}.",
+                {"type": "result", "color": color, "from": before, "to": now},
+            )
+        )
+    return out
+
+
+def facts(
+    fen: str,
+    move_uci: str,
+    oracle: Oracle,
+    deep: Oracle | None = None,
+    tablebase: Tablebase | None = None,
+) -> list[Fact]:
     """The facts for one move.
 
     Args:
@@ -541,6 +574,9 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
             agree: the same best-move verdict, the same grade, win chances within
             `EVAL_AGREE` points, the same mate, and only the shared plies of the line. Board
             facts never need it. Without it, one depth is trusted, as the API does.
+        tablebase: Exact outcomes (G2b). When it knows the position after the move, the eval
+            fact states the result with best play instead of a win chance, and a `result`
+            fact says when the move changes the result.
 
     Returns:
         Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
@@ -591,7 +627,10 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
                 + f". It costs {side} {far.cost} {points} of win chance.",
             )
         )
-    if abs(far.now - near.now) <= EVAL_AGREE:
+    exact = probe(tablebase, after)
+    if exact is not None:
+        texts += _exact(board, san, flip(exact), probe(tablebase, board))
+    elif abs(far.now - near.now) <= EVAL_AGREE:
         texts.append(("eval", f"After {san}, {side}'s win chance is {far.now:.0f}%."))
 
     mate = far.after_eval

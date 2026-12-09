@@ -45,3 +45,15 @@ def test_report_holds_kinds_under_the_gate() -> None:
         "held": False,
     }
     assert report([("x", "unverifiable")])["x"]["held"] is True
+
+
+def test_tablebase_facts_are_checked_by_the_tablebase() -> None:
+    from premove_chess.tablebase import DictTablebase
+
+    fen = "8/2k5/8/8/1ppP2P1/4K3/8/8 w - - 0 38"
+    board = chess.Board(fen)
+    board.push_uci("e3d2")
+    table = DictTablebase({fen: "win", board.fen(): "win"})
+    rows = fact_verdicts([(fen, "e3d2")], Level(), None, Level(), table)
+    assert ("eval", "correct") in rows
+    assert ("result", "correct") in rows
