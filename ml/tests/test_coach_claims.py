@@ -31,6 +31,11 @@ CLAIM5 = "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 0 1"
 GUARDED = "4k3/2p5/3n4/8/8/8/3R4/4K3 w - - 0 1"
 PIN = "4k3/3q4/2n5/8/8/8/8/4KB2 w - - 0 1"
 DISC = "4k3/8/8/8/8/8/4N3/4R1K1 w - - 0 1"
+M_FORK = "4k3/8/8/1r3q2/8/8/4N3/4K3 w - - 0 1"
+M_SKEWER = "4k3/8/8/5r2/8/3q4/B7/4K3 w - - 0 1"
+M_BATTERY = "4k3/8/8/8/8/2B5/8/Q3K3 w - - 0 1"
+M_OVER = "4k3/3q4/8/1n3b2/8/8/8/1R2K2R w - - 0 1"
+M_BLOCK = "4r1k1/8/8/8/8/8/8/2B1K3 w - - 0 1"
 
 
 class Rows(DictOracle):
@@ -66,6 +71,11 @@ MOVES = {
     GUARDED: "e1e2",
     PIN: "f1b5",
     DISC: "e2c3",
+    M_FORK: "e2d4",
+    M_SKEWER: "a2b1",
+    M_BATTERY: "c3b2",
+    M_OVER: "h1f1",
+    M_BLOCK: "c1e3",
 }
 
 
@@ -145,6 +155,31 @@ CASES = [
     (DISC, "discovered", {"slider": "e1", "target": "e7"}, "incorrect"),
     (DISC, "discovered", {"move": "Kg2", "slider": "e1", "target": "e8"}, "incorrect"),
     (DISC, "discovered", {"target": "e8"}, "unverifiable"),
+    # G2a1: relation-map claims, checked with python-chess attacks only.
+    (M_FORK, "fork", {"square": "d4", "targets": ["b5", "f5"], "when": "after"}, "correct"),
+    (M_FORK, "fork", {"square": "d4", "targets": ["b5", "f5"], "when": "before"}, "incorrect"),
+    (M_FORK, "fork", {"square": "d4", "targets": ["b5"], "when": "after"}, "incorrect"),
+    (M_FORK, "fork", {"square": "d4"}, "unverifiable"),
+    (M_SKEWER, "skewer", {"slider": "b1", "front": "d3", "behind": "f5"}, "correct"),
+    (M_SKEWER, "skewer", {"slider": "b1", "front": "f5", "behind": "d3"}, "incorrect"),
+    (M_SKEWER, "skewer", {"slider": "b1"}, "unverifiable"),
+    (M_BATTERY, "battery", {"pieces": ["a1", "b2"], "when": "after"}, "correct"),
+    (M_BATTERY, "battery", {"pieces": ["a1", "e1"]}, "incorrect"),
+    (M_BATTERY, "battery", {"pieces": ["a1"]}, "unverifiable"),
+    (M_OVER, "overloaded", {"square": "d7", "targets": ["b5", "f5"], "when": "after"}, "correct"),
+    (
+        M_OVER,
+        "overloaded",
+        {"square": "d7", "targets": ["b5", "f5"], "when": "before"},
+        "incorrect",
+    ),
+    (M_OVER, "sole_defender", {"defender": "d7", "target": "b5"}, "correct"),
+    (M_OVER, "sole_defender", {"defender": "e8", "target": "d7"}, "incorrect"),
+    (M_OVER, "sole_defender", {"target": "b5"}, "unverifiable"),
+    (M_OVER, "overloaded", {"square": "d7"}, "unverifiable"),
+    (M_BLOCK, "blocks", {"slider": "e8", "target": "e1"}, "correct"),
+    (M_BLOCK, "blocks", {"move": "Kd2", "slider": "e8", "target": "e1"}, "incorrect"),
+    (M_BLOCK, "blocks", {"slider": "e8"}, "unverifiable"),
 ]
 
 

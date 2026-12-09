@@ -201,3 +201,201 @@ def discovered(board: chess.Board, move: chess.Move) -> list[Discovered]:
             if after.piece_type_at(target) == chess.KING or worth or target in loose:
                 out.append(Discovered(slider, target, mover))
     return sorted(out, key=lambda d: (d.slider, d.target))
+
+
+# G2a1: the rest of the relation map.
+
+
+@dataclass(frozen=True)
+class Fork:
+    """The piece on `square` of `color` attacks two or more worthwhile `targets`."""
+
+    square: chess.Square
+    targets: tuple[chess.Square, ...]
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Skewer:
+    """`slider` attacks `front`, and `behind` stands next on the line. `color` owns both."""
+
+    slider: chess.Square
+    front: chess.Square
+    behind: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Battery:
+    """Two sliders of `color` on one line with nothing between them. `first` < `second`."""
+
+    first: chess.Square
+    second: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class SoleDefender:
+    """The piece on `defender` is the only legal defender of the attacked `target`."""
+
+    defender: chess.Square
+    target: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Overloaded:
+    """The piece on `square` is the sole defender of every square in `targets`."""
+
+    square: chess.Square
+    targets: tuple[chess.Square, ...]
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Block:
+    """The moved piece on `square` closes the line from the enemy `slider` to `target`."""
+
+    square: chess.Square
+    slider: chess.Square
+    target: chess.Square
+    color: chess.Color
+
+
+def _rides(kind: chess.PieceType | None, a: chess.Square, b: chess.Square) -> bool:
+    """A piece of this kind moves along the line from `a` to `b`."""
+    straight = chess.square_rank(a) == chess.square_rank(b) or (
+        chess.square_file(a) == chess.square_file(b)
+    )
+    if kind == chess.QUEEN:
+        return True
+    return kind == (chess.ROOK if straight else chess.BISHOP)
+
+
+def forks(board: chess.Board) -> list[Fork]:
+    """Pieces that attack two or more enemy pieces that are the king, worth more, or loose.
+
+    Returns:
+        Sorted by square. Targets are sorted.
+    """
+    out = []
+    for color in (chess.WHITE, chess.BLACK):
+        loose = {h.square for h in threatened(board, not color)}
+        for square in sorted(chess.SquareSet(board.occupied_co[color])):
+            worth = _value(board, square)
+            targets = tuple(
+                sorted(
+                    t
+                    for t in board.attacks(square) & board.occupied_co[not color]
+                    if board.piece_type_at(t) == chess.KING
+                    or _value(board, t) > worth
+                    or t in loose
+                )
+            )
+            if len(targets) >= 2:
+                out.append(Fork(square, targets, color))
+    return sorted(out, key=lambda f: f.square)
+
+
+def skewers(board: chess.Board) -> list[Skewer]:
+    """Lines from a slider through an enemy piece to a cheaper or equal enemy piece behind it.
+
+    The front piece must be the king or worth more than the slider, so the slider gains.
+
+    Returns:
+        Sorted by slider, then front.
+    """
+    out = []
+    for color in (chess.WHITE, chess.BLACK):
+        own = sorted(chess.SquareSet(board.occupied_co[color]))
+        for slider in chess.SquareSet(board.occupied_co[not color]):
+            kind = board.piece_type_at(slider)
+            if kind not in _SLIDERS:
+                continue
+            for front in own:
+                if front not in board.attacks(slider):
+                    continue
+                if _value(board, front) <= _value(board, slider):
+                    continue
+                for behind in own:
+                    line = chess.SquareSet(chess.between(slider, behind))
+                    if front not in line or not _rides(kind, slider, behind):
+                        continue
+                    if len(line & board.occupied) == 1 and (
+                        _value(board, behind) <= _value(board, front)
+                    ):
+                        out.append(Skewer(slider, front, behind, color))
+    return sorted(out, key=lambda s: (s.slider, s.front))
+
+
+def batteries(board: chess.Board) -> list[Battery]:
+    """Pairs of sliders of one side on one line, nothing between, both riding that line."""
+    out = []
+    for color in (chess.WHITE, chess.BLACK):
+        sliders = sorted(
+            s
+            for s in chess.SquareSet(board.occupied_co[color])
+            if board.piece_type_at(s) in _SLIDERS
+        )
+        for i, a in enumerate(sliders):
+            for b in sliders[i + 1 :]:
+                if b not in board.attacks(a):
+                    continue
+                if _rides(board.piece_type_at(a), a, b) and _rides(board.piece_type_at(b), b, a):
+                    out.append(Battery(a, b, color))
+    return sorted(out, key=lambda x: (x.first, x.second))
+
+
+def _legal_defenders(board: chess.Board, target: chess.Square) -> list[chess.Square]:
+    """Pieces of the target's side that attack it and are not pinned off the line to it."""
+    color = board.color_at(target)
+    if color is None:
+        return []
+    out = []
+    for d in board.attackers(color, target):
+        if board.is_pinned(color, d) and target not in board.pin(color, d):
+            continue
+        out.append(d)
+    return sorted(out)
+
+
+def sole_defenders(board: chess.Board) -> list[SoleDefender]:
+    """Attacked knights, bishops, rooks and queens with exactly one legal defender."""
+    out = []
+    for color in (chess.WHITE, chess.BLACK):
+        for target in sorted(chess.SquareSet(board.occupied_co[color])):
+            if board.piece_type_at(target) not in _TARGETS:
+                continue
+            if not board.attackers(not color, target):
+                continue
+            defenders = _legal_defenders(board, target)
+            if len(defenders) == 1:
+                out.append(SoleDefender(defenders[0], target, color))
+    return sorted(out, key=lambda d: (d.defender, d.target))
+
+
+def overloaded(board: chess.Board) -> list[Overloaded]:
+    """Pieces that are the sole defender of two or more attacked pieces."""
+    by: dict[chess.Square, list[chess.Square]] = {}
+    for d in sole_defenders(board):
+        by.setdefault(d.defender, []).append(d.target)
+    return [
+        Overloaded(square, tuple(sorted(targets)), bool(board.color_at(square)))
+        for square, targets in sorted(by.items())
+        if len(targets) >= 2
+    ]
+
+
+def blocks(board: chess.Board, move: chess.Move) -> list[Block]:
+    """Lines from enemy sliders to the mover's pieces that the moved piece now closes."""
+    mover = board.turn
+    out = []
+    for slider in chess.SquareSet(board.occupied_co[not mover]):
+        if board.piece_type_at(slider) not in _SLIDERS or slider == move.to_square:
+            continue
+        for target in board.attacks(slider) & board.occupied_co[mover]:
+            if target == move.from_square:
+                continue
+            if move.to_square in chess.SquareSet(chess.between(slider, target)):
+                out.append(Block(move.to_square, slider, target, mover))
+    return sorted(out, key=lambda b: (b.slider, b.target))

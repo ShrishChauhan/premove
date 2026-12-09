@@ -186,6 +186,64 @@ def test_saved_ignores_attacks_by_pinned_pieces() -> None:
     assert facts_of(fen, "d4f3", "saves") == []
 
 
+# G2a1: relation-map reason facts, only for relations the move creates.
+
+MAP_CASES = [
+    (
+        "4k3/8/8/1r3q2/8/8/4N3/4K3 w - - 0 1",
+        "e2d4",
+        "fork",
+        ["After Nd4, the knight on d4 forks Black's rook on b5 and queen on f5."],
+    ),
+    (
+        "4k3/8/8/5r2/8/3q4/B7/4K3 w - - 0 1",
+        "a2b1",
+        "skewer",
+        ["After Bb1, the bishop on b1 skewers Black's queen on d3 to the rook on f5."],
+    ),
+    (
+        "4k3/8/8/8/8/2B5/8/Q3K3 w - - 0 1",
+        "c3b2",
+        "battery",
+        ["After Bb2, White's queen on a1 and bishop on b2 form a battery."],
+    ),
+    (
+        "4k3/3q4/8/1n3b2/8/8/8/1R2K2R w - - 0 1",
+        "h1f1",
+        "overloaded",
+        [
+            (
+                "After Rf1, Black's queen on d7 is the only defender of the knight on b5 and "
+                "the bishop on f5."
+            )
+        ],
+    ),
+    (
+        "4k3/8/4p3/3n4/8/8/8/R3K3 w - - 0 1",
+        "a1d1",
+        "sole_defender",
+        ["After Rd1, Black's pawn on e6 is the only defender of the knight on d5."],
+    ),
+    (
+        "4r1k1/8/8/8/8/8/8/2B1K3 w - - 0 1",
+        "c1e3",
+        "blocks",
+        ["Be3 blocks the rook on e8 from White's king on e1."],
+    ),
+]
+MAP_MOVES = [(fen, move) for fen, move, _, _ in MAP_CASES]
+
+
+@pytest.mark.parametrize(("fen", "move", "kind", "want"), MAP_CASES)
+def test_relation_map_facts(fen: str, move: str, kind: str, want: list[str]) -> None:
+    assert facts_of(fen, move, kind) == want
+
+
+def test_overloaded_replaces_its_sole_defender_facts() -> None:
+    fen, move = MAP_CASES[3][0], MAP_CASES[3][1]
+    assert facts_of(fen, move, "sole_defender") == []
+
+
 # Mirror suite: the facts of a flipped board are the flipped facts.
 
 
@@ -217,6 +275,7 @@ def _flip_move(uci: str) -> str:
         (CLAIM5, "d4e2"),
         (PIN, "f1b5"),
         (DISC, "e2c3"),
+        *MAP_MOVES,
     ],
 )
 def test_mirror_suite(fen: str, move: str) -> None:

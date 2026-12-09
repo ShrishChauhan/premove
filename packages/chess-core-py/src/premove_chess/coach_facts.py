@@ -22,7 +22,18 @@ import chess
 import chess.engine
 
 from premove_chess import BLUNDER_DROP, INACCURACY_DROP, MISTAKE_DROP, Color, Cp, Eval, Mate
-from premove_chess.relations import discovered, hanging, pins, threatened
+from premove_chess.relations import (
+    batteries,
+    blocks,
+    discovered,
+    forks,
+    hanging,
+    overloaded,
+    pins,
+    skewers,
+    sole_defenders,
+    threatened,
+)
 from premove_chess.themes import PIECE_VALUES, tag_line
 from premove_chess.win_chance import mover_drop, win_chance
 
@@ -33,9 +44,35 @@ BEST_DROP = 2
 EVAL_AGREE = 5
 """Two depths agree on an eval when the win chances are at most this many points apart."""
 
-REASON_KINDS = ("saves", "attacks", "pin", "discovered", "develops", "castling", "connects")
+REASON_KINDS = (
+    "saves",
+    "attacks",
+    "pin",
+    "discovered",
+    "fork",
+    "skewer",
+    "battery",
+    "overloaded",
+    "sole_defender",
+    "blocks",
+    "develops",
+    "castling",
+    "connects",
+)
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
+TACTIC_REASONS = (
+    "saves",
+    "attacks",
+    "pin",
+    "discovered",
+    "fork",
+    "skewer",
+    "overloaded",
+    "sole_defender",
+    "blocks",
+)
+"""Reason kinds that count as a tactic, so the position is not called quiet."""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
@@ -256,6 +293,80 @@ def connects(board: chess.Board, move: chess.Move) -> tuple[chess.Square, ...]:
     return _connected_rooks(after, board.turn)
 
 
+def _on(board: chess.Board, square: chess.Square) -> str:
+    return f"{_piece_name(board, square)} on {chess.square_name(square)}"
+
+
+def _map_reasons(
+    board: chess.Board, after: chess.Board, move: chess.Move, san: str
+) -> list[tuple[str, str]]:
+    """Relation-map facts (G2a1) for relations the move creates."""
+    side, other = _color(board.turn), _color(not board.turn)
+    to = move.to_square
+    out = [
+        (
+            "fork",
+            f"After {san}, the {_on(after, f.square)} forks {other}'s "
+            + " and ".join(_on(after, t) for t in f.targets)
+            + ".",
+        )
+        for f in forks(after)
+        if f.square == to and f.color == board.turn
+    ]
+    out += [
+        (
+            "skewer",
+            (
+                f"After {san}, the {_on(after, k.slider)} skewers {other}'s "
+                f"{_on(after, k.front)} to the {_on(after, k.behind)}."
+            ),
+        )
+        for k in skewers(after)
+        if k.color != board.turn and k not in set(skewers(board))
+    ]
+    for b in batteries(after):
+        if b.color != board.turn or b in set(batteries(board)):
+            continue
+        a, c = (b.second, b.first) if b.first == to else (b.first, b.second)
+        out.append(
+            (
+                "battery",
+                f"After {san}, {side}'s {_on(after, a)} and {_on(after, c)} form a battery.",
+            )
+        )
+    loaded = [o for o in overloaded(after) if o.color != board.turn]
+    out += [
+        (
+            "overloaded",
+            f"After {san}, {other}'s {_on(after, o.square)} is the only defender of the "
+            + " and the ".join(_on(after, t) for t in o.targets)
+            + ".",
+        )
+        for o in loaded
+        if o not in set(overloaded(board))
+    ]
+    covered = {t for o in loaded for t in o.targets}
+    out += [
+        (
+            "sole_defender",
+            (
+                f"After {san}, {other}'s {_on(after, d.defender)} is the only defender of the "
+                f"{_on(after, d.target)}."
+            ),
+        )
+        for d in sole_defenders(after)
+        if d.color != board.turn and d.target not in covered and d.target in after.attacks(to)
+    ]
+    out += [
+        (
+            "blocks",
+            f"{san} blocks the {_on(board, b.slider)} from {side}'s {_on(board, b.target)}.",
+        )
+        for b in blocks(board, move)
+    ]
+    return out
+
+
 def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, str]]:
     """The reasoning facts of one move, in `REASON_KINDS` order."""
     side, other = _color(board.turn), _color(not board.turn)
@@ -307,6 +418,7 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
         )
         for d in discovered(board, move)
     ]
+    out += _map_reasons(board, after, move, san)
     if develops(board, move):
         out.append(
             (
@@ -468,7 +580,7 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
 
     reasons = _reasons(board, move, san)
     texts += reasons
-    tactic = tactic or any(kind in ("saves", "attacks", "pin", "discovered") for kind, _ in reasons)
+    tactic = tactic or any(kind in TACTIC_REASONS for kind, _ in reasons)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
