@@ -1,0 +1,435 @@
+[
+ {
+  "audit_id": 1,
+  "arm": "template",
+  "fen": "6rk/6p1/p6p/P1Q2p2/8/2B1P2P/2q3PK/8 w - - 1 45",
+  "move_uci": "c3g7",
+  "sentence": "Bxg7+ captures a pawn on g7.",
+  "claim": {
+   "type": "capture",
+   "piece": "pawn"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 2,
+  "arm": "grounded_pre",
+  "fen": "1k6/ppp5/5p2/1P6/P2p4/3P2p1/2P5/R3QKRq b - - 0 32",
+  "move_uci": "h1f3",
+  "sentence": "Black plays Qf3+, which gives check and is the engine's best move.",
+  "claim": {
+   "type": "best_move",
+   "move": "Qf3+",
+   "is_best": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 3,
+  "arm": "grounded_pre",
+  "fen": "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 2 33",
+  "move_uci": "d4e2",
+  "sentence": "After this move, Black mates in 1 with the line Kh1 Rf1#.",
+  "claim": {
+   "type": "mate_in",
+   "color": "Black",
+   "n": 1
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 4,
+  "arm": "template",
+  "fen": "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 2 33",
+  "move_uci": "d4e2",
+  "sentence": "Ne2+ is the engine's best move.",
+  "claim": {
+   "type": "best_move",
+   "is_best": true,
+   "reason": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 5,
+  "arm": "template",
+  "fen": "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 2 33",
+  "move_uci": "d4e2",
+  "sentence": "After Ne2+, White's rook on g6 is hanging.",
+  "claim": {
+   "type": "hanging",
+   "square": "g6",
+   "when": "after"
+  },
+  "hand": "incorrect",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 6,
+  "arm": "raw",
+  "fen": "2r3k1/p4ppp/1bN1p3/8/5K2/1P3P2/P5PP/3R4 w - - 1 27",
+  "move_uci": "c6e7",
+  "sentence": "Ne7+ is a blunder because it allows the black rook on c8 to capture the knight on e7 for free.",
+  "claim": {
+   "type": "move_quality",
+   "quality": "blunder",
+   "reason": true
+  },
+  "hand": "incorrect",
+  "judge_g0": "incorrect"
+ },
+ {
+  "audit_id": 7,
+  "arm": "grounded_pre",
+  "fen": "2r3k1/p4ppp/1bN1p3/8/5K2/1P3P2/P5PP/3R4 w - - 1 27",
+  "move_uci": "c6e7",
+  "sentence": "White plays Ne7+ to give check.",
+  "claim": {
+   "type": "piece_on",
+   "color": "white",
+   "piece": "knight",
+   "square": "e7",
+   "when": "after"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 8,
+  "arm": "grounded_pre",
+  "fen": "3Q4/5pk1/8/4pKp1/5bP1/5P2/b7/8 b - - 13 44",
+  "move_uci": "a2b1",
+  "sentence": "The specific line is Qd3 Bxd3#, where Black wins 9 pawns of material.",
+  "claim": {
+   "type": "line",
+   "moves": [
+    "Qd3",
+    "Bxd3#"
+   ]
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 9,
+  "arm": "template",
+  "fen": "3Q4/5pk1/8/4pKp1/5bP1/5P2/b7/8 b - - 13 44",
+  "move_uci": "a2b1",
+  "sentence": "The line after Bb1+ contains the theme mateIn2.",
+  "claim": {
+   "type": "theme",
+   "name": "mateIn2"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 10,
+  "arm": "grounded_pre",
+  "fen": "2r2k2/pp1R1rp1/6Qp/5N2/8/5N2/PP3PPP/6K1 b - - 0 26",
+  "move_uci": "c8c1",
+  "sentence": "Black plays Rc1+, which gives check and is the engine's best move.",
+  "claim": {
+   "type": "check"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 11,
+  "arm": "raw",
+  "fen": "5rk1/p1pqbppp/1rpp1n2/4P3/5B2/1PNb1PQ1/P1P3PP/3R1RK1 w - - 0 16",
+  "move_uci": "e5f6",
+  "sentence": "White maintains a solid advantage with the bishop on f4 targeting the kingside and the rook ready to exploit the open file.",
+  "claim": {
+   "type": "piece_on",
+   "color": "white",
+   "piece": "bishop",
+   "square": "f4",
+   "when": "after"
+  },
+  "hand": "incorrect",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 12,
+  "arm": "grounded_pre",
+  "fen": "6rk/p1b2p2/5Prp/q7/2p1N2Q/7R/P1P4P/R6K w - - 0 32",
+  "move_uci": "h4h6",
+  "sentence": "White plays Qxh6+, which gives check and captures a pawn on h6.",
+  "claim": {
+   "type": "capture",
+   "move": "Qxh6+",
+   "piece": "pawn"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 13,
+  "arm": "grounded_pre",
+  "fen": "r3r1k1/pp3p1p/n2p1p2/2b3PQ/2BnqB1P/P7/1P3P2/2KR3R w - - 0 24",
+  "move_uci": "h5f7",
+  "sentence": "This move is the engine's best choice and is considered good, as it costs White 0 points of win chance.",
+  "claim": {
+   "type": "move_quality",
+   "quality": "good",
+   "cost": 0,
+   "reason": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 14,
+  "arm": "grounded_pre",
+  "fen": "4r1k1/1q2bpp1/1Q1R3p/1N6/2P1P3/1P3P2/6PP/6K1 b - - 2 23",
+  "move_uci": "b7b6",
+  "sentence": "Black plays Qxb6+, which gives check and captures a queen on b6.",
+  "claim": {
+   "type": "piece_on",
+   "color": "white",
+   "piece": "queen",
+   "square": "b6",
+   "when": "before"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 15,
+  "arm": "grounded_pre",
+  "fen": "1r5r/4kp2/ppb1p1p1/2p2nP1/4NRQP/PqP3P1/3R3K/6B1 w - - 4 32",
+  "move_uci": "f4f5",
+  "sentence": "However, this move is an inaccuracy that costs White 6 points of win chance.",
+  "claim": {
+   "type": "move_quality",
+   "move": "Rxf5",
+   "quality": "inaccuracy",
+   "cost": 6
+  },
+  "hand": "incorrect",
+  "judge_g0": "incorrect"
+ },
+ {
+  "audit_id": 16,
+  "arm": "template",
+  "fen": "6k1/r2bRp1p/pp1P1qp1/2pQ4/8/1P4PB/P4P1P/6K1 b - - 1 27",
+  "move_uci": "d7h3",
+  "sentence": "Bxh3 is a good move. It costs Black 1 point of win chance.",
+  "claim": {
+   "type": "move_quality",
+   "move": "Bxh3",
+   "quality": "good",
+   "cost": 1
+  },
+  "hand": "incorrect",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 17,
+  "arm": "template",
+  "fen": "r1bqr1k1/1p2bppp/2pp4/p1n3B1/P1B1n3/2N2N1P/1PP2PP1/R2QR1K1 w - - 0 13",
+  "move_uci": "c3e4",
+  "sentence": "Nxe4 captures a knight on e4.",
+  "claim": {
+   "type": "capture",
+   "move": "Nxe4",
+   "piece": "knight"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 18,
+  "arm": "raw",
+  "fen": "4r1k1/p5p1/2r2p2/2Pp4/Pp1B2Qq/1P2P1np/5KPN/2R1R3 b - - 4 31",
+  "move_uci": "g3e4",
+  "sentence": "The move is bad because it allows White to capture the knight with the queen on e4, removing a key defender.",
+  "claim": {
+   "type": "move_quality",
+   "quality": "mistake",
+   "reason": true
+  },
+  "hand": "incorrect",
+  "judge_g0": "incorrect"
+ },
+ {
+  "audit_id": 19,
+  "arm": "template",
+  "fen": "1r1r2k1/5pp1/3N1q1p/p7/Pp2B3/1P2P1nP/2RQ1P2/3R2K1 b - - 0 32",
+  "move_uci": "g3e4",
+  "sentence": "After Nxe4, Black's knight on e4 is hanging.",
+  "claim": {
+   "type": "hanging",
+   "square": "e4",
+   "when": "after"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 20,
+  "arm": "template",
+  "fen": "1qrr2k1/5pb1/5npp/2N5/2BP4/5P2/1P1Q1P1P/3RR1K1 b - - 2 24",
+  "move_uci": "c8c5",
+  "sentence": "Rxc5 captures a knight on c5.",
+  "claim": {
+   "type": "capture",
+   "move": "Rxc5",
+   "piece": "knight"
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 21,
+  "arm": "grounded_pre",
+  "fen": "rn2kbnr/p3pppp/2p1b3/qp2N3/2pP4/2N1P3/PP1B1PPP/R2QKB1R b KQkq - 1 7",
+  "move_uci": "f7f6",
+  "sentence": "However, the engine's best move was Qb6, and after f6, Black's win chance drops to 26%.",
+  "claim": {
+   "type": "eval",
+   "color": "Black",
+   "win_chance": 26,
+   "reason": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 22,
+  "arm": "template",
+  "fen": "8/2k5/8/8/1ppP2P1/4K3/8/8 w - - 0 38",
+  "move_uci": "e3d2",
+  "sentence": "After Kd2, White's win chance is 35%.",
+  "claim": {
+   "type": "eval",
+   "color": "white",
+   "win_chance": 35
+  },
+  "hand": "incorrect",
+  "judge_g0": "incorrect"
+ },
+ {
+  "audit_id": 23,
+  "arm": "template",
+  "fen": "rnbq1rk1/pp1p1ppp/2Pb1n2/4p1B1/4P3/2N5/PPP2PPP/R2QKBNR b KQ - 0 6",
+  "move_uci": "b8c6",
+  "sentence": "The engine's best move is dxc6.",
+  "claim": {
+   "type": "best_move",
+   "move": "dxc6",
+   "is_best": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 24,
+  "arm": "template",
+  "fen": "r1bqk2r/1pp2pp1/p1nnp2p/8/3PP3/B1PB1N2/P1Q2PPP/R4RK1 b kq - 0 12",
+  "move_uci": "e8g8",
+  "sentence": "The engine's best move is b5.",
+  "claim": {
+   "type": "best_move",
+   "move": "b5",
+   "is_best": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 25,
+  "arm": "raw",
+  "fen": "8/6p1/7p/4N2P/2p1P1P1/2k1K3/2b5/8 b - - 0 39",
+  "move_uci": "c2d1",
+  "sentence": "Bd1 is a strong move because it creates an immediate threat of Bxg4, attacking the undefended pawn on g4.",
+  "claim": {
+   "type": "piece_on",
+   "color": "black",
+   "piece": "bishop",
+   "square": "d1",
+   "when": "after"
+  },
+  "hand": "incorrect",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 26,
+  "arm": "raw",
+  "fen": "2r2rk1/2pR1pp1/p2b3p/1pqB4/8/1P2P2P/PB1Q2P1/7K b - - 3 33",
+  "move_uci": "c5b4",
+  "sentence": "After Black recaptures with Rxd8, White simply takes the queen with Qxb4, resulting in a decisive material advantage.",
+  "claim": {
+   "type": "piece_on",
+   "color": "Black",
+   "piece": "rook",
+   "square": "d8",
+   "when": "after"
+  },
+  "hand": "incorrect",
+  "judge_g0": "incorrect"
+ },
+ {
+  "audit_id": 27,
+  "arm": "raw",
+  "fen": "r2qk1nr/pp1b2pp/2nbpp2/1Bpp4/2P5/1PN1PN2/PB1P1PPP/R2Q1RK1 b kq - 3 8",
+  "move_uci": "d5c4",
+  "sentence": "The move dxc4 is bad because it allows White to recapture with the knight on c3, attacking the undefended bishop on d6.",
+  "claim": {
+   "type": "move_quality",
+   "quality": "mistake",
+   "reason": true
+  },
+  "hand": "incorrect",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 28,
+  "arm": "template",
+  "fen": "r1bqkbnr/1p3pp1/p1n1p2p/3pP3/3P4/2N2N2/PP3PPP/R1BQKB1R w KQkq - 0 8",
+  "move_uci": "a2a4",
+  "sentence": "a4 is an inaccuracy. It costs White 7 points of win chance.",
+  "claim": {
+   "type": "move_quality",
+   "move": "a4",
+   "quality": "inaccuracy",
+   "cost": 7
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 29,
+  "arm": "grounded_pre",
+  "fen": "r2qr1k1/2pbbppp/p3pn2/n7/Np1PPB2/5N2/PPB2PPP/R2QR1K1 w - - 4 14",
+  "move_uci": "a1c1",
+  "sentence": "White plays Rc1, which is the engine's best move.",
+  "claim": {
+   "type": "best_move",
+   "move": "Rc1",
+   "is_best": true
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ },
+ {
+  "audit_id": 30,
+  "arm": "grounded_pre",
+  "fen": "8/p6p/8/4k1PP/4p3/8/4K3/8 w - - 3 41",
+  "move_uci": "e2e3",
+  "sentence": "After this move, White's win chance stands at 50%.",
+  "claim": {
+   "type": "eval",
+   "color": "white",
+   "win_chance": 50
+  },
+  "hand": "correct",
+  "judge_g0": "correct"
+ }
+]

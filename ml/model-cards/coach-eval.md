@@ -81,6 +81,12 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 3. False reasons pass when the claim types cannot express them.
 4. 100 pairs from one CC0 source, as in v1.
 
+## Changes after v2 (G1a, prompts v3)
+- Facts: `hanging` now lists only pieces of the side not to move that the side to move wins by legal captures (SEE). Pinned attackers drop out. New `pin` and `discovered` facts. `saves` and `attacks` use the same legal rule.
+- Judge: claim types `pin` and `discovered`. The `hanging` check plays each legal capture plus the verifier's reply line and counts material. It shares no code with the facts.
+- Golden cases: `ml/tests/fixtures/coach-golden-v2.json` holds the 30 audited claims. CI checks the 12 board claims. Claim 5 now scores incorrect, as the audit said.
+- No new numbers yet. G1b reruns the template arm on the E7 pairs with prompts v3.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.
