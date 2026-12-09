@@ -80,6 +80,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Hanging piece | A knight, bishop, rook or queen that is attacked, and undefended or attacked by a cheaper piece. Pawns and kings never hang. Pins are ignored in v1 | `hangingPieces`, `hangsPiece` |
 | Coach hanging fact | A knight, bishop, rook or queen of the side not to move that the side to move wins by legal captures, by SEE. Pinned attackers do not count (G1a) | `relations.hanging` |
 | SEE | Static exchange evaluation. Both sides take on one square with their cheapest legal piece, or stop, and the material is counted | `relations.see` |
+| Answer plan | The facts the coach must say, in order: the move, its grade, then reasons by win chance at stake. The LLM only phrases it | `coach_plan.answer_plan` |
 | Probe | A search of a changed position: one piece removed (key piece), two removed (pair) or the move passed (null move). The win-chance drop is the piece's real worth there | `probes.keyProbes` |
 | Relation | A fact about two or more pieces from legal moves: hanging, pin, discovered attack, fork, skewer, battery, sole defender, overloaded piece or block. The coach facts read them | `premove_chess.relations` |
 | Skewer | A slider attacks a valuable piece, and a cheaper piece of the same side stands behind it on the line. A pin has the cheaper piece in front | `relations.skewers` |
