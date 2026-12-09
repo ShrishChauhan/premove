@@ -30,6 +30,8 @@ LINE_PLIES = 4
 """Plies of the engine line that the facts show and the material count follows."""
 BEST_DROP = 2
 """A move that loses under this many points counts as the engine's best (`FLEXIBLE_GAP`)."""
+EVAL_AGREE = 5
+"""Two depths agree on an eval when the win chances are at most this many points apart."""
 
 REASON_KINDS = ("saves", "attacks", "pin", "discovered", "develops", "castling", "connects")
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
@@ -326,18 +328,72 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
     return out
 
 
-def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
+@dataclass(frozen=True)
+class _View:
+    """What one engine depth says about the move."""
+
+    best_line: list[str]
+    reply: list[str]
+    after_eval: Eval
+    drop: float
+    now: float
+    """The mover's win chance after the move."""
+    cost: int
+
+
+def _view(oracle: Oracle, board: chess.Board, after: chess.Board) -> _View:
+    fen = board.fen()
+    best_eval, best_line = evaluate(oracle, fen)
+    after_eval, reply = evaluate(oracle, after.fen())
+    mover: Color = "white" if board.turn == chess.WHITE else "black"
+    before = win_chance(best_eval, mover)
+    now = win_chance(after_eval, "black" if mover == "white" else "white")
+    if mover == "black":
+        before, now = 100 - before, 100 - now
+    drop = mover_drop(fen, best_eval, after_eval)
+    return _View(best_line, reply, after_eval, drop, now, max(0, round(before - now)))
+
+
+def _best(view: _View, board: chess.Board, san: str) -> str | None:
+    if not view.best_line or view.drop < BEST_DROP:
+        return f"{san} is the engine's best move."
+    best_san = san_line(board, view.best_line[:1])
+    return f"The engine's best move is {best_san[0]}." if best_san else None
+
+
+def _shared(a: Sequence[str], b: Sequence[str]) -> list[str]:
+    """The common first moves of two lines."""
+    out = []
+    for x, y in zip(a, b, strict=False):
+        if x != y:
+            break
+        out.append(x)
+    return out
+
+
+def _themes(board: chess.Board, line: list[str]) -> frozenset[str]:
+    try:
+        return tag_line(board, line)
+    except ValueError:
+        return frozenset()
+
+
+def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -> list[Fact]:
     """The facts for one move.
 
     Args:
         fen: The position before the move.
         move_uci: The played move.
         oracle: The engine.
+        deep: A deeper engine (G1b). Each engine fact is then stated only when both depths
+            agree: the same best-move verdict, the same grade, win chances within
+            `EVAL_AGREE` points, the same mate, and only the shared plies of the line. Board
+            facts never need it. Without it, one depth is trusted, as the API does.
 
     Returns:
         Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
         facts. The last one says the position is quiet when no tactic, material change or
-        error stands out. A saved or attacked piece counts as a tactic.
+        error stands out at either depth. A saved or attacked piece counts as a tactic.
 
     Raises:
         ValueError: The move is not legal. The message holds no position.
@@ -347,11 +403,10 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
     side, other = _color(board.turn), _color(not board.turn)
     san = board.san(move)
     texts: list[tuple[str, str]] = [("move", f"{side} plays {san}.")]
-    best_eval, best_line = evaluate(oracle, fen)
     after = board.copy(stack=False)
     after.push(move)
-    after_eval, reply = evaluate(oracle, after.fen())
-    drop = mover_drop(fen, best_eval, after_eval)
+    near = _view(oracle, board, after)
+    far = near if deep is None else _view(deep, board, after)
     tactic = False
 
     if after.is_checkmate():
@@ -367,45 +422,44 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
         )
         tactic = True
 
-    if not best_line or drop < BEST_DROP:
-        texts.append(("best", f"{san} is the engine's best move."))
-    else:
-        best_san = san_line(board, best_line[:1])
-        if best_san:
-            texts.append(("best", f"The engine's best move is {best_san[0]}."))
-    grade = quality(drop)
-    if grade != "good":
+    best = _best(far, board, san)
+    if best is not None and best == _best(near, board, san):
+        texts.append(("best", best))
+    grade = quality(far.drop)
+    if grade != "good" or quality(near.drop) != "good":
         tactic = True
-    mover_color: Color = "white" if board.turn == chess.WHITE else "black"
-    before = win_chance(best_eval, mover_color)
-    now = win_chance(after_eval, "black" if mover_color == "white" else "white")
-    if mover_color == "black":
-        before, now = 100 - before, 100 - now
-    article = "an" if grade == "inaccuracy" else "a"
-    cost = max(0, round(before - now))
-    noun = "move" if grade == "good" else ""
-    texts.append(
-        (
-            "quality",
-            f"{san} is {article} {grade} {noun}".rstrip()
-            + f". It costs {side} {cost} {'point' if cost == 1 else 'points'} of win chance.",
+    if grade == quality(near.drop):
+        article = "an" if grade == "inaccuracy" else "a"
+        noun = "move" if grade == "good" else ""
+        points = "point" if far.cost == 1 else "points"
+        texts.append(
+            (
+                "quality",
+                f"{san} is {article} {grade} {noun}".rstrip()
+                + f". It costs {side} {far.cost} {points} of win chance.",
+            )
         )
-    )
-    texts.append(("eval", f"After {san}, {side}'s win chance is {now:.0f}%."))
+    if abs(far.now - near.now) <= EVAL_AGREE:
+        texts.append(("eval", f"After {san}, {side}'s win chance is {far.now:.0f}%."))
 
-    if isinstance(after_eval, Mate) and after_eval.mate != 0:
-        winner = "White" if after_eval.mate > 0 else "Black"
-        texts.append(("mate", f"After {san}, {winner} mates in {abs(after_eval.mate)}."))
+    mate = far.after_eval
+    if isinstance(mate, Mate) and mate.mate != 0:
         tactic = True
-    reply_san = san_line(after, reply[:LINE_PLIES])
+        if mate == near.after_eval:
+            winner = "White" if mate.mate > 0 else "Black"
+            texts.append(("mate", f"After {san}, {winner} mates in {abs(mate.mate)}."))
+    elif isinstance(near.after_eval, Mate) and near.after_eval.mate != 0:
+        tactic = True
+    reply_san = san_line(after, _shared(near.reply[:LINE_PLIES], far.reply[:LINE_PLIES]))
     if reply_san:
         texts.append(("line", f"The engine line after {san} is {' '.join(reply_san)}."))
-    line = [move_uci, *reply[:LINE_PLIES]]
-    gain = material_gain(fen, line)
-    if gain:
+    lines = [[move_uci, *v.reply[:LINE_PLIES]] for v in (near, far)]
+    gains = {material_gain(fen, line) for line in lines}
+    if gains != {0}:
+        tactic = True
+    if len(gains) == 1 and (gain := gains.pop()):
         verb = "wins" if gain > 0 else "loses"
         texts.append(("material", f"In that line, {side} {verb} {abs(gain)} pawns of material."))
-        tactic = True
 
     for h in hanging(after):
         name, piece = chess.square_name(h.square), chess.piece_name(h.piece)
@@ -416,13 +470,11 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
     texts += reasons
     tactic = tactic or any(kind in ("saves", "attacks", "pin", "discovered") for kind, _ in reasons)
 
-    try:
-        themes = sorted(tag_line(board, line))
-    except ValueError:
-        themes = []
-    for theme in themes:
-        texts.append(("theme", f"The line after {san} contains the theme {theme}."))
+    near_themes, far_themes = (_themes(board, line) for line in lines)
+    if near_themes or far_themes:
         tactic = True
+    for theme in sorted(near_themes & far_themes):
+        texts.append(("theme", f"The line after {san} contains the theme {theme}."))
 
     if not tactic:
         texts.append(

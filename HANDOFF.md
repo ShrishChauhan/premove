@@ -4,29 +4,30 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-09
-- Task: G1a, legal hanging, pin and discovered facts (plan `plans/g1a-coach-relations.md`).
-- Branch: feat/coach-relations, in its PR. Earlier: #154 (G0 card) and #155 (coach design docs) merged.
-- Phase F is on hold (no budget phones). G and H go ahead in the order of the design doc section 10.
+- Task: G1b, two-depth coach facts and the Lichess eval DB (plan `plans/g1b-coach-depth-facts.md`).
+- Branch: feat/coach-depth-facts, in its PR. Earlier: #156 (G1a) merged.
+- Phase F is on hold (no budget phones). G and H follow the design doc section 10 order.
 
 ## Done
-- `premove_chess/relations.py`: SEE, `hanging`, `threatened`, `pins`, `discovered`, legal moves only.
-- `coach_facts`: hanging facts only for the side not to move. New `pin` and `discovered` reason facts. Mirror suite.
-- Judge (`coach_claims`): independent hanging check by capture line, `pin` and `discovered` claim types. Prompts v3.
-- Golden cases: `ml/tests/fixtures/coach-golden-v2.json`. Claim 5 now incorrect.
+- `coach_facts.facts(..., deep=)`: engine facts only when two depths agree. The API passes no deep oracle yet.
+- `premove_ml/cloud_eval.py`: Lichess cloud eval oracle with engine fallback, EPD cache, hit rate by ply.
+- `coach_eval`: `--arms template`, `--deep-nodes`, `--no-cloud`. Score handles one arm.
+- Run: template arm on E7 pairs 2.6% (1.5% to 4.0%). Gate (under 9.5%) passes. MLflow 875932c3fce44867b31c2b3f51e07c64.
 
 ## In progress (exact stopping point)
-- None.
+- None. G1 is complete.
 
 ## Decisions made
-- `board_tags.hanging_pieces` stays unchanged, so E-phase labels and features do not move.
-- TS port of the relations waits for G2a.
+- The browser second depth for product facts lands in G2c, with the probes.
+- Cloud eval DB hits only in openings (12 of 15 before ply 20, 1 of 174 after).
 
 ## Open problems / failing tests
-- No failing tests. API DB tests need Postgres locally. CI runs them.
+- No failing tests. 4 hanging claims fail the deep capture line (issues log, carried to G2a).
+- Groq: 151k judge tokens used on 2026-12-09. Next judge run waits for the daily reset.
 
 ## Tests
-- chess-core 318, ml 374, API coach 46 pass. ruff and mypy clean.
+- chess-core 324, ml 384, API coach 46 pass. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. Plan G1b (`feat/coach-depth-facts`): two-depth agreement for engine facts, Lichess cloud eval lookup with hit rate by ply, template-arm rerun on the E7 pairs (gate below 9.5%).
-2. Then G2a, G2b, then an H session (H2 noise floor).
+1. G2a (`feat/coach-relations-map`): rest of the relation map in TS and Python, judge claim types, verifier agreement per kind.
+2. Then G2b (tablebase), then an H session (H2 noise floor and power).

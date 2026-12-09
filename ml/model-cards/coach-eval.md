@@ -85,7 +85,18 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 - Facts: `hanging` now lists only pieces of the side not to move that the side to move wins by legal captures (SEE). Pinned attackers drop out. New `pin` and `discovered` facts. `saves` and `attacks` use the same legal rule.
 - Judge: claim types `pin` and `discovered`. The `hanging` check plays each legal capture plus the verifier's reply line and counts material. It shares no code with the facts.
 - Golden cases: `ml/tests/fixtures/coach-golden-v2.json` holds the 30 audited claims. CI checks the 12 board claims. Claim 5 now scores incorrect, as the audit said.
-- No new numbers yet. G1b reruns the template arm on the E7 pairs with prompts v3.
+
+## G1b result: two-depth facts (prompts v3, gate passes)
+- Change: an engine fact is stated only when the facts engine (100,000 nodes) and a deep answer agree. The deep answer is the Lichess cloud eval at depth 20 or more, else a 300,000-node search. Rules: same best-move verdict, same grade, win chances within 5 points, same mate, only the shared plies of the line, the same material, themes on both lines.
+- Gate, fixed in `plans/g1b-coach-depth-facts.md`: template arm on the frozen E7 test pairs (pairs v1) under 9.5% incorrect claims.
+- Result: **pass**. Template arm 2.6% (1.5% to 4.0%), 6.46 verifiable claims per answer, 16.0% unverifiable. E7 on the same pairs: 9.5%. MLflow run 875932c3fce44867b31c2b3f51e07c64. Verifier 1,000,000 nodes.
+- Errors (17 of 646): best_move 4, move_quality 4, hanging 4, piece_on 2, eval 1, line 1, defends 1. Depth types fell from 57 of 59 errors in E7 to 10 of 17.
+- Abstentions: best move left out in 11 of 100 answers, grade in 4, eval in 4, line in 18.
+- Lichess eval DB hits by ply: 0 to 19, 12 of 15 positions. 20 to 39, 1 of 69. 40 and up, 0 of 105. The DB helps only in openings, so the 300,000-node search does most of the work.
+- Cost: 151,219 judge tokens, 98 live calls, 22 minutes. The run used the G1b branch code on top of commit f9614f4, which the manifest records.
+- Limit: facts nodes also rose from E7's 10,000 to 100,000, so the 9.5% to 2.6% drop mixes both changes. G2f runs the one-depth ablation on fresh pairs.
+- Limit: 4 hanging claims fail the 1,000,000-node capture line. The SEE fact and the engine line disagree on those. G2a reports agreement per kind and holds any kind under 98%.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v1 --arms template`, then `score` with the same flags.
 
 ## Task (v1, E7)
 
