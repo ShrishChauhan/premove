@@ -84,6 +84,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Skewer | A slider attacks a valuable piece, and a cheaper piece of the same side stands behind it on the line. A pin has the cheaper piece in front | `relations.skewers` |
 | Battery | Two sliders of one side on one line with nothing between, both able to move along it | `relations.batteries` |
 | Overloaded piece | A piece that is the only legal defender of two or more attacked pieces | `relations.overloaded` |
+| Tablebase outcome | The exact result (win, draw or loss) for the side to move with best play, for 7 pieces or fewer. Cursed wins count as draws | `tablebase.Outcome` |
 | Horizon | The tilted board behind the landing hero, with the knight route in purple. It fades out before the text | `Horizon`, `ROUTE` |
 | Missed capture | The engine's best move takes a hanging piece, and the played move does not | `missedCapture` |
 | Conversion miss | A move that threw away a result in the mover's win chance. Winning (70 or more) to 65 or less, or a draw (35 to 65) to 25 or less. Inaccuracies or worse only | `conversion_misses` |

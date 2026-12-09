@@ -126,6 +126,13 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 - Hanging stays under the gate even with the reply rule (the engine's reply must take the piece). SEE wins the piece on its square, but the deep capture line often nets no material. G2e's threat and refutation reasons are the next try.
 - Small samples: overloaded and castling have 1 fact each. G2f measures again on 200 fresh pairs.
 
+## G2b: tablebase facts (design section 10)
+- Positions with 7 pieces or fewer use the Lichess tablebase (`tablebase.lichess.org`, cached in `ml/data/coach-eval/cache/tablebase.json`). The eval fact states the exact result ("Black wins with best play", "a draw with best play"). A new `result` fact says when the move changes it ("Kd2 turns White's win into a loss").
+- The judge lets the tablebase decide eval claims in range: a stated chance of 70 or more for a win, 30 or less for a loss, within 15 of 50 for a draw. Result claims need the tablebase.
+- Golden claims 22 and 30 now settle by the tablebase, offline, with recorded answers.
+- 8 of the 210 eval positions are in range. Before G2b, 1 of their 7 win-chance facts contradicted the tablebase (claim 22: "35%" in a lost position). Agreement report `agreement-v5.json`: every stated kind at 100%. Tablebase facts pass by construction, since the tablebase is also their check.
+- Prompts v5: the judge prompt adds `result` and the drawn state.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

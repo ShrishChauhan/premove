@@ -7,6 +7,7 @@ import pytest
 
 from premove_chess import Cp, Eval, Mate
 from premove_chess.coach_facts import DictOracle
+from premove_chess.tablebase import DictTablebase
 from premove_ml.coach_claims import Claim, parse_claims, verify
 
 FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
@@ -192,7 +193,7 @@ def test_every_claim_type_has_a_true_and_a_false_case() -> None:
     from premove_ml.coach_claims import CLAIM_TYPES
 
     for kind in CLAIM_TYPES:
-        if kind == "other":
+        if kind in ("other", "result"):  # result needs a tablebase: test_result_claims
             continue
         verdicts = {v for _, k, _, v in CASES if k == kind}
         assert {"correct", "incorrect"} <= verdicts, kind
@@ -256,3 +257,62 @@ def test_audit_false_reasons_score_incorrect(
     fen: str, move: str, kind: str, fields: dict[str, Any]
 ) -> None:
     assert verify(Claim(1, kind, fields), fen, move, AUDIT) == "incorrect"
+
+
+# G2b: the tablebase decides eval and result claims with 7 pieces or fewer.
+
+PAWNS = "8/2k5/8/8/1ppP2P1/4K3/8/8 w - - 0 38"
+TABLE = DictTablebase({PAWNS: "win", after(PAWNS, "e3d2"): "win", after(PAWNS, "g4g5"): "loss"})
+LEVEL = DictOracle({f: (Cp(0), []) for f in (PAWNS, after(PAWNS, "e3d2"), after(PAWNS, "g4g5"))})
+
+
+@pytest.mark.parametrize(
+    ("move", "fields", "want"),
+    [
+        ("e3d2", {"color": "white", "state": "losing"}, "correct"),
+        ("e3d2", {"color": "black", "state": "winning"}, "correct"),
+        ("e3d2", {"color": "white", "state": "drawn"}, "incorrect"),
+        ("e3d2", {"color": "white", "win_chance": 35}, "incorrect"),
+        ("e3d2", {"color": "white", "win_chance": 30}, "correct"),
+        ("e3d2", {"color": "black", "win_chance": 70}, "correct"),
+        ("g4g5", {"color": "white", "state": "better"}, "correct"),
+    ],
+)
+def test_tablebase_decides_eval(move: str, fields: dict[str, Any], want: str) -> None:
+    assert verify(Claim(1, "eval", fields), PAWNS, move, LEVEL, TABLE) == want
+
+
+def test_draw_band_and_drawn_state_without_tablebase() -> None:
+    draw = DictTablebase({after(PAWNS, "e3d2"): "draw"})
+    assert (
+        verify(Claim(1, "eval", {"color": "white", "win_chance": 65}), PAWNS, "e3d2", LEVEL, draw)
+        == "correct"
+    )
+    assert (
+        verify(Claim(1, "eval", {"color": "white", "win_chance": 66}), PAWNS, "e3d2", LEVEL, draw)
+        == "incorrect"
+    )
+    assert (
+        verify(Claim(1, "eval", {"color": "white", "state": "drawn"}), PAWNS, "e3d2", LEVEL)
+        == "correct"
+    )
+
+
+@pytest.mark.parametrize(
+    ("move", "fields", "want"),
+    [
+        ("e3d2", {"color": "white", "from": "win", "to": "loss"}, "correct"),
+        ("e3d2", {"color": "black", "from": "loss", "to": "win"}, "correct"),
+        ("e3d2", {"color": "white", "from": "win", "to": "draw"}, "incorrect"),
+        ("g4g5", {"color": "white", "from": "win", "to": "loss"}, "incorrect"),
+        ("e3d2", {"color": "white", "from": "win", "to": "victory"}, "unverifiable"),
+    ],
+)
+def test_result_claims(move: str, fields: dict[str, Any], want: str) -> None:
+    assert verify(Claim(1, "result", fields), PAWNS, move, LEVEL, TABLE) == want
+
+
+def test_result_needs_the_tablebase() -> None:
+    claim = Claim(1, "result", {"color": "white", "from": "win", "to": "loss"})
+    assert verify(claim, PAWNS, "e3d2", LEVEL) == "unverifiable"
+    assert verify(claim, START, "g1f3", DictOracle({}), TABLE) == "unverifiable"

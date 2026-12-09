@@ -36,13 +36,15 @@ import chess
 
 from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
 from premove_chess.coach_facts import EngineOracle, Oracle, facts, template_text
+from premove_chess.tablebase import Tablebase
 from premove_chess.themes import puzzle_start
 from premove_ml.cloud_eval import CloudEvalOracle
 from premove_ml.coach_claims import is_reason, parse_claims, verify_all
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
+from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v4"
+PROMPTS_VERSION = "v5"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
@@ -95,7 +97,8 @@ Claim types, with their JSON fields:
 - mate_in: color (the side that mates), n (moves)
 - best_move: move (leave out for the played move), is_best (true or false)
 - move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder), cost (the win-chance points the move loses, when the text gives them; a cost is never a win_chance)
-- eval: color, and win_chance (a number from 0 to 100) when the text gives one. Otherwise state: better, equal or worse, meaning how that side stands against the other side after the played move, not a change from before
+- eval: color, and win_chance (a number from 0 to 100) when the text gives one. Otherwise state: better, equal, drawn or worse, meaning how that side stands against the other side after the played move, not a change from before. "Wins with best play" is better, "loses with best play" is worse
+- result: color, from and to (each win, draw or loss), when the text says the played move changes that side's result with best play
 - line: moves (a list of SAN moves, in order, from the position before or after the played move)
 - material: color, change (wins or loses), amount (pawns, optional)
 - theme: name (fork, pin, skewer, discoveredAttack, doubleCheck, hangingPiece, trappedPiece, backRankMate, mateIn1, mateIn2, or another name)
@@ -159,14 +162,19 @@ def _prompt_args(pair: Pair) -> dict[str, str]:
 
 
 def _judge(
-    llm: Llm, config: Config, pair: Pair, sentences: Sequence[str], oracle: Oracle
+    llm: Llm,
+    config: Config,
+    pair: Pair,
+    sentences: Sequence[str],
+    oracle: Oracle,
+    tablebase: Tablebase | None = None,
 ) -> dict[str, Any]:
     numbered = "\n".join(f"{i}: {s}" for i, s in enumerate(sentences, 1))
     answer = llm.chat(
         config.judge_model, JUDGE_PROMPT.format(**_prompt_args(pair), sentences=numbered)
     )
     claims, ok = parse_claims(answer)
-    verdicts = verify_all(claims, pair.fen, pair.move_uci, oracle)
+    verdicts = verify_all(claims, pair.fen, pair.move_uci, oracle, tablebase)
     return {
         "sentences": list(sentences),
         "parse_ok": ok,
@@ -182,14 +190,18 @@ def evaluate_pair(
     verify_oracle: Oracle,
     deep_oracle: Oracle | None = None,
     template_only: bool = False,
+    tablebase: Tablebase | None = None,
 ) -> dict[str, Any]:
-    """All four arms for one pair, judged. `template_only` skips the LLM-written arms."""
+    """All four arms for one pair, judged. `template_only` skips the LLM-written arms.
+
+    The tablebase, when given, feeds both the facts and the judge (G2b).
+    """
     args = _prompt_args(pair)
-    found = facts(pair.fen, pair.move_uci, facts_oracle, deep=deep_oracle)
+    found = facts(pair.fen, pair.move_uci, facts_oracle, deep=deep_oracle, tablebase=tablebase)
     if template_only:
         only = {
             "text": template_text(found),
-            **_judge(llm, config, pair, [f.text for f in found], verify_oracle),
+            **_judge(llm, config, pair, [f.text for f in found], verify_oracle, tablebase),
         }
         return {**asdict(pair), "facts": [asdict(f) for f in found], "arms": {"template": only}}
     listing = "\n".join(f"{f.id}: {f.text}" for f in found)
@@ -198,14 +210,17 @@ def evaluate_pair(
     template = template_text(found)
     check = claim_check(grounded, found)
     arms = {
-        "raw": {"text": raw, **_judge(llm, config, pair, split_sentences(raw), verify_oracle)},
+        "raw": {
+            "text": raw,
+            **_judge(llm, config, pair, split_sentences(raw), verify_oracle, tablebase),
+        },
         "grounded_pre": {
             "text": grounded,
-            **_judge(llm, config, pair, check.sentences, verify_oracle),
+            **_judge(llm, config, pair, check.sentences, verify_oracle, tablebase),
         },
         "template": {
             "text": template,
-            **_judge(llm, config, pair, [f.text for f in found], verify_oracle),
+            **_judge(llm, config, pair, [f.text for f in found], verify_oracle, tablebase),
         },
     }
     if check.fallback:
@@ -232,6 +247,7 @@ def run(
     max_tokens: int | None = None,
     deep_oracle: Oracle | None = None,
     template_only: bool = False,
+    tablebase: Tablebase | None = None,
 ) -> int:
     """Evaluate pairs in order and merge one JSON line per finished pair into the results.
 
@@ -247,6 +263,7 @@ def run(
             pair when the largest pair so far could pass it.
         deep_oracle: The second depth of the facts (G1b). None trusts one depth.
         template_only: Judge only the template arm, with no generation calls.
+        tablebase: Exact endgame outcomes for the facts and the judge (G2b).
 
     Returns:
         The number of finished pairs. A call cap, the token budget or an LLM error stops the
@@ -262,7 +279,14 @@ def run(
                 raise BudgetError(f"Token budget {max_tokens} reached. Rerun later.")
             rows.append(
                 evaluate_pair(
-                    pair, llm, config, facts_oracle, verify_oracle, deep_oracle, template_only
+                    pair,
+                    llm,
+                    config,
+                    facts_oracle,
+                    verify_oracle,
+                    deep_oracle,
+                    template_only,
+                    tablebase,
                 )
             )
             now = getattr(llm, "tokens", {})
@@ -837,6 +861,9 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
             s.add_argument(
                 "--no-cloud", action="store_true", help="Skip the Lichess eval DB lookup."
             )
+            s.add_argument(
+                "--no-tablebase", action="store_true", help="Skip the Lichess tablebase."
+            )
     return p.parse_args(argv)
 
 
@@ -867,6 +894,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         deep = EngineOracle(deep_engine, args.deep_nodes)
         if not args.no_cloud:
             deep = cloud = CloudEvalOracle(deep, OUT_DIR / "cache" / "cloud-eval.json")
+    table = None if args.no_tablebase else LichessTablebase(OUT_DIR / "cache" / "tablebase.json")
     status = 0
     try:
         done = run(
@@ -879,6 +907,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             max_tokens=args.max_tokens,
             deep_oracle=deep,
             template_only=template_only,
+            tablebase=table,
         )
     except (BudgetError, CallCapError, LlmError) as err:
         print(err, file=sys.stderr)
@@ -917,6 +946,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         "arms": args.arms,
         "cloud": cloud is not None,
         "cloud_hit_rates": cloud.hit_rates() if cloud is not None else None,
+        "tablebase_positions": None if table is None else table.asked,
         "commit": git_commit(),
         "seconds_last_run": round(time.monotonic() - start, 1),
     }
