@@ -307,3 +307,5 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 9) G1a: coach hanging, pin and discovered facts use legal moves (`premove_chess.relations`, SEE). The judge checks them without that code. `board_tags.hanging_pieces` stays as it is, so E-phase labels do not move.
 - (Dec 9) G1b: coach engine facts need two depths to agree (100,000 nodes and the Lichess cloud eval or 300,000 nodes). Template arm on the E7 pairs: 9.5% to 2.6%. The cloud eval DB covers openings only. The API stays on one depth until the browser adds a second pass (G2c).
 - (Dec 9) G2a split in three: G2a1 Python relation map (fork, skewer, battery, sole defender, overloaded, blocks), G2a2 agreement per kind and the hanging rule, G2a3 TS port.
+- (Dec 9) Server engine fallback is a pending decision, made after F12 timing data. Proposal: browser engine stays default, an Oracle VM lane for slow devices only, behind the capacity governor (architecture-stack-and-costs.md).
+- (Dec 9) G2a2: relation facts carry typed claims. Agreement on 210 eval positions: 12 kinds at 100%, saves 98.0% and hanging 80.0%. Hanging and saves are held until G2e.

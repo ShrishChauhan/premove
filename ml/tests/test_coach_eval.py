@@ -169,7 +169,10 @@ ORACLE = DictOracle(
 )
 
 
-def test_dry_run_end_to_end(tmp_path: Path) -> None:
+def test_dry_run_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from premove_chess import coach_facts
+
+    monkeypatch.setattr(coach_facts, "HELD_KINDS", ())
     pairs = [
         Pair("p1", "puzzle", "good", FORK, "e4d6"),
         Pair("d1", "dump", "blunder", HANG, "c1g5"),

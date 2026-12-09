@@ -73,6 +73,11 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
+HELD_KINDS: tuple[str, ...] = ("hanging", "saves")
+"""Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
+
+Measured on 210 eval positions (`ml/data/coach-eval/agreement-v4.json`): hanging 80.0% (24 of
+30), saves 97.96% (48 of 49). Every other relation kind passed at 100%."""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
@@ -135,11 +140,25 @@ def evaluate(oracle: Oracle, fen: str) -> Analysis:
 
 @dataclass(frozen=True)
 class Fact:
-    """One engine fact. `id` is F1, F2, ..."""
+    """One engine fact. `id` is F1, F2, ...
+
+    `claim` is the typed claim the judge would extract from the text (G2a2), for relation and
+    reason facts. The agreement check verifies it with no LLM. None for the other kinds.
+    """
 
     id: str
     kind: str
     text: str
+    claim: Mapping[str, Any] | None = None
+
+
+type Item = tuple[str, str] | tuple[str, str, Mapping[str, Any]]
+"""A fact before its id: kind, text and, for relation facts, the typed claim."""
+_AFTER = {"when": "after"}
+
+
+def _n(square: chess.Square) -> str:
+    return chess.square_name(square)
 
 
 def _color(turn: chess.Color) -> str:
@@ -297,18 +316,18 @@ def _on(board: chess.Board, square: chess.Square) -> str:
     return f"{_piece_name(board, square)} on {chess.square_name(square)}"
 
 
-def _map_reasons(
-    board: chess.Board, after: chess.Board, move: chess.Move, san: str
-) -> list[tuple[str, str]]:
+def _map_reasons(board: chess.Board, after: chess.Board, move: chess.Move, san: str) -> list[Item]:
     """Relation-map facts (G2a1) for relations the move creates."""
     side, other = _color(board.turn), _color(not board.turn)
     to = move.to_square
-    out = [
+    out: list[Item] = [
         (
             "fork",
             f"After {san}, the {_on(after, f.square)} forks {other}'s "
             + " and ".join(_on(after, t) for t in f.targets)
             + ".",
+            {"type": "fork", "square": _n(f.square), "targets": [_n(t) for t in f.targets]}
+            | _AFTER,
         )
         for f in forks(after)
         if f.square == to and f.color == board.turn
@@ -320,6 +339,13 @@ def _map_reasons(
                 f"After {san}, the {_on(after, k.slider)} skewers {other}'s "
                 f"{_on(after, k.front)} to the {_on(after, k.behind)}."
             ),
+            {
+                "type": "skewer",
+                "slider": _n(k.slider),
+                "front": _n(k.front),
+                "behind": _n(k.behind),
+            }
+            | _AFTER,
         )
         for k in skewers(after)
         if k.color != board.turn and k not in set(skewers(board))
@@ -332,6 +358,7 @@ def _map_reasons(
             (
                 "battery",
                 f"After {san}, {side}'s {_on(after, a)} and {_on(after, c)} form a battery.",
+                {"type": "battery", "pieces": [_n(a), _n(c)]} | _AFTER,
             )
         )
     loaded = [o for o in overloaded(after) if o.color != board.turn]
@@ -341,6 +368,8 @@ def _map_reasons(
             f"After {san}, {other}'s {_on(after, o.square)} is the only defender of the "
             + " and the ".join(_on(after, t) for t in o.targets)
             + ".",
+            {"type": "overloaded", "square": _n(o.square), "targets": [_n(t) for t in o.targets]}
+            | _AFTER,
         )
         for o in loaded
         if o not in set(overloaded(board))
@@ -353,6 +382,7 @@ def _map_reasons(
                 f"After {san}, {other}'s {_on(after, d.defender)} is the only defender of the "
                 f"{_on(after, d.target)}."
             ),
+            {"type": "sole_defender", "defender": _n(d.defender), "target": _n(d.target)} | _AFTER,
         )
         for d in sole_defenders(after)
         if d.color != board.turn and d.target not in covered and d.target in after.attacks(to)
@@ -361,35 +391,32 @@ def _map_reasons(
         (
             "blocks",
             f"{san} blocks the {_on(board, b.slider)} from {side}'s {_on(board, b.target)}.",
+            {"type": "blocks", "slider": _n(b.slider), "target": _n(b.target)},
         )
         for b in blocks(board, move)
     ]
     return out
 
 
-def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, str]]:
+def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[Item]:
     """The reasoning facts of one move, in `REASON_KINDS` order."""
     side, other = _color(board.turn), _color(not board.turn)
     after = board.copy(stack=False)
     after.push(move)
-    out = [
+    out: list[Item] = [
         (
             "saves",
-            (
-                f"{san} saves {side}'s {_piece_name(board, s)} on {chess.square_name(s)}, "
-                "which was hanging."
-            ),
+            f"{san} saves {side}'s {_on(board, s)}, which was hanging.",
+            {"type": "hanging", "square": _n(s), "when": "before"},
         )
         for s in saved(board, move)
     ]
-    to = chess.square_name(move.to_square)
+    to = move.to_square
     out += [
         (
             "attacks",
-            (
-                f"After {san}, the {_piece_name(after, move.to_square)} on {to} attacks "
-                f"{other}'s {_piece_name(after, t)} on {chess.square_name(t)}."
-            ),
+            f"After {san}, the {_on(after, to)} attacks {other}'s {_on(after, t)}.",
+            {"type": "attacks", "square": _n(to), "target": _n(t)} | _AFTER,
         )
         for t in new_attacks(board, move)
     ]
@@ -398,11 +425,16 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
         (
             "pin",
             (
-                f"After {san}, the {_piece_name(after, p.pinner)} on "
-                f"{chess.square_name(p.pinner)} pins {other}'s {_piece_name(after, p.pinned)} "
-                f"on {chess.square_name(p.pinned)} to the {_piece_name(after, p.behind)} on "
-                f"{chess.square_name(p.behind)}."
+                f"After {san}, the {_on(after, p.pinner)} pins {other}'s {_on(after, p.pinned)} "
+                f"to the {_on(after, p.behind)}."
             ),
+            {
+                "type": "pin",
+                "pinner": _n(p.pinner),
+                "pinned": _n(p.pinned),
+                "behind": _n(p.behind),
+            }
+            | _AFTER,
         )
         for p in pins(after)
         if p.color != board.turn and p not in before_pins
@@ -410,11 +442,8 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
     out += [
         (
             "discovered",
-            (
-                f"{san} opens the {_piece_name(after, d.slider)} on "
-                f"{chess.square_name(d.slider)} onto {other}'s "
-                f"{_piece_name(after, d.target)} on {chess.square_name(d.target)}."
-            ),
+            f"{san} opens the {_on(after, d.slider)} onto {other}'s {_on(after, d.target)}.",
+            {"type": "discovered", "slider": _n(d.slider), "target": _n(d.target)},
         )
         for d in discovered(board, move)
     ]
@@ -425,18 +454,29 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
                 "develops",
                 (
                     f"{san} develops the {_piece_name(board, move.from_square)} "
-                    f"from {chess.square_name(move.from_square)}."
+                    f"from {_n(move.from_square)}."
                 ),
+                {"type": "purpose", "purpose": "develops"},
             )
         )
     out += [
-        ("castling", f"After {san}, {side} can castle {way} next move.")
+        (
+            "castling",
+            f"After {san}, {side} can castle {way} next move.",
+            {"type": "purpose", "purpose": "prepares_castling"},
+        )
         for way in castling_gained(board, move)
     ]
     rooks = connects(board, move)
     if rooks:
-        a, b = (chess.square_name(s) for s in rooks)
-        out.append(("connects", f"After {san}, {side}'s rooks on {a} and {b} are connected."))
+        a, b = (_n(s) for s in rooks)
+        out.append(
+            (
+                "connects",
+                f"After {san}, {side}'s rooks on {a} and {b} are connected.",
+                {"type": "purpose", "purpose": "connects_rooks"},
+            )
+        )
     return out
 
 
@@ -514,7 +554,7 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
     move = _move(board, move_uci)
     side, other = _color(board.turn), _color(not board.turn)
     san = board.san(move)
-    texts: list[tuple[str, str]] = [("move", f"{side} plays {san}.")]
+    texts: list[Item] = [("move", f"{side} plays {san}.")]
     after = board.copy(stack=False)
     after.push(move)
     near = _view(oracle, board, after)
@@ -573,14 +613,25 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
         verb = "wins" if gain > 0 else "loses"
         texts.append(("material", f"In that line, {side} {verb} {abs(gain)} pawns of material."))
 
+    # A piece hangs only when the engine's reply takes it, at both depths (G2a2).
+    first = _shared(near.reply[:1], far.reply[:1])
+    took = chess.Move.from_uci(first[0]).to_square if first else None
     for h in hanging(after):
-        name, piece = chess.square_name(h.square), chess.piece_name(h.piece)
-        texts.append(("hanging", f"After {san}, {_color(h.color)}'s {piece} on {name} is hanging."))
         tactic = True
+        if h.square != took:
+            continue
+        name, piece = chess.square_name(h.square), chess.piece_name(h.piece)
+        texts.append(
+            (
+                "hanging",
+                f"After {san}, {_color(h.color)}'s {piece} on {name} is hanging.",
+                {"type": "hanging", "square": name, "when": "after"},
+            )
+        )
 
     reasons = _reasons(board, move, san)
     texts += reasons
-    tactic = tactic or any(kind in TACTIC_REASONS for kind, _ in reasons)
+    tactic = tactic or any(r[0] in TACTIC_REASONS for r in reasons)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
@@ -592,7 +643,8 @@ def facts(fen: str, move_uci: str, oracle: Oracle, deep: Oracle | None = None) -
         texts.append(
             ("quiet", f"No tactic stands out for {side} or {other}. The position is quiet.")
         )
-    return [Fact(f"F{i}", kind, text) for i, (kind, text) in enumerate(texts, 1)]
+    kept = [t for t in texts if t[0] not in HELD_KINDS]
+    return [Fact(f"F{i}", t[0], t[1], t[2] if len(t) == 3 else None) for i, t in enumerate(kept, 1)]
 
 
 def template_text(found: Sequence[Fact]) -> str:

@@ -49,6 +49,14 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 - **Stage 1 (1k-50k):** 2+ API servers behind a LB, autoscaled workers, Postgres read replica, CDN, eval and LLM caches, A/B tests.
 - **Stage 2 (50k+):** partition big tables, analytics warehouse, split analysis + coach into services, client-assisted analysis (browser analyzes its own games, like Lichess fishnet), Chess.com partnership.
 
+## Pending decision: server engine fallback (decide after F12)
+- Status: open. Shrish decides once F12 has real-phone timing data (2026-12-09).
+- Proposal: the browser engine stays the default. Daily session items are known ahead, so they are precomputed.
+- A server lane on the Oracle VM serves only devices that fail the timing budget. The capacity governor rate-limits it. Results are cached by position.
+- Heavy batch work, such as building test sets, stays on Kaggle.
+- Lichess cloud eval does not replace it. G1b found it knows openings only: 1 of 174 positions after ply 20.
+- Against a full cloud engine: cost grows with users, evening peaks need queues, chat needs a round trip, and the PWA loses offline use.
+
 ## Capacity math (estimates; benchmark before trusting)
 - Instant report: 50 games, ~1,300 uncached moves x 10 ms = ~13 CPU-s (a few seconds on 4 cores; runs in the browser anyway).
 - Deep profile: 200 games, ~5,000 uncached moves x 80 ms = ~7 CPU-min per new user. 1,000 signups/day = ~5 vCPUs busy.

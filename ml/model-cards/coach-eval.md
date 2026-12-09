@@ -102,6 +102,30 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 - Facts and judge claim types for fork, skewer, battery, sole defender, overloaded piece and block. The judge checks each with python-chess attacks only, not the relation code.
 - No new numbers. G2a2 measures the agreement of each fact kind with its check.
 
+## G2a2: agreement per fact kind (design section 9.2)
+- Each relation and reason fact carries the typed claim the judge would extract. `coach_agreement` verifies it with no LLM: 210 eval positions (pairs v1 validation and test, pairs v2 test), facts at 100,000 nodes with the deep oracle, verifier at 1,000,000 nodes. 11 minutes. Report: `ml/data/coach-eval/agreement-v4.json`.
+- Rule: a kind under 98% is held (`HELD_KINDS`) and never stated.
+
+| Kind | Facts | Agreement | Ships |
+|---|---|---|---|
+| attacks | 51 | 100% | yes |
+| battery | 42 | 100% | yes |
+| sole_defender | 32 | 100% | yes |
+| pin | 22 | 100% | yes |
+| fork | 13 | 100% | yes |
+| skewer | 13 | 100% | yes |
+| develops | 12 | 100% | yes |
+| discovered | 5 | 100% | yes |
+| blocks | 5 | 100% | yes |
+| connects | 5 | 100% | yes |
+| overloaded | 1 | 100% | yes |
+| castling | 1 | 100% | yes |
+| saves | 49 | 98.0% (48 of 49) | no, held |
+| hanging | 30 | 80.0% (24 of 30) | no, held |
+
+- Hanging stays under the gate even with the reply rule (the engine's reply must take the piece). SEE wins the piece on its square, but the deep capture line often nets no material. G2e's threat and refutation reasons are the next try.
+- Small samples: overloaded and castling have 1 fact each. G2f measures again on 200 fresh pairs.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

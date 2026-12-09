@@ -14,6 +14,22 @@ MATE = "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1"
 QUIET = "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"
 
 
+@pytest.fixture(autouse=True)
+def _state_every_kind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule tests see every kind. `test_default_held_kinds` checks the shipped list."""
+    from premove_chess import coach_facts
+
+    monkeypatch.setattr(coach_facts, "HELD_KINDS", ())
+
+
+def test_default_held_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
+    from premove_chess import coach_facts
+
+    monkeypatch.undo()
+    assert coach_facts.HELD_KINDS == ("hanging", "saves")
+    assert "hanging" not in [f.kind for f in facts(HANG, "c1g5", oracle(HANG_ROWS))]
+
+
 def after(fen: str, *ucis: str) -> str:
     board = chess.Board(fen)
     for uci in ucis:
@@ -47,6 +63,12 @@ def test_fork_gives_check_theme_and_material() -> None:
     assert "fork" in text(found)
     assert "White wins 5 pawns of material" in text(found)
     assert "quiet" not in kinds(found)
+
+
+HANG_ROWS: dict[str, tuple[Eval, list[str]]] = {
+    HANG: (Cp(300), ["e1e2"]),
+    "4k3/8/7p/6B1/8/8/8/4K3 b - - 1 1": (Cp(0), ["h6g5"]),
+}
 
 
 def test_hanging_piece_and_blunder() -> None:
@@ -339,3 +361,39 @@ def test_mate_needs_both_depths() -> None:
     assert [f for f in one if f.kind == "mate"] == []
     both = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle({**SHALLOW, **rows}))
     assert of(both, "mate") == ["After Nd6+, White mates in 3."]
+
+
+# G2a2: typed claims on relation facts, and the hanging rule.
+
+
+def test_relation_facts_carry_their_claim() -> None:
+    fen, move = MAP_CASES[0][0], MAP_CASES[0][1]
+    (fork,) = [f for f in facts(fen, move, Flat()) if f.kind == "fork"]
+    assert fork.claim == {"type": "fork", "square": "d4", "targets": ["b5", "f5"], "when": "after"}
+    found = facts(SAVE, "e4c3", Flat())
+    (saves,) = [f for f in found if f.kind == "saves"]
+    assert saves.claim == {"type": "hanging", "square": "e4", "when": "before"}
+    assert [f.claim for f in found if f.kind in ("move", "best", "quality", "eval")] == [
+        None
+    ] * len([f for f in found if f.kind in ("move", "best", "quality", "eval")])
+
+
+def test_hanging_needs_the_reply_to_take_the_piece() -> None:
+    took: dict[str, tuple[Eval, list[str]]] = {
+        HANG: (Cp(300), ["e1e2"]),
+        after(HANG, "c1g5"): (Cp(0), ["h6g5"]),
+    }
+    other: dict[str, tuple[Eval, list[str]]] = {**took, after(HANG, "c1g5"): (Cp(0), ["e8e7"])}
+    kept = facts(HANG, "c1g5", oracle(took))
+    assert [f.claim for f in kept if f.kind == "hanging"] == [
+        {"type": "hanging", "square": "g5", "when": "after"}
+    ]
+    assert [f for f in facts(HANG, "c1g5", oracle(other)) if f.kind == "hanging"] == []
+
+
+def test_held_kinds_are_never_stated(monkeypatch: pytest.MonkeyPatch) -> None:
+    from premove_chess import coach_facts
+
+    monkeypatch.setattr(coach_facts, "HELD_KINDS", ("fork",))
+    fen, move = MAP_CASES[0][0], MAP_CASES[0][1]
+    assert facts_of(fen, move, "fork") == []

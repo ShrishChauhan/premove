@@ -430,4 +430,4 @@ Format: `date | session | issue | status (open, answered, fixed, wontfix, closed
 2026-12-09 | G0 | Coach eval v2 misses the 3% gate: grounded_post 5.4%, template 4.1%. Depth types cause most errors | fixed | G1b: two-depth facts, template arm 2.6% on the E7 pairs
 2026-12-09 | G0 | hanging_pieces ignores pins and the side to move. The judge checks with the same function, so it misses these errors | fixed | G1a: relations.hanging (SEE) and a capture-line judge check
 2026-12-09 | G0 | Completeness audit (10 answers) skipped. It does not feed the gate | answered | Card v2 says so. Shrish found raw answers wrong for reasons the claim types cannot express
-2026-12-09 | G1b | 4 of 37 hanging claims fail the 1,000,000-node capture line. SEE and the engine disagree there | carried: G2a | Report agreement per relation kind, hold kinds under 98%
+2026-12-09 | G1b | 4 of 37 hanging claims fail the 1,000,000-node capture line. SEE and the engine disagree there | carried: G2e | G2a2: hanging 80% and saves 98.0% agreement, both held. Retry with threat reasons
