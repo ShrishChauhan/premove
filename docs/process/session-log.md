@@ -121,3 +121,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-09 | G1b: two-depth coach facts | Engine facts need two depths to agree. Lichess cloud eval oracle. Template arm on E7 pairs 2.6%, gate passes. Cloud DB hits openings only | G2a
 2026-12-09 | G2a1: relation map in Python | Fork, skewer, battery, sole defender, overloaded, blocks. Facts and judge types, prompts v4 | G2a2 agreement per kind
 2026-12-09 | G2a2: agreement per fact kind | Facts carry typed claims. Agreement on 210 positions: 12 kinds 100%, hanging 80% and saves 98.0% held. Server engine fallback pending after F12 | G2a3 TS port
+2026-12-09 | G2a3: relations in TypeScript | relations.ts ports relations.py. 33 shared fixtures pass in both ports | G2b tablebase
