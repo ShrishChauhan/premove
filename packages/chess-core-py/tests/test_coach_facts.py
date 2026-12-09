@@ -227,7 +227,7 @@ def test_mirror_suite(fen: str, move: str) -> None:
 
 # G1b: an engine fact is stated only when two depths agree.
 
-SHALLOW = {
+SHALLOW: dict[str, tuple[Eval, list[str]]] = {
     FORK: (Cp(500), ["e4d6", "e8e7", "d6c8"]),
     after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6c8"]),
 }
@@ -255,7 +255,9 @@ def test_best_and_quality_need_agreement() -> None:
 def test_eval_needs_win_chances_within_five_points() -> None:
     far = two({after(FORK, "e4d6"): (Cp(100), ["e8e7", "d6c8"])})
     assert of(far, "eval") == []
-    near_rows = {after(FORK, "e4d6"): (Cp(540), ["e8e7", "d6c8"])}
+    near_rows: dict[str, tuple[Eval, list[str]]] = {
+        after(FORK, "e4d6"): (Cp(540), ["e8e7", "d6c8"])
+    }
     deep_only = facts(FORK, "e4d6", oracle({**SHALLOW, **near_rows}))
     assert of(two(near_rows), "eval") == of(deep_only, "eval")
 
@@ -273,7 +275,7 @@ def test_no_shared_first_ply_drops_the_line() -> None:
 
 
 def test_mate_needs_both_depths() -> None:
-    rows = {after(FORK, "e4d6"): (Mate(3), ["e8e7", "d6c8"])}
+    rows: dict[str, tuple[Eval, list[str]]] = {after(FORK, "e4d6"): (Mate(3), ["e8e7", "d6c8"])}
     one = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle(SHALLOW))
     assert [f for f in one if f.kind == "mate"] == []
     both = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle({**SHALLOW, **rows}))

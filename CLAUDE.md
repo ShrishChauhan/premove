@@ -111,7 +111,7 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Lichess dump downloads cap near 1.2 MB/s per connection. Plan hours, not minutes.
 - Vale misses sentence ends after decimals. Do not end sentences on numbers.
 - DuckDB 2 has no fetch_arrow_table. Use con.sql(q, params=...).to_arrow_table().
-- CI mypy checks ml/tests too. Run mypy ml/src ml/tests locally.
+- CI mypy checks test folders too. Run mypy on ml and packages/chess-core-py whole.
 - onnxmltools refuses in-memory L1 boosters. Reload from model text first.
 - Groq returns 403 to the urllib user agent. Send a client one.
 - Gemini free tier allows 20 requests per model per day. Too few for evals.
