@@ -376,7 +376,7 @@ def test_template_only_run_judges_one_arm(tmp_path: Path) -> None:
     out = tmp_path / "results.jsonl"
     llm = FakeLlm()
     pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
-    assert run(pairs, llm, CONFIG, ORACLE, ORACLE, out, deep_oracle=ORACLE, template_only=True)
+    assert run(pairs, llm, CONFIG, ORACLE, ORACLE, out, deep_oracle=ORACLE, arms="template")
     rows: list[dict[str, Any]] = rows_of(out)
     assert set(rows[0]["arms"]) == {"template"}
     summary = score(rows)
@@ -389,7 +389,7 @@ def test_deep_oracle_drops_facts_the_depths_disagree_on(tmp_path: Path) -> None:
     out = tmp_path / "results.jsonl"
     deep = DictOracle({**ORACLE.rows, FORK: (Cp(900), ["e4c5", "e8d8"])})
     pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
-    run(pairs, FakeLlm(), CONFIG, ORACLE, ORACLE, out, deep_oracle=deep, template_only=True)
+    run(pairs, FakeLlm(), CONFIG, ORACLE, ORACLE, out, deep_oracle=deep, arms="template")
     row: dict[str, Any] = rows_of(out)[0]
     kinds = [f["kind"] for f in row["facts"]]
     assert "best" not in kinds
@@ -397,5 +397,39 @@ def test_deep_oracle_drops_facts_the_depths_disagree_on(tmp_path: Path) -> None:
 
 
 def test_file_stem_marks_template_only_runs() -> None:
-    stem = coach_eval.file_stem("test", "v1", template_only=True)
+    stem = coach_eval.file_stem("test", "v1", arms="template")
     assert stem == f"{coach_eval.PROMPTS_VERSION}-test-template"
+
+
+# G2d2: the plan arm.
+
+
+def test_plan_run_judges_the_plan_and_template_arms(tmp_path: Path) -> None:
+    out = tmp_path / "results.jsonl"
+    llm = FakeLlm()
+    pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
+    assert run(pairs, llm, CONFIG, ORACLE, ORACLE, out, deep_oracle=ORACLE, arms="plan")
+    row: dict[str, Any] = rows_of(out)[0]
+    assert set(row["arms"]) == {"template", "plan"}
+    plan = row["arms"]["plan"]
+    assert plan["items"] == len(plan["plan"]) >= 2
+    assert plan["templated"] == 0
+    assert plan["claims"]
+    summary = score([row])
+    assert summary["arms"]["plan"]["template_item_share"] == 0
+    assert summary["arms"]["plan"]["incorrect"] == 0
+    assert summary["arms"]["template"]["template_item_share"] is None
+
+
+def test_plan_items_fall_back_when_the_reply_is_not_json(tmp_path: Path) -> None:
+    class Broken(FakeLlm):
+        def chat(self, model: str, prompt: str) -> str:
+            return "no json here" if '{"sentences"' in prompt else super().chat(model, prompt)
+
+    out = tmp_path / "results.jsonl"
+    pairs = [Pair("p1", "puzzle", "good", FORK, "e4d6")]
+    run(pairs, Broken(), CONFIG, ORACLE, ORACLE, out, deep_oracle=ORACLE, arms="plan")
+    row: dict[str, Any] = rows_of(out)[0]
+    plan = row["arms"]["plan"]
+    assert plan["templated"] == plan["items"]
+    assert plan["fallback"] is True

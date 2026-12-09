@@ -127,3 +127,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-09 | G2c1: coach probes in the browser | Probe selection in chess-core, runner in web, /lab/probes timing page. Phone timing pending | G2c2 probes in the coach request
 2026-12-09 | G2c2: probes on the coach request | ExplainRequest.probes, client regenerated, toCoachProbes mapper | G2d answer plan
 2026-12-09 | G2d1: answer plan and sentence check v2 | Fact impact, answer_plan, plan prompt, plan_check with full recall | G2d2 plan arm rerun
+2026-12-09 | G2d2: plan arm in the coach eval | RUN_ARMS, plan arm, template item share, prompts v6. Groq run waits for budget | H3, then the G2d2 run

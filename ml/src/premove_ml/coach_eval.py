@@ -35,7 +35,8 @@ from typing import Any, Protocol
 import chess
 
 from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
-from premove_chess.coach_facts import EngineOracle, Oracle, facts, template_text
+from premove_chess.coach_facts import EngineOracle, Fact, Oracle, facts, template_text
+from premove_chess.coach_plan import PLAN_PROMPT, answer_plan, plan_check
 from premove_chess.tablebase import Tablebase
 from premove_chess.themes import puzzle_start
 from premove_ml.cloud_eval import CloudEvalOracle
@@ -44,7 +45,7 @@ from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v5"
+PROMPTS_VERSION = "v6"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
@@ -53,8 +54,10 @@ PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
 PAIR_SETS = ("v1", "v2")
 """v2: fresh test pairs for the gate (Cowork review, Dec 1, 2026)."""
-ARMS = ("raw", "grounded_pre", "grounded_post", "template")
-JUDGED_ARMS = ("raw", "grounded_pre", "template")
+ARMS = ("raw", "grounded_pre", "grounded_post", "template", "plan")
+JUDGED_ARMS = ("raw", "grounded_pre", "template", "plan")
+RUN_ARMS = ("all", "template", "plan")
+"""Run modes: every arm, the template arm only, or the template and plan arms (G2d2)."""
 """Arms with their own judge call. `grounded_post` reuses the `grounded_pre` claims."""
 SIZES = {"validation": (6, 4), "test": (50, 50)}
 """Puzzle pairs and dump pairs per split."""
@@ -189,27 +192,30 @@ def evaluate_pair(
     facts_oracle: Oracle,
     verify_oracle: Oracle,
     deep_oracle: Oracle | None = None,
-    template_only: bool = False,
+    arms: str = "all",
     tablebase: Tablebase | None = None,
 ) -> dict[str, Any]:
-    """All four arms for one pair, judged. `template_only` skips the LLM-written arms.
+    """The arms of one pair, judged. `arms` is a `RUN_ARMS` mode.
 
     The tablebase, when given, feeds both the facts and the judge (G2b).
     """
     args = _prompt_args(pair)
     found = facts(pair.fen, pair.move_uci, facts_oracle, deep=deep_oracle, tablebase=tablebase)
-    if template_only:
-        only = {
-            "text": template_text(found),
-            **_judge(llm, config, pair, [f.text for f in found], verify_oracle, tablebase),
-        }
-        return {**asdict(pair), "facts": [asdict(f) for f in found], "arms": {"template": only}}
+    row = {**asdict(pair), "facts": [asdict(f) for f in found]}
+    template_arm = {
+        "text": template_text(found),
+        **_judge(llm, config, pair, [f.text for f in found], verify_oracle, tablebase),
+    }
+    if arms == "template":
+        return {**row, "arms": {"template": template_arm}}
+    plan_arm = _plan_arm(pair, found, llm, config, verify_oracle, tablebase)
+    if arms == "plan":
+        return {**row, "arms": {"template": template_arm, "plan": plan_arm}}
     listing = "\n".join(f"{f.id}: {f.text}" for f in found)
     raw = llm.chat(config.gen_model, RAW_PROMPT.format(**args))
     grounded = llm.chat(config.gen_model, GROUNDED_PROMPT.format(**args, facts=listing))
-    template = template_text(found)
     check = claim_check(grounded, found)
-    arms = {
+    result: dict[str, Any] = {
         "raw": {
             "text": raw,
             **_judge(llm, config, pair, split_sentences(raw), verify_oracle, tablebase),
@@ -218,23 +224,52 @@ def evaluate_pair(
             "text": grounded,
             **_judge(llm, config, pair, check.sentences, verify_oracle, tablebase),
         },
-        "template": {
-            "text": template,
-            **_judge(llm, config, pair, [f.text for f in found], verify_oracle, tablebase),
-        },
+        "template": template_arm,
+        "plan": plan_arm,
     }
     if check.fallback:
-        post = {**arms["template"]}
+        post = {**result["template"]}
     else:
-        pre = arms["grounded_pre"]
+        pre = result["grounded_pre"]
         post = {
             "text": " ".join(check.sentences[i] for i in check.kept),
             "sentences": [check.sentences[i] for i in check.kept],
             "parse_ok": pre["parse_ok"],
             "claims": [c for c in pre["claims"] if c["sentence"] - 1 in check.kept],
         }
-    arms["grounded_post"] = {**post, "kept": check.kept, "fallback": check.fallback}
-    return {**asdict(pair), "facts": [asdict(f) for f in found], "arms": arms}
+    result["grounded_post"] = {**post, "kept": check.kept, "fallback": check.fallback}
+    return {**row, "arms": result}
+
+
+def _plan_arm(
+    pair: Pair,
+    found: Sequence[Fact],
+    llm: Llm,
+    config: Config,
+    verify_oracle: Oracle,
+    tablebase: Tablebase | None,
+) -> dict[str, Any]:
+    """The plan arm (G2d): code picks the facts, the LLM phrases them, sentence check v2.
+
+    Every plan item reaches the answer: a failed or missing sentence gets its template.
+    `templated` counts those items. `fallback` is true when every item is a template.
+    """
+    after = chess.Board(pair.fen)
+    after.push_uci(pair.move_uci)
+    plan = answer_plan(found, after)
+    listing = "\n".join(f"{f.id}: {f.text}" for f in plan.facts)
+    reply = llm.chat(config.gen_model, PLAN_PROMPT.format(**_prompt_args(pair), facts=listing))
+    checked = plan_check(reply, plan)
+    sentences = [s.text for s in checked.sentences]
+    return {
+        "text": " ".join(sentences),
+        **_judge(llm, config, pair, sentences, verify_oracle, tablebase),
+        "plan": [f.id for f in plan.facts],
+        "unclear": plan.unclear,
+        "items": checked.items,
+        "templated": checked.templated,
+        "fallback": checked.templated == checked.items,
+    }
 
 
 def run(
@@ -246,7 +281,7 @@ def run(
     out: Path,
     max_tokens: int | None = None,
     deep_oracle: Oracle | None = None,
-    template_only: bool = False,
+    arms: str = "all",
     tablebase: Tablebase | None = None,
 ) -> int:
     """Evaluate pairs in order and merge one JSON line per finished pair into the results.
@@ -262,7 +297,8 @@ def run(
         max_tokens: Live tokens any one model may use in this run. The run stops before a
             pair when the largest pair so far could pass it.
         deep_oracle: The second depth of the facts (G1b). None trusts one depth.
-        template_only: Judge only the template arm, with no generation calls.
+        arms: A `RUN_ARMS` mode. "template" makes no generation calls. "plan" runs the
+            template and plan arms only.
         tablebase: Exact endgame outcomes for the facts and the judge (G2b).
 
     Returns:
@@ -285,7 +321,7 @@ def run(
                     facts_oracle,
                     verify_oracle,
                     deep_oracle,
-                    template_only,
+                    arms,
                     tablebase,
                 )
             )
@@ -331,6 +367,13 @@ def _dropped(rows: Sequence[Mapping[str, Any]], a: str) -> float | None:
     total = sum(len(r["arms"]["grounded_pre"]["sentences"]) for r in checked)
     kept = sum(len(r["arms"][a]["kept"]) for r in checked)
     return (total - kept) / total if checked and total else None
+
+
+def _templated(rows: Sequence[Mapping[str, Any]], a: str) -> float | None:
+    """Share of plan items said by their template sentence. None for an arm without a plan."""
+    planned = [r["arms"][a] for r in rows if "items" in r["arms"][a]]
+    items = sum(p["items"] for p in planned)
+    return sum(p["templated"] for p in planned) / items if items else None
 
 
 def _rate(per_pair: Sequence[tuple[int, ...]]) -> float | None:
@@ -389,6 +432,7 @@ def score(
             "reason_error_rate": ri / (rc + ri) if rc + ri else None,
             "fallback_share": fallbacks / len(rows) if rows else None,
             "dropped_sentence_share": _dropped(rows, a),
+            "template_item_share": _templated(rows, a),
         }
     diffs = []
     for d in draws if {"raw", "grounded_pre"} <= set(present) else []:
@@ -564,15 +608,15 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
     return [Pair(**json.loads(line)) for line in path.read_text("utf-8").splitlines()]
 
 
-def file_stem(split: str, pairs: str, template_only: bool = False) -> str:
+def file_stem(split: str, pairs: str, arms: str = "all") -> str:
     """The name part of the results, run, summary and audit files of one run.
 
-    Pairs v1 keeps the E7 names. Other pairs versions add their name. A template-only run
-    ends in `-template`, so it never overwrites a full run.
+    Pairs v1 keeps the E7 names. Other pairs versions add their name. A template or plan
+    run ends in `-template` or `-plan`, so it never overwrites a full run.
     """
     stem = f"{PROMPTS_VERSION}-{split}"
     stem = stem if pairs == "v1" else f"{stem}-pairs-{pairs}"
-    return f"{stem}-template" if template_only else stem
+    return stem if arms == "all" else f"{stem}-{arms}"
 
 
 # Dry run
@@ -619,6 +663,10 @@ class FakeLlm:
                         }
                     )
             return json.dumps({"claims": claims})
+        if '{"sentences"' in prompt:
+            listing = prompt.split("Facts:", 1)[1].strip().splitlines()
+            rows = [x.partition(": ") for x in listing]
+            return json.dumps({"sentences": [{"text": t, "facts": [i]} for i, _, t in rows]})
         if "Facts:" in prompt:
             listing = prompt.split("Facts:", 1)[1].strip().splitlines()
             return " ".join(
@@ -834,7 +882,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         if name in ("run", "score"):
             s.add_argument(
                 "--arms",
-                choices=("all", "template"),
+                choices=RUN_ARMS,
                 default="all",
                 help="template: judge only the template arm, with no generation calls.",
             )
@@ -872,8 +920,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     from premove_ml.tracking import git_commit
 
     pairs = load_pairs(args.split, version=args.pairs)[: args.limit]
-    template_only = args.arms == "template"
-    stem = file_stem(args.split, args.pairs, template_only)
+    stem = file_stem(args.split, args.pairs, args.arms)
     llm: Llm
     if args.dry_run:
         config = Config("https://dry.run/", "dry-run", "fake-gen", "fake-judge")
@@ -906,7 +953,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             out,
             max_tokens=args.max_tokens,
             deep_oracle=deep,
-            template_only=template_only,
+            arms=args.arms,
             tablebase=table,
         )
     except (BudgetError, CallCapError, LlmError) as err:
@@ -975,7 +1022,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "run":
         return _cmd_run(args)
-    stem = file_stem(args.split, args.pairs, getattr(args, "arms", "all") == "template")
+    stem = file_stem(args.split, args.pairs, getattr(args, "arms", "all"))
     results = OUT_DIR / f"results-{stem}.jsonl"
     # Each run keeps its own audit folder, so a new audit never overwrites a filled one.
     audit_dir = OUT_DIR / f"audit-{stem}"
