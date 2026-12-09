@@ -15,6 +15,11 @@ is in check.
 
 The grounded claim check (`premove_chess.coach_check`) and this judge share the facts code.
 So the grounded arm after the claim check scores optimistically. The card says so.
+
+Two-key rule (G1a): `hanging`, `pin` and `discovered` are checked without the facts' relation
+code. A hanging claim plays each legal capture and the verifier's reply line and counts the
+material. A pin claim removes the pinned piece and asks whether the pinner then attacks the
+piece behind. A discovered claim compares the slider's attacks before and after the move.
 """
 
 import json
@@ -45,6 +50,8 @@ CLAIM_TYPES = (
     "piece_on",
     "attacks",
     "hanging",
+    "pin",
+    "discovered",
     "check",
     "capture",
     "mate_in",
@@ -262,11 +269,101 @@ def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) ->
     return _verdict(_square(f["square"]) in nxt.attacks(move.to_square))
 
 
+_VALUES = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+    chess.KING: 100,
+}
+_HANG_TYPES = (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
+
+
+def _wins_piece(board: chess.Board, square: chess.Square, oracle: Oracle) -> bool:
+    """The other side wins the piece on `square` by a legal capture and the verifier's line.
+
+    The capturing side must be able to move next. When the piece's own side is to move, it
+    passes with a null move, unless it is in check: then nothing can be won now.
+    """
+    piece = board.piece_at(square)
+    if piece is None or piece.piece_type not in _HANG_TYPES:
+        return False
+    if board.turn == piece.color:
+        if board.is_check():
+            return False
+        board = board.copy(stack=False)
+        board.push(chess.Move.null())
+    for move in board.legal_moves:
+        if move.to_square != square:
+            continue
+        taken = board.copy(stack=False)
+        taken.push(move)
+        _, reply = evaluate(oracle, taken.fen())
+        if material_gain(board.fen(), [move.uci(), *reply[:LINE_PLIES]]) > 0:
+            return True
+    return False
+
+
+def _pinned(board: chess.Board, pinner: chess.Square, pinned: chess.Square, behind: Any) -> bool:
+    """With the pinned piece gone, the pinner attacks a more valuable piece of the same side."""
+    a, b = board.piece_at(pinner), board.piece_at(pinned)
+    if a is None or b is None or a.color == b.color:
+        return False
+    if pinned not in board.attacks(pinner):
+        return False
+    gone = board.copy(stack=False)
+    gone.remove_piece_at(pinned)
+    targets = [_square(behind)] if behind is not None else list(gone.attacks(pinner))
+    for target in targets:
+        c = gone.piece_at(target)
+        line = chess.SquareSet(chess.between(pinner, target))
+        if (
+            c is not None
+            and c.color == b.color
+            and pinned in line
+            and target in gone.attacks(pinner)
+            and _VALUES[c.piece_type] > _VALUES[b.piece_type]
+        ):
+            return True
+    return False
+
+
 def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
     f = claim.fields
     kind = claim.type
     if kind in REASON_TYPES:
         return _check_reason(claim, fen, played, oracle)
+    if kind == "pin":
+        if "pinner" not in f or "pinned" not in f:
+            raise _Malformed
+        pinner, pinned = _square(f["pinner"]), _square(f["pinned"])
+        return _verdict(
+            any(
+                _pinned(b, pinner, pinned, f.get("behind"))
+                for b in _boards(fen, played, f.get("when"))
+            )
+        )
+    if kind == "discovered":
+        if "slider" not in f or "target" not in f:
+            raise _Malformed
+        slider, target = _square(f["slider"]), _square(f["target"])
+        named = _named_move(fen, played, f.get("move"))
+        if named is None:
+            return "incorrect"
+        board, move = named
+        after = board.copy(stack=False)
+        after.push(move)
+        own, enemy = after.piece_at(slider), after.piece_at(target)
+        return _verdict(
+            own is not None
+            and enemy is not None
+            and own.color == board.turn
+            and enemy.color != board.turn
+            and slider != move.to_square
+            and target in after.attacks(slider)
+            and target not in board.attacks(slider)
+        )
     if kind in ("piece_on", "attacks", "hanging"):
         if "square" not in f:
             raise _Malformed
@@ -288,16 +385,7 @@ def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdic
         if kind == "attacks":
             target = _square(f.get("target"))
             return _verdict(any(b.piece_at(square) and target in b.attacks(square) for b in boards))
-        from premove_chess import hanging_pieces
-
-        return _verdict(
-            any(
-                (p := b.piece_at(square)) is not None
-                and chess.square_name(square)
-                in hanging_pieces(b.fen(), "white" if p.color else "black")
-                for b in boards
-            )
-        )
+        return _verdict(any(_wins_piece(b, square, oracle) for b in boards))
     if kind in ("check", "capture", "best_move", "move_quality"):
         named = _named_move(fen, played, f.get("move"))
         if named is None:

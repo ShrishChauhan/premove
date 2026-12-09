@@ -1,5 +1,7 @@
 """Tests for the coach facts. A fake oracle stands in for Stockfish."""
 
+import re
+
 import chess
 import pytest
 
@@ -149,3 +151,75 @@ def test_tactical_reasoning_facts_end_the_quiet_fact() -> None:
     found = facts(START, "g1f3", Flat())
     assert kinds(found)[-1] == "quiet"
     assert "develops" in kinds(found)
+
+
+# G1a: relations from legal moves.
+
+CLAIM5 = "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 0 1"
+PIN = "4k3/3q4/2n5/8/8/8/8/4KB2 w - - 0 1"
+DISC = "4k3/8/8/8/8/8/4N3/4R1K1 w - - 0 1"
+
+
+def test_claim5_pinned_pawn_leaves_no_hanging_rook() -> None:
+    found = facts(CLAIM5, "d4e2", Flat())
+    assert [f.text for f in found if f.kind == "hanging"] == []
+    assert "g6" not in text(found)
+
+
+def test_pin_fact_names_pinner_pinned_and_piece_behind() -> None:
+    assert facts_of(PIN, "f1b5", "pin") == [
+        "After Bb5, the bishop on b5 pins Black's knight on c6 to the queen on d7."
+    ]
+    assert facts_of(PIN, "f1e2", "pin") == []
+
+
+def test_discovered_fact() -> None:
+    assert facts_of(DISC, "e2c3", "discovered") == [
+        "Nc3+ opens the rook on e1 onto Black's king on e8."
+    ]
+    assert facts_of(DISC, "g1g2", "discovered") == []
+
+
+def test_saved_ignores_attacks_by_pinned_pieces() -> None:
+    # The e5 pawn is pinned to the king by the e1 rook, so the d4 knight never hung.
+    fen = "4k3/8/8/4p3/3N4/8/8/4RK2 w - - 0 1"
+    assert facts_of(fen, "d4f3", "saves") == []
+
+
+# Mirror suite: the facts of a flipped board are the flipped facts.
+
+
+class Level:
+    """An engine that calls every position level, so evals mirror exactly."""
+
+    def analyse(self, fen: str) -> tuple[Eval, list[str]]:
+        return Cp(0), []
+
+
+def _flip_text(value: str) -> str:
+    value = re.sub(r"([a-h])([1-8])", lambda m: m[1] + str(9 - int(m[2])), value)
+    return value.replace("White", "\0").replace("Black", "White").replace("\0", "Black")
+
+
+def _flip_move(uci: str) -> str:
+    return re.sub(r"[1-8]", lambda m: str(9 - int(m[0])), uci)
+
+
+@pytest.mark.parametrize(
+    ("fen", "move"),
+    [
+        (SAVE, "e4c3"),
+        (CHALLENGE, "h2h4"),
+        (CASTLE, "f1e2"),
+        (CONNECT, "d1d3"),
+        (START, "g1f3"),
+        (HANG, "c1g5"),
+        (CLAIM5, "d4e2"),
+        (PIN, "f1b5"),
+        (DISC, "e2c3"),
+    ],
+)
+def test_mirror_suite(fen: str, move: str) -> None:
+    flipped = chess.Board(fen).mirror().fen()
+    want = [(f.kind, _flip_text(f.text)) for f in facts(fen, move, Level())]
+    assert [(f.kind, f.text) for f in facts(flipped, _flip_move(move), Level())] == want

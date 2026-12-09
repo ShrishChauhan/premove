@@ -4,9 +4,10 @@ The engine is the source of truth. This module turns one position and one move i
 facts, each with an id (F1, F2, ...). The grounded pipeline gives only these facts to the
 LLM. The template arm joins them as they are, with no LLM.
 
-Reasoning facts (`REASON_KINDS`) say why a move helps: it saves a piece, attacks one,
-develops, allows castling or connects the rooks. Code computes them from the board alone, with
-no engine call, so the API builds the same facts as the eval.
+Reasoning facts (`REASON_KINDS`) say why a move helps: it saves a piece, attacks one, pins
+one, opens a line, develops, allows castling or connects the rooks. Hanging, saved and
+attacked pieces come from `relations`, which uses legal moves only (G1a). Code computes them
+from the board alone, with no engine call, so the API builds the same facts as the eval.
 
 An `Oracle` answers one question: the best eval and line of a position. `EngineOracle` asks
 the product's Node Stockfish build. `DictOracle` answers from a dict, for tests.
@@ -21,7 +22,7 @@ import chess
 import chess.engine
 
 from premove_chess import BLUNDER_DROP, INACCURACY_DROP, MISTAKE_DROP, Color, Cp, Eval, Mate
-from premove_chess import hanging_pieces as _hanging
+from premove_chess.relations import discovered, hanging, pins, threatened
 from premove_chess.themes import PIECE_VALUES, tag_line
 from premove_chess.win_chance import mover_drop, win_chance
 
@@ -30,7 +31,7 @@ LINE_PLIES = 4
 BEST_DROP = 2
 """A move that loses under this many points counts as the engine's best (`FLEXIBLE_GAP`)."""
 
-REASON_KINDS = ("saves", "attacks", "develops", "castling", "connects")
+REASON_KINDS = ("saves", "attacks", "pin", "discovered", "develops", "castling", "connects")
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
 _START_MINORS = {
@@ -165,46 +166,38 @@ def _piece_name(board: chess.Board, square: chess.Square) -> str:
     return chess.piece_name(board.piece_type_at(square) or chess.PAWN)
 
 
-def _side(turn: chess.Color) -> Color:
-    return "white" if turn == chess.WHITE else "black"
-
-
 def saved(board: chess.Board, move: chess.Move) -> list[chess.Square]:
-    """Squares of the mover's pieces that hang before the move and not after it."""
+    """Squares of the mover's pieces that are threatened before the move and not after it."""
     after = board.copy(stack=False)
     after.push(move)
-    side = _side(board.turn)
-    still = set(_hanging(after.fen(), side))
+    still = {h.square for h in threatened(after, board.turn)}
     out = []
-    for name in _hanging(board.fen(), side):
-        square = chess.parse_square(name)
-        now = move.to_square if square == move.from_square else square
+    for h in threatened(board, board.turn):
+        now = move.to_square if h.square == move.from_square else h.square
         piece = after.piece_at(now)
-        if piece is None or piece.color != board.turn or chess.square_name(now) in still:
+        if piece is None or piece.color != board.turn or now in still:
             continue
-        out.append(square)
+        out.append(h.square)
     return out
 
 
 def new_attacks(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     """Enemy pieces, not the king, that the moved piece attacks after the move.
 
-    Only targets that hang or are worth more than the moved piece count.
+    Only targets the mover would win next move, or worth more than the moved piece, count.
     """
     if board.is_castling(move):
         return []
     after = board.copy(stack=False)
     after.push(move)
     mover = after.piece_type_at(move.to_square) or chess.PAWN
-    hanging = set(_hanging(after.fen(), _side(not board.turn)))
+    loose = {h.square for h in threatened(after, not board.turn)}
     out = []
     for target in after.attacks(move.to_square):
         piece = after.piece_at(target)
         if piece is None or piece.color == board.turn or piece.piece_type == chess.KING:
             continue
-        if chess.square_name(target) in hanging or (
-            PIECE_VALUES[piece.piece_type] > PIECE_VALUES[mover]
-        ):
+        if target in loose or (PIECE_VALUES[piece.piece_type] > PIECE_VALUES[mover]):
             out.append(target)
     return out
 
@@ -286,6 +279,31 @@ def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[tuple[str, 
             ),
         )
         for t in new_attacks(board, move)
+    ]
+    before_pins = set(pins(board))
+    out += [
+        (
+            "pin",
+            (
+                f"After {san}, the {_piece_name(after, p.pinner)} on "
+                f"{chess.square_name(p.pinner)} pins {other}'s {_piece_name(after, p.pinned)} "
+                f"on {chess.square_name(p.pinned)} to the {_piece_name(after, p.behind)} on "
+                f"{chess.square_name(p.behind)}."
+            ),
+        )
+        for p in pins(after)
+        if p.color != board.turn and p not in before_pins
+    ]
+    out += [
+        (
+            "discovered",
+            (
+                f"{san} opens the {_piece_name(after, d.slider)} on "
+                f"{chess.square_name(d.slider)} onto {other}'s "
+                f"{_piece_name(after, d.target)} on {chess.square_name(d.target)}."
+            ),
+        )
+        for d in discovered(board, move)
     ]
     if develops(board, move):
         out.append(
@@ -389,24 +407,14 @@ def facts(fen: str, move_uci: str, oracle: Oracle) -> list[Fact]:
         texts.append(("material", f"In that line, {side} {verb} {abs(gain)} pawns of material."))
         tactic = True
 
-    for turn in (board.turn, not board.turn):
-        color: Color = "white" if turn == chess.WHITE else "black"
-        for name in _hanging(after.fen(), color):
-            square = chess.parse_square(name)
-            texts.append(
-                (
-                    "hanging",
-                    (
-                        f"After {san}, {_color(turn)}'s {_piece_name(after, square)} on {name} "
-                        "is hanging."
-                    ),
-                )
-            )
-            tactic = True
+    for h in hanging(after):
+        name, piece = chess.square_name(h.square), chess.piece_name(h.piece)
+        texts.append(("hanging", f"After {san}, {_color(h.color)}'s {piece} on {name} is hanging."))
+        tactic = True
 
     reasons = _reasons(board, move, san)
     texts += reasons
-    tactic = tactic or any(kind in ("saves", "attacks") for kind, _ in reasons)
+    tactic = tactic or any(kind in ("saves", "attacks", "pin", "discovered") for kind, _ in reasons)
 
     try:
         themes = sorted(tag_line(board, line))

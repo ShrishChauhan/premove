@@ -4,29 +4,29 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-09
-- Task: G0, coach eval card v2 (coach gateway PR 3b, plan `plans/jiggly-stargazing-parnas-of-be73d6dd-daeb-446f-85e3-b332e8ea1148.md`).
-- Branch: feat/coach-eval-card, in its PR. Earlier: #152 (H0 card) and #153 (audit page) merged.
-- Phase F is on hold (no budget phones). G and H go ahead.
+- Task: G1a, legal hanging, pin and discovered facts (plan `plans/g1a-coach-relations.md`).
+- Branch: feat/coach-relations, in its PR. Earlier: #154 (G0 card) and #155 (coach design docs) merged.
+- Phase F is on hold (no budget phones). G and H go ahead in the order of the design doc section 10.
 
 ## Done
-- `ml/model-cards/coach-eval.md` v2: gate fails, grounded_post 5.4%, template 4.1%, raw 63.3%. Errors by type. Audit 83% agreement.
-- Docs: phase-e-decisions carried list, coach-and-scale-design section 4, issues-log, design-notes.
-- H2 data: attempts for 2026-10 (60,245) and 2026-11 (58,416) in `ml/data/attempts/attempts-v1/`.
-- G1 inputs: `plans/g1-inputs-from-g0-audit.md` (hanging ignores pins, depth errors, false reasons).
+- `premove_chess/relations.py`: SEE, `hanging`, `threatened`, `pins`, `discovered`, legal moves only.
+- `coach_facts`: hanging facts only for the side not to move. New `pin` and `discovered` reason facts. Mirror suite.
+- Judge (`coach_claims`): independent hanging check by capture line, `pin` and `discovered` claim types. Prompts v3.
+- Golden cases: `ml/tests/fixtures/coach-golden-v2.json`. Claim 5 now incorrect.
 
 ## In progress (exact stopping point)
-- None. The coach-eval freeze rule ends with this card, so G1 may change coach_facts and coach_check.
+- None.
 
 ## Decisions made
-- Completeness audit skipped: not part of the gate (Shrish questioned its value, 2026-12-08).
+- `board_tags.hanging_pieces` stays unchanged, so E-phase labels and features do not move.
+- TS port of the relations waits for G2a.
 
 ## Open problems / failing tests
-- No failing tests.
-- Issues: three G0 lines added to docs/process/issues-log.md.
+- No failing tests. API DB tests need Postgres locally. CI runs them.
 
 ## Tests
-- Docs only. Reproduce commands answer --help.
+- chess-core 318, ml 374, API coach 46 pass. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. Plan G1 (`feat/coach-depth-facts`) from the plan row and `plans/g1-inputs-from-g0-audit.md`. Tests first.
-2. Then H2 (noise floor and power) on both attempt months.
+1. Plan G1b (`feat/coach-depth-facts`): two-depth agreement for engine facts, Lichess cloud eval lookup with hit rate by ply, template-arm rerun on the E7 pairs (gate below 9.5%).
+2. Then G2a, G2b, then an H session (H2 noise floor).

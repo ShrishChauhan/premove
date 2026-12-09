@@ -27,6 +27,10 @@ DEFEND = "4k3/8/8/8/8/8/3N4/R3K3 w - - 0 1"
 START = chess.STARTING_FEN
 CASTLE = "4k3/8/8/8/8/8/8/4KB1R w K - 0 1"
 CONNECT = "4k3/8/8/8/8/8/6K1/R2Q3R w - - 0 1"
+CLAIM5 = "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 0 1"
+GUARDED = "4k3/2p5/3n4/8/8/8/3R4/4K3 w - - 0 1"
+PIN = "4k3/3q4/2n5/8/8/8/8/4KB2 w - - 0 1"
+DISC = "4k3/8/8/8/8/8/4N3/4R1K1 w - - 0 1"
 
 
 class Rows(DictOracle):
@@ -46,6 +50,7 @@ ORACLE = Rows(
         FORK: (Cp(500), ["e4d6", "e8e7", "d6c8"]),
         after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6c8"]),
         MATE: (Mate(1), ["a1a8"]),
+        after(GUARDED, "d2d6"): (Cp(-300), ["c7d6"]),
     }
 )
 
@@ -57,6 +62,10 @@ MOVES = {
     THREAT: "g1f3",
     DEFEND: "e1e2",
     START: "g1f3",
+    CLAIM5: "d4e2",
+    GUARDED: "e1e2",
+    PIN: "f1b5",
+    DISC: "e2c3",
 }
 
 
@@ -122,6 +131,20 @@ CASES = [
     (START, "purpose", {"purpose": "controls", "square": "e4"}, "incorrect"),
     (START, "purpose", {"purpose": "controls"}, "unverifiable"),
     (START, "purpose", {"purpose": "attacks the centre"}, "unverifiable"),
+    # G1a: the hanging check plays the capture line and never reads the facts code.
+    (CLAIM5, "hanging", {"square": "g6", "when": "after"}, "incorrect"),
+    (CLAIM5, "hanging", {"square": "g6", "when": "before"}, "incorrect"),
+    (GUARDED, "hanging", {"square": "d6", "when": "before"}, "incorrect"),
+    (PIN, "pin", {"pinner": "b5", "pinned": "c6", "behind": "d7", "when": "after"}, "correct"),
+    (PIN, "pin", {"pinner": "b5", "pinned": "c6", "when": "after"}, "correct"),
+    (PIN, "pin", {"pinner": "b5", "pinned": "c6", "when": "before"}, "incorrect"),
+    (PIN, "pin", {"pinner": "f1", "pinned": "c6"}, "incorrect"),
+    (PIN, "pin", {"pinned": "c6"}, "unverifiable"),
+    (CLAIM5, "pin", {"pinner": "h3", "pinned": "h7", "when": "before"}, "correct"),
+    (DISC, "discovered", {"slider": "e1", "target": "e8"}, "correct"),
+    (DISC, "discovered", {"slider": "e1", "target": "e7"}, "incorrect"),
+    (DISC, "discovered", {"move": "Kg2", "slider": "e1", "target": "e8"}, "incorrect"),
+    (DISC, "discovered", {"target": "e8"}, "unverifiable"),
 ]
 
 
