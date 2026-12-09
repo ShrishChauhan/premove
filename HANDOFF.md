@@ -4,28 +4,27 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-09
-- Task: G2d1, answer plan and sentence check v2 (plan `plans/g2d1-coach-answer-plan.md`).
-- Branch: feat/coach-answer-plan, in its PR. G2c (#163, #164) merged.
+- Task: G2d2, plan arm in the coach eval (plan `plans/g2d2-coach-plan-arm.md`).
+- Branch: feat/coach-plan-arm, in its PR. G2d1 (#165) merged.
 - Phase F is on hold (no budget phones). G and H follow the design doc section 10 order.
 
 ## Done
-- `Fact.impact` for engine facts. `premove_chess/coach_plan.py`: impact, `answer_plan`, `PLAN_PROMPT`, `plan_check`.
-- `coach_check.supported`: the v1 sentence rule, shared by both checks.
-- Peek on 40 eval pairs: 35 plans of 4 items, 3 unclear.
+- `coach_eval`: `RUN_ARMS` (all, template, plan), `_plan_arm`, `template_item_share`. Prompts v6.
+- Dry run on 3 pairs passes.
 
 ## In progress (exact stopping point)
+- Groq run of the plan arm: about 360,000 tokens, over the 200,000 daily cap. Run it with `--max-tokens 180000` on two days. It resumes.
 - G2c phone timing: Shrish opens /lab/probes on his phone.
 
 ## Decisions made
-- Plan: move, quality and best first. Reasons by impact until 80% of the largest stake, at most 4 items besides the move.
-- The HELD_KINDS gate is the light calibration. Full conformal calibration is G2f.
+- The API switches to the plan (G2d3) only if the plan arm is not worse than the template arm.
 
 ## Open problems / failing tests
 - No failing tests.
 
 ## Tests
-- chess-core-py 403, ml 433, API coach 58 pass. ruff and mypy clean.
+- ml 435 pass. ruff and mypy clean.
 
 ## Next step (first thing the next session does)
-1. G2d2: plan arm in `coach_eval` (plan prompt, plan check, fallback rate), Groq rerun of the plan and template arms, then switch the API gateway to the plan.
-2. Then an H session (H3).
+1. H3 session (the next H in the order) while the token budget refills.
+2. Then the G2d2 run: `coach_eval run --split test --arms plan --max-tokens 180000`, then `score --arms plan`.
