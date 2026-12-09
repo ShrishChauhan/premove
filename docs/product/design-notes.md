@@ -312,3 +312,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 9) G2a3: relations ported to chess-core TS. Python and TS both pass fixtures/relations.json (33 cases).
 - (Dec 9) G2b: tablebase facts for 7 pieces or fewer. Exact eval wording and a result-change fact. The client uses tablebase.lichess.org, since .ovh fails TLS behind some firewalls.
 - (Dec 9) H2: one user cannot prove transfer within 8 weeks (80% power needs 250 attempts per window for a 10-point drop). The card recommends per-user transfer text that reports direction and sample only, and cohort claims with 500 users per arm against matched non-users. No CUPED.
+- (Dec 9) G2c1: probes remove knights, bishops, rooks and queens one at a time, then pairs of the top 5 by effect, plus the null move. 20,000 nodes each. /lab/probes times them.
