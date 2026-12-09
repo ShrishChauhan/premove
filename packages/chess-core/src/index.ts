@@ -11,6 +11,8 @@ export {
   splitObvious,
 } from "./board-tags";
 export type { Center, PreviousMove } from "./board-tags";
+export { effect, keyProbes, PAIR_PIECES, pairProbes } from "./probes";
+export type { PieceEffect, Probe } from "./probes";
 export {
   RELATION_VALUES,
   batteries,
