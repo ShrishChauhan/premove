@@ -97,3 +97,59 @@ def test_out_of_range_line_is_rejected(line: dict[str, Any]) -> None:
 def test_line_converts_to_an_eval() -> None:
     assert CoachEngineLine(cp=-40, pv=[]).value == Cp(-40)
     assert CoachEngineLine(mate=-2, pv=[]).value == Mate(-2)
+
+
+# G2c2: probe results ride along with the request. G2d reads them.
+
+
+def test_probes_are_optional_and_kept() -> None:
+    assert request().probes == []
+    probes = [
+        {"kind": "key", "squares": ["d1"], "cp": -400, "effect": 31.5},
+        {"kind": "pair", "squares": ["d1", "a1"], "mate": -3, "effect": 50.0},
+        {"kind": "null", "squares": [], "cp": 20, "effect": 2.0},
+        {"kind": "key", "squares": ["b1"]},
+    ]
+    found = request(probes=probes).probes
+    assert [p.kind for p in found] == ["key", "pair", "null", "key"]
+    assert found[0].value == Cp(-400)
+    assert found[3].value is None
+
+
+@pytest.mark.parametrize(
+    "probe",
+    [
+        {"kind": "key", "squares": []},
+        {"kind": "key", "squares": ["d1", "a1"]},
+        {"kind": "pair", "squares": ["d1", "d1"]},
+        {"kind": "null", "squares": ["d1"]},
+        {"kind": "key", "squares": ["z9"]},
+        {"kind": "key", "squares": ["d1"], "cp": 10, "mate": 2},
+        {"kind": "key", "squares": ["d1"], "mate": 0},
+        {"kind": "key", "squares": ["d1"], "effect": 101},
+        {"kind": "swap", "squares": ["d1"]},
+    ],
+)
+def test_bad_probe_is_rejected(probe: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        request(probes=[probe])
+
+
+def test_probe_count_is_capped() -> None:
+    from premove.coach.schemas import MAX_PROBES
+
+    with pytest.raises(ValidationError):
+        request(probes=[{"kind": "null", "squares": []}] * (MAX_PROBES + 1))
+
+
+def test_largest_valid_request_fits_the_body_cap() -> None:
+    import json
+
+    from premove.coach.router import MAX_BODY_BYTES
+    from premove.coach.schemas import MAX_PROBES
+
+    line = {"cp": -32_000, "pv": ["a7a8q"] * MAX_PV_PLIES}
+    probe = {"kind": "pair", "squares": ["a1", "h8"], "cp": -32_000, "effect": -99.12345678901234}
+    body: dict[str, Any] = {"fen": "r" * 100, "move_uci": "a7a8q", "before": line, "after": line}
+    body["probes"] = [probe] * MAX_PROBES
+    assert len(json.dumps(body)) < MAX_BODY_BYTES

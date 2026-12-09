@@ -1,7 +1,7 @@
 import type { Eval, Line } from "@premove/chess-core";
 import { describe, expect, it } from "vitest";
 
-import { PROBE_LIMIT, runProbes } from "@/lib/coach/probes";
+import { PROBE_LIMIT, runProbes, toCoachProbes } from "@/lib/coach/probes";
 import type { Engine, SearchLimit } from "@/lib/engine/pool";
 
 const cp = (value: number): Eval => ({ kind: "cp", cp: value });
@@ -50,5 +50,31 @@ describe("runProbes", () => {
     const run = await runProbes(engine, MATED);
     expect(run.results).toEqual([{ kind: "base", squares: [], eval: undefined, ms: 1 }]);
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("toCoachProbes", () => {
+  it("drops the base search and keeps evals and rounded effects", () => {
+    const body = toCoachProbes({
+      fen: ATTACK,
+      totalMs: 4,
+      results: [
+        { kind: "base", squares: [], eval: cp(900), ms: 1 },
+        { kind: "key", squares: ["a1"], eval: cp(500), effect: 12.345, ms: 1 },
+        {
+          kind: "pair",
+          squares: ["a1", "h1"],
+          eval: { kind: "mate", mate: -2 },
+          effect: 60,
+          ms: 1,
+        },
+        { kind: "null", squares: [], ms: 1 },
+      ],
+    });
+    expect(body).toEqual([
+      { kind: "key", squares: ["a1"], cp: 500, effect: 12.3 },
+      { kind: "pair", squares: ["a1", "h1"], mate: -2, effect: 60 },
+      { kind: "null", squares: [] },
+    ]);
   });
 });

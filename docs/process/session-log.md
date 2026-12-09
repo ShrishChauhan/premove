@@ -125,3 +125,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-09 | G2b: tablebase facts and judge | Exact eval and result facts for 7 pieces or fewer. Golden claims 22 and 30 settle offline. 1 of 7 old win-chance facts in range was wrong | H session (H2)
 2026-12-09 | H2: transfer noise | 8 weeks, 3,024 players. Weekly theme rates flat. One-player power 4% to 24%. Placebo FPR 4.5%. 500 users per arm detect 5 points. CUPED theta 0.11, no gain | G2c pairwise probes
 2026-12-09 | G2c1: coach probes in the browser | Probe selection in chess-core, runner in web, /lab/probes timing page. Phone timing pending | G2c2 probes in the coach request
+2026-12-09 | G2c2: probes on the coach request | ExplainRequest.probes, client regenerated, toCoachProbes mapper | G2d answer plan
