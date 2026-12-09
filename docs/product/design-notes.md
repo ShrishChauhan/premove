@@ -315,3 +315,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 9) G2c1: probes remove knights, bishops, rooks and queens one at a time, then pairs of the top 5 by effect, plus the null move. 20,000 nodes each. /lab/probes times them.
 - (Dec 9) G2c2: the coach request carries up to 40 probe results. The 4 KiB body cap still fits the largest valid request, and a test keeps it so.
 - (Dec 9) G2d1: the answer plan is the move, its grade and the best move, then reasons by impact until 80% of the largest stake, at most 4 items. Sentence check v2 adds polarity words and replaces only the failed sentence with its template.
+- (Dec 9) H1a: learner models miss the 0.72 AUC gate (0.655 best) but calibrate within 1 point. Single-concept Elo starts the planner. Item difficulty is the missing term. Implicit attempts show no forgetting.
