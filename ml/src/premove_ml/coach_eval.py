@@ -42,10 +42,11 @@ from premove_ml.coach_claims import is_reason, parse_claims, verify_all
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 
-PROMPTS_VERSION = "v3"
+PROMPTS_VERSION = "v4"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
-hanging check. Cache keys change with it."""
+hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
+Cache keys change with each version."""
 PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
 PAIR_SETS = ("v1", "v2")
@@ -83,6 +84,12 @@ Claim types, with their JSON fields:
 - hanging: square (a piece that can be won), when
 - pin: pinner (square of the pinning piece), pinned (square of the pinned piece), behind (square of the piece behind it, optional), when
 - discovered: move (leave out for the played move), slider (square of the piece whose line the move opens), target (square it now attacks)
+- fork: square (the forking piece), targets (list of the attacked squares), when
+- skewer: slider (square of the skewering piece), front (square of the piece in front), behind (square of the piece behind), when
+- battery: pieces (list of the two squares), when
+- sole_defender: defender (square), target (square of the defended piece), when
+- overloaded: square (the overloaded piece), targets (list of the squares it alone defends), when
+- blocks: move (leave out for the played move), slider (square of the enemy piece whose line is blocked), target (square it attacked before)
 - check: move (SAN, leave out for the played move)
 - capture: move (SAN, leave out for the played move), piece (the captured piece type)
 - mate_in: color (the side that mates), n (moves)

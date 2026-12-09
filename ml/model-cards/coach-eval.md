@@ -98,6 +98,10 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 - Limit: 4 hanging claims fail the 1,000,000-node capture line. The SEE fact and the engine line disagree on those. G2a reports agreement per kind and holds any kind under 98%.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v1 --arms template`, then `score` with the same flags.
 
+## Changes after G1b (G2a1, prompts v4)
+- Facts and judge claim types for fork, skewer, battery, sole defender, overloaded piece and block. The judge checks each with python-chess attacks only, not the relation code.
+- No new numbers. G2a2 measures the agreement of each fact kind with its check.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

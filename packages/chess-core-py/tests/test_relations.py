@@ -6,13 +6,25 @@ import chess
 import pytest
 
 from premove_chess.relations import (
+    Battery,
+    Block,
     Discovered,
+    Fork,
     Hanging,
+    Overloaded,
     Pin,
+    Skewer,
+    SoleDefender,
+    batteries,
+    blocks,
     discovered,
+    forks,
     hanging,
+    overloaded,
     pins,
     see,
+    skewers,
+    sole_defenders,
     threatened,
     win,
 )
@@ -156,3 +168,83 @@ def test_mirror_discovered(fen: str) -> None:
     flipped = chess.Move(_m(move.from_square), _m(move.to_square))
     want = {Discovered(_m(d.slider), _m(d.target), not d.color) for d in discovered(board, move)}
     assert set(discovered(board.mirror(), flipped)) == want
+
+
+# G2a1: the rest of the relation map.
+
+
+FORK_YES = "4k3/8/8/1r3q2/3N4/8/8/4K3 w - - 0 1"
+FORK_PAWNS = "4k3/8/8/1p3p2/3N4/8/8/4K3 w - - 0 1"
+SKEWER_KING = "q7/8/8/8/k7/8/8/R3K3 b - - 0 1"
+SKEWER_QUEEN = "4k3/8/8/5r2/8/3q4/8/1B2K3 w - - 0 1"
+PIN_NOT_SKEWER = "q3k3/8/8/8/n7/8/8/R3K3 w - - 0 1"
+BATTERY_DIAG = "4k3/8/8/8/8/8/1B6/Q3K3 w - - 0 1"
+BATTERY_FILE = "4k3/8/8/8/8/8/R7/R3K3 w - - 0 1"
+NO_BATTERY = "4k3/8/8/8/8/8/1B6/R3K3 w - - 0 1"
+SOLE = "4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1"
+TWO_DEFENDERS = "4k3/8/2p1p3/3n4/8/8/8/3RK3 w - - 0 1"
+OVERLOAD = "4k3/3q4/8/1n3b2/8/8/8/1R2KR2 w - - 0 1"
+CHECK = "4r1k1/8/8/8/8/8/8/2B1K3 w - - 0 1"
+MAP = [FORK_YES, SKEWER_KING, SKEWER_QUEEN, BATTERY_DIAG, BATTERY_FILE, SOLE, OVERLOAD]
+
+
+def test_fork_needs_two_valuable_or_loose_targets() -> None:
+    assert forks(chess.Board(FORK_YES)) == [Fork(sq("d4"), (sq("b5"), sq("f5")), chess.WHITE)]
+    assert forks(chess.Board(FORK_PAWNS)) == []
+
+
+def test_skewer_puts_the_bigger_piece_in_front() -> None:
+    assert skewers(chess.Board(SKEWER_KING)) == [Skewer(sq("a1"), sq("a4"), sq("a8"), chess.BLACK)]
+    assert skewers(chess.Board(SKEWER_QUEEN)) == [Skewer(sq("b1"), sq("d3"), sq("f5"), chess.BLACK)]
+    assert skewers(chess.Board(PIN_NOT_SKEWER)) == []
+
+
+def test_battery_needs_two_sliders_on_their_own_line() -> None:
+    assert batteries(chess.Board(BATTERY_DIAG)) == [Battery(sq("a1"), sq("b2"), chess.WHITE)]
+    assert batteries(chess.Board(BATTERY_FILE)) == [Battery(sq("a1"), sq("a2"), chess.WHITE)]
+    assert batteries(chess.Board(NO_BATTERY)) == []
+
+
+def test_sole_defender_and_overload() -> None:
+    assert sole_defenders(chess.Board(SOLE)) == [SoleDefender(sq("e6"), sq("d5"), chess.BLACK)]
+    assert sole_defenders(chess.Board(TWO_DEFENDERS)) == []
+    assert overloaded(chess.Board(OVERLOAD)) == [
+        Overloaded(sq("d7"), (sq("b5"), sq("f5")), chess.BLACK)
+    ]
+    assert overloaded(chess.Board(SOLE)) == []
+
+
+def test_pinned_defender_does_not_defend() -> None:
+    # The e6 pawn is pinned by the e1 rook against the e8 king, so d5 has no defender.
+    board = chess.Board("4k3/8/4p3/3n4/8/8/8/3RR1K1 w - - 0 1")
+    assert sole_defenders(board) == []
+
+
+def test_blocks_names_the_line_the_move_closes() -> None:
+    assert blocks(chess.Board(CHECK), chess.Move.from_uci("c1e3")) == [
+        Block(sq("e3"), sq("e8"), sq("e1"), chess.WHITE)
+    ]
+    assert blocks(chess.Board(CHECK), chess.Move.from_uci("e1d2")) == []
+
+
+@pytest.mark.parametrize("fen", MAP)
+def test_mirror_relation_map(fen: str) -> None:
+    board, mirror = chess.Board(fen), chess.Board(fen).mirror()
+    assert set(forks(mirror)) == {
+        Fork(_m(f.square), tuple(sorted(_m(t) for t in f.targets)), not f.color)
+        for f in forks(board)
+    }
+    assert set(skewers(mirror)) == {
+        Skewer(_m(s.slider), _m(s.front), _m(s.behind), not s.color) for s in skewers(board)
+    }
+    assert set(batteries(mirror)) == {
+        Battery(min(_m(b.first), _m(b.second)), max(_m(b.first), _m(b.second)), not b.color)
+        for b in batteries(board)
+    }
+    assert set(sole_defenders(mirror)) == {
+        SoleDefender(_m(d.defender), _m(d.target), not d.color) for d in sole_defenders(board)
+    }
+    assert set(overloaded(mirror)) == {
+        Overloaded(_m(o.square), tuple(sorted(_m(t) for t in o.targets)), not o.color)
+        for o in overloaded(board)
+    }

@@ -52,6 +52,12 @@ CLAIM_TYPES = (
     "hanging",
     "pin",
     "discovered",
+    "fork",
+    "skewer",
+    "battery",
+    "sole_defender",
+    "overloaded",
+    "blocks",
     "check",
     "capture",
     "mate_in",
@@ -329,11 +335,121 @@ def _pinned(board: chess.Board, pinner: chess.Square, pinned: chess.Square, behi
     return False
 
 
+_SLIDING = (chess.BISHOP, chess.ROOK, chess.QUEEN)
+
+
+def _squares(value: Any, least: int) -> list[chess.Square]:
+    if not isinstance(value, list) or len(value) < least:
+        raise _Malformed
+    return [_square(v) for v in value]
+
+
+def _forks(b: chess.Board, square: chess.Square, targets: list[chess.Square]) -> bool:
+    piece = b.piece_at(square)
+    return piece is not None and all(
+        (t_piece := b.piece_at(t)) is not None
+        and t_piece.color != piece.color
+        and t in b.attacks(square)
+        for t in targets
+    )
+
+
+def _skewers(b: chess.Board, slider: chess.Square, front: chess.Square, behind: Any) -> bool:
+    s, f = b.piece_at(slider), b.piece_at(front)
+    if s is None or f is None or s.color == f.color or front not in b.attacks(slider):
+        return False
+    gone = b.copy(stack=False)
+    gone.remove_piece_at(front)
+    back = gone.piece_at(_square(behind))
+    return (
+        back is not None
+        and back.color == f.color
+        and _square(behind) in gone.attacks(slider)
+        and _square(behind) in chess.SquareSet(chess.ray(slider, front))
+        and _VALUES[f.piece_type] >= _VALUES[back.piece_type]
+    )
+
+
+def _battery(b: chess.Board, a: chess.Square, c: chess.Square) -> bool:
+    x, y = b.piece_at(a), b.piece_at(c)
+    return (
+        x is not None
+        and y is not None
+        and x.color == y.color
+        and x.piece_type in _SLIDING
+        and y.piece_type in _SLIDING
+        and c in b.attacks(a)
+        and a in b.attacks(c)
+    )
+
+
+def _only_defender(b: chess.Board, defender: chess.Square, target: chess.Square) -> bool:
+    piece = b.piece_at(target)
+    if piece is None or not b.attackers(not piece.color, target):
+        return False
+    able = [
+        d
+        for d in b.attackers(piece.color, target)
+        if not b.is_pinned(piece.color, d) or target in b.pin(piece.color, d)
+    ]
+    return able == [defender]
+
+
+def _blocks(fen: str, played: chess.Move, f: Mapping[str, Any]) -> Verdict:
+    slider, target = _square(f["slider"]), _square(f["target"])
+    named = _named_move(fen, played, f.get("move"))
+    if named is None:
+        return "incorrect"
+    board, move = named
+    after = board.copy(stack=False)
+    after.push(move)
+    return _verdict(
+        board.color_at(slider) == (not board.turn)
+        and board.color_at(target) == board.turn
+        and target in board.attacks(slider)
+        and target not in after.attacks(slider)
+        and after.piece_at(target) is not None
+    )
+
+
+def _check_map(claim: Claim, fen: str, played: chess.Move) -> Verdict:
+    """The relation-map claims (G2a1), checked with python-chess attacks only."""
+    f, kind = claim.fields, claim.type
+    boards = _boards(fen, played, f.get("when"))
+    if kind == "blocks":
+        if "slider" not in f or "target" not in f:
+            raise _Malformed
+        return _blocks(fen, played, f)
+    if kind == "fork":
+        square, targets = _square(f.get("square")), _squares(f.get("targets"), 1)
+        return _verdict(len(targets) >= 2 and any(_forks(b, square, targets) for b in boards))
+    if kind == "skewer":
+        if "front" not in f or "behind" not in f:
+            raise _Malformed
+        slider, front = _square(f.get("slider")), _square(f["front"])
+        return _verdict(any(_skewers(b, slider, front, f["behind"]) for b in boards))
+    if kind == "battery":
+        a, c = _squares(f.get("pieces"), 2)[:2]
+        return _verdict(any(_battery(b, a, c) for b in boards))
+    if kind == "sole_defender":
+        if "defender" not in f:
+            raise _Malformed
+        defender, target = _square(f["defender"]), _square(f.get("target"))
+        return _verdict(any(_only_defender(b, defender, target) for b in boards))
+    square, targets = _square(f.get("square")), _squares(f.get("targets"), 1)
+    return _verdict(
+        len(targets) >= 2
+        and any(all(_only_defender(b, square, t) for t in targets) for b in boards)
+    )
+
+
 def _check(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
     f = claim.fields
     kind = claim.type
     if kind in REASON_TYPES:
         return _check_reason(claim, fen, played, oracle)
+    if kind in ("fork", "skewer", "battery", "sole_defender", "overloaded", "blocks"):
+        return _check_map(claim, fen, played)
     if kind == "pin":
         if "pinner" not in f or "pinned" not in f:
             raise _Malformed
