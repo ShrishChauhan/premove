@@ -151,6 +151,15 @@ class Fact:
     kind: str
     text: str
     claim: Mapping[str, Any] | None = None
+    impact: float = 0.0
+    """Win-chance points at stake, for engine facts (G2d): the move's cost, a mate, the
+    material, the result change or the eval's distance from level. `coach_plan` scores the
+    relation facts."""
+
+
+def stake(pawns: float) -> float:
+    """Pawns of material as win-chance points above level."""
+    return win_chance(Cp(round(100 * pawns)), "white") - 50
 
 
 type Item = tuple[str, str] | tuple[str, str, Mapping[str, Any]]
@@ -596,6 +605,7 @@ def facts(
     near = _view(oracle, board, after)
     far = near if deep is None else _view(deep, board, after)
     tactic = False
+    impacts: dict[str, float] = {"mate": 100.0}
 
     if after.is_checkmate():
         texts.append(("mate", f"{san} is checkmate."))
@@ -605,6 +615,8 @@ def facts(
         tactic = True
     if board.is_capture(move):
         taken = "pawn" if board.is_en_passant(move) else _piece_name(board, move.to_square)
+        kind = chess.PAWN if board.is_en_passant(move) else board.piece_type_at(move.to_square)
+        impacts["capture"] = stake(PIECE_VALUES.get(kind or chess.PAWN, 1))
         texts.append(
             ("capture", f"{san} captures a {taken} on {chess.square_name(move.to_square)}.")
         )
@@ -629,8 +641,13 @@ def facts(
         )
     exact = probe(tablebase, after)
     if exact is not None:
-        texts += _exact(board, san, flip(exact), probe(tablebase, board))
+        now, before = flip(exact), probe(tablebase, board)
+        texts += _exact(board, san, now, before)
+        score = {"win": 100.0, "draw": 50.0, "loss": 0.0}
+        impacts["eval"] = abs(score[now] - 50)
+        impacts["result"] = abs(score[now] - score[before]) if before else 0.0
     elif abs(far.now - near.now) <= EVAL_AGREE:
+        impacts["eval"] = abs(far.now - 50)
         texts.append(("eval", f"After {san}, {side}'s win chance is {far.now:.0f}%."))
 
     mate = far.after_eval
@@ -648,7 +665,9 @@ def facts(
     gains = {material_gain(fen, line) for line in lines}
     if gains != {0}:
         tactic = True
+    impacts["quality"] = float(far.cost)
     if len(gains) == 1 and (gain := gains.pop()):
+        impacts["material"] = stake(abs(gain))
         verb = "wins" if gain > 0 else "loses"
         texts.append(("material", f"In that line, {side} {verb} {abs(gain)} pawns of material."))
 
@@ -683,7 +702,10 @@ def facts(
             ("quiet", f"No tactic stands out for {side} or {other}. The position is quiet.")
         )
     kept = [t for t in texts if t[0] not in HELD_KINDS]
-    return [Fact(f"F{i}", t[0], t[1], t[2] if len(t) == 3 else None) for i, t in enumerate(kept, 1)]
+    return [
+        Fact(f"F{i}", t[0], t[1], t[2] if len(t) == 3 else None, impacts.get(t[0], 0.0))
+        for i, t in enumerate(kept, 1)
+    ]
 
 
 def template_text(found: Sequence[Fact]) -> str:

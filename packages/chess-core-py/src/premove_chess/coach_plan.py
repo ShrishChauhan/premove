@@ -1,0 +1,167 @@
+"""The answer plan and sentence check v2 (G2d, design sections 3.4 to 3.6).
+
+Code decides what to say: the move, its grade, then the facts with the most win chance at
+stake, until they hold 80% of the largest stake, at most 4 besides the move. The LLM only
+phrases that plan, one sentence per item, as JSON. The check keeps a sentence only when its
+cited plan facts hold every square, move, number, quality word, reason word and polarity word
+in it. A failed or missing item gets its template sentence, so every plan fact is said.
+
+Held kinds (`HELD_KINDS`) never reach the plan: `facts` drops them. That agreement gate is the
+light calibration. Full conformal calibration comes with G2f.
+"""
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+import chess
+
+from premove_chess.coach_check import supported
+from premove_chess.coach_facts import Fact, stake
+
+SLOT_KINDS = ("move", "quality", "best")
+"""What the question is about: the played move, its grade and the best move."""
+CONTEXT_KINDS = ("eval", "line", "quiet")
+"""What an unclear plan says instead of reasons."""
+MAX_ITEMS = 4
+"""Plan items besides the move fact."""
+SHARE = 0.8
+"""Reasons are added until they hold this share of the largest stake."""
+PURPOSE_IMPACT = 2.0
+"""A develop, castle, connect or battery fact: positional, so a small fixed stake."""
+CHECK_IMPACT = 5.0
+KING_PAWNS = 9.0
+"""A king named as a target counts as a queen."""
+_STAKE_FIELDS = {
+    "fork": ("targets",),
+    "skewer": ("front",),
+    "pin": ("pinned",),
+    "discovered": ("target",),
+    "overloaded": ("targets",),
+    "sole_defender": ("target",),
+    "attacks": ("target",),
+    "blocks": ("target",),
+    "hanging": ("square",),
+}
+_PAWNS = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+
+PLAN_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player.
+Write one short sentence for each fact below, in the same order. A sentence may join two facts.
+Say only what the facts state. Add no square, piece, move, number or quality word they do not hold.
+Answer with JSON only, like this: {{"sentences": [{{"text": "White plays Nd4.", "facts": ["F1"]}}]}}
+
+Facts:
+{facts}"""
+
+_POLARITY = re.compile(
+    r"\b(wins?|winning|won|lose|loses|losing|lost|loss|cannot|can't|can|before|after)\b",
+    re.IGNORECASE,
+)
+_POLES = {"won": "win", "winning": "win", "wins": "win", "lose": "loss", "loses": "loss"}
+_POLES |= {"losing": "loss", "lost": "loss", "can't": "cannot"}
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The facts to say, in order. Unclear when no reason passed: eval and line only."""
+
+    facts: list[Fact]
+    unclear: bool
+
+
+@dataclass(frozen=True)
+class PlanSentence:
+    """One answer sentence and the plan facts it says."""
+
+    text: str
+    fact_ids: list[str]
+
+
+@dataclass(frozen=True)
+class PlanAnswer:
+    """Checked sentences in plan order, and how many plan items got their template."""
+
+    sentences: list[PlanSentence]
+    templated: int
+    items: int
+
+
+def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = None) -> float:
+    """Win-chance points at stake in one fact.
+
+    Engine facts carry their own (`Fact.impact`). A relation fact holds the most valuable
+    piece its claim names, as win chance, or its probe effect when that is larger.
+    """
+    if fact.kind == "check":
+        return CHECK_IMPACT
+    claim = fact.claim or {}
+    fields = _STAKE_FIELDS.get(str(claim.get("type")))
+    if fields is None:
+        return PURPOSE_IMPACT if claim else fact.impact
+    names: list[str] = []
+    for f in fields:
+        value = claim.get(f)
+        names += list(value) if isinstance(value, list) else [str(value)]
+    best = 0.0
+    for name in names:
+        piece = after.piece_at(chess.parse_square(name))
+        pawns = KING_PAWNS if piece and piece.piece_type == chess.KING else 0.0
+        if piece and piece.piece_type != chess.KING:
+            pawns = _PAWNS[piece.piece_type]
+        best = max(best, stake(pawns), (probes or {}).get(name, 0.0))
+    return best
+
+
+def answer_plan(
+    found: Sequence[Fact], after: chess.Board, probes: Mapping[str, float] | None = None
+) -> Plan:
+    """The facts to say: the slot, then reasons by impact (design section 3.4)."""
+    slot = [f for f in found if f.kind in SLOT_KINDS]
+    scored = [(impact(f, after, probes), f) for f in found]
+    reasons = sorted(
+        ((s, f) for s, f in scored if f.kind not in (*SLOT_KINDS, *CONTEXT_KINDS) and s > 0),
+        key=lambda x: -x[0],
+    )
+    target = SHARE * max((s for s, _ in scored), default=0.0)
+    room = MAX_ITEMS - sum(f.kind != "move" for f in slot)
+    chosen: list[Fact] = []
+    held = 0.0
+    for score, fact in reasons:
+        if held >= target or len(chosen) >= room:
+            break
+        chosen.append(fact)
+        held += score
+    if chosen:
+        return Plan([*slot, *chosen], unclear=False)
+    return Plan([*slot, *(f for f in found if f.kind in CONTEXT_KINDS)], unclear=True)
+
+
+def _poles(text: str) -> set[str]:
+    return {_POLES.get(w.lower(), w.lower()) for w in _POLARITY.findall(text)}
+
+
+def plan_check(reply: str, plan: Plan) -> PlanAnswer:
+    """Sentence check v2 over a JSON reply. Recall is 100%: missing items get templates."""
+    by_id = {f.id: f.text for f in plan.facts}
+    kinds = {f.id: f.kind for f in plan.facts}
+    order = {f.id: i for i, f in enumerate(plan.facts)}
+    try:
+        rows = json.loads(_FENCE.sub("", reply.strip()))["sentences"]
+        pairs = [(str(r["text"]).strip(), [str(x) for x in r["facts"]]) for r in rows]
+    except (ValueError, KeyError, TypeError):
+        pairs = []
+    kept: list[PlanSentence] = []
+    said: set[str] = set()
+    for text, ids in pairs:
+        ok = supported(text, ids, by_id, kinds) and _poles(text) <= _poles(
+            " ".join(by_id[x] for x in ids)
+        )
+        if ok and not said & set(ids):
+            kept.append(PlanSentence(text, ids))
+            said |= set(ids)
+    missing = [f for f in plan.facts if f.id not in said]
+    kept += [PlanSentence(f.text, [f.id]) for f in missing]
+    kept.sort(key=lambda s: min(order[x] for x in s.fact_ids))
+    return PlanAnswer(kept, templated=len(missing), items=len(plan.facts))

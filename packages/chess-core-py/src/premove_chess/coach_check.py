@@ -6,7 +6,7 @@ replaces the answer.
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from premove_chess.coach_facts import REASON_KINDS, Fact
@@ -91,16 +91,26 @@ def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
     kept = []
     for i, sentence in enumerate(raw):
         ids = [x.strip() for m in _CITE.finditer(sentence) for x in m.group(1).split(",")]
-        if not ids or any(x not in by_id for x in ids):
-            continue
-        cited = " ".join(by_id[x] for x in ids)
-        body = _strip(sentence)
-        tokens = _SAN.findall(body) + _SQUARE.findall(_SAN.sub(" ", body))
-        if not all(t.rstrip("+#") in cited for t in tokens):
-            continue
-        if not _numbers(body) <= _numbers(cited) or not _qualities(body) <= _qualities(cited):
-            continue
-        if _REASON.search(body) and not any(kinds[x] in REASON_FACTS for x in ids):
-            continue
-        kept.append(i)
+        if supported(_strip(sentence), ids, by_id, kinds):
+            kept.append(i)
     return CheckResult([_strip(s) for s in raw], kept, not kept)
+
+
+def supported(
+    body: str, ids: Sequence[str], by_id: Mapping[str, str], kinds: Mapping[str, str]
+) -> bool:
+    """True when the cited facts hold everything the sentence names (the v1 rules).
+
+    It needs at least one known id. Every square and SAN move, every number of percent,
+    points or pawns, and every quality word must appear in the cited facts. A reason word
+    needs a cited fact of a `REASON_FACTS` kind.
+    """
+    if not ids or any(x not in by_id for x in ids):
+        return False
+    cited = " ".join(by_id[x] for x in ids)
+    tokens = _SAN.findall(body) + _SQUARE.findall(_SAN.sub(" ", body))
+    if not all(t.rstrip("+#") in cited for t in tokens):
+        return False
+    if not _numbers(body) <= _numbers(cited) or not _qualities(body) <= _qualities(cited):
+        return False
+    return not (_REASON.search(body) and not any(kinds[x] in REASON_FACTS for x in ids))
