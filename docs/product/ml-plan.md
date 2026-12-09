@@ -48,6 +48,10 @@ Machine learning components that we build and evaluate ourselves (as opposed to 
 - **Method:** after an opponent's mistake, a critical position whose best line is a fork, pin or hanging piece is one attempt. Found when the played move loses under 5 points.
 - **Result:** 60,245 attempts. Found rates from 55.8% (low band, pin) to 85.0% (high band, hanging piece).
 
+### 6. Transfer noise (H2)
+- **Purpose:** the minimum evidence for a transfer claim, measured on non-users.
+- **Result:** one player's 4-week change has a 95th percentile of 26 to 96 points by activity. 80% power needs 250 attempts per window for a 10-point drop. Cohorts of 500 per arm detect 5 points with 94% power. CUPED does not help (`ml/model-cards/transfer-noise.md`).
+
 ## Components that need real users
 
 | Component | Purpose | Approach | Metric |

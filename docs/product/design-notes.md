@@ -311,3 +311,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 9) G2a2: relation facts carry typed claims. Agreement on 210 eval positions: 12 kinds at 100%, saves 98.0% and hanging 80.0%. Hanging and saves are held until G2e.
 - (Dec 9) G2a3: relations ported to chess-core TS. Python and TS both pass fixtures/relations.json (33 cases).
 - (Dec 9) G2b: tablebase facts for 7 pieces or fewer. Exact eval wording and a result-change fact. The client uses tablebase.lichess.org, since .ovh fails TLS behind some firewalls.
+- (Dec 9) H2: one user cannot prove transfer within 8 weeks (80% power needs 250 attempts per window for a 10-point drop). The card recommends per-user transfer text that reports direction and sample only, and cohort claims with 500 users per arm against matched non-users. No CUPED.
