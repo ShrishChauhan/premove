@@ -11,6 +11,32 @@ export {
   splitObvious,
 } from "./board-tags";
 export type { Center, PreviousMove } from "./board-tags";
+export {
+  RELATION_VALUES,
+  batteries,
+  blocks,
+  discovered,
+  forks,
+  hanging,
+  overloaded,
+  pins,
+  see,
+  skewers,
+  soleDefenders,
+  threatened,
+  win,
+} from "./relations";
+export type {
+  Battery,
+  Block,
+  Discovered,
+  Fork,
+  Hanging,
+  Overloaded,
+  Pin,
+  Skewer,
+  SoleDefender,
+} from "./relations";
 export { parseChesscomGame } from "./chesscom";
 export { CLOCK_BUCKET_LIMITS_S, clockBucket, moveBudgetCs, timeLeftCs, timeSpentCs } from "./clock";
 export type { ClockBucket } from "./clock";

@@ -1,0 +1,948 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "claim5-before",
+   "fen": "7k/p1q2r1p/1p4R1/4p1Q1/1P1nP3/7R/P5PP/6K1 b - - 0 1",
+   "move": "d4e2",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "h3",
+     "pinned": "h7",
+     "behind": "h8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "g5",
+     "second": "g6",
+     "color": "w"
+    },
+    {
+     "first": "c7",
+     "second": "f7",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "g5",
+     "target": "g6",
+     "color": "w"
+    }
+   ],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": []
+  },
+  {
+   "name": "hang",
+   "fen": "4k3/8/7p/8/8/8/8/2B1K3 w - - 0 1",
+   "move": "c1g5",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {
+    "h6": 1
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": []
+  },
+  {
+   "name": "hang-after",
+   "fen": "4k3/8/7p/6B1/8/8/8/4K3 b - - 1 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "g5",
+     "piece": "b",
+     "color": "w",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [
+     "g5"
+    ],
+    "b": []
+   },
+   "win": {
+    "g5": 3
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "hang-white-to-move",
+   "fen": "4k3/8/7p/6B1/8/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "g5"
+    ],
+    "b": []
+   },
+   "win": {
+    "h6": 1
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "xray-recapture",
+   "fen": "3rk3/8/8/3n4/8/8/3R4/3R1K2 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d5",
+     "piece": "n",
+     "color": "b",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "d5"
+    ]
+   },
+   "win": {
+    "d5": 3
+   },
+   "pins": [
+    {
+     "pinner": "d2",
+     "pinned": "d5",
+     "behind": "d8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "d1",
+     "second": "d2",
+     "color": "w"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "d8",
+     "target": "d5",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "no-xray",
+   "fen": "3rk3/8/8/3n4/8/8/3R4/5K2 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "d2",
+     "pinned": "d5",
+     "behind": "d8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "d8",
+     "target": "d5",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pawn-takes-knight",
+   "fen": "4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d5",
+     "piece": "n",
+     "color": "b",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "d5"
+    ]
+   },
+   "win": {
+    "d5": 3
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "queen-takes-guarded-pawn",
+   "fen": "4k3/2p5/3p4/8/8/8/3Q4/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "en-passant",
+   "fen": "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {
+    "d6": 1
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "promotion-capture",
+   "fen": "1n2k3/P7/8/8/8/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "b8",
+     "piece": "n",
+     "color": "b",
+     "gain": 11
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "b8"
+    ]
+   },
+   "win": {
+    "b8": 11
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "abs-pin",
+   "fen": "4k3/4r3/8/8/8/8/8/4R1K1 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "e1"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "e1",
+     "pinned": "e7",
+     "behind": "e8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e8",
+     "target": "e7",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "rel-pin",
+   "fen": "4k3/3q4/2n5/1B6/8/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "b5",
+     "pinned": "c6",
+     "behind": "d7",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "d7",
+     "target": "c6",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "cheaper-behind",
+   "fen": "4k3/3n4/2q5/1B6/8/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "c6",
+     "piece": "q",
+     "color": "b",
+     "gain": 9
+    }
+   ],
+   "threatened": {
+    "w": [
+     "b5"
+    ],
+    "b": [
+     "c6"
+    ]
+   },
+   "win": {
+    "c6": 9
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [
+    {
+     "slider": "b5",
+     "front": "c6",
+     "behind": "d7",
+     "color": "b"
+    }
+   ],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "two-blockers",
+   "fen": "4k3/8/8/8/4n3/4n3/8/4R1K1 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "e3",
+     "piece": "n",
+     "color": "b",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "e3"
+    ]
+   },
+   "win": {
+    "e3": 3
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "bishop-on-file",
+   "fen": "4k3/4r3/8/8/8/8/8/4B1K1 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "e1"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "disc-check",
+   "fen": "4k3/8/8/8/8/8/4N3/4R1K1 w - - 0 1",
+   "move": "e2c3",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [
+    {
+     "slider": "e1",
+     "target": "e8",
+     "color": "w"
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "name": "disc-queen",
+   "fen": "4k3/4q3/8/8/8/8/4N3/4R1K1 w - - 0 1",
+   "move": "e2c3",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "e7",
+     "pinned": "e2",
+     "behind": "e1",
+     "color": "w"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e1",
+     "target": "e2",
+     "color": "w"
+    }
+   ],
+   "overloaded": [],
+   "discovered": [
+    {
+     "slider": "e1",
+     "target": "e7",
+     "color": "w"
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "name": "disc-loose",
+   "fen": "4k3/8/4n3/8/8/8/4N3/4R1K1 w - - 0 1",
+   "move": "e2c3",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [
+    {
+     "slider": "e1",
+     "target": "e6",
+     "color": "w"
+    }
+   ],
+   "blocks": []
+  },
+  {
+   "name": "disc-guarded",
+   "fen": "4k3/3p4/4n3/8/8/8/4N3/4R1K1 w - - 0 1",
+   "move": "e2c3",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": []
+  },
+  {
+   "name": "fork",
+   "fen": "4k3/8/8/1r3q2/3N4/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "b5",
+     "piece": "r",
+     "color": "b",
+     "gain": 2
+    },
+    {
+     "square": "f5",
+     "piece": "q",
+     "color": "b",
+     "gain": 6
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "b5",
+     "f5"
+    ]
+   },
+   "win": {
+    "b5": 2,
+    "f5": 6
+   },
+   "pins": [],
+   "forks": [
+    {
+     "square": "d4",
+     "targets": [
+      "b5",
+      "f5"
+     ],
+     "color": "w"
+    }
+   ],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "b5",
+     "second": "f5",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "b5",
+     "target": "f5",
+     "color": "b"
+    },
+    {
+     "defender": "f5",
+     "target": "b5",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "fork-pawns",
+   "fen": "4k3/8/8/1p3p2/3N4/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {
+    "b5": 1,
+    "f5": 1
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-king",
+   "fen": "q7/8/8/8/k7/8/8/R3K3 b - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [
+    {
+     "slider": "a1",
+     "front": "a4",
+     "behind": "a8",
+     "color": "b"
+    }
+   ],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-queen",
+   "fen": "4k3/8/8/5r2/8/3q4/8/1B2K3 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d3",
+     "piece": "q",
+     "color": "b",
+     "gain": 9
+    }
+   ],
+   "threatened": {
+    "w": [
+     "b1"
+    ],
+    "b": [
+     "d3"
+    ]
+   },
+   "win": {
+    "d3": 9
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [
+    {
+     "slider": "b1",
+     "front": "d3",
+     "behind": "f5",
+     "color": "b"
+    }
+   ],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pin-not-skewer",
+   "fen": "q3k3/8/8/8/n7/8/8/R3K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "a1",
+     "pinned": "a4",
+     "behind": "a8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "a8",
+     "target": "a4",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "battery-diagonal",
+   "fen": "4k3/8/8/8/8/8/1B6/Q3K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "a1",
+     "second": "b2",
+     "color": "w"
+    }
+   ],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "battery-file",
+   "fen": "4k3/8/8/8/8/8/R7/R3K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "a1",
+     "second": "a2",
+     "color": "w"
+    }
+   ],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "no-battery",
+   "fen": "4k3/8/8/8/8/8/1B6/R3K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "sole",
+   "fen": "4k3/8/4p3/3n4/8/8/8/3RK3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e6",
+     "target": "d5",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "two-defenders",
+   "fen": "4k3/8/2p1p3/3n4/8/8/8/3RK3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pinned-defender",
+   "fen": "4k3/8/4p3/3n4/8/8/8/3RR1K1 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d5",
+     "piece": "n",
+     "color": "b",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "d5"
+    ]
+   },
+   "win": {
+    "d5": 3,
+    "e6": 1
+   },
+   "pins": [
+    {
+     "pinner": "e1",
+     "pinned": "e6",
+     "behind": "e8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "d1",
+     "second": "e1",
+     "color": "w"
+    }
+   ],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "overload",
+   "fen": "4k3/3q4/8/1n3b2/8/8/8/1R2KR2 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "b1"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "f5",
+     "second": "d7",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "d7",
+     "target": "b5",
+     "color": "b"
+    },
+    {
+     "defender": "d7",
+     "target": "f5",
+     "color": "b"
+    }
+   ],
+   "overloaded": [
+    {
+     "square": "d7",
+     "targets": [
+      "b5",
+      "f5"
+     ],
+     "color": "b"
+    }
+   ]
+  },
+  {
+   "name": "block-check",
+   "fen": "4r1k1/8/8/8/8/8/8/2B1K3 w - - 0 1",
+   "move": "c1e3",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": [
+    {
+     "square": "e3",
+     "slider": "e8",
+     "target": "e1",
+     "color": "w"
+    }
+   ]
+  },
+  {
+   "name": "no-block",
+   "fen": "4r1k1/8/8/8/8/8/8/2B1K3 w - - 0 1",
+   "move": "e1d2",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": []
+  }
+ ]
+}

@@ -23,6 +23,7 @@ Session C3 adds the parser. Session C4 adds the list of moves to analyze. Sessio
 - `center(fen)`: open, closed or mixed, from the pawns on the d and e files.
 - `hangingPieces(fen, color)`, `hangsPiece(fenAfter)`, `missedCapture(fenBefore, playedUci, bestUci)`: the v1 motifs.
 - `splitObvious(criticality, fenBefore, bestUci, previous)`: turns a critical position into `obvious` when the best move is easy to see.
+- `src/relations.ts`: piece relations from legal moves (SEE, hanging, pins, discovered attacks, forks, skewers, batteries, sole defenders, overloaded pieces, blocks). A port of the Python `relations.py`. Both pass `fixtures/relations.json`.
 - `moveFacts(game, job, analysis)`: every tag of one `AnalyzedMove` as `MoveFacts`. A missed mate grades at least mistake. Motifs count only on inaccuracies or worse. Lichess-eval moves have no criticality.
 - `rate(count, total)` and `MIN_SAMPLE` in `src/report-rates.ts`: a share only when the sample has 20 positions or more. `criticalityRates(facts)`: the critical share, rushed critical and slow flexible rates.
 - `buildReport({ username, games, analyses, selfRating })` in `src/report.ts`: the instant report. It joins each analysis to its job and builds the five cards. Pass fewer analyses for a partial report.
