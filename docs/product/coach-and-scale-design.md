@@ -61,6 +61,7 @@ E7 measured the grounded pipeline at 10.8 % incorrect claims. G0 (coach eval v2,
 - **The LLM has two jobs only.** It maps the user's free text to a question type (section 4.1), and it rephrases fact-built answers into natural language. It never decides a chess fact.
 - **The claim check runs on every LLM sentence.** A failed check falls back to the template sentence.
 - **Before the sandbox opens, the E7 follow-ups must land.** They are a deeper facts search (10k nodes caused most grounded errors) and claim types for reasoning. Then the coach eval runs again, with a target under 3 % incorrect claims.
+- **Design (accepted Dec 9):** `plans/coach-verified-fact-graph-design-2026-12-09.md`. Code builds certified engine facts and an answer plan. The LLM only phrases the plan. Sessions G1 to G3d carry it out.
 - **Teaching content comes from the concept library**, written once and verified line by line, not generated on the fly.
 
 ### 4.1 Position chat
@@ -74,6 +75,8 @@ The user types a question about the current position. The pipeline:
 5. **Stay in scope.** An out-of-scope question gets "I can answer about this position" and the question types. In a quiet position the coach says it is not sure.
 
 Quality gate before release: a coach eval on position-chat answers with under 3 % incorrect claims.
+
+The five question types above grow to the typed queries in `plans/coach-verified-fact-graph-design-2026-12-09.md` section 5, including vague questions such as "what should I have done differently in this game". Each type runs as engine probes. The coach may ask up to two clarifying questions, then always answers.
 
 Cost control: answers are cached by (position, question type, move). Each user has a daily question budget on the free tier. The budget size is decided with the monetization plan.
 

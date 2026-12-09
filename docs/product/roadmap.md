@@ -45,6 +45,7 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 
 ## Phase G: Sandbox
 - Starts with the E7 follow-ups, then the concept library, then the sandbox. See docs/product/coach-and-scale-design.md.
+- Coach facts and position chat follow the verified fact graph design (plans/coach-verified-fact-graph-design-2026-12-09.md): G1, G2a to G2f, then G3a to G3d.
 
 ## Later
 - Concept library + SEO pages; AdSense on SEO pages only.
