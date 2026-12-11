@@ -1,0 +1,242 @@
+"""Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks (G5a).
+
+Board only, no engine. Each detector covers both sides and returns sorted plain data.
+A "relative rank" counts from the side's own back rank: 0 is White's 1st or Black's 8th.
+
+Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/):
+- Isolated Pawn: no own pawn on an adjacent file.
+- Doubled Pawn: two or more own pawns on one file. Every pawn on such a file counts here.
+- Passed Pawn: no enemy pawn ahead on the same or an adjacent file. Own pawns ahead do not count.
+- Backward Pawn and Backward Pawns (Bitboards): no own pawn on an adjacent file level or behind,
+  so no own pawn can defend the stop square, and an enemy pawn (a sentry) attacks the stop square.
+  Isolated pawns are left out, so each weak pawn gets one name.
+- Open File and Half-open File: no pawns, or no own pawn but an enemy pawn.
+- Holes: a square no own pawn can ever attack, on the own 3rd and 4th rank in the extended
+  centre (files c to f). Blocked pawns still count as able to advance.
+- Outposts: a square on the side's 4th to 6th rank, defended by an own pawn, that
+  no enemy pawn can ever attack. Squares with a pawn on them do not count.
+- Bishop Pair: bishops on both square colours.
+- Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
+- Rook on Open File: a rook on a file with no own pawn. Open or half-open.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import chess
+
+
+@dataclass(frozen=True)
+class Pawn:
+    """A pawn of `color` on `square` that shows the concept."""
+
+    square: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class HalfOpenFile:
+    """A file with no pawn of `color` and at least one enemy pawn. `file` is 0 for a."""
+
+    file: int
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Hole:
+    """A square no pawn of `color` can ever attack, on its 3rd or 4th rank, files c to f."""
+
+    square: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Outpost:
+    """An outpost of `color`. `piece` is its knight or bishop on the square, else None."""
+
+    square: chess.Square
+    color: chess.Color
+    piece: chess.PieceType | None
+
+
+@dataclass(frozen=True)
+class Rook:
+    """A rook of `color` on `square` that shows the concept."""
+
+    square: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class RookFile:
+    """A rook on a file with no own pawn. `open` is False when an enemy pawn stands on it."""
+
+    square: chess.Square
+    color: chess.Color
+    open: bool
+
+
+_COLORS = (chess.WHITE, chess.BLACK)
+
+
+def _rank(square: chess.Square, color: chess.Color) -> int:
+    """The relative rank of the square for `color`."""
+    rank = chess.square_rank(square)
+    return rank if color == chess.WHITE else 7 - rank
+
+
+def _pawn_ranks(
+    board: chess.Board, color: chess.Color, side: chess.Color, files: list[int]
+) -> list[int]:
+    """Relative ranks for `color` of the pawns of `side` on `files`."""
+    return [
+        _rank(s, color) for s in board.pieces(chess.PAWN, side) if chess.square_file(s) in files
+    ]
+
+
+def _adjacent(file: int) -> list[int]:
+    return [f for f in (file - 1, file + 1) if 0 <= f <= 7]
+
+
+def _pawns(
+    board: chess.Board, shows: Callable[[chess.Board, chess.Square, chess.Color], bool]
+) -> list[Pawn]:
+    """Every pawn of both sides for which `shows(board, square, color)` holds, by square."""
+    return sorted(
+        (
+            Pawn(s, color)
+            for color in _COLORS
+            for s in board.pieces(chess.PAWN, color)
+            if shows(board, s, color)
+        ),
+        key=lambda p: p.square,
+    )
+
+
+def _isolated(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
+    return not _pawn_ranks(board, color, color, _adjacent(chess.square_file(square)))
+
+
+def isolated_pawns(board: chess.Board) -> list[Pawn]:
+    """Pawns with no own pawn on an adjacent file."""
+    return _pawns(board, _isolated)
+
+
+def doubled_pawns(board: chess.Board) -> list[Pawn]:
+    """Pawns that share their file with another own pawn."""
+    return _pawns(board, lambda b, s, c: len(_pawn_ranks(b, c, c, [chess.square_file(s)])) > 1)
+
+
+def passed_pawns(board: chess.Board) -> list[Pawn]:
+    """Pawns with no enemy pawn ahead on the same or an adjacent file."""
+
+    def passed(b: chess.Board, s: chess.Square, c: chess.Color) -> bool:
+        file = chess.square_file(s)
+        ahead = _pawn_ranks(b, c, not c, [file, *_adjacent(file)])
+        return all(r <= _rank(s, c) for r in ahead)
+
+    return _pawns(board, passed)
+
+
+def backward_pawns(board: chess.Board) -> list[Pawn]:
+    """Pawns that no own pawn can ever defend and whose stop square an enemy pawn attacks.
+
+    Isolated pawns are left out. They show as `isolated_pawns`.
+    """
+
+    def backward(b: chess.Board, s: chess.Square, c: chess.Color) -> bool:
+        beside = _pawn_ranks(b, c, c, _adjacent(chess.square_file(s)))
+        if not beside or any(r <= _rank(s, c) for r in beside):
+            return False
+        stop = s + (8 if c == chess.WHITE else -8)
+        return bool(b.attackers(not c, stop) & b.pieces(chess.PAWN, not c))
+
+    return _pawns(board, backward)
+
+
+def open_files(board: chess.Board) -> list[int]:
+    """Files with no pawns, 0 for a."""
+    pawns = board.pawns
+    return [f for f in range(8) if not pawns & chess.BB_FILES[f]]
+
+
+def half_open_files(board: chess.Board) -> list[HalfOpenFile]:
+    """Files with no own pawn and an enemy pawn, sorted by file, White first."""
+    return [
+        HalfOpenFile(f, color)
+        for f in range(8)
+        for color in _COLORS
+        if not _pawn_ranks(board, color, color, [f]) and _pawn_ranks(board, color, not color, [f])
+    ]
+
+
+def _never_attacked(board: chess.Board, square: chess.Square, by: chess.Color) -> bool:
+    """No pawn of `by` stands on an adjacent file where it could advance to attack `square`."""
+    behind = _pawn_ranks(board, by, by, _adjacent(chess.square_file(square)))
+    return all(r >= _rank(square, by) for r in behind)
+
+
+def holes(board: chess.Board) -> list[Hole]:
+    """Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack."""
+    out = [
+        Hole(s, color)
+        for color in _COLORS
+        for s in chess.SQUARES
+        if 2 <= chess.square_file(s) <= 5
+        and _rank(s, color) in (2, 3)
+        and _never_attacked(board, s, color)
+    ]
+    return sorted(out, key=lambda h: h.square)
+
+
+def outposts(board: chess.Board) -> list[Outpost]:
+    """Squares on a side's 4th to 6th rank, defended by its pawn, that no enemy pawn can attack."""
+    out = []
+    for color in _COLORS:
+        for s in chess.SQUARES:
+            if _rank(s, color) not in (3, 4, 5) or board.piece_type_at(s) == chess.PAWN:
+                continue
+            if not board.attackers(color, s) & board.pieces(chess.PAWN, color):
+                continue
+            if not _never_attacked(board, s, not color):
+                continue
+            kind = board.piece_type_at(s)
+            mine = board.color_at(s) == color and kind in (chess.KNIGHT, chess.BISHOP)
+            out.append(Outpost(s, color, kind if mine else None))
+    return sorted(out, key=lambda o: o.square)
+
+
+def bishop_pair(board: chess.Board) -> list[chess.Color]:
+    """Sides with bishops on both light and dark squares, White first."""
+    return [
+        color
+        for color in _COLORS
+        if board.pieces(chess.BISHOP, color) & chess.BB_LIGHT_SQUARES
+        and board.pieces(chess.BISHOP, color) & chess.BB_DARK_SQUARES
+    ]
+
+
+def rooks_on_seventh(board: chess.Board) -> list[Rook]:
+    """Rooks on the 7th rank with the enemy king on the 8th or an enemy pawn on the 7th."""
+    out = []
+    for color in _COLORS:
+        enemy_king = board.king(not color)
+        targets = enemy_king is not None and _rank(enemy_king, color) == 7
+        targets = targets or 6 in _pawn_ranks(board, color, not color, list(range(8)))
+        out += [
+            Rook(s, color)
+            for s in board.pieces(chess.ROOK, color)
+            if _rank(s, color) == 6 and targets
+        ]
+    return sorted(out, key=lambda r: r.square)
+
+
+def rooks_on_open_files(board: chess.Board) -> list[RookFile]:
+    """Rooks on a file with no own pawn. `open` tells an open file from a half-open one."""
+    out = []
+    for color in _COLORS:
+        for s in board.pieces(chess.ROOK, color):
+            file = [chess.square_file(s)]
+            if not _pawn_ranks(board, color, color, file):
+                out.append(RookFile(s, color, not _pawn_ranks(board, color, not color, file)))
+    return sorted(out, key=lambda r: r.square)

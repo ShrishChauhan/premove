@@ -13,6 +13,7 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `golden-analyses.json` | Analyses of every `thibault` move in `lichess-50.ndjson` for the golden report (C6a). Lichess evals where the export has them, engine lines for the rest |
 | `golden-report.json` | The expected `buildReport` output for `thibault` with a fixed self-rating. Checked by hand (see below) |
 | `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. `packages/chess-core-py` reads this file too |
+| `concepts.json` | Concept detector cases (G5a): hand-built FENs, each with a `note` and the detectors it checks. `packages/chess-core-py` reads this file. The TypeScript port comes in G5b |
 | `chesscom/games.json` | 12 synthetic games in the shape of a Chess.com monthly archive (CC2). See below |
 | `chesscom/expected.json` | Per game: the parsed fields, SAN, UCI and clocks in cs, or the skip reason. `packages/chess-core-py` reads this file too |
 
