@@ -36,7 +36,7 @@ import chess
 
 from premove_chess.coach_check import GROUNDED_PROMPT, claim_check, split_sentences
 from premove_chess.coach_facts import EngineOracle, Fact, Oracle, facts, template_text
-from premove_chess.coach_plan import PLAN_PROMPT, answer_plan, plan_check
+from premove_chess.coach_plan import PLAN_PROMPT, answer_plan, plan_check, plan_listing
 from premove_chess.tablebase import Tablebase
 from premove_chess.themes import puzzle_start
 from premove_ml.cloud_eval import CloudEvalOracle
@@ -45,7 +45,7 @@ from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v6"
+PROMPTS_VERSION = "v7"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
@@ -257,7 +257,7 @@ def _plan_arm(
     after = chess.Board(pair.fen)
     after.push_uci(pair.move_uci)
     plan = answer_plan(found, after)
-    listing = "\n".join(f"{f.id}: {f.text}" for f in plan.facts)
+    listing = plan_listing(plan)
     reply = llm.chat(config.gen_model, PLAN_PROMPT.format(**_prompt_args(pair), facts=listing))
     checked = plan_check(reply, plan)
     sentences = [s.text for s in checked.sentences]
@@ -666,7 +666,9 @@ class FakeLlm:
         if '{"sentences"' in prompt:
             listing = prompt.split("Facts:", 1)[1].strip().splitlines()
             rows = [x.partition(": ") for x in listing]
-            return json.dumps({"sentences": [{"text": t, "facts": [i]} for i, _, t in rows]})
+            return json.dumps(
+                {"sentences": [{"text": t, "facts": [i.split()[0]]} for i, _, t in rows]}
+            )
         if "Facts:" in prompt:
             listing = prompt.split("Facts:", 1)[1].strip().splitlines()
             return " ".join(
