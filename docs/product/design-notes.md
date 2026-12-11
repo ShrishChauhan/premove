@@ -325,3 +325,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) H4: G12 is a go. Maia-2's top 3 hold a move within 50 cp of the best after 80% of mistakes at 1200 and 1600. Maia odds rank puzzles at rho -0.47.
 - (Dec 11) G2e3a: the coach request carries up to 6 probe positions and 2 forbid probes. The API checks every FEN, line and forbidden move, and keys rows by position so move counters never miss. Body cap 8 KiB.
 - (Dec 11) G2e3b: the browser searches the threat pair and the forbid probe, up to 3 extra searches per explained move. Prevention positions are not searched while prevents is held.
+- (Dec 12) H5: Stockfish 11 and 15 eval traces give three weak labels: threats, king safety and mobility. Each falls by 25 cp against the best move in 11% to 32% of positional mistakes in every band. Pawn terms move in 3% or fewer.

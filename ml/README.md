@@ -214,6 +214,21 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job human
 
 A laptop check needs no maia2: `--limit 5 --fake-maia --engine <repo>/node_modules/stockfish/bin/stockfish-19-lite-single.js --nodes 20000`.
 
+### The eval traces job (H5)
+
+`--job traces` runs `premove_ml.eval_traces` in the private kernel `premove-eval-traces`. The card is `model-cards/eval-traces.md`.
+
+```
+uv run --package premove-ml python -m premove_ml.eval_traces --build --dump-dir <positions-v2 month>
+uv run --package premove-ml python -m premove_ml.kaggle_run data --job traces
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job traces
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job traces
+```
+
+1. `--build` writes `ml/data/traces/inputs-v1/h5-positions.parquet`: mistakes and controls per band. It prints counts only.
+2. The kernel builds Stockfish 11 and 15 from the official tags under `/tmp`. The GPL binaries never reach the kernel output, the laptop or the repo.
+3. The run has no laptop mode. It needs `--build-dir`, which only the Kaggle job passes.
+
 ## Train the theme models
 
 ```

@@ -138,3 +138,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-11 | H4: human-optimal moves and Maia-2 difficulty prior | human_optimal.py, kaggle human job (apt Stockfish, maia2 no-deps), Kaggle run 2.5 h. k=3 rate 80% both bands, G12 go. Puzzle rho -0.47 | Shrish reviews PR
 2026-12-11 | G2e3a: probe positions on the coach request | positions and forbids fields, position-keyed oracle, DictOracle forbid rows, 8 KiB cap, client regenerated | G2e3b browser searches
 2026-12-11 | G2e3b: browser probe search | whyProbes, searchmoves on the worker engine | G2f judge v3
+2026-12-12 | H5: eval term traces as weak concept labels | eval_traces.py, kaggle traces job (Stockfish 11 and 15 built under /tmp), Kaggle run 1 h. Gate passed: threats, king safety, mobility | Shrish reviews PR

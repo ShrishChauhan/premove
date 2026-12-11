@@ -1,6 +1,6 @@
 # Plan: H5, Stockfish eval term traces as weak concept labels
 
-- Status: in progress.
+- Status: done 2026-12-12. Kaggle run finished. Gate passed, recorded in the card.
 - Session: H5 (Phase H), stream B worktree.
 - Branch: `feat/eval-term-traces`
 - Date: 2026-12-11
