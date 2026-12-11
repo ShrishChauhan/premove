@@ -1,7 +1,8 @@
 """Run a long ML job on Kaggle CPU through the kaggle CLI.
 
 Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
-runs the dump extraction. `--job human` runs the H4 human-optimal study.
+runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
+the H5 eval term traces.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from premove_ml import dump_extract, human_optimal, theme_features
+from premove_ml import dump_extract, eval_traces, human_optimal, theme_features
 from premove_ml.features import FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.theme_features import _code_state
@@ -44,6 +45,9 @@ PUZZLE_DATASET = "premove-puzzles-v1"
 
 HUMAN_DATASET = "premove-human-optimal-v1"
 """Private dataset with the three H4 input files from `human_optimal --build`."""
+
+TRACES_DATASET = "premove-eval-traces-v1"
+"""Private dataset with the H5 input file from `eval_traces --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -118,6 +122,20 @@ JOBS = {
         # maia2 0.11.0 declares Python below 3.13 and torch below 2.9. Kaggle has torch.
         no_deps=("maia2==0.11.0",),
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
+        apt=("stockfish",),
+    ),
+    "traces": Job(
+        kernel="premove-eval-traces",
+        module="premove_ml.eval_traces",
+        out="traces",
+        fetch_glob=f"eval-traces-{eval_traces.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=eval_traces.log_manifest,
+        datasets=(TRACES_DATASET,),
+        inputs={"--positions": eval_traces.POSITIONS_FILE},
+        # Stockfish 11 and 15 build under /tmp, so no binary reaches the kernel output.
+        args=("--engine", "/usr/games/stockfish", "--build-dir", "/tmp/sf"),
         apt=("stockfish",),
     ),
 }
@@ -217,10 +235,10 @@ def data(user: str, job: str = "theme") -> None:
     """Upload a job's input files once, as a private dataset.
 
     The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
-    three files from `human_optimal --build`.
+    three files from `human_optimal --build`. The traces job uploads `eval_traces --build`.
     """
-    if job not in ("theme", "human"):
-        raise KaggleError("data works with --job theme or --job human.")
+    if job not in ("theme", "human", "traces"):
+        raise KaggleError("data works with --job theme, human or traces.")
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -229,6 +247,9 @@ def data(user: str, job: str = "theme") -> None:
             DATA_DIR / "puzzles",
             ("puzzles.parquet", "manifest.json"),
         )
+    elif job == "traces":
+        slug, source = TRACES_DATASET, DATA_DIR / "traces" / "inputs-v1"
+        names = (eval_traces.POSITIONS_FILE,)
     else:
         hm = human_optimal
         slug, source = HUMAN_DATASET, DATA_DIR / "human" / "inputs-v1"
