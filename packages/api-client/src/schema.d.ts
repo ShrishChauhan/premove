@@ -785,6 +785,42 @@ export interface components {
             text: string;
         };
         /**
+         * CoachForbid
+         * @description A forbid probe: the search of `fen` with `move` left out (G2e2).
+         */
+        CoachForbid: {
+            /** Cp */
+            cp?: number | null;
+            /**
+             * Fen
+             * @description The searched position.
+             */
+            fen: string;
+            /** Mate */
+            mate?: number | null;
+            /** @description The move the search may not play. */
+            move: components["schemas"]["Uci"];
+            /** Pv */
+            pv: components["schemas"]["Uci"][];
+        };
+        /**
+         * CoachPosition
+         * @description One more position the browser searched for the coach's probes (G2e3a).
+         */
+        CoachPosition: {
+            /** Cp */
+            cp?: number | null;
+            /**
+             * Fen
+             * @description The searched position.
+             */
+            fen: string;
+            /** Mate */
+            mate?: number | null;
+            /** Pv */
+            pv: components["schemas"]["Uci"][];
+        };
+        /**
          * CoachProbe
          * @description One browser probe result (G2c): a piece removed, two removed, or the move passed.
          *
@@ -908,8 +944,18 @@ export interface components {
              * @description The position before the move.
              */
             fen: string;
+            /**
+             * Forbids
+             * @description Forbid probes, searched for refutation facts.
+             */
+            forbids?: components["schemas"]["CoachForbid"][];
             /** @description The played move. */
             move_uci: components["schemas"]["Uci"];
+            /**
+             * Positions
+             * @description Null-move and threat positions, searched for threat and prevention facts.
+             */
+            positions?: components["schemas"]["CoachPosition"][];
             /**
              * Probes
              * @description Browser probe results for the position before the move (G2c).

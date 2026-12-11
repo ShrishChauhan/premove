@@ -13,8 +13,8 @@ from premove.coach.store import CoachStoreDep
 from premove.profile.router import LimitedBodyRoute
 from premove.settings import Settings, get_settings
 
-MAX_BODY_BYTES = 4 * 1024
-"""A request with two full lines is under 1 KB."""
+MAX_BODY_BYTES = 8 * 1024
+"""The largest valid request, with every probe, position and forbid, is about 5.5 KB (G2e3a)."""
 
 
 class CoachBodyRoute(LimitedBodyRoute):
