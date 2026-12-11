@@ -372,6 +372,39 @@ def test_data_human_stages_the_three_input_files(
     ]
 
 
+# The eval traces job (H5)
+
+
+def test_push_traces_builds_stockfish_under_tmp(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "traces", "--user", USER, "--limit", "20"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.eval_traces"
+    assert job["inputs"] == {"--positions": "h5-positions.parquet"}
+    assert job["apt"] == ["stockfish"]
+    assert job["args"] == [
+        "--engine", "/usr/games/stockfish", "--build-dir", "/tmp/sf", "--limit", "20"
+    ]  # fmt: skip
+    meta = kernel_metadata(USER, "traces")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-eval-traces-v1"]
+
+
+def test_data_traces_stages_the_input_file(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["data", "--job", "traces", "--user", USER]) == 1
+    inputs = data / "traces" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "h5-positions.parquet").write_bytes(b"parquet")
+    assert main(["data", "--job", "traces", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-eval-traces-v1"
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "dataset-metadata.json",
+        "h5-positions.parquet",
+    ]
+
+
 def test_data_refuses_the_dump_job(setup: Callable[..., FakeShell]) -> None:
     setup()
     assert main(["data", "--job", "dump", "--user", USER]) == 1
