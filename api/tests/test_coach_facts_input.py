@@ -146,10 +146,94 @@ def test_largest_valid_request_fits_the_body_cap() -> None:
     import json
 
     from premove.coach.router import MAX_BODY_BYTES
-    from premove.coach.schemas import MAX_PROBES
+    from premove.coach.schemas import MAX_FORBIDS, MAX_POSITIONS, MAX_PROBES
 
     line = {"cp": -32_000, "pv": ["a7a8q"] * MAX_PV_PLIES}
     probe = {"kind": "pair", "squares": ["a1", "h8"], "cp": -32_000, "effect": -99.12345678901234}
     body: dict[str, Any] = {"fen": "r" * 100, "move_uci": "a7a8q", "before": line, "after": line}
     body["probes"] = [probe] * MAX_PROBES
+    position = {"fen": "r" * 100, **line}
+    body["positions"] = [position] * MAX_POSITIONS
+    body["forbids"] = [{**position, "move": "a7a8q"}] * MAX_FORBIDS
     assert len(json.dumps(body)) < MAX_BODY_BYTES
+
+
+# G2e3a: probe positions and forbid probes.
+
+THREAT = "4k3/8/8/7n/8/8/8/R5K1 w - - 0 1"
+REFUTE = "4k3/8/2n5/8/8/8/8/R5K1 w - - 0 1"
+
+
+def played(fen: str, *ucis: str) -> str:
+    board = chess.Board(fen)
+    for uci in ucis:
+        board.push(chess.Move.null() if uci == "0000" else chess.Move.from_uci(uci))
+    return board.fen()
+
+
+def threat_request(**overrides: Any) -> ExplainRequest:
+    free = played(THREAT, "a1a5", "0000")
+    body: dict[str, Any] = {
+        "fen": THREAT,
+        "move_uci": "a1a5",
+        "before": {"cp": 200, "pv": ["a1a5"]},
+        "after": {"cp": 200, "pv": ["h5f4"]},
+        # The browser's null-move FEN may count moves differently. Only the position matters.
+        "positions": [
+            {"fen": " ".join([*free.split()[:4], "0", "7"]), "cp": 500, "pv": ["a5h5"]},
+            {"fen": played(free, "a5h5"), "cp": 500, "pv": ["e8d7"]},
+        ],
+    }
+    body.update(overrides)
+    return ExplainRequest.model_validate(body)
+
+
+def test_probe_positions_give_the_threat_fact() -> None:
+    found = build_facts(threat_request())
+    assert [f.text for f in found if f.kind == "threat"] == ["After Ra5, White threatens Rxh5."]
+    assert "threat" not in [f.kind for f in build_facts(threat_request(positions=[]))]
+
+
+def test_a_forbid_probe_gives_the_refutation_fact() -> None:
+    after = played(REFUTE, "a1a5")
+    body: dict[str, Any] = {
+        "fen": REFUTE,
+        "move_uci": "a1a5",
+        "before": {"cp": 200, "pv": ["a1a2"]},
+        "after": {"cp": -300, "pv": ["c6a5"]},
+        "forbids": [{"fen": after, "move": "c6a5", "cp": 200, "pv": ["e8d8"]}],
+    }
+    found = build_facts(ExplainRequest.model_validate(body))
+    assert [f.text for f in found if f.kind == "refutes"] == ["Nxa5 refutes Ra5."]
+
+
+@pytest.mark.parametrize(
+    "positions",
+    [
+        [{"fen": "8/8/8/8/8/8/8/8 w - - 0 1", "cp": 0, "pv": []}],
+        [{"fen": THREAT, "cp": 0, "pv": ["a1a8", "e8e7", "a8a1", "e7e6", "a1h8"]}],
+    ],
+)
+def test_bad_probe_positions_are_refused(positions: list[dict[str, Any]]) -> None:
+    with pytest.raises(InvalidRequest):
+        build_facts(threat_request(positions=positions))
+
+
+def test_a_forbidden_move_must_be_legal() -> None:
+    forbid = {"fen": THREAT, "move": "a1h8", "cp": 0, "pv": ["a1a2"]}
+    with pytest.raises(InvalidRequest):
+        build_facts(threat_request(forbids=[forbid]))
+    line = {"fen": THREAT, "move": "a1a2", "cp": 0, "pv": ["a1a2"]}
+    with pytest.raises(InvalidRequest):  # its line plays the forbidden move
+        build_facts(threat_request(forbids=[line]))
+
+
+def test_probe_lists_are_capped() -> None:
+    from premove.coach.schemas import MAX_FORBIDS, MAX_POSITIONS
+
+    position = {"fen": THREAT, "cp": 0, "pv": []}
+    with pytest.raises(ValidationError):
+        threat_request(positions=[position] * (MAX_POSITIONS + 1))
+    forbid = {"fen": THREAT, "move": "a1a2", "cp": 0, "pv": []}
+    with pytest.raises(ValidationError):
+        threat_request(forbids=[forbid] * (MAX_FORBIDS + 1))

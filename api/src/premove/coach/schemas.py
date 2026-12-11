@@ -15,6 +15,10 @@ MAX_MATE = 128
 
 MAX_PROBES = 40
 """The most probe results one request may carry. A full position gives about 25 (G2c)."""
+MAX_POSITIONS = 6
+"""Extra searched positions: two null-move positions and the positions after their threats."""
+MAX_FORBIDS = 2
+"""Forbid probes: the position after the move without its best reply (G2e2)."""
 
 _UCI = r"^[a-h][1-8][a-h][1-8][qrbn]?$"
 type Uci = Annotated[str, StringConstraints(pattern=_UCI)]
@@ -84,6 +88,18 @@ class CoachProbe(BaseModel):
         return None if self.cp is None else Cp(self.cp)
 
 
+class CoachPosition(CoachEngineLine):
+    """One more position the browser searched for the coach's probes (G2e3a)."""
+
+    fen: str = Field(max_length=100, description="The searched position.")
+
+
+class CoachForbid(CoachPosition):
+    """A forbid probe: the search of `fen` with `move` left out (G2e2)."""
+
+    move: Uci = Field(description="The move the search may not play.")
+
+
 class ExplainRequest(BaseModel):
     """One move to explain, with the browser engine's output before and after it."""
 
@@ -99,6 +115,16 @@ class ExplainRequest(BaseModel):
         default_factory=list,
         max_length=MAX_PROBES,
         description="Browser probe results for the position before the move (G2c).",
+    )
+    positions: list[CoachPosition] = Field(
+        default_factory=list,
+        max_length=MAX_POSITIONS,
+        description="Null-move and threat positions, searched for threat and prevention facts.",
+    )
+    forbids: list[CoachForbid] = Field(
+        default_factory=list,
+        max_length=MAX_FORBIDS,
+        description="Forbid probes, searched for refutation facts.",
     )
 
 

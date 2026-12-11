@@ -18,7 +18,13 @@ export type Search = { lines: Line[]; ms: number };
 
 /** One engine worker, as the pool sees it. Tests pass a fake. */
 export type Engine = {
-  analyze: (fen: string, limit: SearchLimit, multiPv: number) => Promise<Search>;
+  /** `searchMoves` limits the root to those UCI moves: the coach's forbid probe (G2e3b). */
+  analyze: (
+    fen: string,
+    limit: SearchLimit,
+    multiPv: number,
+    searchMoves?: string[],
+  ) => Promise<Search>;
   quit: () => void;
 };
 

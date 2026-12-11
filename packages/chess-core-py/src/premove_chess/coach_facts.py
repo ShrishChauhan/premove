@@ -117,13 +117,22 @@ class ForbidOracle(Protocol):
 class DictOracle:
     """Answers from a dict keyed by FEN. For tests and the API."""
 
-    def __init__(self, rows: Mapping[str, Analysis]) -> None:
-        """Keep a copy of the rows."""
+    def __init__(
+        self,
+        rows: Mapping[str, Analysis],
+        without: Mapping[tuple[str, str], Analysis] | None = None,
+    ) -> None:
+        """Keep a copy of the rows, and of the forbid rows keyed by (FEN, move)."""
         self.rows = dict(rows)
+        self.without = dict(without or {})
 
     def analyse(self, fen: str) -> Analysis:
         """The row for this FEN."""
         return self.rows[fen]
+
+    def analyse_without(self, fen: str, uci: str) -> Analysis:
+        """The forbid row for this FEN and move. KeyError when there is none."""
+        return self.without[(fen, uci)]
 
 
 class EngineOracle:
