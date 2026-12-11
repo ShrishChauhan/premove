@@ -3,8 +3,8 @@
 Code decides what to say: the move, its grade, then the facts with the most win chance at
 stake, until they hold 80% of the largest stake, at most 4 besides the move. The LLM only
 phrases that plan, one sentence per item, as JSON. The check keeps a sentence only when its
-cited plan facts hold every square, move, number, quality word, reason word and polarity word
-in it. A failed or missing item gets its template sentence, so every plan fact is said.
+cited plan facts hold every square, move, number, quality word and polarity word in it. A
+reason word needs a cited certified fact (`Fact.because`, G2e1). A failed or missing item gets its template sentence, so every plan fact is said.
 
 Held kinds (`HELD_KINDS`) never reach the plan: `facts` drops them. That agreement gate is the
 light calibration. Full conformal calibration comes with G2f.
@@ -49,6 +49,7 @@ _PAWNS = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.
 PLAN_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player.
 Write one short sentence for each fact below, in the same order. A sentence may join two facts.
 Say only what the facts state. Add no square, piece, move, number or quality word they do not hold.
+Use "because" or "so that" only in a sentence that uses a fact marked (reason).
 Answer with JSON only, like this: {{"sentences": [{{"text": "White plays Nd4.", "facts": ["F1"]}}]}}
 
 Facts:
@@ -92,7 +93,7 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
     """Win-chance points at stake in one fact.
 
     Engine facts carry their own (`Fact.impact`). A relation fact holds the most valuable
-    piece its claim names, as win chance, or its probe effect when that is larger.
+    piece its claim names, as win chance, or its probe effect or threat gain when larger.
     """
     if fact.kind == "check":
         return CHECK_IMPACT
@@ -111,7 +112,7 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
         if piece and piece.piece_type != chess.KING:
             pawns = _PAWNS[piece.piece_type]
         best = max(best, stake(pawns), (probes or {}).get(name, 0.0))
-    return best
+    return max(best, fact.impact)
 
 
 def answer_plan(
@@ -138,6 +139,11 @@ def answer_plan(
     return Plan([*slot, *(f for f in found if f.kind in CONTEXT_KINDS)], unclear=True)
 
 
+def plan_listing(plan: Plan) -> str:
+    """The plan's facts for the prompt, one per line. Certified reasons carry "(reason)"."""
+    return "\n".join(f"{f.id}{' (reason)' if f.because else ''}: {f.text}" for f in plan.facts)
+
+
 def _poles(text: str) -> set[str]:
     return {_POLES.get(w.lower(), w.lower()) for w in _POLARITY.findall(text)}
 
@@ -147,6 +153,7 @@ def plan_check(reply: str, plan: Plan) -> PlanAnswer:
     by_id = {f.id: f.text for f in plan.facts}
     kinds = {f.id: f.kind for f in plan.facts}
     order = {f.id: i for i, f in enumerate(plan.facts)}
+    reasons = {f.id for f in plan.facts if f.because}
     try:
         rows = json.loads(_FENCE.sub("", reply.strip()))["sentences"]
         pairs = [(str(r["text"]).strip(), [str(x) for x in r["facts"]]) for r in rows]
@@ -155,7 +162,7 @@ def plan_check(reply: str, plan: Plan) -> PlanAnswer:
     kept: list[PlanSentence] = []
     said: set[str] = set()
     for text, ids in pairs:
-        ok = supported(text, ids, by_id, kinds) and _poles(text) <= _poles(
+        ok = supported(text, ids, by_id, kinds, reasons) and _poles(text) <= _poles(
             " ".join(by_id[x] for x in ids)
         )
         if ok and not said & set(ids):

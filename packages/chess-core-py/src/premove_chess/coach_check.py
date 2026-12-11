@@ -6,7 +6,7 @@ replaces the answer.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from premove_chess.coach_facts import REASON_KINDS, Fact
@@ -97,13 +97,17 @@ def claim_check(text: str, found: Sequence[Fact]) -> CheckResult:
 
 
 def supported(
-    body: str, ids: Sequence[str], by_id: Mapping[str, str], kinds: Mapping[str, str]
+    body: str,
+    ids: Sequence[str],
+    by_id: Mapping[str, str],
+    kinds: Mapping[str, str],
+    reasons: Collection[str] | None = None,
 ) -> bool:
     """True when the cited facts hold everything the sentence names (the v1 rules).
 
     It needs at least one known id. Every square and SAN move, every number of percent,
     points or pawns, and every quality word must appear in the cited facts. A reason word
-    needs a cited fact of a `REASON_FACTS` kind.
+    needs a cited fact of a `REASON_FACTS` kind, or one of the `reasons` ids when given.
     """
     if not ids or any(x not in by_id for x in ids):
         return False
@@ -113,4 +117,6 @@ def supported(
         return False
     if not _numbers(body) <= _numbers(cited) or not _qualities(body) <= _qualities(cited):
         return False
-    return not (_REASON.search(body) and not any(kinds[x] in REASON_FACTS for x in ids))
+    if reasons is None:
+        reasons = [x for x in ids if kinds[x] in REASON_FACTS]
+    return not (_REASON.search(body) and not any(x in reasons for x in ids))
