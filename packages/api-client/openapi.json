@@ -253,6 +253,115 @@
         "title": "CoachFact",
         "type": "object"
       },
+      "CoachForbid": {
+        "additionalProperties": false,
+        "description": "A forbid probe: the search of `fen` with `move` left out (G2e2).",
+        "properties": {
+          "cp": {
+            "anyOf": [
+              {
+                "maximum": 32000.0,
+                "minimum": -32000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cp"
+          },
+          "fen": {
+            "description": "The searched position.",
+            "maxLength": 100,
+            "title": "Fen",
+            "type": "string"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "maximum": 128.0,
+                "minimum": -128.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          },
+          "move": {
+            "$ref": "#/components/schemas/Uci",
+            "description": "The move the search may not play."
+          },
+          "pv": {
+            "items": {
+              "$ref": "#/components/schemas/Uci"
+            },
+            "maxItems": 12,
+            "title": "Pv",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pv",
+          "fen",
+          "move"
+        ],
+        "title": "CoachForbid",
+        "type": "object"
+      },
+      "CoachPosition": {
+        "additionalProperties": false,
+        "description": "One more position the browser searched for the coach's probes (G2e3a).",
+        "properties": {
+          "cp": {
+            "anyOf": [
+              {
+                "maximum": 32000.0,
+                "minimum": -32000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cp"
+          },
+          "fen": {
+            "description": "The searched position.",
+            "maxLength": 100,
+            "title": "Fen",
+            "type": "string"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "maximum": 128.0,
+                "minimum": -128.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          },
+          "pv": {
+            "items": {
+              "$ref": "#/components/schemas/Uci"
+            },
+            "maxItems": 12,
+            "title": "Pv",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pv",
+          "fen"
+        ],
+        "title": "CoachPosition",
+        "type": "object"
+      },
       "CoachProbe": {
         "additionalProperties": false,
         "description": "One browser probe result (G2c): a piece removed, two removed, or the move passed.\n\nThe eval is from White's view, as in `CoachEngineLine`. Neither `cp` nor `mate` when the\nprobe position has no legal move. `effect` is the owner's loss in win chance, in points.",
@@ -573,9 +682,27 @@
             "title": "Fen",
             "type": "string"
           },
+          "forbids": {
+            "description": "Forbid probes, searched for refutation facts.",
+            "items": {
+              "$ref": "#/components/schemas/CoachForbid"
+            },
+            "maxItems": 2,
+            "title": "Forbids",
+            "type": "array"
+          },
           "move_uci": {
             "$ref": "#/components/schemas/Uci",
             "description": "The played move."
+          },
+          "positions": {
+            "description": "Null-move and threat positions, searched for threat and prevention facts.",
+            "items": {
+              "$ref": "#/components/schemas/CoachPosition"
+            },
+            "maxItems": 6,
+            "title": "Positions",
+            "type": "array"
           },
           "probes": {
             "description": "Browser probe results for the position before the move (G2c).",
