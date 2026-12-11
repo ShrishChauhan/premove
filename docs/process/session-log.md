@@ -135,5 +135,6 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-11 | G5b: concept detectors in TypeScript | concepts.ts port, fixture and colour-mirror tests, index exports | G5c pawn structure classes
 2026-12-11 | G5c: pawn structure classes | structures.py and structures.ts, structures.json shared fixtures, colour-mirror tests | G5d STS agreement
 2026-12-11 | G2e2: refutation facts from forbid probes | analyse_without on oracles, refutes fact and judge type, agreement v8 | G2d2 rest, G2d3, G2e3
+2026-12-11 | H4: human-optimal moves and Maia-2 difficulty prior | human_optimal.py, kaggle human job (apt Stockfish, maia2 no-deps), Kaggle run 2.5 h. k=3 rate 80% both bands, G12 go. Puzzle rho -0.47 | Shrish reviews PR
 2026-12-11 | G2e3a: probe positions on the coach request | positions and forbids fields, position-keyed oracle, DictOracle forbid rows, 8 KiB cap, client regenerated | G2e3b browser searches
 2026-12-11 | G2e3b: browser probe search | whyProbes, searchmoves on the worker engine | G2f judge v3
