@@ -86,7 +86,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Skewer | A slider attacks a valuable piece, and a cheaper piece of the same side stands behind it on the line. A pin has the cheaper piece in front | `relations.skewers` |
 | Battery | Two sliders of one side on one line with nothing between, both able to move along it | `relations.batteries` |
 | Overloaded piece | A piece that is the only legal defender of two or more attacked pieces | `relations.overloaded` |
-| Concept detector | A board-only check for a positional concept: isolated, doubled, passed or backward pawn, open or half-open file, hole, outpost, bishop pair, rook on the 7th or on an open file. Definitions follow the Chessprogramming wiki | `premove_chess.concepts` |
+| Concept detector | A board-only check for a positional concept. Pawn weaknesses, passed pawns, open files, holes, outposts, the bishop pair and active rooks. Definitions follow the Chessprogramming wiki | `premove_chess.concepts` |
 | CUPED | Variance reduction for an experiment: subtract the outcome part a pre-period covariate predicts. H2 found it does not help miss rates | `transfer_noise.cuped` |
 | Tablebase outcome | The exact result (win, draw or loss) for the side to move with best play, for 7 pieces or fewer. Cursed wins count as draws | `tablebase.Outcome` |
 | Horizon | The tilted board behind the landing hero, with the knight route in purple. It fades out before the text | `Horizon`, `ROUTE` |
