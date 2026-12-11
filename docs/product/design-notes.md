@@ -321,3 +321,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) G2e1: threat and prevention facts come from null-move probes at both depths. Only capture or check threats count. A reason word needs a certified fact. Prevents agrees 97.1% with the judge, so it is held.
 - (Dec 11) G5b: the 11 concept detectors in TypeScript. Both ports pass concepts.json and its colour mirror. Pawn attacks use geometry, as python-chess does.
 - (Dec 11) G5c: 9 pawn structure classes from pawns alone, each named for the side that holds it. Patterns follow the Wikipedia pawn structure diagrams. Open and closed centre stay in board_tags.center.
+- (Dec 11) G2e2: refutation is a forbid probe. For a mistake or blunder, forbidding the reply must raise the mover's win chance by 10 points at both depths. Refutes agrees 100% with the judge (26 of 26).

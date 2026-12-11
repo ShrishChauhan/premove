@@ -134,3 +134,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-11 | G2e1: threat and prevention facts, certified reasons | coach_why probes, Fact.because, reason-word rule, agreement v7 (prevents held) | G2d2 rest, G2d3, G2e2
 2026-12-11 | G5b: concept detectors in TypeScript | concepts.ts port, fixture and colour-mirror tests, index exports | G5c pawn structure classes
 2026-12-11 | G5c: pawn structure classes | structures.py and structures.ts, structures.json shared fixtures, colour-mirror tests | G5d STS agreement
+2026-12-11 | G2e2: refutation facts from forbid probes | analyse_without on oracles, refutes fact and judge type, agreement v8 | G2d2 rest, G2d3, G2e3

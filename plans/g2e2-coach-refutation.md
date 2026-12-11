@@ -1,6 +1,6 @@
 # Plan: G2e2, refutation facts from forbid probes
 
-- Status: approved (self-review below). Build next.
+- Status: done 2026-12-11. Refutes agrees 100% (26 of 26).
 - Session: G2e2 (Phase G). G2e1 (#170) is merged. G2e3 then sends the probe positions from the browser to the API.
 - Branch: `feat/coach-refutation`
 - Date: 2026-12-11
