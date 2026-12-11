@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import {
+  backwardPawns,
+  bishopPair,
+  doubledPawns,
+  halfOpenFiles,
+  holes,
+  isolatedPawns,
+  openFiles,
+  outposts,
+  passedPawns,
+  rooksOnOpenFiles,
+  rooksOnSeventh,
+} from "./concepts";
+
+/**
+ * The concept detectors match the shared fixtures in `fixtures/concepts.json`, like the Python
+ * port. Each case lists only the detectors it checks. The mirror test runs every case with
+ * colours swapped.
+ */
+
+interface Case {
+  name: string;
+  fen: string;
+  note: string;
+  [key: string]: unknown;
+}
+
+const { cases } = JSON.parse(
+  readFileSync(new URL("../fixtures/concepts.json", import.meta.url), "utf8"),
+) as { cases: Case[] };
+
+const DETECTORS: Record<string, (fen: string) => unknown[]> = {
+  isolated: isolatedPawns,
+  doubled: doubledPawns,
+  passed: passedPawns,
+  backward: backwardPawns,
+  openFiles,
+  halfOpenFiles,
+  holes,
+  outposts,
+  bishopPair,
+  rooksOnSeventh,
+  rooksOnOpenFiles,
+};
+
+function checked(c: Case): string[] {
+  const keys = Object.keys(c).filter((k) => !["name", "fen", "note"].includes(k));
+  expect(keys.length).toBeGreaterThan(0);
+  for (const k of keys) expect(Object.keys(DETECTORS)).toContain(k);
+  return keys;
+}
+
+function detect(fen: string, key: string): unknown[] {
+  const detector = DETECTORS[key];
+  if (!detector) throw new Error(`no detector ${key}`);
+  return detector(fen);
+}
+
+const swap = (color: string) => (color === "w" ? "b" : "w");
+const swapCase = (s: string) =>
+  [...s].map((ch) => (ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase())).join("");
+
+/**
+ * The FEN of the board flipped top to bottom with colours swapped, as python-chess `mirror`.
+ * @param fen - Any position.
+ */
+function mirror(fen: string): string {
+  const [placement = "", turn = "w", castling = "-", ep = "-", ...rest] = fen.split(" ");
+  const rows = placement.split("/").reverse().map(swapCase).join("/");
+  const rights =
+    castling === "-"
+      ? "-"
+      : [...swapCase(castling)].sort((a, b) => "KQkq".indexOf(a) - "KQkq".indexOf(b)).join("");
+  const square = ep === "-" ? "-" : `${ep[0] ?? ""}${9 - Number(ep[1])}`;
+  return [rows, swap(turn), rights, square, ...rest].join(" ");
+}
+
+/**
+ * The same fact on the mirrored board: ranks flip and colours swap. Files stay.
+ * @param key - The detector name.
+ * @param item - One expected fixture item.
+ */
+function flip(key: string, item: unknown): unknown {
+  if (key === "bishopPair") return swap(item as string);
+  if (key === "openFiles") return item;
+  const out = { ...(item as Record<string, unknown>) };
+  if (typeof out.square === "string")
+    out.square = `${out.square[0] ?? ""}${9 - Number(out.square[1])}`;
+  out.color = swap(out.color as string);
+  return out;
+}
+
+const ordered = (items: unknown[]) =>
+  items.map((x) => JSON.stringify(x, Object.keys(x as object).sort())).sort();
+
+describe("concepts match the shared fixtures", () => {
+  it.each(cases)("$name", (c) => {
+    for (const key of checked(c)) expect(detect(c.fen, key), key).toEqual(c[key]);
+  });
+});
+
+describe("the mirrored board gives the mirrored facts", () => {
+  it.each(cases)("$name", (c) => {
+    const fen = mirror(c.fen);
+    for (const key of checked(c)) {
+      const expected = (c[key] as unknown[]).map((x) => flip(key, x));
+      expect(ordered(detect(fen, key)), key).toEqual(ordered(expected));
+    }
+  });
+});
+
+describe("concept details", () => {
+  it("sorts results by square", () => {
+    const squares = outposts("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1").map((o) => o.square);
+    expect(squares).toEqual(["a5", "c5"]);
+  });
+
+  it("names no piece for a rook on an outpost", () => {
+    expect(outposts("4k3/2p5/8/R7/1P6/8/8/4K3 w - - 0 1")[0]).toEqual({
+      square: "a5",
+      color: "w",
+      piece: null,
+    });
+  });
+
+  it("names no piece for an enemy knight on an outpost square", () => {
+    expect(outposts("4k3/2p5/8/n7/1P6/8/8/4K3 w - - 0 1")[0]?.piece).toBeNull();
+  });
+});

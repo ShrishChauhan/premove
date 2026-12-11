@@ -11,6 +11,20 @@ export {
   splitObvious,
 } from "./board-tags";
 export type { Center, PreviousMove } from "./board-tags";
+export {
+  backwardPawns,
+  bishopPair,
+  doubledPawns,
+  halfOpenFiles,
+  holes,
+  isolatedPawns,
+  openFiles,
+  outposts,
+  passedPawns,
+  rooksOnOpenFiles,
+  rooksOnSeventh,
+} from "./concepts";
+export type { HalfOpenFile, Hole, Outpost, Pawn, Rook, RookFile } from "./concepts";
 export { effect, keyProbes, PAIR_PIECES, pairProbes } from "./probes";
 export type { PieceEffect, Probe } from "./probes";
 export {
