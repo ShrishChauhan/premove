@@ -4,8 +4,8 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Last session
 - Date: 2026-12-11
-- Task: G2e3a, probe positions on the coach request (plan `plans/g2e3a-coach-probe-positions.md`).
-- Branch: feat/coach-probe-positions, in its PR. G2e2 (#173) merged. G2e1 (#170) merged. Stream B merged H1b (#168), G5a (#169), G5b (#171) and G5c (#172).
+- Task: G2e3b, the browser searches the coach probe positions (plan `plans/g2e3b-coach-probe-search.md`).
+- Branch: feat/coach-probe-search, in its PR. G2e3a (#174) merged. G2e1 (#170) merged. Stream B merged H1b (#168), G5a (#169), G5b (#171) and G5c (#172).
 - Shrish asked for parallel streams (Dec 11). Stream A: the coach chain in this checkout. Stream B: independent rows in their own worktrees.
 - Phase F is on hold (no budget phones). G4 and G6 to G13 wait for the soft launch cut line.
 
@@ -13,6 +13,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `premove_chess/coach_why.py`: null-move threat and prevention probes, both depths, capture or check threats only.
 - `Fact.because` and `CERTAIN_KINDS`. Sentence check v2 lets a reason word stand only on a certified fact. Plan listing marks them. Prompts v7.
 - Agreement v7: threat 100% (45). prevents 97.1% (67 of 69), so it joins `HELD_KINDS`. A held probe certifies nothing.
+- G2e3b: `web/lib/coach/why.ts` searches the threat and forbid positions. `Engine.analyze` takes `searchMoves`. Prevention positions wait while it is held.
 - G2e3a: `ExplainRequest.positions` (6) and `forbids` (2), validated. The API oracle keys rows by position, not move counters. Body cap 8 KiB. Client regenerated.
 - G2e2: forbid probe (`analyse_without`) on the engine, dict and cloud oracles. `refutes` facts for mistakes and blunders, judge claim type `refutes`. Agreement v8: refutes 100% (26). Prompts v8.
 
@@ -32,4 +33,4 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Next step (first thing the next session does)
 1. Finish the G2d2 run when the Groq budget resets, then G2d3.
-2. G2e3b: the browser searches the null-move, threat and forbid positions and fills `positions` and `forbids`. Add `searchmoves` to the worker engine.
+2. G2f: judge v3, 200 fresh pairs, calibration, ablations. The hand audit waits for Shrish.
