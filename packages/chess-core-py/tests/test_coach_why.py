@@ -28,7 +28,10 @@ def _state_every_kind(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class MaterialOracle:
-    """One-ply captures on material. Eval from White's view, in centipawns."""
+    """One-ply captures on material. Eval from White's view, in centipawns.
+
+    It also answers forbid probes: the same search without one move.
+    """
 
     def __init__(self, skip: frozenset[str] = frozenset()) -> None:
         """`skip` lists FENs the oracle does not know, like the API's dict oracle."""
@@ -36,6 +39,10 @@ class MaterialOracle:
 
     def analyse(self, fen: str) -> Analysis:
         """The best capture, or the first legal move when none gains."""
+        return self.analyse_without(fen, "")
+
+    def analyse_without(self, fen: str, uci: str) -> Analysis:
+        """The search with the move `uci` left out. An empty `uci` leaves out nothing."""
         if fen in self.skip:
             raise KeyError(fen)
         board = chess.Board(fen)
@@ -46,6 +53,8 @@ class MaterialOracle:
         )
         best, gain = None, 0
         for move in board.generate_legal_captures():
+            if move.uci() == uci:
+                continue
             taken = board.piece_at(move.to_square)
             value = int(PIECE_VALUES[taken.piece_type]) if taken else 1
             board.push(move)
@@ -56,7 +65,8 @@ class MaterialOracle:
             if value > gain:
                 best, gain = move, value
         sign = 1 if board.turn == chess.WHITE else -1
-        line = [best.uci()] if best else [min(m.uci() for m in board.legal_moves)]
+        rest = [m.uci() for m in board.legal_moves if m.uci() != uci]
+        line = [best.uci()] if best else [min(rest)]
         return Cp(100 * (balance + sign * gain)), line
 
 
@@ -182,3 +192,28 @@ def test_a_held_prevention_certifies_nothing(monkeypatch: pytest.MonkeyPatch) ->
     found = facts(PREVENT, "c2c3", MaterialOracle())
     assert "prevents" not in kinds(found)
     assert not any(f.because for f in found if f.kind in coach_facts.REASON_KINDS)
+
+
+REFUTE = "4k3/8/2n5/8/8/8/8/R5K1 w - - 0 1"
+"""Ra5 is a blunder: Nxa5 wins the rook."""
+
+
+def test_refutation_of_a_blunder() -> None:
+    found = facts(REFUTE, "a1a5", MaterialOracle())
+    fact = next(f for f in found if f.kind == "refutes")
+    assert fact.text == "Nxa5 refutes Ra5."
+    assert fact.claim == {"type": "refutes", "color": "black", "move": "Nxa5"}
+    assert fact.because
+    assert fact.impact >= 10
+
+
+def test_no_refutation_without_forbid_probes() -> None:
+    class Plain:
+        def analyse(self, fen: str) -> Analysis:
+            return MaterialOracle().analyse(fen)
+
+    assert "refutes" not in kinds(facts(REFUTE, "a1a5", Plain()))
+
+
+def test_a_good_move_has_no_refutation() -> None:
+    assert "refutes" not in kinds(facts(THREAT, "a1a5", MaterialOracle()))

@@ -193,7 +193,9 @@ def test_every_claim_type_has_a_true_and_a_false_case() -> None:
     from premove_ml.coach_claims import CLAIM_TYPES
 
     for kind in CLAIM_TYPES:
-        if kind in ("other", "result"):  # result needs a tablebase: test_result_claims
+        # result needs a tablebase (test_result_claims). refutes needs a forbid probe
+        # (test_refutation_holds_when_the_reply_matters).
+        if kind in ("other", "result", "refutes"):
             continue
         verdicts = {v for _, k, _, v in CASES if k == kind}
         assert {"correct", "incorrect"} <= verdicts, kind
@@ -316,3 +318,43 @@ def test_result_needs_the_tablebase() -> None:
     claim = Claim(1, "result", {"color": "white", "from": "win", "to": "loss"})
     assert verify(claim, PAWNS, "e3d2", LEVEL) == "unverifiable"
     assert verify(claim, START, "g1f3", DictOracle({}), TABLE) == "unverifiable"
+
+
+# G2e2: refutation claims, checked with a forbid probe.
+
+
+class Forbid(DictOracle):
+    """Rows, plus forbid rows keyed by (FEN, move)."""
+
+    def __init__(
+        self,
+        rows: dict[str, tuple[Eval, list[str]]],
+        without: dict[tuple[str, str], tuple[Eval, list[str]]],
+    ) -> None:
+        super().__init__(rows)
+        self.without = without
+
+    def analyse_without(self, fen: str, uci: str) -> tuple[Eval, list[str]]:
+        return self.without[(fen, uci)]
+
+
+REFUTE = "4k3/8/2n5/8/8/8/8/R5K1 w - - 0 1"
+
+
+def refute_oracle(forbidden: Eval) -> Forbid:
+    a = after(REFUTE, "a1a5")
+    return Forbid({a: (Cp(-300), ["c6a5"])}, {(a, "c6a5"): (forbidden, ["e8d8"])})
+
+
+def test_refutation_holds_when_the_reply_matters() -> None:
+    claim = Claim(1, "refutes", {"color": "black", "move": "Nxa5"})
+    assert verify(claim, REFUTE, "a1a5", refute_oracle(Cp(200))) == "correct"
+    assert verify(claim, REFUTE, "a1a5", refute_oracle(Cp(-280))) == "incorrect"
+
+
+def test_refutation_needs_a_legal_reply_and_a_forbid_probe() -> None:
+    bad = Claim(1, "refutes", {"color": "black", "move": "Qxa5"})
+    assert verify(bad, REFUTE, "a1a5", refute_oracle(Cp(200))) == "incorrect"
+    good = Claim(1, "refutes", {"color": "black", "move": "Nxa5"})
+    plain = DictOracle({after(REFUTE, "a1a5"): (Cp(-300), ["c6a5"])})
+    assert verify(good, REFUTE, "a1a5", plain) == "unverifiable"

@@ -30,7 +30,7 @@ from typing import Any, Literal
 
 import chess
 
-from premove_chess import INACCURACY_DROP, Mate
+from premove_chess import INACCURACY_DROP, Color, Mate
 from premove_chess.coach_facts import (
     BEST_DROP,
     LINE_PLIES,
@@ -72,10 +72,11 @@ CLAIM_TYPES = (
     "defends",
     "threat",
     "prevents",
+    "refutes",
     "purpose",
     "other",
 )
-REASON_TYPES = ("defends", "threat", "prevents", "purpose")
+REASON_TYPES = ("defends", "threat", "prevents", "refutes", "purpose")
 """Claim types that say why a move helps. Any claim with `reason: true` is a reason too."""
 PURPOSES = ("develops", "connects_rooks", "prepares_castling", "controls")
 """Purposes code can check. Any other purpose is unverifiable."""
@@ -246,6 +247,27 @@ def _passed(board: chess.Board) -> chess.Board:
     return board
 
 
+REFUTE_SLACK = 5.0
+"""A refuting reply: forbidding it must raise the mover's win chance by this much (G2e2)."""
+
+
+def _check_refutes(f: Mapping[str, Any], after: chess.Board, oracle: Oracle) -> Verdict:
+    """The reply refutes the played move: forbid it and the mover stands better."""
+    forbid = getattr(oracle, "analyse_without", None)
+    if forbid is None:
+        return "unverifiable"
+    try:
+        reply = after.parse_san(clean_san(f.get("move")))
+    except ValueError:
+        return "incorrect"
+    turn: Color = "white" if after.turn == chess.WHITE else "black"
+    with_reply = win_chance(evaluate(oracle, after.fen())[0], turn)
+    without = win_chance(forbid(after.fen(), reply.uci())[0], turn)
+    if after.turn == chess.WHITE:  # Black moved, so Black's win chance counts.
+        with_reply, without = 100 - with_reply, 100 - without
+    return _verdict(without - with_reply >= REFUTE_SLACK)
+
+
 def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
     f = claim.fields
     before = chess.Board(fen)
@@ -267,6 +289,8 @@ def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) ->
         color = _color(f.get("color"))
         board = _passed(after if color == before.turn else before)
         return _verdict(bool(_threat_wins(board, f.get("move"), oracle)))
+    if claim.type == "refutes":
+        return _check_refutes(f, after, oracle)
     if claim.type == "prevents":
         threat = f.get("threat")
         if not _threat_wins(_passed(before), threat, oracle):

@@ -64,7 +64,7 @@ REASON_KINDS = (
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
-CERTAIN_KINDS = ("mate", "material", "result", "threat", "prevents")
+CERTAIN_KINDS = ("mate", "material", "result", "threat", "prevents", "refutes")
 """Fact kinds that are certified reasons by their own evidence: the engine line, the
 tablebase or a probe (G2e1)."""
 TACTIC_REASONS = (
@@ -102,8 +102,20 @@ class Oracle(Protocol):
         ...
 
 
+class ForbidOracle(Protocol):
+    """An engine that can also search without one move: the forbid probe (G2e2)."""
+
+    def analyse(self, fen: str) -> Analysis:
+        """The best eval and line of a position that is not game over."""
+        ...
+
+    def analyse_without(self, fen: str, uci: str) -> Analysis:
+        """The best eval and line when the move `uci` may not be played."""
+        ...
+
+
 class DictOracle:
-    """Answers from a dict keyed by FEN. For tests."""
+    """Answers from a dict keyed by FEN. For tests and the API."""
 
     def __init__(self, rows: Mapping[str, Analysis]) -> None:
         """Keep a copy of the rows."""
@@ -133,6 +145,21 @@ class EngineOracle:
             value: Eval = Mate(mate) if mate is not None else Cp(int(white.score()))
             self.cache[fen] = (value, [m.uci() for m in info.get("pv", [])])
         return self.cache[fen]
+
+    def analyse_without(self, fen: str, uci: str) -> Analysis:
+        """The forbid probe: search the other legal moves only. Cached by FEN and move."""
+        key = f"{fen}|{uci}"
+        if key not in self.cache:
+            board = chess.Board(fen)
+            others = [m for m in board.legal_moves if m.uci() != uci]
+            info = self.engine.analyse(
+                board, chess.engine.Limit(nodes=self.nodes), root_moves=others, game=object()
+            )
+            white = info["score"].white()
+            mate = white.mate()
+            value: Eval = Mate(mate) if mate is not None else Cp(int(white.score()))
+            self.cache[key] = (value, [m.uci() for m in info.get("pv", [])])
+        return self.cache[key]
 
 
 def evaluate(oracle: Oracle, fen: str) -> Analysis:
@@ -701,7 +728,8 @@ def facts(
     tactic = tactic or any(r[0] in TACTIC_REASONS for r in reasons)
     from premove_chess.coach_why import claim_squares, why
 
-    probes = why(board, move, san, [o for o in (oracle, deep) if o is not None])
+    bad = grade == quality(near.drop) and grade in ("mistake", "blunder")
+    probes = why(board, move, san, [o for o in (oracle, deep) if o is not None], bad)
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
