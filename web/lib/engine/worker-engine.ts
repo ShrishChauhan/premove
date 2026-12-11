@@ -49,7 +49,12 @@ export async function startEngine(url: string): Promise<WorkerEngine> {
   await waitFor((line) => line === "readyok");
   const loadMs = performance.now() - start;
 
-  async function analyze(fen: string, limit: SearchLimit, lineCount: number): Promise<Search> {
+  async function analyze(
+    fen: string,
+    limit: SearchLimit,
+    lineCount: number,
+    searchMoves?: string[],
+  ): Promise<Search> {
     if (lineCount !== multiPv) {
       // The engine is idle between searches, so it takes the option at once.
       multiPv = lineCount;
@@ -63,7 +68,8 @@ export async function startEngine(url: string): Promise<WorkerEngine> {
       return parseBestMove(line) !== undefined;
     });
     send(`position fen ${fen}`);
-    send("nodes" in limit ? `go nodes ${limit.nodes}` : `go depth ${limit.depth}`);
+    const go = "nodes" in limit ? `go nodes ${limit.nodes}` : `go depth ${limit.depth}`;
+    send(searchMoves ? `${go} searchmoves ${searchMoves.join(" ")}` : go);
     await finished;
     const lines: Line[] = infos
       .filter(Boolean)
