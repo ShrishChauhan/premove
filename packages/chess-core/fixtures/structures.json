@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "start",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "note": "No pawn has moved, so no class matches.",
+      "structures": []
+    },
+    {
+      "name": "iqp-queens-gambit",
+      "fen": "4k3/pp3ppp/4p3/8/3P4/8/PP3PPP/4K3 w - - 0 1",
+      "note": "The Queen's Gambit isolani. White d4 has no c- or e-pawn beside it.",
+      "structures": [{ "kind": "iqp", "color": "w" }]
+    },
+    {
+      "name": "iqp-giuoco-piano",
+      "fen": "4k3/ppp2ppp/8/8/3P4/8/PP3PPP/4K3 w - - 0 1",
+      "note": "The Giuoco Piano isolani. Black keeps c7, which does not matter for the class.",
+      "structures": [{ "kind": "iqp", "color": "w" }]
+    },
+    {
+      "name": "iqp-on-d5",
+      "fen": "4k3/pp3ppp/8/3P4/8/8/PP3PPP/4K3 w - - 0 1",
+      "note": "The isolated d-pawn has advanced to d5. It still counts.",
+      "structures": [{ "kind": "iqp", "color": "w" }]
+    },
+    {
+      "name": "isolated-d3-is-not-iqp",
+      "fen": "4k3/pp3ppp/4p3/8/8/3P4/PP3PPP/4K3 w - - 0 1",
+      "note": "Near miss. The isolated d-pawn stands on d3, not d4 or d5.",
+      "structures": []
+    },
+    {
+      "name": "d4-with-e3-is-not-iqp",
+      "fen": "4k3/pp3ppp/4p3/8/3P4/4P3/PP4PP/4K3 w - - 0 1",
+      "note": "Near miss. e3 stands beside d4, so d4 is not isolated. No Carlsbad: Black has no d5.",
+      "structures": []
+    },
+    {
+      "name": "hanging-pawns",
+      "fen": "4k3/pp3ppp/4p3/8/2PP4/8/P4PPP/4K3 w - - 0 1",
+      "note": "White c4 and d4 side by side. No white b- or e-pawn, no black c- or d-pawn.",
+      "structures": [{ "kind": "hanging-pawns", "color": "w" }]
+    },
+    {
+      "name": "hanging-pawns-on-different-ranks",
+      "fen": "4k3/pp3ppp/4p3/8/2P5/3P4/P4PPP/4K3 w - - 0 1",
+      "note": "Near miss. c4 and d3 do not stand side by side.",
+      "structures": []
+    },
+    {
+      "name": "carlsbad",
+      "fen": "4k3/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/4K3 w - - 0 1",
+      "note": "The Queen's Gambit Exchange structure. White d4 and e3 with no c-pawn. Black c6 and d5 with no e-pawn.",
+      "structures": [{ "kind": "carlsbad", "color": "w" }]
+    },
+    {
+      "name": "carlsbad-with-black-e-pawn",
+      "fen": "4k3/pp3ppp/2p1p3/3p4/3P4/4P3/PP3PPP/4K3 w - - 0 1",
+      "note": "Near miss. Black still has e6, so no pawns were exchanged on d5.",
+      "structures": []
+    },
+    {
+      "name": "maroczy-bind",
+      "fen": "4k3/pp2pppp/3p4/8/2P1P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "White c4 and e4 with no d-pawn. Black has no c-pawn, as after a Sicilian.",
+      "structures": [{ "kind": "maroczy", "color": "w" }]
+    },
+    {
+      "name": "hedgehog-is-maroczy",
+      "fen": "4k3/5ppp/pp1pp3/8/2P1P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "The Hedgehog is Black's setup against the Maroczy bind. White's pawns still match.",
+      "structures": [{ "kind": "maroczy", "color": "w" }]
+    },
+    {
+      "name": "boleslavsky-wall-is-not-maroczy",
+      "fen": "4k3/pp3ppp/2pp4/8/2P1P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "Near miss. Black keeps a c-pawn on c6.",
+      "structures": []
+    },
+    {
+      "name": "stonewall-both-sides",
+      "fen": "4k3/ppp3pp/4p3/3p1p2/3P1P2/4P3/PPP3PP/4K3 w - - 0 1",
+      "note": "White d4, e3 and f4. Black d5, e6 and f5. Each side holds a Stonewall.",
+      "structures": [
+        { "kind": "stonewall", "color": "w" },
+        { "kind": "stonewall", "color": "b" }
+      ]
+    },
+    {
+      "name": "stonewall-dutch",
+      "fen": "4k3/pp4pp/2p1p3/3p1p2/2PP4/4P1P1/PP3P1P/4K3 w - - 0 1",
+      "note": "Black's Dutch Stonewall against a fianchetto. White keeps f2, so only Black holds it.",
+      "structures": [{ "kind": "stonewall", "color": "b" }]
+    },
+    {
+      "name": "stonewall-with-f2",
+      "fen": "4k3/ppp2ppp/4p3/3p4/3P4/4P3/PPP2PPP/4K3 w - - 0 1",
+      "note": "Near miss. White has d4 and e3 but the f-pawn is still on f2.",
+      "structures": []
+    },
+    {
+      "name": "french-advance",
+      "fen": "4k3/pp3ppp/4p3/2ppP3/3P4/2P5/PP3PPP/4K3 w - - 0 1",
+      "note": "White d4 and e5 against Black d5 and e6.",
+      "structures": [{ "kind": "french-chain", "color": "w" }]
+    },
+    {
+      "name": "french-before-e5",
+      "fen": "4k3/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/4K3 w - - 0 1",
+      "note": "Near miss. The e-pawn is still on e4, so no chain is locked.",
+      "structures": []
+    },
+    {
+      "name": "kings-indian-chain",
+      "fen": "4k3/ppp2p1p/3p2p1/3Pp3/2P1P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "White d5 and e4 against Black d6 and e5.",
+      "structures": [{ "kind": "kings-indian-chain", "color": "w" }]
+    },
+    {
+      "name": "czech-benoni-is-kings-indian-chain",
+      "fen": "4k3/pp3ppp/3p4/2pPp3/2P1P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "Near miss for the Benoni. Black keeps e5, so the d5 chain matches instead.",
+      "structures": [{ "kind": "kings-indian-chain", "color": "w" }]
+    },
+    {
+      "name": "benoni",
+      "fen": "4k3/pp3p1p/3p2p1/2pP4/4P3/8/PP3PPP/4K3 w - - 0 1",
+      "note": "The Modern Benoni. White d5 and e4 against Black c5 and d6. Black has no e-pawn.",
+      "structures": [{ "kind": "benoni", "color": "w" }]
+    },
+    {
+      "name": "caro-formation",
+      "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PPP2PPP/4K3 w - - 0 1",
+      "note": "Black c6 and e6 with no d-pawn, against White d4. White c2 stops an IQP.",
+      "structures": [{ "kind": "caro-slav", "color": "b" }]
+    },
+    {
+      "name": "slav-formation",
+      "fen": "4k3/pp3ppp/2p1p3/8/3P4/4P3/PP3PPP/4K3 w - - 0 1",
+      "note": "The same Black pawns against White d4 and e3. No Carlsbad: Black has no d5.",
+      "structures": [{ "kind": "caro-slav", "color": "b" }]
+    },
+    {
+      "name": "caro-without-d4",
+      "fen": "4k3/pp3ppp/2p1p3/8/8/3P4/PPP2PPP/4K3 w - - 0 1",
+      "note": "Near miss. White's d-pawn stands on d3, not d4.",
+      "structures": []
+    },
+    {
+      "name": "iqp-against-caro-slav",
+      "fen": "4k3/pp3ppp/2p1p3/8/3P4/8/PP3PPP/4K3 w - - 0 1",
+      "note": "Two classes at once. White d4 is isolated and Black holds c6 and e6. Sorted by name.",
+      "structures": [
+        { "kind": "caro-slav", "color": "b" },
+        { "kind": "iqp", "color": "w" }
+      ]
+    }
+  ]
+}

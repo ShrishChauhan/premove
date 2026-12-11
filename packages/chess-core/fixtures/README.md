@@ -14,6 +14,7 @@ Test inputs for `packages/chess-core`. The games are public Lichess data, fetche
 | `golden-report.json` | The expected `buildReport` output for `thibault` with a fixed self-rating. Checked by hand (see below) |
 | `board-tags.json` | Board tag cases (C5b): center, hanging pieces, missed capture, obvious moves. Each `note` gives the hand check. `packages/chess-core-py` reads this file too |
 | `concepts.json` | Concept detector cases (G5a): hand-built FENs, each with a `note` and the detectors it checks. `packages/chess-core-py` reads this file too |
+| `structures.json` | Pawn structure cases (G5c): hand-built FENs with near misses, each with a `note` and the expected classes. `packages/chess-core-py` reads this file too |
 | `chesscom/games.json` | 12 synthetic games in the shape of a Chess.com monthly archive (CC2). See below |
 | `chesscom/expected.json` | Per game: the parsed fields, SAN, UCI and clocks in cs, or the skip reason. `packages/chess-core-py` reads this file too |
 

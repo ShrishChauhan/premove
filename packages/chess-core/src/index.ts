@@ -25,6 +25,8 @@ export {
   rooksOnSeventh,
 } from "./concepts";
 export type { HalfOpenFile, Hole, Outpost, Pawn, Rook, RookFile } from "./concepts";
+export { KINDS, structures } from "./structures";
+export type { Structure } from "./structures";
 export { effect, keyProbes, PAIR_PIECES, pairProbes } from "./probes";
 export type { PieceEffect, Probe } from "./probes";
 export {
