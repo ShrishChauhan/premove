@@ -1,0 +1,118 @@
+"""The concept detectors match the shared fixtures in packages/chess-core/fixtures/concepts.json.
+
+Each case lists only the detectors it checks. The mirror test runs every case with colours swapped.
+"""
+
+import json
+from collections.abc import Callable
+from dataclasses import fields
+from typing import Any
+
+import chess
+import pytest
+from fixture_data import names, read_cases
+
+from premove_chess import concepts as k
+
+CASES = read_cases("concepts.json", "cases")
+
+DETECTORS: dict[str, Callable[[chess.Board], list[Any]]] = {
+    "isolated": k.isolated_pawns,
+    "doubled": k.doubled_pawns,
+    "passed": k.passed_pawns,
+    "backward": k.backward_pawns,
+    "openFiles": k.open_files,
+    "halfOpenFiles": k.half_open_files,
+    "holes": k.holes,
+    "outposts": k.outposts,
+    "bishopPair": k.bishop_pair,
+    "rooksOnSeventh": k.rooks_on_seventh,
+    "rooksOnOpenFiles": k.rooks_on_open_files,
+}
+
+
+def c(color: bool) -> str:
+    return "w" if color else "b"
+
+
+def as_json(value: Any) -> Any:
+    """The fixture form: square names, file letters, `w` or `b`, piece letters."""
+    if isinstance(value, bool):
+        return c(value)
+    if isinstance(value, int):
+        return chess.FILE_NAMES[value]
+    out: dict[str, Any] = {}
+    for f in fields(value):
+        raw = getattr(value, f.name)
+        if f.name == "square":
+            out[f.name] = chess.square_name(raw)
+        elif f.name == "color":
+            out[f.name] = c(raw)
+        elif f.name == "file":
+            out[f.name] = chess.FILE_NAMES[raw]
+        elif f.name == "piece":
+            out[f.name] = chess.piece_symbol(raw) if raw else None
+        else:
+            out[f.name] = raw
+    return out
+
+
+def detect(board: chess.Board, key: str) -> list[Any]:
+    return [as_json(x) for x in DETECTORS[key](board)]
+
+
+def checked(case: dict[str, Any]) -> list[str]:
+    keys = [key for key in case if key not in ("name", "fen", "note")]
+    assert keys and set(keys) <= set(DETECTORS)
+    return keys
+
+
+def swap(color: str) -> str:
+    return "b" if color == "w" else "w"
+
+
+def flip(key: str, item: Any) -> Any:
+    """The same fact on the mirrored board: ranks flip and colours swap. Files stay."""
+    if key == "bishopPair":
+        return swap(item)
+    if key == "openFiles":
+        return item
+    out = dict(item)
+    if "square" in out:
+        out["square"] = chess.square_name(chess.square_mirror(chess.parse_square(out["square"])))
+    out["color"] = swap(out["color"])
+    return out
+
+
+def ordered(items: list[Any]) -> list[str]:
+    return sorted(json.dumps(x, sort_keys=True) for x in items)
+
+
+@pytest.mark.parametrize("case", CASES, ids=names(CASES))
+def test_python_port_matches_the_fixture(case: dict[str, Any]) -> None:
+    board = chess.Board(case["fen"])
+    for key in checked(case):
+        assert detect(board, key) == case[key], key
+
+
+@pytest.mark.parametrize("case", CASES, ids=[x["name"] for x in CASES])
+def test_mirrored_board_gives_the_mirrored_facts(case: dict[str, Any]) -> None:
+    board = chess.Board(case["fen"]).mirror()
+    for key in checked(case):
+        assert ordered(detect(board, key)) == ordered([flip(key, x) for x in case[key]]), key
+
+
+def test_results_are_sorted_by_square() -> None:
+    board = chess.Board("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1")
+    squares = [o.square for o in k.outposts(board)]
+    assert squares == sorted(squares)
+
+
+def test_rook_on_an_outpost_has_no_piece() -> None:
+    board = chess.Board("4k3/2p5/8/R7/1P6/8/8/4K3 w - - 0 1")
+    assert k.outposts(board)[0] == k.Outpost(chess.A5, chess.WHITE, None)
+
+
+def test_enemy_knight_on_an_outpost_square_is_not_named() -> None:
+    board = chess.Board("4k3/2p5/8/n7/1P6/8/8/4K3 w - - 0 1")
+    assert k.outposts(board)[0].piece is None

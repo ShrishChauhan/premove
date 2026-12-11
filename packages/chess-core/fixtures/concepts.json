@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "start",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "note": "Every pawn has neighbours and enemy pawns ahead. Pawns cover every extended-centre square. Both sides keep both bishops.",
+      "isolated": [],
+      "doubled": [],
+      "passed": [],
+      "backward": [],
+      "openFiles": [],
+      "halfOpenFiles": [],
+      "holes": [],
+      "outposts": [],
+      "bishopPair": ["w", "b"],
+      "rooksOnSeventh": [],
+      "rooksOnOpenFiles": []
+    },
+    {
+      "name": "isolated-edge-files",
+      "fen": "4k3/8/8/8/8/8/P1PP3P/4K3 w - - 0 1",
+      "note": "a2 has no b-pawn and h2 no g-pawn. c2 and d2 stand side by side. No black pawns, so every pawn is passed and each pawn file is half-open for Black.",
+      "isolated": [{ "square": "a2", "color": "w" }, { "square": "h2", "color": "w" }],
+      "doubled": [],
+      "passed": [
+        { "square": "a2", "color": "w" },
+        { "square": "c2", "color": "w" },
+        { "square": "d2", "color": "w" },
+        { "square": "h2", "color": "w" }
+      ],
+      "backward": [],
+      "openFiles": ["b", "e", "f", "g"],
+      "halfOpenFiles": [
+        { "file": "a", "color": "b" },
+        { "file": "c", "color": "b" },
+        { "file": "d", "color": "b" },
+        { "file": "h", "color": "b" }
+      ]
+    },
+    {
+      "name": "doubled-isolated",
+      "fen": "4k3/8/8/8/8/2P5/2P5/4K3 w - - 0 1",
+      "note": "c2 and c3 share a file with no neighbours. Both count as passed: own pawns ahead do not block a passed pawn.",
+      "isolated": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }],
+      "doubled": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }],
+      "passed": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }]
+    },
+    {
+      "name": "doubled-with-neighbour",
+      "fen": "4k3/8/8/8/2P5/8/1PP5/4K3 w - - 0 1",
+      "note": "c2 and c4 are doubled. The b2 pawn stands next to them, so no pawn is isolated.",
+      "isolated": [],
+      "doubled": [{ "square": "c2", "color": "w" }, { "square": "c4", "color": "w" }]
+    },
+    {
+      "name": "tripled-h-file",
+      "fen": "4k3/8/8/8/7P/7P/7P/4K3 w - - 0 1",
+      "note": "Three h-pawns: all doubled, all isolated, all passed.",
+      "isolated": [
+        { "square": "h2", "color": "w" },
+        { "square": "h3", "color": "w" },
+        { "square": "h4", "color": "w" }
+      ],
+      "doubled": [
+        { "square": "h2", "color": "w" },
+        { "square": "h3", "color": "w" },
+        { "square": "h4", "color": "w" }
+      ],
+      "passed": [
+        { "square": "h2", "color": "w" },
+        { "square": "h3", "color": "w" },
+        { "square": "h4", "color": "w" }
+      ]
+    },
+    {
+      "name": "backward-classic",
+      "fen": "4k3/8/8/4p3/2P1P3/3P4/8/4K3 w - - 0 1",
+      "note": "d3 is behind c4 and e4, and e5 attacks its stop square d4. e5 is isolated, so it is not also backward. c4 has no black pawn ahead on b, c or d.",
+      "backward": [{ "square": "d3", "color": "w" }],
+      "isolated": [{ "square": "e5", "color": "b" }],
+      "passed": [{ "square": "c4", "color": "w" }]
+    },
+    {
+      "name": "backward-supportable",
+      "fen": "4k3/8/8/4p3/2P1P3/3P4/2P5/4K3 w - - 0 1",
+      "note": "As backward-classic plus c2. c2 can advance to c3 and defend d4, so d3 is not backward.",
+      "backward": []
+    },
+    {
+      "name": "backward-no-sentry",
+      "fen": "4k3/8/8/8/2P1P3/3P4/8/4K3 w - - 0 1",
+      "note": "No black pawn attacks d4, so d3 can advance. Not backward.",
+      "backward": []
+    },
+    {
+      "name": "backward-a-file",
+      "fen": "4k3/8/8/1p6/1P6/P7/8/4K3 w - - 0 1",
+      "note": "a3 has only b4 beside it, ahead of it. b5 attacks a4. b4 has a3 behind it, so it is not backward. No pawn is passed.",
+      "backward": [{ "square": "a3", "color": "w" }],
+      "isolated": [{ "square": "b5", "color": "b" }],
+      "passed": []
+    },
+    {
+      "name": "passed-and-stopped",
+      "fen": "4k3/5p2/2p5/P3P3/8/8/8/4K3 w - - 0 1",
+      "note": "f7 stands ahead of e5 on an adjacent file, so e5 is not passed. a5 and c6 have no enemy pawn ahead nearby. e5 stands ahead of f7.",
+      "passed": [{ "square": "a5", "color": "w" }, { "square": "c6", "color": "b" }],
+      "isolated": [
+        { "square": "a5", "color": "w" },
+        { "square": "e5", "color": "w" },
+        { "square": "c6", "color": "b" },
+        { "square": "f7", "color": "b" }
+      ]
+    },
+    {
+      "name": "passed-past-each-other",
+      "fen": "4k3/8/8/3P4/4p3/8/8/4K3 w - - 0 1",
+      "note": "d5 and e4 have passed each other. An enemy pawn behind does not stop a passed pawn.",
+      "passed": [{ "square": "e4", "color": "b" }, { "square": "d5", "color": "w" }]
+    },
+    {
+      "name": "files",
+      "fen": "4k3/1pp5/8/8/8/8/PP6/4K3 w - - 0 1",
+      "note": "a has only a white pawn, so it is half-open for Black. c has only a black pawn, so it is half-open for White. b has both.",
+      "openFiles": ["d", "e", "f", "g", "h"],
+      "halfOpenFiles": [{ "file": "a", "color": "b" }, { "file": "c", "color": "w" }]
+    },
+    {
+      "name": "rooks-on-files",
+      "fen": "4r1k1/5p2/8/8/4P3/8/P4P2/R2R2K1 w - - 0 1",
+      "note": "d1 stands on an open file. e8 stands on a file with only a white pawn. a1 stands behind its own a-pawn.",
+      "rooksOnOpenFiles": [
+        { "square": "d1", "color": "w", "open": true },
+        { "square": "e8", "color": "b", "open": false }
+      ],
+      "openFiles": ["b", "c", "d", "g", "h"],
+      "halfOpenFiles": [{ "file": "a", "color": "b" }, { "file": "e", "color": "b" }],
+      "rooksOnSeventh": []
+    },
+    {
+      "name": "rook-seventh-king",
+      "fen": "6k1/3R4/8/8/8/8/8/4K3 w - - 0 1",
+      "note": "The black king is on the 8th rank.",
+      "rooksOnSeventh": [{ "square": "d7", "color": "w" }]
+    },
+    {
+      "name": "rook-seventh-no-target",
+      "fen": "8/1R6/6k1/8/8/8/8/4K3 w - - 0 1",
+      "note": "No black king on the 8th and no black pawn on the 7th.",
+      "rooksOnSeventh": []
+    },
+    {
+      "name": "rook-seventh-pawn",
+      "fen": "8/pR6/6k1/8/8/8/8/4K3 w - - 0 1",
+      "note": "The a7 pawn stands on the 7th rank.",
+      "rooksOnSeventh": [{ "square": "b7", "color": "w" }]
+    },
+    {
+      "name": "bishop-pair",
+      "fen": "2b1k3/8/4b3/8/8/8/8/2B1KB2 w - - 0 1",
+      "note": "White has c1 (dark) and f1 (light). Both black bishops, c8 and e6, stand on light squares.",
+      "bishopPair": ["w"]
+    },
+    {
+      "name": "holes-english",
+      "fen": "4k3/ppp2ppp/3p4/4p3/2P1P3/3P4/PP3PPP/4K3 w - - 0 1",
+      "note": "No white pawn on c or e stands below d3 or d4, so both are holes. e5 defends d4, and no white pawn can attack it: a black outpost. Black pawns cover c5 to f6.",
+      "holes": [{ "square": "d3", "color": "w" }, { "square": "d4", "color": "w" }],
+      "outposts": [{ "square": "d4", "color": "b", "piece": null }]
+    },
+    {
+      "name": "outpost-knight",
+      "fen": "4k3/ppp2ppp/3p4/4p3/2PnP3/3P4/PP3PPP/4K3 w - - 0 1",
+      "note": "As holes-english with a black knight on d4.",
+      "holes": [{ "square": "d3", "color": "w" }, { "square": "d4", "color": "w" }],
+      "outposts": [{ "square": "d4", "color": "b", "piece": "n" }]
+    },
+    {
+      "name": "outpost-a-file",
+      "fen": "4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1",
+      "note": "b4 defends a5 and c5. No black pawn stands on b or d to attack them. c7 defends b6 and d6, but those are on Black's 3rd rank.",
+      "outposts": [
+        { "square": "a5", "color": "w", "piece": "n" },
+        { "square": "c5", "color": "w", "piece": null }
+      ]
+    }
+  ]
+}

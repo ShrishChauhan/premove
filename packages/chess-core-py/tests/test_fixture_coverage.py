@@ -7,7 +7,13 @@ import pytest
 from fixture_data import TOUCHED, read_fixture
 
 # The test modules that parametrize over fixture cases. Importing them fills TOUCHED.
-CASE_MODULES = ["test_board_tags", "test_clock", "test_move_tags", "test_report_facts"]
+CASE_MODULES = [
+    "test_board_tags",
+    "test_clock",
+    "test_concepts",
+    "test_move_tags",
+    "test_report_facts",
+]
 
 
 def case_names(value: Any) -> set[str]:
@@ -20,7 +26,9 @@ def case_names(value: Any) -> set[str]:
     return set()
 
 
-@pytest.mark.parametrize("file", ["move-tags.json", "board-tags.json", "report-facts.json"])
+@pytest.mark.parametrize(
+    "file", ["move-tags.json", "board-tags.json", "report-facts.json", "concepts.json"]
+)
 def test_python_tests_run_every_case(file: str) -> None:
     for module in CASE_MODULES:
         importlib.import_module(module)
