@@ -322,3 +322,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) G5b: the 11 concept detectors in TypeScript. Both ports pass concepts.json and its colour mirror. Pawn attacks use geometry, as python-chess does.
 - (Dec 11) G5c: 9 pawn structure classes from pawns alone, each named for the side that holds it. Patterns follow the Wikipedia pawn structure diagrams. Open and closed centre stay in board_tags.center.
 - (Dec 11) G2e2: refutation is a forbid probe. For a mistake or blunder, forbidding the reply must raise the mover's win chance by 10 points at both depths. Refutes agrees 100% with the judge (26 of 26).
+- (Dec 11) H4: a human-optimal move is a Maia-2 top-k move within 50 cp of the engine best, other than the move played. G12 goes ahead if the k = 3 rate reaches 40% in both bands. Maia-2 runs on Kaggle only.

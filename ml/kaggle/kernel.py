@@ -29,6 +29,11 @@ pip = [sys.executable, "-m", "pip", "install", "--quiet"]
 wheels = [str(find(name)) for name in job["wheels"]]
 subprocess.run([*pip, "--no-deps", "--ignore-requires-python", *wheels], check=True)
 subprocess.run([*pip, *job["requirements"]], check=True)
+if job.get("no_deps"):
+    subprocess.run([*pip, "--no-deps", "--ignore-requires-python", *job["no_deps"]], check=True)
+if job.get("apt"):
+    subprocess.run(["apt-get", "update", "-qq"], check=True)
+    subprocess.run(["apt-get", "install", "-y", "-qq", *job["apt"]], check=True)
 command = [
     sys.executable,
     "-m",
