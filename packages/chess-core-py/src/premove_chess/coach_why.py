@@ -1,9 +1,12 @@
-"""Threat and prevention facts, and the squares that certify a reason (G2e1).
+"""Threat, prevention and refutation facts, and the squares that certify a reason (G2e).
 
 Both come from null-move probes (design section 3.2):
 - Threat: after the move, the mover moves again. Its best move is a threat when it is a
   capture or a check, gains at least `THREAT_MIN` points of win chance, and wins material or
   mates.
+- Refutation (G2e2, forbid probe): for a mistake or blunder, the opponent's best reply
+  refutes the move when forbidding it raises the mover's win chance by `REFUTE_MIN` points.
+  It needs an oracle with `analyse_without`.
 - Prevention: before the move, the opponent moves instead. Its threat by the same rule is
   stopped when it is illegal after the move, or no longer wins material or mates.
 
@@ -33,6 +36,8 @@ from premove_chess.coach_facts import (
 )
 from premove_chess.win_chance import win_chance
 
+REFUTE_MIN = 10.0
+"""Forbidding the reply must raise the mover's win chance this much to call it a refutation."""
 THREAT_MIN = 10.0
 """A free move must gain this many points of win chance to count as a threat.
 
@@ -101,8 +106,40 @@ def _threat(oracles: Sequence[Oracle], board: chess.Board) -> tuple[chess.Move, 
     return moves.pop(), min(gains)
 
 
-def why(board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle]) -> Why:
-    """Threat and prevention facts for `move`, checked at each oracle's depth."""
+def _refutation(after: chess.Board, oracles: Sequence[Oracle]) -> tuple[chess.Move, float] | None:
+    """The reply that refutes the move: forbidding it helps the mover, at every depth."""
+    if after.legal_moves.count() < 2:
+        return None
+    replies, gains = set(), []
+    for oracle in oracles:
+        forbid = getattr(oracle, "analyse_without", None)
+        found = _known(oracle, after.fen())
+        if forbid is None or found is None or not found[1]:
+            return None
+        reply = found[1][0]
+        try:
+            without = forbid(after.fen(), reply)
+        except KeyError:
+            return None
+        mover = not after.turn
+        replies.add(chess.Move.from_uci(reply))
+        gains.append(_chance(without[0], after, mover) - _chance(found[0], after, mover))
+    if len(replies) != 1 or min(gains) < REFUTE_MIN:
+        return None
+    return replies.pop(), min(gains)
+
+
+def why(
+    board: chess.Board,
+    move: chess.Move,
+    san: str,
+    oracles: Sequence[Oracle],
+    bad: bool = False,
+) -> Why:
+    """Threat, prevention and refutation facts for `move`, checked at each oracle's depth.
+
+    `bad` says the move is a mistake or blunder at every depth. Only then can it be refuted.
+    """
     after = board.copy(stack=False)
     after.push(move)
     side, other = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
@@ -135,6 +172,16 @@ def why(board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle
             squares["prevents"] = frozenset(
                 {chess.square_name(y.from_square), chess.square_name(y.to_square)}
             )
+    refute = _refutation(after, oracles) if bad else None
+    if refute is not None:
+        x, gain = refute
+        x_san = after.san(x)
+        claim = {"type": "refutes", "color": other.lower(), "move": x_san}
+        items.append(("refutes", f"{x_san} refutes {san}.", claim))
+        gains["refutes"] = gain
+        squares["refutes"] = frozenset(
+            {chess.square_name(x.from_square), chess.square_name(x.to_square)}
+        )
     return Why(items, gains, squares)
 
 

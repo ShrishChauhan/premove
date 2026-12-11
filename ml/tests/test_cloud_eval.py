@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import chess
+import pytest
 
 from premove_chess import Cp, Mate
 from premove_chess.coach_facts import Analysis
@@ -104,3 +105,16 @@ def test_castling_as_king_takes_rook_becomes_the_king_move(tmp_path: Path) -> No
     body = {"depth": 30, "pvs": [{"cp": 0, "moves": "e1h1 e8a8 zz"}]}
     o = oracle(tmp_path, Fetch((200, body)))
     assert o.analyse(fen)[1] == ["e1g1", "e8c8"]
+
+
+def test_forbid_probes_go_to_the_fallback(tmp_path: Path) -> None:
+    class Forbids(Engine):
+        def analyse_without(self, fen: str, uci: str) -> tuple[Cp, list[str]]:
+            return Cp(42), ["d2d4"]
+
+    assert oracle(tmp_path, Fetch(), Forbids()).analyse_without(START, "e2e4") == (
+        Cp(42),
+        ["d2d4"],
+    )
+    with pytest.raises(KeyError):
+        oracle(tmp_path, Fetch()).analyse_without(START, "e2e4")

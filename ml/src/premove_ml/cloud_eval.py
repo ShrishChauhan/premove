@@ -120,6 +120,18 @@ class CloudEvalOracle:
         self.seen.setdefault(epd(fen), (ply_bucket(fen), found is not None))
         return found if found is not None else self.fallback.analyse(fen)
 
+    def analyse_without(self, fen: str, uci: str) -> Analysis:
+        """The forbid probe (G2e2). The cloud has none, so the fallback engine searches it.
+
+        Raises:
+            KeyError: The fallback cannot forbid a move.
+        """
+        forbid = getattr(self.fallback, "analyse_without", None)
+        if forbid is None:
+            raise KeyError(fen)
+        result: Analysis = forbid(fen, uci)
+        return result
+
     def hit_rates(self) -> dict[str, dict[str, int]]:
         """Positions asked and cloud hits, per ply bucket, sorted by bucket."""
         out: dict[str, dict[str, int]] = {}

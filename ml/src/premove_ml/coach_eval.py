@@ -45,7 +45,7 @@ from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v7"
+PROMPTS_VERSION = "v8"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
@@ -108,6 +108,7 @@ Claim types, with their JSON fields:
 - defends: square (the defending piece), target (the defended square), when
 - threat: color (the side that threatens), move (SAN of the threatened move, as if that side moved next)
 - prevents: threat (SAN of the other side's move that the played move stops)
+- refutes: color (the side that replies), move (SAN of the reply that refutes the played move)
 - purpose: move (leave out for the played move), purpose (develops, connects_rooks, prepares_castling, controls, or another purpose), square (for controls)
 - other: text (any statement no type fits, such as a plan or an opinion)
 
