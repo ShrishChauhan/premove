@@ -2,7 +2,7 @@
 
 - Session: H4
 - Date: 2026-12-11
-- Status: results pending
+- Status: final
 
 ## Purpose
 G12 would show a human-optimal hint after a mistake: a move a player of the user's rating would likely find, and nearly as good as the best move. This study measures how often such a move exists. It also checks whether Maia-2's odds rank puzzles and real-game chances by difficulty.
@@ -28,9 +28,41 @@ G12 would show a human-optimal hint after a mistake: a move a player of the user
 - Difficulty prior useful: rho against puzzle rating at -0.3 or below at both Maia ratings.
 
 ## Results
-Results pending. The full run is on Kaggle (kernel `premove-human-optimal`, version 2). Fetch it with the commands below.
+Kaggle kernel `premove-human-optimal` version 2, code commit 81e31bf, Stockfish 16, 9,122 s. Report: `ml/data/human/human-optimal-v1/report.json`.
 
-The Kaggle sample run (20 mistakes per band) checked the pipeline only. Its counts are too small to report.
+Human-optimal rate after a mistake (2,000 mistakes per band):
+
+| Band | k | Rate | 95% interval | Alternative rate |
+|---|---|---|---|---|
+| 1200 | 1 | 49.5% | 47.3 to 51.7 | 13.0% |
+| 1200 | 3 | 80.4% | 78.6 to 82.1 | 29.5% |
+| 1200 | 5 | 88.5% | 87.0 to 89.8 | 36.8% |
+| 1600 | 1 | 45.4% | 43.2 to 47.5 | 13.2% |
+| 1600 | 3 | 80.5% | 78.7 to 82.2 | 32.7% |
+| 1600 | 5 | 89.7% | 88.2 to 90.9 | 40.8% |
+
+- Maia's top move is the engine best in 38.5% of 1200 mistakes and 33.6% of 1600 mistakes.
+- Most human-optimal moves are the engine best itself. A move that differs from the best exists in about 1 mistake in 3 at k = 3.
+
+Difficulty prior on 20,000 puzzles (Spearman of Maia's solution probability against puzzle rating):
+
+| Maia rating | All | Under 1200 | 1200 to 1599 | 1600 to 1999 | 2000 and over |
+|---|---|---|---|---|---|
+| 1200 | -0.47 | -0.34 | -0.15 | -0.05 | -0.04 |
+| 1600 | -0.47 | -0.32 | -0.15 | -0.06 | -0.04 |
+
+Difficulty prior on H0 attempts (2,000 per band). Spearman of Maia's probability of the engine best against found:
+
+| Band | Found rate | rho | Found rate by Maia probability fifth, low to high |
+|---|---|---|---|
+| 1200 | 71.1% | 0.46 | 34%, 64%, 77%, 85%, 95% |
+| 1600 | 76.6% | 0.44 | 44%, 68%, 85%, 89%, 97% |
+
+## Decision
+- G12: go. The k = 3 rate is 80% in both bands, far above the 40% gate. Show Maia's top 3 moves that the engine confirms within 50 cp.
+- Most hints at k = 3 repeat the engine best. G12 should say "a move players at your level find", and prefer a different move only when one exists (about 30%).
+- Difficulty prior: useful. rho is -0.47 at both ratings, past the -0.3 gate. Within a 400-point puzzle band it adds little (-0.15 or weaker). The puzzle rating stays the main difficulty. Maia odds help most for real-game chances with no rating: the found rate rises from 34% to 95% across fifths.
+- H1a found item difficulty to be the missing term. Maia odds are a candidate feature for that model.
 
 ## Limits
 - Lichess evals in the dump define the mistake. The engine here may disagree on a few positions.

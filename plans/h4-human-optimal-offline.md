@@ -1,6 +1,6 @@
 # Plan: H4, human-optimal moves and the Maia-2 difficulty prior
 
-- Status: built 2026-12-11. Kaggle run status is in the model card.
+- Status: done 2026-12-11. Kaggle run finished. G12 go, recorded in the card.
 - Session: H4 (Phase H), stream B worktree.
 - Branch: `feat/human-optimal-offline`
 - Date: 2026-12-11
