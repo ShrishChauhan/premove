@@ -1,6 +1,6 @@
 # Plan: G2e1, threat and prevention facts and certified reasons
 
-- Status: approved (self-review below). Build next.
+- Status: done 2026-12-11. Prevents held at 97.1% agreement.
 - Session: G2e1 (Phase G). Row G2e split: G2e1 builds the probes and the check in Python. G2e2 sends the probe positions from the browser to the API.
 - Branch: `feat/coach-reasons`
 - Date: 2026-12-11

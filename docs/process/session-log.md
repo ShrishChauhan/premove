@@ -131,3 +131,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-09 | H1a: learner models | Rating logistic, single and multi-concept Elo, forgetting curves. Gate missed on AUC | G2d2 run, then G2e
 2026-12-11 | H1b: FSRS replay | FSRS-6 by hand, repeats as reviews, interval and overall baselines. FSRS overpredicts recall | G2e
 2026-12-11 | G5a: concept presence detectors | concepts.py with 11 detectors, concepts.json shared fixtures, colour-mirror test | G5b TypeScript port
+2026-12-11 | G2e1: threat and prevention facts, certified reasons | coach_why probes, Fact.because, reason-word rule, agreement v7 (prevents held) | G2d2 rest, G2d3, G2e2

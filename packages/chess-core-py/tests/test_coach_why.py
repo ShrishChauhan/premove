@@ -173,3 +173,12 @@ def test_quiet_threats_are_not_stated() -> None:
             return value, line
 
     assert "threat" not in kinds(facts(THREAT, "a1a5", Quiet()))
+
+
+def test_a_held_prevention_certifies_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from premove_chess import coach_facts
+
+    monkeypatch.setattr(coach_facts, "HELD_KINDS", ("prevents",))
+    found = facts(PREVENT, "c2c3", MaterialOracle())
+    assert "prevents" not in kinds(found)
+    assert not any(f.because for f in found if f.kind in coach_facts.REASON_KINDS)

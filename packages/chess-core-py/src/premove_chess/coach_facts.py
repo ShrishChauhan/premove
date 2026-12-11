@@ -79,11 +79,12 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
-HELD_KINDS: tuple[str, ...] = ("hanging", "saves")
+HELD_KINDS: tuple[str, ...] = ("hanging", "saves", "prevents")
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
 Measured on 210 eval positions (`ml/data/coach-eval/agreement-v4.json`): hanging 80.0% (24 of
-30), saves 97.96% (48 of 49). Every other relation kind passed at 100%."""
+30), saves 97.96% (48 of 49). Every other relation kind passed at 100%. G2e1 adds prevents:
+97.1% (67 of 69) in `agreement-v7.json`. Threat passed at 100% (45 of 45)."""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
@@ -716,12 +717,16 @@ def facts(
             ("quiet", f"No tactic stands out for {side} or {other}. The position is quiet.")
         )
     kept = [t for t in texts if t[0] not in HELD_KINDS]
+    # A held probe kind certifies nothing (G2e1).
+    stated = {k: v for k, v in probes.squares.items() if k not in HELD_KINDS}
+    marks = frozenset().union(*stated.values())
+    top = max((probes.gains[k] for k in stated), default=0.0)
     out = []
     for i, t in enumerate(kept, 1):
         claim = t[2] if len(t) == 3 else None
-        through = t[0] in REASON_KINDS and bool(claim_squares(claim) & probes.squares)
+        through = t[0] in REASON_KINDS and bool(claim_squares(claim) & marks)
         because = t[0] in CERTAIN_KINDS or through
-        weight = max(probes.gains.values(), default=0.0) if through else impacts.get(t[0], 0.0)
+        weight = top if through else impacts.get(t[0], 0.0)
         out.append(Fact(f"F{i}", t[0], t[1], claim, weight, because))
     return out
 

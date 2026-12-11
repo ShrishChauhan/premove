@@ -46,7 +46,8 @@ class Why:
 
     items: list[Item] = field(default_factory=list)
     gains: dict[str, float] = field(default_factory=dict)
-    squares: frozenset[str] = frozenset()
+    squares: dict[str, frozenset[str]] = field(default_factory=dict)
+    """Per probe kind, the squares that certify a relation reason."""
 
 
 def _known(oracle: Oracle, fen: str) -> Analysis | None:
@@ -107,7 +108,7 @@ def why(board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle
     side, other = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
     items: list[Item] = []
     gains: dict[str, float] = {}
-    squares: set[str] = set()
+    squares: dict[str, frozenset[str]] = {}
 
     threat = _threat(oracles, after)
     if threat is not None:
@@ -118,7 +119,7 @@ def why(board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle
         claim = {"type": "threat", "color": side.lower(), "move": t_san}
         items.append(("threat", f"After {san}, {side} threatens {t_san}.", claim))
         gains["threat"] = gain
-        squares.add(chess.square_name(t.to_square))
+        squares["threat"] = frozenset({chess.square_name(t.to_square)})
 
     stop = _threat(oracles, board)
     if stop is not None:
@@ -131,8 +132,10 @@ def why(board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle
             claim = {"type": "prevents", "color": other.lower(), "threat": y_san}
             items.append(("prevents", f"{san} stops {other}'s threat {y_san}.", claim))
             gains["prevents"] = gain
-            squares |= {chess.square_name(y.from_square), chess.square_name(y.to_square)}
-    return Why(items, gains, frozenset(squares))
+            squares["prevents"] = frozenset(
+                {chess.square_name(y.from_square), chess.square_name(y.to_square)}
+            )
+    return Why(items, gains, squares)
 
 
 def claim_squares(claim: Mapping[str, Any] | None) -> set[str]:
