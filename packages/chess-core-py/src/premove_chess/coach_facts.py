@@ -8,6 +8,8 @@ Reasoning facts (`REASON_KINDS`) say why a move helps: it saves a piece, attacks
 one, opens a line, develops, allows castling or connects the rooks. Hanging, saved and
 attacked pieces come from `relations`, which uses legal moves only (G1a). Code computes them
 from the board alone, with no engine call, so the API builds the same facts as the eval.
+Threat and prevention facts need null-move probes (`coach_why`, G2e1). A position the oracle
+does not know gives none.
 
 An `Oracle` answers one question: the best eval and line of a position. `EngineOracle` asks
 the product's Node Stockfish build. `DictOracle` answers from a dict, for tests.
@@ -62,6 +64,9 @@ REASON_KINDS = (
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
+CERTAIN_KINDS = ("mate", "material", "result", "threat", "prevents")
+"""Fact kinds that are certified reasons by their own evidence: the engine line, the
+tablebase or a probe (G2e1)."""
 TACTIC_REASONS = (
     "saves",
     "attacks",
@@ -74,11 +79,12 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
-HELD_KINDS: tuple[str, ...] = ("hanging", "saves")
+HELD_KINDS: tuple[str, ...] = ("hanging", "saves", "prevents")
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
 Measured on 210 eval positions (`ml/data/coach-eval/agreement-v4.json`): hanging 80.0% (24 of
-30), saves 97.96% (48 of 49). Every other relation kind passed at 100%."""
+30), saves 97.96% (48 of 49). Every other relation kind passed at 100%. G2e1 adds prevents:
+97.1% (67 of 69) in `agreement-v7.json`. Threat passed at 100% (45 of 45)."""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
@@ -155,6 +161,9 @@ class Fact:
     """Win-chance points at stake, for engine facts (G2d): the move's cost, a mate, the
     material, the result change or the eval's distance from level. `coach_plan` scores the
     relation facts."""
+    because: bool = False
+    """A certified reason (G2e1): an engine outcome, a probe fact, or a relation the threat or
+    the stopped threat runs through. Only these may back "because" in an answer."""
 
 
 def stake(pawns: float) -> float:
@@ -690,6 +699,12 @@ def facts(
     reasons = _reasons(board, move, san)
     texts += reasons
     tactic = tactic or any(r[0] in TACTIC_REASONS for r in reasons)
+    from premove_chess.coach_why import claim_squares, why
+
+    probes = why(board, move, san, [o for o in (oracle, deep) if o is not None])
+    texts += probes.items
+    impacts |= probes.gains
+    tactic = tactic or bool(probes.items)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
@@ -702,10 +717,18 @@ def facts(
             ("quiet", f"No tactic stands out for {side} or {other}. The position is quiet.")
         )
     kept = [t for t in texts if t[0] not in HELD_KINDS]
-    return [
-        Fact(f"F{i}", t[0], t[1], t[2] if len(t) == 3 else None, impacts.get(t[0], 0.0))
-        for i, t in enumerate(kept, 1)
-    ]
+    # A held probe kind certifies nothing (G2e1).
+    stated = {k: v for k, v in probes.squares.items() if k not in HELD_KINDS}
+    marks = frozenset().union(*stated.values())
+    top = max((probes.gains[k] for k in stated), default=0.0)
+    out = []
+    for i, t in enumerate(kept, 1):
+        claim = t[2] if len(t) == 3 else None
+        through = t[0] in REASON_KINDS and bool(claim_squares(claim) & marks)
+        because = t[0] in CERTAIN_KINDS or through
+        weight = top if through else impacts.get(t[0], 0.0)
+        out.append(Fact(f"F{i}", t[0], t[1], claim, weight, because))
+    return out
 
 
 def template_text(found: Sequence[Fact]) -> str:
