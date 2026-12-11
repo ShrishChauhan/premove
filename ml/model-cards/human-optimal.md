@@ -2,7 +2,7 @@
 
 - Session: H4
 - Date: 2026-12-11
-- Status: RESULTS_STATUS
+- Status: results pending
 
 ## Purpose
 G12 would show a human-optimal hint after a mistake: a move a player of the user's rating would likely find, and nearly as good as the best move. This study measures how often such a move exists. It also checks whether Maia-2's odds rank puzzles and real-game chances by difficulty.
@@ -28,7 +28,9 @@ G12 would show a human-optimal hint after a mistake: a move a player of the user
 - Difficulty prior useful: rho against puzzle rating at -0.3 or below at both Maia ratings.
 
 ## Results
-RESULTS
+Results pending. The full run is on Kaggle (kernel `premove-human-optimal`, version 2). Fetch it with the commands below.
+
+The Kaggle sample run (20 mistakes per band) checked the pipeline only. Its counts are too small to report.
 
 ## Limits
 - Lichess evals in the dump define the mistake. The engine here may disagree on a few positions.
