@@ -19,7 +19,7 @@ G12 would show a human-optimal hint after a mistake: a move a player of the user
 
 ## Method
 - Maia-2 rapid model (maia2 0.11.0, MIT, https://github.com/CSSLab/maia2). `elo_self` is the mover's rating, `elo_oppo` the opponent's. Puzzles use 1200 and 1600 for both.
-- Stockfish from the Kaggle image's Debian archive, 1 thread, 1,000,000 nodes. One full search gives the best move. A second search with `root_moves` scores Maia's top 5. Scores are centipawns from the mover's view. A restricted search that beats the full one becomes the best.
+- Stockfish from the Kaggle image's Debian archive, 1 thread, 500,000 nodes. One full search gives the best move. A second search with `root_moves` scores Maia's top 5. Scores are centipawns from the mover's view. A restricted search that beats the full one becomes the best.
 - Rates per band and k, with 95% Wilson intervals. Spearman rho with average ranks for ties.
 - Code: `premove_ml.human_optimal`. Kaggle kernel `premove-human-optimal`.
 

@@ -24,7 +24,7 @@ The laptop builds these three small Parquet files with DuckDB. `kaggle_run data 
 
 ## Method (`ml/src/premove_ml/human_optimal.py`, new)
 1. Maia-2 rapid model at `elo_self` = the mover's rating and `elo_oppo` = the opponent's. Puzzles use 1200 and 1600 for both.
-2. Engine: Stockfish, 1 thread, 1,000,000 nodes. One search finds the best move and its eval. A second search with `root_moves` scores Maia's top 5 moves. Scores are centipawns from the mover's view, mate as 100,000.
+2. Engine: Stockfish, 1 thread, 500,000 nodes. One search finds the best move and its eval. A second search with `root_moves` scores Maia's top 5 moves. Scores are centipawns from the mover's view, mate as 100,000.
 3. Rates per band and k, with a 95% Wilson interval.
 4. Spearman rho, average ranks for ties:
    - puzzles: Maia probability against puzzle rating, overall and per puzzle rating band of 400 points, for each of the two Maia ratings;

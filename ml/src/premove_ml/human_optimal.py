@@ -46,7 +46,7 @@ PUZZLE_ELOS = (1200, 1600)
 PUZZLE_RATING_BANDS = ((0, 1200), (1200, 1600), (1600, 2000), (2000, 4000))
 MATE_CP = 100_000
 """A mate scores this, minus the moves to mate."""
-NODES = 1_000_000
+NODES = 500_000
 PER_BAND = 2_000
 PUZZLES = 20_000
 MISTAKES_FILE = "h4-mistakes.parquet"
