@@ -49,10 +49,10 @@ CONTROL_DROP = 2
 """A control move lost under this many win-chance points."""
 MAX_EVAL_CP = 300
 """Balanced positions only, so the classical eval never takes its lazy exit."""
-NODES = 200_000
+NODES = 100_000
 LINE_PLIES = 6
 MOVE_CP = 25
-"""A term moves against the mover when its blended delta is this low or lower."""
+"""A term moves against the mover when its blended delta or gap is this low or lower."""
 GATE_TERMS = 3
 GATE_RATE = 0.10
 NOT_CONCEPTS = ("material", "imbalance", "total")
@@ -212,7 +212,11 @@ def _rate(hits: int, n: int) -> float:
 
 
 def term_rates(rows: Sequence[Mapping[str, Any]], version: str) -> dict[str, Any]:
-    """Per group and band: n, and per term the against rate, moved rate, mean delta and gap."""
+    """Per group and band: n, and per term the against and moved rates and means.
+
+    `against` and `moved` read the delta (before to after). `gap_against` reads the gap (played
+    against best), over the rows that have one.
+    """
     cells: dict[str, dict[str, list[Mapping[str, Any]]]] = {}
     for row in rows:
         traced = row["traces"].get(version)
@@ -225,36 +229,37 @@ def term_rates(rows: Sequence[Mapping[str, Any]], version: str) -> dict[str, Any
             terms = {}
             for term in traced[0]["delta"]:
                 d = [t["delta"][term] for t in traced]
-                g = [t["gap"][term] for t in traced]
+                g = [t["gap"][term] for t in traced if t["gap"] is not None]
                 terms[term] = {
                     "against": _rate(sum(x <= -MOVE_CP for x in d), n),
                     "moved": _rate(sum(abs(x) >= MOVE_CP for x in d), n),
                     "mean_delta": round(sum(d) / n, 1),
-                    "mean_gap": round(sum(g) / n, 1),
+                    "gap_against": _rate(sum(x <= -MOVE_CP for x in g), len(g)),
+                    "mean_gap": round(sum(g) / len(g), 1) if g else 0.0,
                 }
             out.setdefault(group, {})[band] = {"n": n, "terms": terms}
     return out
 
 
 def lift(rates: Mapping[str, Any]) -> dict[str, dict[str, float | None]]:
-    """The against rate on positional mistakes over the rate on quiet controls."""
+    """The gap against rate on positional mistakes over the rate on quiet controls."""
     out: dict[str, dict[str, float | None]] = {}
     for band, cell in rates.get("positional", {}).items():
         control = rates.get("control", {}).get(band, {}).get("terms", {})
         out[band] = {}
         for term, stats in cell["terms"].items():
-            base = control.get(term, {}).get("against", 0.0)
-            out[band][term] = round(stats["against"] / base, 2) if base else None
+            base = control.get(term, {}).get("gap_against", 0.0)
+            out[band][term] = round(stats["gap_against"] / base, 2) if base else None
     return out
 
 
 def gate(rates: Mapping[str, Any]) -> dict[str, Any]:
-    """Pass when every band has `GATE_TERMS` concept terms against the mover in 10% or more."""
+    """Pass when every band has `GATE_TERMS` concept terms with a gap against rate of 10% or more."""
     bands = {
         band: sorted(
             t
             for t, s in cell["terms"].items()
-            if t not in NOT_CONCEPTS and s["against"] >= GATE_RATE
+            if t not in NOT_CONCEPTS and s["gap_against"] >= GATE_RATE
         )
         for band, cell in rates.get("positional", {}).items()
     }
@@ -408,27 +413,32 @@ def _search_all(
 
 
 def _trace_rows(rows: list[dict[str, Any]], version: str, tracer: Tracer) -> dict[str, int]:
-    """Add each row's deltas and gaps for one version. Returns the drop counts."""
-    drops = {"check": 0, "lazy": 0}
+    """Add each row's deltas and gaps for one version. Returns the drop counts.
+
+    A row drops when the position before or after the played move has no usable trace. The gap
+    alone is None when the best move gives check or the best line is empty.
+    """
+    drops = {"check": 0, "lazy": 0, "no_gap": 0}
     for row in rows:
         board = chess.Board(row["fen"])
-        played, best = board.copy(stack=False), board.copy(stack=False)
+        played = board.copy(stack=False)
         played.push_uci(row["played"])
+        before, after = (parse_trace(tracer.trace(b.fen())) for b in (board, played))
+        alt = None
         if row["best_line"]:
+            best = board.copy(stack=False)
             best.push_uci(row["best_line"][0])
-        parsed = [parse_trace(tracer.trace(b.fen())) for b in (board, played, best)]
+            alt = parse_trace(tracer.trace(best.fen()))
         traced = None
-        if any(t is None for t in parsed):
+        if before is None or after is None:
             drops["check"] += 1
-        elif any(is_lazy(t) for t in parsed if t is not None):
+        elif is_lazy(before) or is_lazy(after):
             drops["lazy"] += 1
         else:
-            before, after, alt = (t for t in parsed if t is not None)
             p = phase(board)
-            traced = {
-                "delta": deltas(before, after, p, board.turn),
-                "gap": deltas(alt, after, p, board.turn),
-            }
+            gap = None if alt is None or is_lazy(alt) else deltas(alt, after, p, board.turn)
+            drops["no_gap"] += gap is None
+            traced = {"delta": deltas(before, after, p, board.turn), "gap": gap}
         row.setdefault("traces", {})[version] = traced
     return drops
 
@@ -448,7 +458,7 @@ def _flat(row: Mapping[str, Any]) -> dict[str, Any]:
     flat["best_uci"] = row["best_line"][0] if row["best_line"] else None
     for version, traced in row["traces"].items():
         for kind, key in (("delta", "d"), ("gap", "g")):
-            for term, value in (traced or {}).get(kind, {}).items():
+            for term, value in ((traced or {}).get(kind) or {}).items():
                 flat[f"{version}_{term}_{key}"] = value
     return flat
 

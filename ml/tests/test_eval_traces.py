@@ -179,7 +179,7 @@ def test_term_rates_count_against_and_moved() -> None:
     rows = [
         _row("positional", "1200", {"mobility": -30, "space": 30}),
         _row("positional", "1200", {"mobility": -10, "space": -25}),
-        _row("control", "1200", {"mobility": -40, "space": 0}),
+        _row("control", "1200", {"mobility": -60, "space": 0}),
         _row("control", "1200", {"mobility": 0, "space": 0}),
         {"group": "positional", "band": "1200", "traces": {"sf15": None}},
     ]
@@ -187,17 +187,28 @@ def test_term_rates_count_against_and_moved() -> None:
     cell = rates["positional"]["1200"]
     assert cell["n"] == 2
     assert cell["terms"]["mobility"] == {
-        "against": 0.5, "moved": 0.5, "mean_delta": -20.0, "mean_gap": -10.0
+        "against": 0.5, "moved": 0.5, "mean_delta": -20.0, "gap_against": 0.0, "mean_gap": -10.0
     }  # fmt: skip
     assert cell["terms"]["space"]["against"] == 0.5
     assert cell["terms"]["space"]["moved"] == 1.0
-    assert et.lift(rates)["1200"]["mobility"] == 1.0
+    assert rates["control"]["1200"]["terms"]["mobility"]["gap_against"] == 0.5
+    assert et.lift(rates)["1200"]["mobility"] == 0.0
     assert et.lift(rates)["1200"]["space"] is None
+
+
+def test_term_rates_skip_rows_without_a_gap() -> None:
+    row = _row("positional", "1200", {"mobility": -60})
+    row["traces"]["sf15"]["gap"] = None
+    rows = [row, _row("positional", "1200", {"mobility": -60})]
+    terms = et.term_rates(rows, "sf15")["positional"]["1200"]["terms"]
+    assert terms["mobility"]["against"] == 1.0
+    assert terms["mobility"]["gap_against"] == 1.0
+    assert terms["mobility"]["mean_gap"] == -30.0
 
 
 def test_gate_needs_three_terms_in_every_band() -> None:
     def cell(against: dict[str, float]) -> dict[str, Any]:
-        return {"n": 10, "terms": {t: {"against": a} for t, a in against.items()}}
+        return {"n": 10, "terms": {t: {"gap_against": a} for t, a in against.items()}}
 
     three = {"mobility": 0.2, "space": 0.1, "king_safety": 0.3, "material": 0.9}
     two = {"mobility": 0.2, "space": 0.09, "king_safety": 0.3, "imbalance": 0.5}

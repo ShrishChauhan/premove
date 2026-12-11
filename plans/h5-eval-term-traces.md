@@ -17,7 +17,8 @@
 - Positional mistake: neither the best line (best move, then its PV) nor the played line (played move, then the reply PV) changes the material balance. Material counts P 1, N 3, B 3, R 5, Q 9.
 - Term value: the trace's Total column (White minus Black), MG and EG, in centipawns. It is blended with our own phase: non-pawn material over 62, capped at 1. The phase comes from the position before the move, so a delta reflects the term only.
 - Delta: the blended term after the move minus before, from the mover's view. A term "moves against the mover" when its delta is -25 cp or lower.
-- Gap: the term after the played move minus after the engine best. Reported beside the delta.
+- Gap: the term after the played move minus after the engine best, from the mover's view. Both positions have the opponent to move.
+- Change after the sample run (n = 5 per band, before any full result): the delta mixes in the side-to-move flip. Threats and king safety rose by 30 cp on average across positional mistakes, since any move creates threats. The gap compares two positions with the same side to move. So the gap is the main measure and the gate reads it. The delta stays in the report, as the brief asked.
 
 ## Data
 - Dump positions v2, 2026-11, rapid (CC0). v1 holds only players rated 1600 or more. v2 has an 800 floor, so it covers the 1200 band.
@@ -34,7 +35,7 @@
 - The kernel clones `official-stockfish/Stockfish` at tags `sf_11` and `sf_15` into `/tmp` and builds with `make build ARCH=x86-64-modern`. Nothing lands in `/kaggle/working`, so `fetch` never downloads a binary.
 - Each binary runs as a separate process. The module sends `position fen` and `eval` and parses the text. No Stockfish code is copied. Trace formats come from each tag's `evaluate.cpp`.
 - 15 gets `setoption name Use NNUE value false`. Its classical table prints either way. The option makes its final line classical too.
-- Short lines use the Kaggle image's Debian Stockfish (`apt`), 1 thread, 200,000 nodes, as in H4.
+- Short lines use the Kaggle image's Debian Stockfish (`apt`), 1 thread, 100,000 nodes. The sample searched at about 1.3 s per 200,000 nodes, so the full run halves them.
 
 ## Method (`ml/src/premove_ml/eval_traces.py`, new)
 1. `parse_trace`: text to `{term: (white, black, total)}`, each a (MG, EG) pair in cp. Handles both table layouts, `----` cells and the in-check line.
@@ -46,13 +47,13 @@
 7. Output: `eval-traces-v1/report.json`, `rows.parquet` (no names, no player ids), `manifest.json`. `fetch` logs one MLflow run in `eval-traces`.
 
 ## Gate (set before the run)
-- Weak labels usable: for both versions, at least 3 terms other than Material and Imbalance move against the mover in 10% or more of positional mistakes, in every band.
-- The card also reports lift. A term with lift under 1.5 moves on good moves too, so the card marks it a weak label at best.
+- Weak labels usable: for both versions, at least 3 terms other than Material and Imbalance have a gap of -25 cp or lower in 10% or more of positional mistakes, in every band.
+- The card also reports lift. Lift is the gap rate on positional mistakes over the gap rate on quiet controls. A term with lift under 1.5 moves on good moves too, so the card marks it a weak label at best.
 
 ## Kaggle job
 - New job `traces` in `kaggle_run`: kernel `premove-eval-traces`, 4 workers, `apt` stockfish, args `--engine /usr/games/stockfish --build-dir /tmp/sf`.
 - `data --job traces` stages the one input file.
-- Sample run with `--limit 20`, then the full run. Expected time: about 13,000 rows times 2 searches at 200,000 nodes, near 40 minutes on 4 cores.
+- Sample run with `--limit 20`, then the full run. Expected time: about 13,000 rows times 2 searches at 100,000 nodes, near 75 minutes on 4 cores.
 
 ## Steps (tests first)
 1. `ml/tests/test_eval_traces.py`, with hand-written trace fixtures in both formats:
