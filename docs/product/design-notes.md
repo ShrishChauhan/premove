@@ -319,3 +319,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) H1b: FSRS-6 on repeats ranks a little better than the gap alone. It predicts 89% recall where players find 74%. Fixed interval rates calibrate. No FSRS scheduling until users give real reviews.
 - (Dec 11) G5a: 11 concept detectors from the board alone, cited to the Chessprogramming wiki. Backward pawns leave out isolated ones. Holes use files c to f only. Weak back rank waits: it needs mate threats.
 - (Dec 11) G2e1: threat and prevention facts come from null-move probes at both depths. Only capture or check threats count. A reason word needs a certified fact. Prevents agrees 97.1% with the judge, so it is held.
+- (Dec 11) G5b: the 11 concept detectors in TypeScript. Both ports pass concepts.json and its colour mirror. Pawn attacks use geometry, as python-chess does.
