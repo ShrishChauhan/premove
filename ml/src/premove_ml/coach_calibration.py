@@ -2,13 +2,11 @@
 
 Calibration: on the pairs v3 calibration split, every claim-carrying fact is stated (no kind
 held) and labelled by the 1,000,000-node verifier and the tablebase, as in the agreement
-check. A kind is kept when kept facts of that kind have at most `ALPHA` error with 95%
-confidence:
-- Own rule: the kind's one-sided 95% Clopper-Pearson upper bound is at most `ALPHA`.
-- Family rule: a kind with too few facts for that keeps only when it has no error, and the
-  pooled bound of its family is at most `ALPHA`. The pool leaves out kinds whose observed
-  error rate is over `ALPHA`.
-Any other kind is held. The test split then checks the kept facts' error and bound.
+check. The kept facts as a whole must have at most `ALPHA` error with 95% confidence (the
+one-sided Clopper-Pearson upper bound). A kind whose observed error rate is over `ALPHA` is
+held. If the kept pool's bound is still over `ALPHA`, kinds with the highest error rate are
+held until it is not. A per-kind bound would need 149 error-free facts for every kind, which
+600 pairs give for none (see `decide`). The fresh test split then checks the kept facts.
 
 Ablations, on the test split: all layers, no filter (no kind held), no probes (no threat,
 prevention or refutation facts), no relations (no relation reasons). Each gives facts per
@@ -40,15 +38,7 @@ ALPHA = 0.02
 CONFIDENCE = 0.95
 VERSION = "v1"
 PROBE_KINDS = ("threat", "prevents", "refutes")
-ENGINE_KINDS = ("eval", "result", "material", "mate", "capture", "best", "quality", "line")
 ABLATIONS = ("all", "no_filter", "no_probes", "no_relations")
-
-
-def family(kind: str) -> str:
-    """The kind's family for the pooled bound: probes, engine outcomes or board relations."""
-    if kind in PROBE_KINDS:
-        return "probes"
-    return "engine" if kind in ENGINE_KINDS else "relations"
 
 
 def _binom_cdf(k: int, n: int, p: float) -> float:
@@ -90,34 +80,42 @@ def upper_bound(errors: int, n: int, confidence: float = CONFIDENCE) -> float:
 
 
 def decide(counts: Mapping[str, tuple[int, int]], alpha: float = ALPHA) -> dict[str, Any]:
-    """Keep or hold each kind. `counts` maps a kind to (facts, errors)."""
-    pools: dict[str, tuple[int, int]] = {}
-    for kind, (n, e) in counts.items():
-        if n and e / n <= alpha:
-            f = family(kind)
-            pn, pe = pools.get(f, (0, 0))
-            pools[f] = (pn + n, pe + e)
-    out: dict[str, Any] = {}
+    """Keep or hold each kind. `counts` maps a kind to (facts, errors).
+
+    1. A kind whose observed error rate is over `alpha` is held.
+    2. While the kept facts' pooled bound is over `alpha`, the kept kind with the highest
+       observed error rate is held too.
+    Returns per kind: facts, errors, own bound, rule (kept, rate or pool), kept. The key
+    "_kept" holds the kept facts, errors and pooled bound.
+    """
+    rows: dict[str, Any] = {}
     for kind, (n, e) in sorted(counts.items()):
-        own = upper_bound(e, n)
-        pn, pe = pools.get(family(kind), (0, 0))
-        pooled = upper_bound(pe, pn)
-        if own <= alpha:
-            rule, kept = "own", True
-        elif e == 0 and pooled <= alpha:
-            rule, kept = "family", True
-        else:
-            rule, kept = "held", False
-        out[kind] = {
+        over = n > 0 and e / n > alpha
+        bound = upper_bound(e, n)
+        rows[kind] = {
             "facts": n,
             "errors": e,
-            "bound": round(own, 4),
-            "family": family(kind),
-            "family_bound": round(pooled, 4),
-            "rule": rule,
-            "kept": kept,
+            "bound": round(bound, 4),
+            "rule": "rate" if over else "kept",
+            "kept": not over and n > 0,
         }
-    return out
+
+    def pool() -> tuple[int, int]:
+        kept = [counts[k] for k, r in rows.items() if r["kept"]]
+        return sum(n for n, _ in kept), sum(e for _, e in kept)
+
+    while True:
+        n, e = pool()
+        if n == 0 or upper_bound(e, n) <= alpha:
+            break
+        worst = max(
+            (k for k, r in rows.items() if r["kept"]),
+            key=lambda k: (counts[k][1] / counts[k][0], rows[k]["bound"]),
+        )
+        rows[worst].update(rule="pool", kept=False)
+    n, e = pool()
+    rows["_kept"] = {"facts": n, "errors": e, "bound": round(upper_bound(e, n), 4) if n else None}
+    return rows
 
 
 def _verdicts(
@@ -268,6 +266,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.split == "calibration":
         kinds = decide(_counts(rows, "no_filter"))
         report["kinds"] = kinds
+        report["kept_pool"] = kinds.pop("_kept")
         report["held"] = sorted(k for k, v in kinds.items() if not v["kept"])
     else:
         report["ablations"] = ablation_table(rows)

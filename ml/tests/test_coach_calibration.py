@@ -13,7 +13,6 @@ from premove_ml.coach_calibration import (
     ABLATIONS,
     ALPHA,
     decide,
-    family,
     pair_rows,
     upper_bound,
 )
@@ -31,25 +30,23 @@ def test_upper_bound_matches_known_values() -> None:
 
 def test_keep_rule() -> None:
     counts = {
-        "fork": (200, 0),  # own bound under 2%
-        "pin": (30, 0),  # too few, no error, family holds it
-        "skewer": (30, 1),  # too few, one error
-        "attacks": (400, 2),  # own bound 1.6%: kept
-        "battery": (400, 12),  # own bound well over 2%
-        "threat": (40, 0),  # probes family is small: held
+        "fork": (200, 0),
+        "pin": (30, 0),
+        "hanging": (90, 16),  # 18% observed: held on rate
+        "threat": (120, 2),  # 1.7% observed: kept
+        "eval": (0, 0),  # no facts: not kept, not counted
     }
     out = decide(counts)
-    assert out["fork"]["kept"] and out["pin"]["kept"] and out["attacks"]["kept"]
-    assert not out["skewer"]["kept"] and not out["battery"]["kept"]
-    assert not out["threat"]["kept"]
-    assert out["pin"]["rule"] == "family"
-    assert out["fork"]["rule"] == "own"
+    assert out["fork"]["kept"] and out["pin"]["kept"] and out["threat"]["kept"]
+    assert out["hanging"]["rule"] == "rate" and not out["eval"]["kept"]
+    assert out["_kept"]["facts"] == 350 and out["_kept"]["bound"] <= ALPHA
 
 
-def test_families() -> None:
-    assert family("fork") == "relations"
-    assert family("eval") == "engine"
-    assert family("refutes") == "probes"
+def test_pool_rule_holds_the_worst_kind() -> None:
+    # 2.0% and 0% observed: both pass the rate rule, but the pool bound is over 2%.
+    out = decide({"saves": (100, 2), "pin": (200, 0)})
+    assert out["saves"]["rule"] == "pool"
+    assert out["pin"]["kept"]
 
 
 def test_ablations_change_the_stated_facts() -> None:
