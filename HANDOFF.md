@@ -34,4 +34,4 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Next step (first thing the next session does)
 1. Finish the G2d2 run when the Groq budget resets, then G2d3.
-2. G2d2 rest of the Groq run, then G2f2: the LLM run on pairs-v3-test. The hand audit waits for Shrish.
+2. G2f2 runs daily at 15:30 IST until pairs-v3-test finishes (plan `plans/g2f2-coach-llm-gate.md`). Do not switch the main checkout's branch during a run. Then score, card, and G2d3. The hand audit waits for Shrish.
