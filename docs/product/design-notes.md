@@ -328,3 +328,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 12) G2f1: kept coach facts show 0 errors in 273 on 200 fresh pairs (95% bound 1.1%). The keep rule bounds the kept pool, not each kind: no kind reached 149 clean facts. Held kinds stay hanging, saves and prevents.
 - (Dec 12) H5: Stockfish 11 and 15 eval traces give three weak labels: threats, king safety and mobility. Each falls by 25 cp against the best move in 11% to 32% of positional mistakes in every band. Pawn terms move in 3% or fewer.
 - (Dec 12) G2d2 stops at 53 pairs on prompts v6 (plan and template both 1.8% error). G2f2 runs the template and plan arms on the 200 fresh pairs with prompts v8 and decides G2d3.
+- (Dec 13) G5d: concept detectors against STS v6. 7th rank passes (44%, lift 72). Open files (25%) and knight outposts (29%) miss the 40% gate: no diagonal detector, and STS3 includes repositioning. Detectors stay board facts, not move reasons.

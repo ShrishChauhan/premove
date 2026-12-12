@@ -13,6 +13,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 - `premove_chess/coach_why.py`: null-move threat and prevention probes, both depths, capture or check threats only.
 - `Fact.because` and `CERTAIN_KINDS`. Sentence check v2 lets a reason word stand only on a certified fact. Plan listing marks them. Prompts v7.
 - Agreement v7: threat 100% (45). prevents 97.1% (67 of 69), so it joins `HELD_KINDS`. A held probe certifies nothing.
+- G5d: STS v6 agreement (7th rank passes, open files and outposts fail the 40% gate). Label sheet `ml/data/sts/label-sheet-v1.csv` is with Shrish.
 - G2f1: pairs v3 (600 calibration, 200 fresh test). Kept facts: 0 errors in 273 on test, bound 1.1%. Held kinds unchanged. Cloud eval falls back on network errors. Calibration rows resume from a checkpoint.
 - G2e3b: `web/lib/coach/why.ts` searches the threat and forbid positions. `Engine.analyze` takes `searchMoves`. Prevention positions wait while it is held.
 - G2e3a: `ExplainRequest.positions` (6) and `forbids` (2), validated. The API oracle keys rows by position, not move counters. Body cap 8 KiB. Client regenerated.
