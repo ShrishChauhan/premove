@@ -52,7 +52,7 @@ hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded a
 Cache keys change with each version."""
 PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
-PAIR_SETS = ("v1", "v2")
+PAIR_SETS = ("v1", "v2", "v3")
 """v2: fresh test pairs for the gate (Cowork review, Dec 1, 2026)."""
 ARMS = ("raw", "grounded_pre", "grounded_post", "template", "plan")
 JUDGED_ARMS = ("raw", "grounded_pre", "template", "plan")
@@ -61,6 +61,8 @@ RUN_ARMS = ("all", "template", "plan")
 """Arms with their own judge call. `grounded_post` reuses the `grounded_pre` claims."""
 SIZES = {"validation": (6, 4), "test": (50, 50)}
 """Puzzle pairs and dump pairs per split."""
+SIZES_V3 = {"calibration": (300, 300), "test": (100, 100)}
+"""Pairs v3 (G2f): a calibration set from the validation sources and 200 fresh test pairs."""
 MONTH = "2026-10"
 FACTS_NODES = 100_000
 DEEP_NODES = 300_000
@@ -517,6 +519,8 @@ def build_pairs(
     month: str = MONTH,
     used: set[str] | None = None,
     window: int = 1,
+    sizes: tuple[int, int] | None = None,
+    source: str | None = None,
 ) -> list[Pair]:
     """The fixed pairs of a split, by md5 order. Puzzles first, then dump positions.
 
@@ -526,8 +530,12 @@ def build_pairs(
         month: The dump month.
         used: Positions (`position_key`) to skip. Pairs v2 skips every v1 position.
         window: Candidates read per quota slot. Pairs v1 used 1. A skip needs more.
+        sizes: Puzzle and dump pairs. Default `SIZES[split]`.
+        source: The data split to read. Default `split`. The v3 calibration set reads the
+            validation sources.
     """
-    n_puzzle, n_dump = SIZES[split]
+    n_puzzle, n_dump = sizes or SIZES[split]
+    split = source or split
     con = _connect()
     try:
         puzzles = con.execute(
@@ -591,11 +599,17 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
 
     Pairs v2 holds fresh test pairs only: the same rule and sources as v1, with no position
     from the v1 validation or test pairs. Prompt work read v1 errors, so v2 carries the gate.
+    Pairs v3 (G2f) skips every v1 and v2 position. Its calibration split reads the validation
+    sources, and its 200 test pairs carry the G2f gate.
     """
     if version not in PAIR_SETS:
         raise ValueError(f"Unknown pairs version {version}.")
     if version == "v2" and split != "test":
         raise ValueError("Pairs v2 exists for the test split only.")
+    if version == "v3" and split not in SIZES_V3:
+        raise ValueError("Pairs v3 exists for the calibration and test splits only.")
+    if version != "v3" and split == "calibration":
+        raise ValueError("Only pairs v3 has a calibration split.")
     path = pairs_path(split, out_dir, version)
     if not path.exists():
         if version == "v1":
@@ -604,7 +618,14 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
             used = {
                 position_key(p.fen) for s in ("validation", "test") for p in load_pairs(s, out_dir)
             }
-            pairs = build_pairs(split, used=used, window=4)
+            if version == "v3":
+                used |= {position_key(p.fen) for p in load_pairs("test", out_dir, "v2")}
+                source = "validation" if split == "calibration" else "test"
+                pairs = build_pairs(
+                    split, used=used, window=4, sizes=SIZES_V3[split], source=source
+                )
+            else:
+                pairs = build_pairs(split, used=used, window=4)
         write_pairs(path, pairs)
     return [Pair(**json.loads(line)) for line in path.read_text("utf-8").splitlines()]
 

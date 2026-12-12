@@ -617,6 +617,7 @@ def facts(
     oracle: Oracle,
     deep: Oracle | None = None,
     tablebase: Tablebase | None = None,
+    held: Sequence[str] | None = None,
 ) -> list[Fact]:
     """The facts for one move.
 
@@ -631,6 +632,7 @@ def facts(
         tablebase: Exact outcomes (G2b). When it knows the position after the move, the eval
             fact states the result with best play instead of a win chance, and a `result`
             fact says when the move changes the result.
+        held: Fact kinds never stated. Default `HELD_KINDS`. The calibration passes none.
 
     Returns:
         Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
@@ -753,9 +755,10 @@ def facts(
         texts.append(
             ("quiet", f"No tactic stands out for {side} or {other}. The position is quiet.")
         )
-    kept = [t for t in texts if t[0] not in HELD_KINDS]
+    hold = HELD_KINDS if held is None else held
+    kept = [t for t in texts if t[0] not in hold]
     # A held probe kind certifies nothing (G2e1).
-    stated = {k: v for k, v in probes.squares.items() if k not in HELD_KINDS}
+    stated = {k: v for k, v in probes.squares.items() if k not in hold}
     marks = frozenset().union(*stated.values())
     top = max((probes.gains[k] for k in stated), default=0.0)
     out = []
