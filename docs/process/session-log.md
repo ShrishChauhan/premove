@@ -141,3 +141,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-12 | G2f1: fact calibration and ablations | pairs v3, kept-pool rule, test check pass at 1.1% bound, ablations, cloud eval network fallback, resumable rows | G2d2 Groq run, then G2f2
 2026-12-12 | H5: eval term traces as weak concept labels | eval_traces.py, kaggle traces job (Stockfish 11 and 15 built under /tmp), Kaggle run 1 h. Gate passed: threats, king safety, mobility | Shrish reviews PR
 2026-12-12 | G2f2 plan: LLM gate on fresh pairs | G2d2 folded into G2f2, daily Groq loop started | score, card, G2d3
+2026-12-13 | G5d: STS agreement and label sheet | STS v6 (MIT), gain rule, 1 of 3 themes pass, 50-position sheet sent | Hand labels from Shrish, G2f2 scoring
