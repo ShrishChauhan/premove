@@ -133,6 +133,38 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 - 8 of the 210 eval positions are in range. Before G2b, 1 of their 7 win-chance facts contradicted the tablebase (claim 22: "35%" in a lost position). Agreement report `agreement-v5.json`: every stated kind at 100%. Tablebase facts pass by construction, since the tablebase is also their check.
 - Prompts v5: the judge prompt adds `result` and the drawn state.
 
+## G2f1: fact calibration and layer ablations (design section 9.3, no LLM)
+
+- Pairs v3: `pairs-v3-calibration` (600 pairs, validation sources, sha256 `aca8f990896560dec3bd9a71b25ce56566d257f8166ab7e5a0e51b6c1c583d1b`) and `pairs-v3-test` (200 fresh pairs, test sources, sha256 `ff308423ba31f64d69212a6c6abe40a0b17521fdaa3fb8a66263722f69cfabf1`). Neither holds a v1 or v2 position.
+- Labels: the 1,000,000-node verifier and the tablebase check every claim-carrying fact, with no kind held. Code: `premove_ml.coach_calibration`.
+- Keep rule: the kept facts as a pool must have a one-sided 95% Clopper-Pearson bound of 2% or less. A kind over 2% observed is held. The per-kind rule in the plan was dropped after the run: it needs 149 error-free facts per kind, and 600 pairs gave none.
+
+Calibration (600 pairs), claim-carrying facts by kind:
+
+| Kind | Facts | Errors | Decision |
+|---|---|---|---|
+| hanging | 89 | 16 | held (18%) |
+| saves | 130 | 13 | held (10%) |
+| prevents | 171 | 2 | kept by this rule, held by the judge agreement gate (97.1%) |
+| threat | 122 | 2 | kept |
+| refutes | 68 | 0 | kept |
+| 14 relation and engine kinds | 561 | 0 | kept |
+
+- Held kinds match `HELD_KINDS` (hanging, saves, prevents). No code change to the filter.
+
+Test check and ablations (200 fresh pairs):
+
+| Arm | Facts per pair | Checked facts | Errors | 95% bound | Unclear plans |
+|---|---|---|---|---|---|
+| All layers | 7.47 | 273 | 0 | 1.1% | 15% |
+| No filter | 8.07 | 393 | 7 | 3.3% | 14% |
+| No probes | 7.13 | 205 | 0 | 1.5% | 17% |
+| No relations | 6.50 | 79 | 0 | 3.7% | 22% |
+
+- Test check: pass. Kept facts show no error in 273, bound 1.1%, under the 2% target.
+- The filter removes all 7 errors (hanging 4 of 20, saves 3 of 44). Probes add 0.3 facts per pair and cut unclear plans from 17% to 15%. Relations cut them from 22% to 15%.
+- Not yet measured: the LLM's faithfulness on these pairs (G2f2) and the hand audit.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

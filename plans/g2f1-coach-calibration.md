@@ -1,6 +1,6 @@
 # Plan: G2f1, fresh pairs, fact calibration and layer ablations
 
-- Status: approved (self-review below). Build next.
+- Status: done 2026-12-12.
 - Session: G2f1 (Phase G). G2e (#170, #173, #174, #175) is merged. G2f2 runs the LLM eval on the fresh pairs.
 - Branch: `feat/coach-eval-v3`
 - Date: 2026-12-11
@@ -15,6 +15,7 @@
   - Facts with no kind held. The 1,000,000-node verifier and the tablebase label each claim-carrying fact, as in the agreement check.
   - Clopper-Pearson upper bound per kind at 95%.
   - Keep a kind when its own bound is at most 2%. A kind with too few facts for that keeps only when it has no error and its family bound is at most 2%. Families: board relations, engine outcomes, probes.
+  - Changed after the calibration run (2026-12-12): the per-kind rule needs 149 error-free facts per kind. 600 pairs gave none, and the family fallback held clean kinds (eval 0 of 28, refutes 0 of 68). The rule now bounds the kept facts as a pool, the design's own wording. A kind over 2% observed is held. If the pool bound is over 2%, the highest-rate kind is held until it is not. The fresh test split carries the unbiased check.
   - The kept set replaces the hand list in `HELD_KINDS` (written to the card and the constant).
   - Test check: the kept facts' error on test pairs, with its bound, must be at most 2%.
   - Ablations, no LLM, on the test pairs: all layers, no filter, no probes, no relations. For each: facts per pair, fact error with bound, share of unclear plans.

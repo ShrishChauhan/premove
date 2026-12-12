@@ -137,3 +137,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-11 | G2e2: refutation facts from forbid probes | analyse_without on oracles, refutes fact and judge type, agreement v8 | G2d2 rest, G2d3, G2e3
 2026-12-11 | G2e3a: probe positions on the coach request | positions and forbids fields, position-keyed oracle, DictOracle forbid rows, 8 KiB cap, client regenerated | G2e3b browser searches
 2026-12-11 | G2e3b: browser probe search | whyProbes, searchmoves on the worker engine | G2f judge v3
+2026-12-12 | G2f1: fact calibration and ablations | pairs v3, kept-pool rule, test check pass at 1.1% bound, ablations, cloud eval network fallback, resumable rows | G2d2 Groq run, then G2f2

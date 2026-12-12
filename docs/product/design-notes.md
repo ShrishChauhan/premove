@@ -324,3 +324,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) G2e2: refutation is a forbid probe. For a mistake or blunder, forbidding the reply must raise the mover's win chance by 10 points at both depths. Refutes agrees 100% with the judge (26 of 26).
 - (Dec 11) G2e3a: the coach request carries up to 6 probe positions and 2 forbid probes. The API checks every FEN, line and forbidden move, and keys rows by position so move counters never miss. Body cap 8 KiB.
 - (Dec 11) G2e3b: the browser searches the threat pair and the forbid probe, up to 3 extra searches per explained move. Prevention positions are not searched while prevents is held.
+- (Dec 12) G2f1: kept coach facts show 0 errors in 273 on 200 fresh pairs (95% bound 1.1%). The keep rule bounds the kept pool, not each kind: no kind reached 149 clean facts. Held kinds stay hanging, saves and prevents.
