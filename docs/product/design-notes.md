@@ -322,6 +322,8 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 11) G5b: the 11 concept detectors in TypeScript. Both ports pass concepts.json and its colour mirror. Pawn attacks use geometry, as python-chess does.
 - (Dec 11) G5c: 9 pawn structure classes from pawns alone, each named for the side that holds it. Patterns follow the Wikipedia pawn structure diagrams. Open and closed centre stay in board_tags.center.
 - (Dec 11) G2e2: refutation is a forbid probe. For a mistake or blunder, forbidding the reply must raise the mover's win chance by 10 points at both depths. Refutes agrees 100% with the judge (26 of 26).
+- (Dec 11) H4: G12 is a go. Maia-2's top 3 hold a move within 50 cp of the best after 80% of mistakes at 1200 and 1600. Maia odds rank puzzles at rho -0.47.
 - (Dec 11) G2e3a: the coach request carries up to 6 probe positions and 2 forbid probes. The API checks every FEN, line and forbidden move, and keys rows by position so move counters never miss. Body cap 8 KiB.
 - (Dec 11) G2e3b: the browser searches the threat pair and the forbid probe, up to 3 extra searches per explained move. Prevention positions are not searched while prevents is held.
 - (Dec 12) G2f1: kept coach facts show 0 errors in 273 on 200 fresh pairs (95% bound 1.1%). The keep rule bounds the kept pool, not each kind: no kind reached 149 clean facts. Held kinds stay hanging, saves and prevents.
+- (Dec 12) H5: Stockfish 11 and 15 eval traces give three weak labels: threats, king safety and mobility. Each falls by 25 cp against the best move in 11% to 32% of positional mistakes in every band. Pawn terms move in 3% or fewer.

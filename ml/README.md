@@ -196,6 +196,39 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job dump
 4. When the kernel is complete, `status` downloads only `progress.json`. `status` and `fetch` print "stopped early, N of about M shards" when the job stopped on its time limit. Such a run is not complete.
 5. `fetch` moves new shards under `ml/data/dumps/` and logs each manifest in the `dump-extract` MLflow experiment.
 
+### The human-optimal job (H4)
+
+`--job human` runs `premove_ml.human_optimal` in the private kernel `premove-human-optimal`. The card is `model-cards/human-optimal.md`.
+
+```
+uv run --package premove-ml python -m premove_ml.human_optimal --build --dump-dir <positions-v2 month> --attempts-dir <attempts-v1 month>
+uv run --package premove-ml python -m premove_ml.kaggle_run data --job human
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job human
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job human
+```
+
+1. `--build` writes three small files to `ml/data/human/inputs-v1/`: mistakes, puzzles and H0 attempts. It prints counts only.
+2. `data --job human` uploads them as the private dataset `premove-human-optimal-v1`.
+3. The kernel installs Stockfish with apt and maia2 with `--no-deps`. maia2 0.11.0 declares Python below 3.13, and Kaggle runs 3.13. maia2 downloads its weights from Google Drive and checks their sha256.
+4. `fetch` places `report.json`, row files and the manifest under `ml/data/human/`. It logs the `human-optimal` MLflow run.
+
+A laptop check needs no maia2: `--limit 5 --fake-maia --engine <repo>/node_modules/stockfish/bin/stockfish-19-lite-single.js --nodes 20000`.
+
+### The eval traces job (H5)
+
+`--job traces` runs `premove_ml.eval_traces` in the private kernel `premove-eval-traces`. The card is `model-cards/eval-traces.md`.
+
+```
+uv run --package premove-ml python -m premove_ml.eval_traces --build --dump-dir <positions-v2 month>
+uv run --package premove-ml python -m premove_ml.kaggle_run data --job traces
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job traces
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job traces
+```
+
+1. `--build` writes `ml/data/traces/inputs-v1/h5-positions.parquet`: mistakes and controls per band. It prints counts only.
+2. The kernel builds Stockfish 11 and 15 from the official tags under `/tmp`. The GPL binaries never reach the kernel output, the laptop or the repo.
+3. The run has no laptop mode. It needs `--build-dir`, which only the Kaggle job passes.
+
 ## Train the theme models
 
 ```

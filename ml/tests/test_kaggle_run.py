@@ -325,3 +325,86 @@ def test_status_and_fetch_follow_the_month(setup: Callable[..., FakeShell], comm
 def test_month_is_for_the_dump_job_only(setup: Callable[..., FakeShell]) -> None:
     setup()
     assert main(["push", "--user", USER, "--month", "2026-11"]) == 1
+
+
+# The human-optimal job (H4)
+
+
+def test_push_human_writes_maia_and_stockfish_installs(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "human", "--user", USER, "--limit", "5"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.human_optimal"
+    assert job["inputs"] == {"--mistakes": "h4-mistakes.parquet"}
+    assert job["no_deps"] == ["maia2==0.11.0"]
+    assert job["apt"] == ["stockfish"]
+    assert "einops" in job["requirements"]
+    assert job["args"] == ["--engine", "/usr/games/stockfish", "--limit", "5"]
+    meta = kernel_metadata(USER, "human")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-human-optimal-v1"]
+
+
+def test_theme_job_json_has_no_extra_installs(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--user", USER]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert "no_deps" not in job and "apt" not in job
+
+
+def test_data_human_stages_the_three_input_files(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["data", "--job", "human", "--user", USER]) == 1
+    inputs = data / "human" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    for name in ("h4-mistakes.parquet", "h4-puzzles.parquet", "h4-attempts.parquet"):
+        (inputs / name).write_bytes(b"parquet")
+    assert main(["data", "--job", "human", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-human-optimal-v1"
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "dataset-metadata.json",
+        "h4-attempts.parquet",
+        "h4-mistakes.parquet",
+        "h4-puzzles.parquet",
+    ]
+
+
+# The eval traces job (H5)
+
+
+def test_push_traces_builds_stockfish_under_tmp(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "traces", "--user", USER, "--limit", "20"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.eval_traces"
+    assert job["inputs"] == {"--positions": "h5-positions.parquet"}
+    assert job["apt"] == ["stockfish"]
+    assert job["args"] == [
+        "--engine", "/usr/games/stockfish", "--build-dir", "/tmp/sf", "--limit", "20"
+    ]  # fmt: skip
+    meta = kernel_metadata(USER, "traces")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-eval-traces-v1"]
+
+
+def test_data_traces_stages_the_input_file(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["data", "--job", "traces", "--user", USER]) == 1
+    inputs = data / "traces" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "h5-positions.parquet").write_bytes(b"parquet")
+    assert main(["data", "--job", "traces", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-eval-traces-v1"
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "dataset-metadata.json",
+        "h5-positions.parquet",
+    ]
+
+
+def test_data_refuses_the_dump_job(setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["data", "--job", "dump", "--user", USER]) == 1

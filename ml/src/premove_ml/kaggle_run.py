@@ -1,13 +1,15 @@
 """Run a long ML job on Kaggle CPU through the kaggle CLI.
 
 Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
-runs the dump extraction.
+runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
+the H5 eval term traces.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run status --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run fetch --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --job dump --user <name>
+    uv run --package premove-ml python -m premove_ml.kaggle_run data --job human --user <name>
 
 The kaggle CLI 1.8.0 or later reads its token from `~/.kaggle/access_token.txt`. This module
 never reads the token. Every Kaggle call goes through the CLI.
@@ -27,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from premove_ml import dump_extract, theme_features
+from premove_ml import dump_extract, eval_traces, human_optimal, theme_features
 from premove_ml.features import FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.theme_features import _code_state
@@ -40,6 +42,12 @@ WHEEL_PACKAGES = ("premove-chess", "premove-ml")
 
 PUZZLE_DATASET = "premove-puzzles-v1"
 """Private dataset with the laptop's `puzzles.parquet` and its manifest. Uploaded once."""
+
+HUMAN_DATASET = "premove-human-optimal-v1"
+"""Private dataset with the three H4 input files from `human_optimal --build`."""
+
+TRACES_DATASET = "premove-eval-traces-v1"
+"""Private dataset with the H5 input file from `eval_traces --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -70,6 +78,12 @@ class Job:
     inputs: dict[str, str] = field(default_factory=dict)
     """Job flag to file name. The kernel finds each file under /kaggle/input."""
     args: tuple[str, ...] = ()
+    requirements: tuple[str, ...] = ()
+    """Packages besides the ml dependencies."""
+    no_deps: tuple[str, ...] = ()
+    """Packages pip installs with --no-deps and --ignore-requires-python."""
+    apt: tuple[str, ...] = ()
+    """Debian packages the kernel installs."""
 
 
 JOBS = {
@@ -93,6 +107,36 @@ JOBS = {
         limit_flag="--limit-games",
         log_manifest=dump_extract.log_manifest,
         args=("--month", DUMP_MONTH, "--stop-after-s", str(DUMP_STOP_AFTER_S)),
+    ),
+    "human": Job(
+        kernel="premove-human-optimal",
+        module="premove_ml.human_optimal",
+        out="human",
+        fetch_glob=f"human-optimal-{human_optimal.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=human_optimal.log_manifest,
+        datasets=(HUMAN_DATASET,),
+        inputs={"--mistakes": human_optimal.MISTAKES_FILE},
+        args=("--engine", "/usr/games/stockfish"),
+        # maia2 0.11.0 declares Python below 3.13 and torch below 2.9. Kaggle has torch.
+        no_deps=("maia2==0.11.0",),
+        requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
+        apt=("stockfish",),
+    ),
+    "traces": Job(
+        kernel="premove-eval-traces",
+        module="premove_ml.eval_traces",
+        out="traces",
+        fetch_glob=f"eval-traces-{eval_traces.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=eval_traces.log_manifest,
+        datasets=(TRACES_DATASET,),
+        inputs={"--positions": eval_traces.POSITIONS_FILE},
+        # Stockfish 11 and 15 build under /tmp, so no binary reaches the kernel output.
+        args=("--engine", "/usr/games/stockfish", "--build-dir", "/tmp/sf"),
+        apt=("stockfish",),
     ),
 }
 
@@ -187,18 +231,39 @@ def _upload(user: str, slug: str, folder: Path, message: str) -> None:
     raise KaggleError(f"{slug} is not ready after 10 minutes. Check it on kaggle.com.")
 
 
-def data(user: str) -> None:
-    """Upload the laptop's puzzle Parquet and manifest once, as a private dataset."""
+def data(user: str, job: str = "theme") -> None:
+    """Upload a job's input files once, as a private dataset.
+
+    The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
+    three files from `human_optimal --build`. The traces job uploads `eval_traces --build`.
+    """
+    if job not in ("theme", "human", "traces"):
+        raise KaggleError("data works with --job theme, human or traces.")
     _check_cli()
-    source = DATA_DIR / "puzzles"
-    folder = _fresh(DATA_DIR / "kaggle" / PUZZLE_DATASET)
-    for name in ("puzzles.parquet", "manifest.json"):
+    names: tuple[str, ...]
+    if job == "theme":
+        slug, source, names = (
+            PUZZLE_DATASET,
+            DATA_DIR / "puzzles",
+            ("puzzles.parquet", "manifest.json"),
+        )
+    elif job == "traces":
+        slug, source = TRACES_DATASET, DATA_DIR / "traces" / "inputs-v1"
+        names = (eval_traces.POSITIONS_FILE,)
+    else:
+        hm = human_optimal
+        slug, source = HUMAN_DATASET, DATA_DIR / "human" / "inputs-v1"
+        names = (hm.MISTAKES_FILE, hm.PUZZLES_FILE, hm.ATTEMPTS_FILE)
+    folder = _fresh(DATA_DIR / "kaggle" / slug)
+    for name in names:
+        if not (source / name).exists():
+            raise KaggleError(f"{source / name} is missing. Build it first.")
         try:
             os.link(source / name, folder / name)  # no 300 MB copy on the same drive
         except OSError:
             shutil.copy2(source / name, folder / name)
-    _upload(user, PUZZLE_DATASET, folder, "puzzles v1")
-    print(f"Uploaded {PUZZLE_DATASET}.")
+    _upload(user, slug, folder, f"{job} inputs")
+    print(f"Uploaded {slug}.")
 
 
 def push(
@@ -234,9 +299,14 @@ def push(
         "inputs": spec.inputs,
         "out": spec.out,
         "workers": workers or spec.workers,
-        "requirements": [d for d in deps if not d.startswith(("mlflow", "premove"))],
+        "requirements": [d for d in deps if not d.startswith(("mlflow", "premove"))]
+        + list(spec.requirements),
         "args": args,
     }
+    if spec.no_deps:
+        job_json["no_deps"] = list(spec.no_deps)
+    if spec.apt:
+        job_json["apt"] = list(spec.apt)
     if job == "theme":
         manifest = json.loads((DATA_DIR / "puzzles" / "manifest.json").read_text("utf-8"))
         job_json["sha256"] = manifest["sha256"]
@@ -312,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["data", "push", "status", "fetch"])
     parser.add_argument("--job", choices=sorted(JOBS), default="theme", help="default: theme")
     parser.add_argument("--user", default=os.environ.get("KAGGLE_USERNAME"), help="Kaggle user")
-    parser.add_argument("--workers", type=int, help="default: 4 for theme, 3 for dump")
+    parser.add_argument("--workers", type=int, help="default: 4, or 3 for dump")
     parser.add_argument("--limit", type=int, help="run a sample on Kaggle")
     parser.add_argument("--shard-games", type=int, help="raw games per shard (dump job)")
     parser.add_argument("--month", help=f"dump month (dump job, default {DUMP_MONTH})")
@@ -323,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         if args.command == "data":
-            data(args.user)
+            data(args.user, args.job)
         elif args.command == "push":
             push(args.user, args.job, args.workers, args.limit, args.shard_games, args.month)
         elif args.command == "status":
