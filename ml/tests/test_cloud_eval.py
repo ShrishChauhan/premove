@@ -118,3 +118,12 @@ def test_forbid_probes_go_to_the_fallback(tmp_path: Path) -> None:
     )
     with pytest.raises(KeyError):
         oracle(tmp_path, Fetch()).analyse_without(START, "e2e4")
+
+
+def test_network_error_falls_back_without_caching(tmp_path: Path) -> None:
+    def broken(fen: str) -> tuple[int, dict[str, Any] | None]:
+        raise OSError("certificate verify failed")
+
+    o = CloudEvalOracle(Engine(), tmp_path / "c.json", fetch=broken, wait=lambda s: None)
+    assert o.analyse(START) == Engine().analyse(START)
+    assert not (tmp_path / "c.json").exists()

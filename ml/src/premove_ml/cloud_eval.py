@@ -100,7 +100,11 @@ class CloudEvalOracle:
     def _lookup(self, fen: str) -> Analysis | None:
         key = epd(fen)
         if key not in self.cache:
-            status, body = self.fetch(fen)
+            try:
+                status, body = self.fetch(fen)
+            except OSError:
+                # A dropped connection or a bad certificate: the engine answers, nothing cached.
+                return None
             self.wait(GAP_S)
             if status == 429:
                 self.wait(RATE_LIMIT_S)
