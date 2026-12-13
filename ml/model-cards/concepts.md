@@ -180,7 +180,7 @@ Plan: `plans/g5g-concept-relevance.md`. The question: does the engine care about
 - Method: add one pawn that removes the concept, and one control pawn of the same colour two or more files away. Relevance is the control eval minus the edited eval, from the concept side's view. The gate uses its size.
 - Engine: the product build `stockfish-19-lite-single.js` (npm 19.0.1) in Node 24. Depth 12, 1 thread, 16 MB hash, a new game before each search. Two runs gave the same rows.
 - Labels: the G5d claims of six kinds (hole, outpost, open and half-open file, isolated and backward pawn). "Not meaningful" comes from note phrases. Notes marked [Claude] count too, as in label rounds.
-- Gate, fixed before the run: ROC AUC 0.75 or more, and a threshold that keeps 90% of meaningful findings removes at least one not-meaningful finding.
+- Gate, fixed before the run: ROC AUC 0.75 or more. The 90% keep threshold must also remove a not-meaningful finding.
 
 | Sample | Meaningful | Not meaningful | AUC | Threshold | Not meaningful removed |
 |---|---|---|---|---|---|
