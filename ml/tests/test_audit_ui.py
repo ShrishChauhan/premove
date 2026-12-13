@@ -162,3 +162,27 @@ def test_a_hidden_label_shows_only_after_the_answer(folder: Path) -> None:
     assert audit.save("claim-1", "incorrect") == "Claude: correct"
     assert audit.items()[0]["reveal"] == "Claude: correct"
     assert audit.save("claim-2", "correct") == ""
+
+
+def test_a_pair_row_shows_a_second_board_and_its_own_answers(tmp_path: Path) -> None:
+    fields = ["audit_id", "kind", "move", "analysis_url", "analysis_url_b", "sentence", "claim"]
+    row = {"audit_id": "1", "kind": "hole", "move": "", "analysis_url": URL, "sentence": "s"}
+    write(
+        tmp_path / "audit-claims.csv",
+        [*fields, "your_verdict"],
+        [row | {"analysis_url_b": URL, "claim": "c", "your_verdict": ""}],
+    )
+    write(tmp_path / "audit-completeness.csv", ["answer_id"], [])
+    labels = {"verdicts": ["1", "2", "unclear"]}
+    (tmp_path / "audit-labels.json").write_text(json.dumps(labels), "utf-8")
+    audit = Audit(tmp_path)
+    item = audit.items()[0]
+    assert "<svg" in item["board_b"] and item["url_b"] == URL
+    with pytest.raises(AuditError, match="1 or 2 or unclear"):
+        audit.save("claim-1", "correct")
+    audit.save("claim-1", "Unclear")
+    assert rows(tmp_path / "audit-claims.csv")[0]["your_verdict"] == "unclear"
+
+
+def test_a_plain_row_has_no_second_board(folder: Path) -> None:
+    assert "board_b" not in Audit(folder).items()[0]

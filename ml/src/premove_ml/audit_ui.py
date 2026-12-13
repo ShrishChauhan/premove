@@ -30,7 +30,9 @@ CLAIMS = "audit-claims.csv"
 ANSWERS = "audit-completeness.csv"
 NOTES = "audit-notes.json"
 LABELS = "audit-labels.json"
-"""Optional page wording, so other audits (G5d concepts) reuse this page."""
+"""Optional page wording, so other audits (G5d concepts) reuse this page. `verdicts` may list
+the claim answers (G5h pairs: 1, 2 or unclear). A claim row with `analysis_url_b` shows a
+second board."""
 HIDDEN = "audit-hidden.json"
 """Optional rater labels by item key. The page shows one only after the item is answered."""
 VERDICTS = ("correct", "incorrect")
@@ -89,7 +91,7 @@ class Audit:
         path = self.folder / NOTES
         return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
 
-    def _labels(self) -> dict[str, str]:
+    def _labels(self) -> dict[str, Any]:
         path = self.folder / LABELS
         return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
 
@@ -120,6 +122,11 @@ class Audit:
                     "reveal": hidden.get(key, "") if row["your_verdict"] else "",
                 }
             )
+            if row.get("analysis_url_b"):
+                out[-1] |= {
+                    "url_b": row["analysis_url_b"],
+                    "board_b": board_svg(row["analysis_url_b"], ""),
+                }
         for row in _read(self.folder / ANSWERS)[1]:
             key = f"answer-{row['answer_id']}"
             out.append(
@@ -147,8 +154,9 @@ class Audit:
         value = value.strip().lower()
         if kind == "claim":
             file, id_field, field = CLAIMS, "audit_id", "your_verdict"
-            if value not in VERDICTS:
-                raise AuditError("A claim takes correct or incorrect.")
+            allowed = [str(v) for v in self._labels().get("verdicts", VERDICTS)]
+            if value not in allowed:
+                raise AuditError(f"A claim takes {' or '.join(allowed)}.")
         elif kind == "answer":
             file, id_field, field = ANSWERS, "answer_id", "missed_claims"
             if not value.isdigit():
