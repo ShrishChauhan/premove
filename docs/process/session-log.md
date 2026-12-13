@@ -144,3 +144,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-13 | G5d: STS agreement and label sheet | STS v6 (MIT), gain rule, 1 of 3 themes pass, 50-position sheet sent | Hand labels from Shrish, G2f2 scoring
 2026-12-13 | G2c phone timing | mid phone over hotspot, 2.4 to 2.9 s per position, about 105 ms per probe | Budget phone with F12
 2026-12-13 | G5d label portal | audit_ui takes optional wording, concept audit folder (154 findings, 50 positions), score command | Shrish labels, then score
+2026-12-13 | G5d hand labels scored | 154 findings, 50 positions, Claude recheck, G5e plan | G5e after Shrish reads results

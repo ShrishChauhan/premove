@@ -2,7 +2,7 @@
 
 - Session: G5d
 - Date: 2026-12-13
-- Status: STS check final. Hand labels pending.
+- Status: final.
 
 ## Purpose
 The G5a detectors name positional concepts (pawn weaknesses, files, holes, outposts, rooks). This card checks them against an outside strategic test set, and tracks a hand-label check of precision.
@@ -38,10 +38,32 @@ Why STS2 and STS3 miss the rate:
 - Coverage is partial. The gate passes for the 7th rank only. Do not claim STS2 or STS3 coverage. A diagonal detector (bishop or queen on an open diagonal) is the missing piece for STS2.
 - The coach states detector facts as board facts, not as reasons a move is best. This result supports that.
 
-## Hand labels (pending)
-- Portal: `ml/data/sts/label-audit-v1/`, opened with `premove_ml.audit_ui`. Up to 15 findings per detector kind (154 in all, md5 order over the 50 positions), each marked correct or incorrect. Then each of the 50 positions: how many concepts the list missed, named in the note.
-- The CSV sheet (`label-sheet-v1.csv`) holds the same 50 positions for offline use.
-- `--score-audit` writes precision per kind and missed concepts per position. Results go here.
+## Hand labels (2026-12-13)
+- Shrish labelled all 154 findings and 50 positions in the portal. Claude rechecked every finding against its rule with separate code, added 20 notes marked [Claude], changed item 146 (position 36 IQP) to incorrect and filled positions 42 and 43, at Shrish's request.
+- Label rule: a board finding is correct when the board fits its rule. True but unimportant findings stay correct and get a note. A structure name is correct only when both sides' pawns fit the named pattern in a middlegame.
+
+| Kind | Labelled | Correct | True but not meaningful (notes) |
+|---|---|---|---|
+| backward | 7 | 7 | 0 |
+| bishop_pair | 15 | 15 | 0 |
+| doubled | 15 | 15 | 0 |
+| half_open_file | 15 | 15 | 7 |
+| hole | 15 | 15 | 8 |
+| isolated | 15 | 15 | 0 |
+| open_file | 15 | 15 | 5 |
+| outpost | 15 | 15 | 9 |
+| passed | 15 | 15 | 0 |
+| rook_file | 15 | 15 | 1 |
+| seventh | 2 | 2 | 0 |
+| structure | 10 | 4 | 0 |
+
+- Missed concepts: 0 in all 50 positions. The detectors list every case their rules define.
+- Structures: 6 of 10 wrong. IQP and Maroczy fire in endgames (positions 22, 27, 34). Maroczy fires with no enemy d-pawn (position 5). IQP fires with an enemy pawn blocking it (position 36). Caro-Slav in position 16 is disputed: it fits the Wikipedia Caro and Slav diagrams (c6 and e6, d-pawn traded) but Shrish marked it incorrect.
+- Holes, outposts and files are true but often empty of meaning: pawn-sparse endgames, squares no piece can use, rim squares, and holes that hold the side's own pawn.
+
+## Decision
+- Rules for pawns, bishop pair and rooks stand.
+- Tighten holes, outposts, files and structures before the coach states them (plan `plans/g5e-concept-rule-tightening.md`).
 
 ## Reproduce
 
