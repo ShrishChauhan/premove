@@ -6,6 +6,6 @@ Approved research plans waiting for the build loop. The research loop appends. T
 |---|---|---|---|
 | research-c1-label-rounds.md | Claude labels rounds, Shrish audits a 20% sample | Folded into G5e | built: G5d set kappa 1.0, gate pass (no disagreements to test) |
 | research-c1-concept-reach.md | Reach test for squares and files, knight routes | G5f, after G5e | built in part: label check fails (5 meaningful drop), reach kept as a function. STS3 with routes 50.0%, lift 27.4, pass. Levers kept: STS1 lift 21 |
-| research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | queued |
+| research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | taken: G5g (plans/g5g-concept-relevance.md) |
 | research-c1-feed-forward.md | One next-time check per mistake answer | Next coach eval gate after G2f | queued |
 | research-c1-contrasting-cases.md | Concept lessons as contrasting pairs | After the relevance probe | queued |
