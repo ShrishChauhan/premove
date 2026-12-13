@@ -25,16 +25,18 @@ Every label round uses this guide. Claude and Shrish label by the same rules.
 | hole | Not a sparse endgame. Files c to f, the side's 3rd or 4th rank. Empty or enemy-held. No own pawn on an adjacent file can still attack it, but one stands on an adjacent file. The enemy has a knight or a bishop of the square's colour. | White d3 with White pawns on c4 and e4, Black has a knight. | The same square with a White pawn on e2, which can still reach e3. |
 | outpost | The side's 4th to 6th rank, no pawn on it. An own pawn defends it. No enemy pawn on an adjacent file can still attack it. The side has a knight or a bishop of the square's colour. The text adds "with its knight" or "with its bishop" when one stands there, and "on the rim" on the a and h files. | White d5 defended by e4, no Black c or e pawn behind d5, White has a knight. | The same square with a Black pawn on c7, which can still play c6. |
 | diagonal | A bishop or queen on a diagonal of 4 or more squares with no own pawn on it. | White bishop b2, no White pawn on the a1-h8 diagonal. | White bishop c1 on the c1-h6 diagonal with a White pawn on d2. |
+| route | A knight move to an empty square no enemy pawn attacks. The knight was 2 moves from an own outpost and is now 1. Rim outposts and outposts an own piece holds do not count. | White knight b1, White pawn e4 makes d5 an outpost, route b1-c3. | The same with a Black pawn on b4, which attacks c3. |
+| lever | A pawn push, one or two squares, after which the pawn attacks an enemy pawn. Captures do not count. | White e3-e4 with a Black pawn on d5. | White e3 with a pawn on e4 in front of it. |
 | bishop_pair | Bishops on both square colours. | White bishops c1 and f1. | White bishops c1 and e3 after a promotion. |
 | seventh | A rook on the side's 7th rank. The enemy king is on its 8th rank or an enemy pawn is on its 7th rank. | White rook d7, Black pawns on f7 and g7. | White rook d7, no Black pawn on the 7th, Black king on f6. |
 | rook_file | A rook on a file with no own pawn. Open when no enemy pawn is on it, else half-open. | White rook e1, no pawn on the e-file. | White rook e1 with a White pawn on e4. |
 | structure | Not when queens are off and either side has 2 or fewer pieces. Both sides' pawns fit the named pattern in `premove_chess.structures`. | Carlsbad: White d4 and e3, no c-pawn, against Black c6 and d5, no e-pawn. | IQP on d4 with a Black pawn on d5 in front of it. |
 
 ## Meaning heuristics (pass 2)
-- Holes, outposts, open files, half-open files and diagonals mean nothing in a sparse endgame.
+- Holes, outposts, open files, half-open files, diagonals and knight routes mean nothing in a sparse endgame.
 - An outpost on the rim means nothing. An outpost means nothing when the side has no knight, unless its bishop already stands there.
 - A hole means nothing when the enemy has no knight, unless an enemy piece already stands there.
-- Pawn findings, the bishop pair, rooks and structures are meaningful when correct.
+- Pawn findings, levers, the bishop pair, rooks and structures are meaningful when correct.
 - Unsure: 7 or 8 pawns in all for the kinds in the first line, or an outpost or hole that only a bishop can use.
 
 ## Audit and gate

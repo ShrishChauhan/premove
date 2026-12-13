@@ -31,8 +31,10 @@ DETECTORS: dict[str, Callable[[chess.Board], list[Any]]] = {
     "rooksOnSeventh": k.rooks_on_seventh,
     "rooksOnOpenFiles": k.rooks_on_open_files,
     "diagonals": k.open_diagonals,
+    "routes": k.knight_routes,
+    "levers": k.levers,
 }
-SQUARE_FIELDS = ("square",)
+SQUARE_FIELDS = ("square", "to", "target")
 
 
 def c(color: bool) -> str:

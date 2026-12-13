@@ -28,6 +28,9 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   to 3. After Botvinnik's Pioneer and Stilman's trajectories. The piece leaves its square,
   own pieces block, and squares on the route are empty and safe from enemy pawns. Reach
   ignores the opponent's replies: "can reach d5 in two moves", never "should go to d5".
+- Knight route (G5f): a knight move that lowers its reach to an own outpost from 2 to 1.
+- Lever (G5f, Kmoch): a pawn push, one or two squares, after which the pawn attacks an enemy
+  pawn. Captures do not count.
 - Open diagonal (G5e): a bishop or queen on a diagonal of 4 or more squares with no own pawn.
 - Bishop Pair: bishops on both square colours.
 - Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
@@ -76,6 +79,25 @@ class Outpost:
     color: chess.Color
     piece: chess.PieceType | None
     rim: bool = False
+
+
+@dataclass(frozen=True)
+class Route:
+    """A knight of `color` on `square` that steps `to` a square one move from outpost `target`."""
+
+    square: chess.Square
+    to: chess.Square
+    target: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Lever:
+    """A pawn of `color` on `square` that pushes `to` a square where it attacks an enemy pawn."""
+
+    square: chess.Square
+    to: chess.Square
+    color: chess.Color
 
 
 @dataclass(frozen=True)
@@ -375,6 +397,51 @@ def outposts(board: chess.Board) -> list[Outpost]:
             rim = chess.square_file(s) in (0, 7)
             out.append(Outpost(s, color, kind if mine else None, rim))
     return sorted(out, key=lambda o: (o.rim, o.square))
+
+
+def knight_routes(board: chess.Board) -> list[Route]:
+    """Knight moves that lower the knight's reach to an own outpost from 2 to 1.
+
+    The move goes to an empty square no enemy pawn attacks. Rim outposts and outposts an own
+    piece holds do not count. One knight move lowers reach by one at most. By square, then step.
+    """
+    out = []
+    for o in outposts(board):
+        if o.rim or board.color_at(o.square) == o.color:
+            continue
+        target = chess.BB_SQUARES[o.square]
+        for s in board.pieces(chess.KNIGHT, o.color):
+            if _piece_reach(board, s, chess.KNIGHT, o.color, target) != 2:
+                continue
+            for t in chess.scan_forward(chess.BB_KNIGHT_ATTACKS[s] & ~board.occupied):
+                if _piece_reach(board, t, chess.KNIGHT, o.color, target) == 1 and _safe(
+                    board, t, o.color
+                ):
+                    out.append(Route(s, t, o.square, o.color))
+    return sorted(out, key=lambda r: (r.square, r.to, r.target))
+
+
+def _safe(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
+    """No enemy pawn attacks `square`."""
+    return not board.attackers_mask(not color, square) & board.pieces_mask(chess.PAWN, not color)
+
+
+def levers(board: chess.Board) -> list[Lever]:
+    """Pawn pushes after which the pawn attacks an enemy pawn. By square, then step."""
+    out = []
+    for color in _COLORS:
+        step = 8 if color == chess.WHITE else -8
+        enemy = board.pieces_mask(chess.PAWN, not color)
+        for s in board.pieces(chess.PAWN, color):
+            one = s + step
+            if not 0 <= one < 64 or board.piece_at(one):
+                continue
+            pushes = [one]
+            two = one + step
+            if _rank(s, color) == 1 and not board.piece_at(two):
+                pushes.append(two)
+            out += [Lever(s, t, color) for t in pushes if chess.BB_PAWN_ATTACKS[color][t] & enemy]
+    return sorted(out, key=lambda x: (x.square, x.to))
 
 
 def bishop_pair(board: chess.Board) -> list[chess.Color]:

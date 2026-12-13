@@ -78,6 +78,25 @@ def test_gains_knight_outpost() -> None:
     assert not gains(board, "f3h4", "STS3")
 
 
+def test_gains_knight_route_for_sts3() -> None:
+    # e4 makes d5 an outpost. b1-c3 brings the knight one move from it.
+    board = chess.Board("4k3/8/8/8/4P3/8/8/1N2K3 w - - 0 1")
+    assert gains(board, "b1c3", "STS3")
+    assert not gains(board, "b1d2", "STS3")
+
+
+def test_gains_lever_for_sts1() -> None:
+    board = chess.Board("4k3/8/8/3p4/8/4P3/8/4K3 w - - 0 1")
+    assert gains(board, "e3e4", "STS1")
+    assert not gains(board, "e1d2", "STS1")
+
+
+def test_describe_names_routes_and_levers() -> None:
+    lines = describe(chess.Board("4k3/8/8/3p4/8/2P1P3/1N6/4K3 w - - 0 1"))
+    assert "White lever e3-e4" in lines
+    assert "White knight route b2-d3 to outpost f4" in lines
+
+
 def test_theme_rates_and_lift() -> None:
     rows = [
         {"theme": "STS2", "best": True, "others": 0.1},

@@ -12,6 +12,8 @@ import {
   halfOpenFiles,
   holes,
   isolatedPawns,
+  levers,
+  knightRoutes,
   openDiagonals,
   openFiles,
   outposts,
@@ -65,8 +67,10 @@ const DETECTORS: Record<string, (fen: string) => unknown[]> = {
   rooksOnSeventh,
   rooksOnOpenFiles,
   diagonals: openDiagonals,
+  routes: knightRoutes,
+  levers,
 };
-const SQUARE_FIELDS = ["square"];
+const SQUARE_FIELDS = ["square", "to", "target"];
 
 function checked(c: Case): string[] {
   const keys = Object.keys(c).filter((k) => !["name", "fen", "note"].includes(k));

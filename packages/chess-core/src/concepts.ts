@@ -4,7 +4,8 @@ import type { Color, PieceSymbol, Square } from "chess.js";
 /**
  * Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks
  * (G5b). G5e tightens holes, outposts and files after the G5d hand labels, and adds open
- * diagonals. G5f adds reach, the fewest moves a piece needs to a square or file.
+ * diagonals. G5f adds reach, the fewest moves a piece needs to a square or file, knight routes
+ * to outposts and pawn levers.
  *
  * A port of `packages/chess-core-py/src/premove_chess/concepts.py`. Both ports must pass
  * `fixtures/concepts.json`. The Python module cites the Chessprogramming wiki page for each
@@ -44,6 +45,23 @@ export interface Diagonal {
   square: Square;
   color: Color;
   rising: boolean;
+}
+
+/**
+ * A knight of `color` on `square` that steps `to` a square one move from outpost `target`.
+ */
+export interface Route {
+  square: Square;
+  to: Square;
+  target: Square;
+  color: Color;
+}
+
+/** A pawn of `color` on `square` that pushes `to` a square where it attacks an enemy pawn. */
+export interface Lever {
+  square: Square;
+  to: Square;
+  color: Color;
 }
 
 /** A board with this many pawns or fewer, both sides together, is a pawn-sparse endgame. */
@@ -490,6 +508,61 @@ export function outposts(fen: string): Outpost[] {
     }
   }
   return out.sort((a, b) => Number(a.rim) - Number(b.rim) || bySquare(a, b));
+}
+
+/**
+ * Knight moves that lower the knight's reach to an own outpost from 2 to 1. The move goes to an
+ * empty square no enemy pawn attacks. Rim outposts and outposts an own piece holds do not
+ * count. One knight move lowers reach by one at most. By square, then step.
+ * @param fen - Any position.
+ */
+export function knightRoutes(fen: string): Route[] {
+  const g = grid(new Chess(fen));
+  const out: Route[] = [];
+  for (const o of outposts(fen)) {
+    const target = index(o.square);
+    if (o.rim || g[target]?.color === o.color) continue;
+    const hit = (i: number) => i === target;
+    const unsafe = pawnAttacked(g, other(o.color));
+    g.forEach((p, s) => {
+      if (p?.type !== "n" || p.color !== o.color) return;
+      if (pieceReach(g, s, "n", o.color, hit) !== 2) return;
+      for (const t of moves(g, "n", s))
+        if (!g[t] && !unsafe.has(t) && pieceReach(g, t, "n", o.color, hit) === 1)
+          out.push({ square: nameOf(s), to: nameOf(t), target: o.square, color: o.color });
+    });
+  }
+  return out.sort(
+    (a, b) => bySquare(a, b) || index(a.to) - index(b.to) || index(a.target) - index(b.target),
+  );
+}
+
+/**
+ * Pawn pushes, one or two squares, after which the pawn attacks an enemy pawn (Kmoch). Captures
+ * do not count. By square, then step.
+ * @param fen - Any position.
+ */
+export function levers(fen: string): Lever[] {
+  const chess = new Chess(fen);
+  const out: Lever[] = [];
+  for (const color of COLORS) {
+    const up = color === "w" ? 1 : -1;
+    for (const square of pieces(chess, "p", color)) {
+      const one = at(fileOf(square), rankOf(square) + up);
+      if (!one || chess.get(one)) continue;
+      const pushes = [one];
+      const two = at(fileOf(square), rankOf(square) + 2 * up);
+      if (rel(square, color) === 1 && two && !chess.get(two)) pushes.push(two);
+      const enemyPawn = (s: Square | undefined) => {
+        const p = s ? chess.get(s) : undefined;
+        return p?.type === "p" && p.color === other(color);
+      };
+      for (const to of pushes)
+        if (adjacent(fileOf(to)).some((f) => enemyPawn(at(f, rankOf(to) + up))))
+          out.push({ square, to, color });
+    }
+  }
+  return out.sort((a, b) => bySquare(a, b) || index(a.to) - index(b.to));
 }
 
 /**
