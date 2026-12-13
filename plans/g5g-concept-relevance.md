@@ -1,6 +1,6 @@
 # Plan: G5g concept relevance, offline measure
 
-- Status: building 2026-12-14. Self-reviewed, build thread, no Cowork step.
+- Status: built 2026-12-14. Gate fail. Self-reviewed, build thread, no Cowork step.
 - Source plan: `plans/research-c1-concept-relevance.md` (approved). Branch `feat/concept-relevance`.
 - Scope: the "Measure first (offline)" part only. No runtime or browser code.
 
@@ -56,7 +56,7 @@ Each edit adds one pawn on an empty square, ranks 2 to 7. Candidates go from the
 - `uv run --package premove-ml pytest ml/tests -q --tb=short -p no:cacheprovider --basetemp <worktree tmp>`.
 
 ## Size
-About 350 lines: 250 code, 100 tests, docs. One PR.
+Planned about 350 lines. Built: about 400 code and 150 tests, plus docs. One module and its tests, so one PR.
 
 ## Self-review (docs/process/review-checklist.md)
 1. Scope: the offline measure only. No runtime code. Pass.
@@ -71,5 +71,14 @@ About 350 lines: 250 code, 100 tests, docs. One PR.
 10. Plain language: Decisions below. Pass.
 11. Docs: named above. Pass.
 
+## Result (2026-12-14)
+- Primary sample: 51 meaningful, 29 not meaningful. AUC 0.441. Gate fail.
+- The 90% threshold is 10 cp. It keeps 47 of 51 meaningful and removes 1 of 29 not meaningful.
+- Still-reported subset: 49 and 11, AUC 0.431. Specificity AUC 0.429.
+- 2 edits found no valid square. 82 claims on 37 positions. 40 seconds with 2 engines. A second run gave the same rows.
+- Likely reason: not-meaningful findings sit on emptier boards. One pawn moves the eval more there.
+- Decision from the plan: keep the reach test alone. Recorded in `ml/model-cards/concepts.md`.
+
 ## Decisions for Shrish
-- None before the run. The gate decides. The result section names any choice it raises.
+- None before the run. The gate decided: fail.
+- Open choice: retry later with a phase-matched control, or drop the probe. Recommended: drop it for now. The contrasting-cases row does not depend on it.

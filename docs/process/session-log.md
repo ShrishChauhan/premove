@@ -151,3 +151,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-13 | G5f PR 1: reach | square and file reach in both ports, usable files use it, label check fails for a reach filter | G5f part 2 knight routes and STS3, part 3 levers
 2026-12-13 | G5f part 2: knight routes | knight routes in both ports, STS3 50.0% best, lift 27.4, gate pass | G5f part 3 levers
 2026-12-13 | G5f part 3: levers | levers in both ports, route and lever finding kinds, rule check and guide, STS1 lift 21 for levers | Shrish audits levers in the next round
+2026-12-14 | G5g concept relevance | offline remove-the-concept probe, depth 12, AUC 0.441, gate fail, reach kept alone | research-c1-feed-forward or contrasting cases
