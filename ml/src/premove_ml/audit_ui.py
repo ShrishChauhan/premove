@@ -29,6 +29,8 @@ import chess.svg
 CLAIMS = "audit-claims.csv"
 ANSWERS = "audit-completeness.csv"
 NOTES = "audit-notes.json"
+LABELS = "audit-labels.json"
+"""Optional page wording, so other audits (G5d concepts) reuse this page."""
 VERDICTS = ("correct", "incorrect")
 MAX_BODY = 64_000
 
@@ -85,9 +87,14 @@ class Audit:
         path = self.folder / NOTES
         return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
 
+    def _labels(self) -> dict[str, str]:
+        path = self.folder / LABELS
+        return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
+
     def items(self) -> list[dict[str, Any]]:
         """Claims first, then answers, each with its board and the saved answer."""
         notes = self._notes()
+        labels = self._labels()
         out = []
         for row in _read(self.folder / CLAIMS)[1]:
             key = f"claim-{row['audit_id']}"
@@ -102,6 +109,7 @@ class Audit:
                     "claim": row["claim"],
                     "value": row["your_verdict"],
                     "note": notes.get(key, ""),
+                    "labels": labels,
                 }
             )
         for row in _read(self.folder / ANSWERS)[1]:
@@ -117,6 +125,7 @@ class Audit:
                     "claim": row["claims"],
                     "value": row["missed_claims"],
                     "note": notes.get(key, ""),
+                    "labels": labels,
                 }
             )
         return out

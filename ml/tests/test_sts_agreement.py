@@ -1,16 +1,22 @@
 """Tests for the STS agreement check and the label sheet (G5d)."""
 
+import csv
+from pathlib import Path
+
 import chess
 import pytest
 
+from premove_ml.audit_ui import Audit
 from premove_ml.sts_agreement import (
     GATED,
     describe,
     gains,
     parse_line,
+    score_audit,
     sheet_rows,
     theme_of,
     theme_rates,
+    write_audit,
 )
 
 LINE = (
@@ -84,3 +90,30 @@ def test_sheet_has_one_row_per_position() -> None:
     assert rows[0]["findings"].startswith("1. ")
     assert rows[0]["board"].endswith("_w")
     assert rows[0]["wrong findings (numbers)"] == ""
+
+
+def test_audit_folder_samples_findings_per_kind(tmp_path: Path) -> None:
+    fens = [SEVENTH, ROOK_OPEN]
+    write_audit(fens, tmp_path, per_kind=1)
+    claims = list(csv.DictReader((tmp_path / "audit-claims.csv").open(encoding="utf-8")))
+    answers = list(csv.DictReader((tmp_path / "audit-completeness.csv").open(encoding="utf-8")))
+    kinds = [c["kind"] for c in claims]
+    assert len(kinds) == len(set(kinds))  # one per kind
+    assert {a["answer_id"] for a in answers} == {"1", "2"}
+    assert all(c["your_verdict"] == "" for c in claims)
+    assert Audit(tmp_path).items()[0]["labels"]["claim"]
+    # A second build keeps the answers already given.
+    Audit(tmp_path).save(f"claim-{claims[0]['audit_id']}", "correct")
+    write_audit(fens, tmp_path, per_kind=1)
+    again = list(csv.DictReader((tmp_path / "audit-claims.csv").open(encoding="utf-8")))
+    assert again[0]["your_verdict"] == "correct"
+
+
+def test_score_audit_counts_precision_per_kind(tmp_path: Path) -> None:
+    write_audit([SEVENTH, ROOK_OPEN], tmp_path, per_kind=1)
+    a = Audit(tmp_path)
+    for item in a.items():
+        a.save(item["key"], "incorrect" if item["kind"] == "claim" else "1")
+    out = score_audit(tmp_path)
+    assert all(v["precision"] == 0.0 for v in out["kinds"].values())
+    assert out["missed_per_position"] == 1.0

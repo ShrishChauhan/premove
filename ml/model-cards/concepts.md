@@ -39,12 +39,16 @@ Why STS2 and STS3 miss the rate:
 - The coach states detector facts as board facts, not as reasons a move is best. This result supports that.
 
 ## Hand labels (pending)
-- Sheet: `ml/data/sts/label-sheet-v1.csv`, 50 positions. Each row lists every finding, numbered, with a Lichess board link. Shrish marks wrong findings by number and adds missed concepts.
-- Precision per detector goes here once the sheet is back.
+- Portal: `ml/data/sts/label-audit-v1/`, opened with `premove_ml.audit_ui`. Up to 15 findings per detector kind (154 in all, md5 order over the 50 positions), each marked correct or incorrect. Then each of the 50 positions: how many concepts the list missed, named in the note.
+- The CSV sheet (`label-sheet-v1.csv`) holds the same 50 positions for offline use.
+- `--score-audit` writes precision per kind and missed concepts per position. Results go here.
 
 ## Reproduce
 
 ```
 uv run --package premove-ml python -m premove_ml.sts_agreement
 uv run --package premove-ml python -m premove_ml.sts_agreement --sheet
+uv run --package premove-ml python -m premove_ml.sts_agreement --audit
+uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/sts/label-audit-v1
+uv run --package premove-ml python -m premove_ml.sts_agreement --score-audit
 ```
