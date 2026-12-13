@@ -1,7 +1,7 @@
 """Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks (G5a).
 
-G5e tightens holes, outposts and structures after the G5d hand labels. See
-`ml/model-cards/concepts.md`.
+G5e tightens holes, outposts, files and structures after the G5d hand labels, and adds open
+diagonals. See `ml/model-cards/concepts.md`.
 
 Board only, no engine. Each detector covers both sides and returns sorted plain data.
 A "relative rank" counts from the side's own back rank: 0 is White's 1st or Black's 8th.
@@ -14,6 +14,9 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   so no own pawn can defend the stop square, and an enemy pawn (a sentry) attacks the stop square.
   Isolated pawns are left out, so each weak pawn gets one name.
 - Open File and Half-open File: no pawns, or no own pawn but an enemy pawn.
+- Usable files (G5e): an open or half-open file of a side counts only when a rook or queen of
+  that side stands on it or reaches it in one move. `open_files` and `half_open_files` stay
+  board-only facts.
 - Holes: a square no own pawn can ever attack, on the own 3rd and 4th rank in the extended
   centre (files c to f). Blocked pawns still count as able to advance. G5e: the square is empty
   or holds an enemy piece, the enemy has a knight or a bishop of the square's colour, the side
@@ -21,6 +24,7 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
 - Outposts: a square on the side's 4th to 6th rank, defended by an own pawn, that
   no enemy pawn can ever attack. Squares with a pawn on them do not count. G5e: the side has a
   knight or a bishop of the square's colour. Squares on the a and h files are `rim` and sort last.
+- Open diagonal (G5e): a bishop or queen on a diagonal of 4 or more squares with no own pawn.
 - Bishop Pair: bishops on both square colours.
 - Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
 - Rook on Open File: a rook on a file with no own pawn. Open or half-open.
@@ -41,11 +45,15 @@ class Pawn:
 
 
 @dataclass(frozen=True)
-class HalfOpenFile:
-    """A file with no pawn of `color` and at least one enemy pawn. `file` is 0 for a."""
+class SideFile:
+    """A file of `color`, 0 for a."""
 
     file: int
     color: chess.Color
+
+
+HalfOpenFile = SideFile
+"""A file with no pawn of `color` and at least one enemy pawn."""
 
 
 @dataclass(frozen=True)
@@ -83,6 +91,18 @@ class RookFile:
     open: bool
 
 
+@dataclass(frozen=True)
+class Diagonal:
+    """A bishop or queen of `color` on `square` with an open diagonal.
+
+    `rising` is True for the a1 to h8 direction, False for a8 to h1.
+    """
+
+    square: chess.Square
+    color: chess.Color
+    rising: bool
+
+
 _COLORS = (chess.WHITE, chess.BLACK)
 SPARSE_PAWNS = 6
 """A board with this many pawns or fewer, both sides together, is a pawn-sparse endgame."""
@@ -90,12 +110,16 @@ FEW_PIECES = 2
 """With queens off, a side with this many pieces or fewer, kings and pawns aside, has few."""
 
 
-def few_pieces(board: chess.Board) -> bool:
-    """No queens, and each side has `FEW_PIECES` or fewer knights, bishops and rooks."""
+def few_pieces(board: chess.Board, limit: int = FEW_PIECES, either: bool = False) -> bool:
+    """No queens, and each side (or with `either`, one side) has `limit` or fewer pieces.
+
+    Pieces are knights, bishops and rooks. Each concept picks its own `limit`.
+    """
     if board.queens:
         return False
     minor_major = board.knights | board.bishops | board.rooks
-    return all(chess.popcount(minor_major & board.occupied_co[c]) <= FEW_PIECES for c in _COLORS)
+    counts = [chess.popcount(minor_major & board.occupied_co[c]) <= limit for c in _COLORS]
+    return any(counts) if either else all(counts)
 
 
 def sparse_endgame(board: chess.Board) -> bool:
@@ -209,6 +233,27 @@ def _never_attacked(board: chess.Board, square: chess.Square, by: chess.Color) -
     return all(r >= _rank(square, by) for r in behind)
 
 
+def _reachable_files(board: chess.Board, color: chess.Color) -> set[int]:
+    """Files a rook or queen of `color` stands on or moves to in one move."""
+    out = set()
+    for s in board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color):
+        out.add(chess.square_file(s))
+        out |= {chess.square_file(t) for t in board.attacks(s) & ~board.occupied_co[color]}
+    return out
+
+
+def usable_open_files(board: chess.Board) -> list[SideFile]:
+    """Open files a side's rook or queen stands on or reaches in one move. By file, White first."""
+    reach = {color: _reachable_files(board, color) for color in _COLORS}
+    return [SideFile(f, c) for f in open_files(board) for c in _COLORS if f in reach[c]]
+
+
+def usable_half_open_files(board: chess.Board) -> list[HalfOpenFile]:
+    """Half-open files a side's rook or queen stands on or reaches in one move."""
+    reach = {color: _reachable_files(board, color) for color in _COLORS}
+    return [h for h in half_open_files(board) if h.file in reach[h.color]]
+
+
 def holes(board: chess.Board) -> list[Hole]:
     """Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack.
 
@@ -288,3 +333,27 @@ def rooks_on_open_files(board: chess.Board) -> list[RookFile]:
             if not _pawn_ranks(board, color, color, file):
                 out.append(RookFile(s, color, not _pawn_ranks(board, color, not color, file)))
     return sorted(out, key=lambda r: r.square)
+
+
+def diagonal_squares(square: chess.Square, rising: bool) -> list[chess.Square]:
+    """Every square on the diagonal through `square`, itself included."""
+    f, r = chess.square_file(square), chess.square_rank(square)
+    step = 1 if rising else -1
+    return [
+        chess.square(f + i, r + step * i)
+        for i in range(-7, 8)
+        if 0 <= f + i <= 7 and 0 <= r + step * i <= 7
+    ]
+
+
+def open_diagonals(board: chess.Board) -> list[Diagonal]:
+    """Bishops and queens on a diagonal of 4 or more squares with no own pawn. By square."""
+    out = []
+    for color in _COLORS:
+        own = board.pieces(chess.PAWN, color)
+        for s in board.pieces(chess.BISHOP, color) | board.pieces(chess.QUEEN, color):
+            for rising in (False, True):
+                line = diagonal_squares(s, rising)
+                if len(line) >= 4 and not any(t in own for t in line):
+                    out.append(Diagonal(s, color, rising))
+    return sorted(out, key=lambda d: (d.square, d.rising))

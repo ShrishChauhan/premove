@@ -6,7 +6,8 @@ from fsmosca/STS-Rating (MIT). It stays in `ml/data/sts/v6/`, out of git.
 
 A move "gains" a concept when the mover's count of it rises after the move. For three themes
 the matching G5a detector is fixed before the run:
-- STS2 Open Files and Diagonals: a rook on a file with no own pawn.
+- STS2 Open Files and Diagonals: a rook on a file with no own pawn. G5e adds a bishop or
+  queen on an open diagonal, so STS2 counts both.
 - STS3 Knight Outposts: a knight on an own outpost.
 - STS14 7th Rank: a rook on the seventh.
 Per theme: how often the best move gains the concept, how often the other legal moves do
@@ -54,6 +55,11 @@ def _rook_files(board: chess.Board, color: chess.Color) -> int:
     return sum(r.color == color for r in concepts.rooks_on_open_files(board))
 
 
+def _open_lines(board: chess.Board, color: chess.Color) -> int:
+    diagonals = sum(d.color == color for d in concepts.open_diagonals(board))
+    return _rook_files(board, color) + diagonals
+
+
 def _knight_outposts(board: chess.Board, color: chess.Color) -> int:
     return sum(o.color == color and o.piece == chess.KNIGHT for o in concepts.outposts(board))
 
@@ -75,7 +81,7 @@ def _bishop_pair(board: chess.Board, color: chess.Color) -> int:
     return int(color in concepts.bishop_pair(board))
 
 
-GATED: dict[str, Count] = {"STS2": _rook_files, "STS3": _knight_outposts, "STS14": _seventh}
+GATED: dict[str, Count] = {"STS2": _open_lines, "STS3": _knight_outposts, "STS14": _seventh}
 EXPLORATORY: dict[str, Count] = {"STS1": _enemy_weak_pawns, "STS5": _bishop_pair}
 COUNTS = GATED | EXPLORATORY
 
@@ -179,16 +185,24 @@ def findings(board: chess.Board) -> list[tuple[str, str]]:
         ("backward", f"{side(p.color)} backward pawn {sq(p.square)}")
         for p in concepts.backward_pawns(board)
     ]
-    out += [("open_file", f"open file {files(f)}") for f in concepts.open_files(board)]
+    out += [
+        ("open_file", f"{side(f.color)} open file {files(f.file)}")
+        for f in concepts.usable_open_files(board)
+    ]
     out += [
         ("half_open_file", f"{side(h.color)} half-open file {files(h.file)}")
-        for h in concepts.half_open_files(board)
+        for h in concepts.usable_half_open_files(board)
     ]
     out += [("hole", f"{side(h.color)} hole {sq(h.square)}") for h in concepts.holes(board)]
     for o in concepts.outposts(board):
         held = f" with its {chess.piece_name(o.piece)}" if o.piece else ""
         rim = " on the rim" if o.rim else ""
         out.append(("outpost", f"{side(o.color)} outpost {sq(o.square)}{held}{rim}"))
+    for d in concepts.open_diagonals(board):
+        line = concepts.diagonal_squares(d.square, d.rising)
+        ends = f"{sq(line[0])}-{sq(line[-1])}"
+        piece = chess.piece_name(board.piece_type_at(d.square) or chess.BISHOP)
+        out.append(("diagonal", f"{side(d.color)} {piece} {sq(d.square)} on open diagonal {ends}"))
     out += [("bishop_pair", f"{side(c)} bishop pair") for c in concepts.bishop_pair(board)]
     out += [
         ("seventh", f"{side(r.color)} rook on the seventh {sq(r.square)}")

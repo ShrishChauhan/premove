@@ -20,6 +20,7 @@ export {
   halfOpenFiles,
   holes,
   isolatedPawns,
+  openDiagonals,
   openFiles,
   outposts,
   passedPawns,
@@ -27,8 +28,19 @@ export {
   rooksOnSeventh,
   SPARSE_PAWNS,
   sparseEndgame,
+  usableHalfOpenFiles,
+  usableOpenFiles,
 } from "./concepts";
-export type { HalfOpenFile, Hole, Outpost, Pawn, Rook, RookFile } from "./concepts";
+export type {
+  Diagonal,
+  HalfOpenFile,
+  Hole,
+  Outpost,
+  Pawn,
+  Rook,
+  RookFile,
+  SideFile,
+} from "./concepts";
 export { KINDS, structures } from "./structures";
 export type { Structure } from "./structures";
 export { effect, keyProbes, PAIR_PIECES, pairProbes } from "./probes";

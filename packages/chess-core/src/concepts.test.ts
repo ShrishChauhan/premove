@@ -10,12 +10,15 @@ import {
   halfOpenFiles,
   holes,
   isolatedPawns,
+  openDiagonals,
   openFiles,
   outposts,
   passedPawns,
   rooksOnOpenFiles,
   rooksOnSeventh,
   sparseEndgame,
+  usableHalfOpenFiles,
+  usableOpenFiles,
 } from "./concepts";
 
 /**
@@ -42,11 +45,14 @@ const DETECTORS: Record<string, (fen: string) => unknown[]> = {
   backward: backwardPawns,
   openFiles,
   halfOpenFiles,
+  usableOpenFiles,
+  usableHalfOpenFiles,
   holes,
   outposts,
   bishopPair,
   rooksOnSeventh,
   rooksOnOpenFiles,
+  diagonals: openDiagonals,
 };
 
 function checked(c: Case): string[] {
@@ -93,6 +99,7 @@ function flip(key: string, item: unknown): unknown {
   if (typeof out.square === "string")
     out.square = `${out.square[0] ?? ""}${9 - Number(out.square[1])}`;
   out.color = swap(out.color as string);
+  if (typeof out.rising === "boolean") out.rising = !out.rising;
   return out;
 }
 
@@ -139,5 +146,6 @@ describe("concept details", () => {
     expect(sparseEndgame("3qk3/pppp4/8/8/8/8/PP6/3QK3 w - - 0 1")).toBe(true);
     expect(fewPieces("r3k1n1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1")).toBe(true);
     expect(fewPieces("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1")).toBe(false);
+    expect(fewPieces("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1", 2, true)).toBe(true);
   });
 });
