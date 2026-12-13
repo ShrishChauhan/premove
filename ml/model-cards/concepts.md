@@ -175,6 +175,26 @@ Runtime: Node 24 on the laptop, 198 STS positions. Usable files, knight routes (
 - On the 50 G5d positions: 816 findings, 90 levers and 12 routes among them. Pass 1 agrees with the detectors on all 816.
 - Levers average about 2 per position. A round of Shrish's audit should test whether a coach would name them.
 
+## Relevance (G5g)
+Plan: `plans/g5g-concept-relevance.md`. The question: does the engine care about a finding on this board?
+- Method: add one pawn that removes the concept, and one control pawn of the same colour two or more files away. Relevance is the control eval minus the edited eval, from the concept side's view. The gate uses its size.
+- Engine: the product build `stockfish-19-lite-single.js` (npm 19.0.1) in Node 24. Depth 12, 1 thread, 16 MB hash, a new game before each search. Two runs gave the same rows.
+- Labels: the G5d claims of six kinds (hole, outpost, open and half-open file, isolated and backward pawn). "Not meaningful" comes from note phrases. Notes marked [Claude] count too, as in label rounds.
+- Gate, fixed before the run: ROC AUC 0.75 or more. The 90% keep threshold must also remove a not-meaningful finding.
+
+| Sample | Meaningful | Not meaningful | AUC | Threshold | Not meaningful removed |
+|---|---|---|---|---|---|
+| All G5d claims (gated) | 51 | 29 | 0.441 | 10 cp | 1 of 29 |
+| Claims the detectors still report | 49 | 11 | 0.431 | 10 cp | 0 of 11 |
+
+- Result: fail. Relevance does not separate the two groups. It points the wrong way.
+- Specificity (SARFA part 2, no gate): AUC 0.429 on 47 and 25 findings.
+- Two edits found no valid square. 82 claims on 37 positions, 40 seconds with 2 engines.
+- Likely reason: not-meaningful findings sit on emptier boards (median 12 pieces against 19). One more pawn moves the eval more there, whatever the concept. The control does not cancel that.
+- Per kind the samples are tiny. Outposts reach AUC 0.82 on 5 and 9 findings. Open files reach 0.12 on 10 and 5. Isolated and backward pawns have no not-meaningful label.
+- Small sample: 29 not-meaningful findings. One or two findings move the AUC by a few points. The gap to 0.75 is far larger.
+- Decision (from the plan): keep the reach test alone. The coach does not gate concepts on this probe. A later probe needs a phase-matched control or a per-kind test.
+
 ## Reproduce
 
 ```
@@ -186,4 +206,5 @@ uv run --package premove-ml python -m premove_ml.sts_agreement --score-audit
 uv run --package premove-ml python -m premove_ml.label_rounds --auto-label
 uv run --package premove-ml python -m premove_ml.label_rounds --score-round --audit ml/data/sts/label-audit-v1
 uv run --package premove-ml python -m premove_ml.label_rounds --sample-audit --seed 1
+uv run --package premove-ml python -m premove_ml.concept_relevance --engine node_modules/stockfish/bin/stockfish-19-lite-single.js
 ```

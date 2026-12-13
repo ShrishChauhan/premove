@@ -338,3 +338,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) G5f: reach counts the moves a piece needs to a square or file. Filtering holes and outposts by reach dropped squares Shrish marked correct, so reach stays a stated fact.
 - (Dec 13) G5f part 2: a knight move that brings a knight one move from an own outpost counts for STS3. STS3 now passes its gate.
 - (Dec 13) G5f part 3: pawn levers (a push that attacks an enemy pawn) explain 86% of STS1 best moves. Routes and levers join the label rounds.
+- (Dec 14) G5g: a remove-the-concept engine probe does not tell meaningful findings from the rest (AUC 0.44). The coach keeps the reach test alone.
