@@ -1,0 +1,207 @@
+"""Tests for contrasting pairs: material, grades, the pair rule, labels and the audit folder."""
+
+import json
+from pathlib import Path
+
+import chess
+import pytest
+
+from premove_ml.contrast_pairs import (
+    Candidate,
+    Pair,
+    balanced,
+    band,
+    candidates,
+    claude_label,
+    grade,
+    material,
+    pick,
+    same_material,
+    score,
+    write_folder,
+    write_sample,
+)
+from premove_ml.sts_agreement import _read_csv
+
+# White isolated pawn d4 that Black's knight reaches, in a full middlegame.
+IQP = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 10"
+# The same pawn skeleton for White, but Black has no piece that gets at d4 in 3 moves.
+FAR = "6k1/1p3ppp/8/p7/3P4/8/PP3PPP/6K1 w - - 0 1"
+
+
+def test_material_sums_piece_values_without_kings() -> None:
+    assert material(chess.Board()) == 2 * (8 + 3 + 3 + 3 + 3 + 5 + 5 + 9)
+    assert material(chess.Board("4k3/8/8/8/8/8/8/4K3 w - - 0 1")) == 0
+    assert material(chess.Board("4k3/8/8/8/8/8/3P4/2RQK3 w - - 0 1")) == 15
+
+
+def test_material_match_needs_three_points_and_the_same_queens() -> None:
+    a = chess.Board("4k3/8/8/8/8/8/3P4/2R1K3 w - - 0 1")
+    assert same_material(a, chess.Board("4k3/8/8/8/8/8/3P4/2N1K3 w - - 0 1"))
+    assert not same_material(a, chess.Board("4k3/8/8/8/8/8/8/4K3 w - - 0 1"))
+    rook_pawns = chess.Board("4k3/8/8/8/8/8/PPPP4/R3K3 w - - 0 1")
+    queen = chess.Board("4k3/8/8/8/8/8/8/3QK3 w - - 0 1")
+    assert material(rook_pawns) == material(queen)
+    assert not same_material(rook_pawns, queen)
+
+
+def test_balanced_allows_two_points_either_way() -> None:
+    assert balanced(chess.Board())
+    assert balanced(chess.Board("4k3/8/8/8/8/8/PP6/4K3 w - - 0 1"))
+    assert not balanced(chess.Board("4k3/8/8/8/8/8/8/1N2K3 w - - 0 1"))
+
+
+def test_a_rook_or_king_near_the_pawn_puts_it_in_reach() -> None:
+    rook = chess.Board("6k1/1p3ppp/8/p7/3P4/8/PP3PPP/3r2K1 w - - 0 1")
+    found = [c for c in candidates(rook) if c.text == "White isolated pawn d4"]
+    assert found[0].reach == 1 and found[0].grade == "A"
+    king = chess.Board("8/1p3ppp/8/p3k3/3P4/8/PP3PPP/6K1 w - - 0 1")
+    found = [c for c in candidates(king) if c.text == "White isolated pawn d4"]
+    assert found[0].reach == 1
+
+
+def test_a_reached_file_in_a_sparse_endgame_is_neither() -> None:
+    board = chess.Board("2r3k1/5ppp/8/8/8/8/5PPP/2R3K1 w - - 0 1")
+    assert grade(board, "open_file", "White open file c", 0)[0] == ""
+    assert grade(board, "open_file", "White open file d", None)[0] == "B"
+    assert grade(board, "open_file", "White open file c", None)[0] == ""
+
+
+def test_an_out_of_reach_square_with_a_piece_on_it_is_neither() -> None:
+    board = chess.Board(IQP)
+    assert grade(board, "hole", "White hole e4", None)[0] == "B"
+    assert grade(board, "hole", "White hole d3", None)[0] == ""
+
+
+def test_band_is_the_mean_rating_in_400_point_steps() -> None:
+    assert band(1400, 1600) == band(1300, 1500) == 3
+    assert band(1590, 1610) == 4
+
+
+def test_an_isolated_pawn_in_reach_is_grade_a() -> None:
+    found = [c for c in candidates(chess.Board(IQP)) if c.kind == "isolated"]
+    assert [c.text for c in found] == ["White isolated pawn d4"]
+    assert found[0].grade == "A"
+    assert found[0].reach is not None and found[0].reach <= 2
+    assert "matters" in found[0].line
+
+
+def test_an_isolated_pawn_out_of_reach_is_grade_b() -> None:
+    found = [c for c in candidates(chess.Board(FAR)) if c.text == "White isolated pawn d4"]
+    assert found and found[0].grade == "B"
+    assert found[0].reach is None
+    assert "does not matter" in found[0].line
+
+
+def test_a_rim_outpost_is_grade_b_and_reach_three_is_neither() -> None:
+    board = chess.Board("4k3/8/8/1p6/P7/8/8/1N2K3 w - - 0 1")
+    assert grade(board, "outpost", "White outpost a5 on the rim", 2)[0] == "B"
+    middle = chess.Board(IQP)
+    assert grade(middle, "isolated", "White isolated pawn d4", 3)[0] == ""
+    assert grade(middle, "isolated", "White isolated pawn d4", 1)[0] == "A"
+    assert grade(middle, "isolated", "White isolated pawn d4", None)[0] == "B"
+
+
+def test_an_open_file_no_rook_reaches_is_a_candidate() -> None:
+    board = chess.Board("6k1/pp3ppp/8/8/8/8/PP3PPP/6K1 w - - 0 1")
+    files = [c for c in candidates(board) if c.kind == "open_file"]
+    assert {c.text for c in files} == {
+        f"{s} open file {f}" for s in ("White", "Black") for f in "cde"
+    }
+    assert all(c.reach is None for c in files)
+
+
+def cand(fen: str, kind: str, grade_: str, text: str = "White hole e5") -> Candidate:
+    return Candidate(fen, kind, text, 1 if grade_ == "A" else None, grade_, f"{text} line.")
+
+
+POOL_A = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 1"
+POOL_B = "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 1"
+POOL_C = "r1b2rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1B2RK1 w - - 0 1"
+
+
+def test_pick_pairs_a_with_b_of_the_same_kind_material_and_band() -> None:
+    pool = {
+        POOL_A: (3, [cand(POOL_A, "hole", "A")]),
+        POOL_B: (3, [cand(POOL_B, "hole", "B"), cand(POOL_B, "outpost", "A")]),
+        POOL_C: (3, [cand(POOL_C, "hole", "B")]),
+    }
+    pairs = pick(pool, seed=1, total=30)
+    assert len(pairs) == 1
+    assert pairs[0].kind == "hole"
+    assert (pairs[0].a.fen, pairs[0].b.fen) == (POOL_A, POOL_B)
+
+
+def test_pick_skips_other_bands_and_b_boards_with_a_finding_of_the_kind() -> None:
+    pool = {
+        POOL_A: (3, [cand(POOL_A, "hole", "A")]),
+        POOL_B: (4, [cand(POOL_B, "hole", "B")]),
+        POOL_C: (3, [cand(POOL_C, "hole", "B"), cand(POOL_C, "hole", "A", "Black hole d4")]),
+    }
+    assert pick(pool, seed=1, total=30) == []
+
+
+def test_pick_uses_each_position_once() -> None:
+    pool = {
+        POOL_A: (3, [cand(POOL_A, "hole", "A"), cand(POOL_A, "outpost", "A")]),
+        POOL_B: (3, [cand(POOL_B, "hole", "B"), cand(POOL_B, "outpost", "B")]),
+    }
+    pairs = pick(pool, seed=1, total=30)
+    assert len(pairs) == 1
+
+
+def pair(a_first: bool = True) -> Pair:
+    a = Candidate(IQP, "isolated", "White isolated pawn d4", 1, "A", "A line.")
+    b = Candidate(FAR, "isolated", "White isolated pawn d4", None, "B", "B line.")
+    return Pair(1, "isolated", a, b, 3, a_first)
+
+
+def test_claude_labels_a_checked_pair_clear() -> None:
+    assert claude_label(pair()) == ("clear", "")
+
+
+def test_claude_labels_a_pair_unclear_when_pass_one_misses_a_finding() -> None:
+    p = pair()
+    wrong = Candidate(FAR, "isolated", "White isolated pawn b2", None, "B", "B line.")
+    label, why = claude_label(Pair(1, "isolated", p.a, wrong, 3, True))
+    assert label == "unclear"
+    assert "pass 1" in why
+
+
+@pytest.mark.parametrize("a_first", [True, False])
+def test_the_folder_hides_the_answer_and_scores_picks(tmp_path: Path, a_first: bool) -> None:
+    write_folder([pair(a_first)], tmp_path)
+    claims = _read_csv(tmp_path / "audit-claims.csv")
+    assert len(claims) == 1
+    first = IQP if a_first else FAR
+    assert claims[0]["analysis_url"].endswith(first.replace(" ", "_"))
+    assert claims[0]["claim"] == "In which position does the isolated pawn matter?"
+    hidden = json.loads((tmp_path / "audit-hidden.json").read_text("utf-8"))
+    assert "A line." in hidden["claim-1"]
+    assert json.loads((tmp_path / "audit-labels.json").read_text("utf-8"))["verdicts"] == [
+        "1",
+        "2",
+        "unclear",
+    ]
+    rows = _read_csv(tmp_path / "pairs.csv")
+    assert rows[0]["claude"] == "clear"
+    claims[0]["your_verdict"] = "1" if a_first else "2"
+    from premove_ml.sts_agreement import _write_csv
+
+    _write_csv(tmp_path / "audit-claims.csv", list(claims[0]), claims)
+    assert score(rows, tmp_path) == {"answered": 1, "agree": 1, "picked_a": 1, "rate": 1.0}
+
+
+def test_the_sample_takes_a_share_per_kind(tmp_path: Path) -> None:
+    write_folder([pair()], tmp_path)
+    n = write_sample(_read_csv(tmp_path / "pairs.csv"), tmp_path, tmp_path / "audit", seed=1)
+    assert n == 1
+    assert (tmp_path / "audit" / "audit-hidden.json").exists()
+    assert len(_read_csv(tmp_path / "audit" / "audit-claims.csv")) == 1
+
+
+def test_claude_s_board_reading_overrides_the_code_label(tmp_path: Path) -> None:
+    write_folder([pair()], tmp_path, {"1": "unclear: a rook takes the pawn first"})
+    row = _read_csv(tmp_path / "pairs.csv")[0]
+    assert (row["claude"], row["confidence"]) == ("unclear", "unsure")
+    assert row["reason"] == "[Claude] a rook takes the pawn first"

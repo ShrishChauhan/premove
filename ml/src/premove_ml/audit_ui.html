@@ -31,16 +31,21 @@
 <div class="bar"><div id="done" style="width:0"></div></div>
 <main>
   <section>
+    <div class="label" id="board-label" hidden>Position 1</div>
     <div id="board"></div>
     <div><a id="lichess" target="_blank" rel="noopener noreferrer">Open in Lichess analysis</a></div>
+    <div id="board-b-wrap" hidden>
+      <div class="label">Position 2</div><div id="board-b"></div>
+      <div><a id="lichess-b" target="_blank" rel="noopener noreferrer">Open in Lichess analysis</a></div>
+    </div>
     <div id="move-wrap"><div class="label">Move</div><div id="move" class="box"></div></div>
   </section>
   <section>
     <div class="label" id="sentence-label">Sentence</div><div id="sentence" class="box"></div>
     <div class="label" id="claim-label">Claim the judge scored</div><div id="claim" class="box"></div>
     <div id="ask-claim">
-      <div class="ask" id="ask-claim-text">Is this claim true in the position?</div><div class="ask"> <kbd>C</kbd> correct, <kbd>I</kbd> incorrect</div>
-      <div class="row"><button id="correct">Correct</button><button id="incorrect">Incorrect</button></div>
+      <div class="ask" id="ask-claim-text">Is this claim true in the position?</div><div class="ask" id="keys"></div>
+      <div class="row" id="verdicts"></div>
     </div>
     <div id="ask-answer">
       <div class="ask" id="ask-answer-text">How many true, important claims did this answer leave out?</div>
@@ -53,7 +58,7 @@
   </section>
 </main>
 <script>
-let items = [], at = 0;
+let items = [], at = 0, verdicts = [];
 const $ = (id) => document.getElementById(id);
 
 async function load() {
@@ -71,6 +76,9 @@ function show(i) {
   $("done").style.width = `${(100 * filled) / items.length}%`;
   $("board").innerHTML = it.board;  // SVG made by python-chess on the server.
   $("lichess").href = it.url;
+  $("board-label").hidden = $("board-b-wrap").hidden = !it.board_b;
+  $("board-b").innerHTML = it.board_b || "";  // Second board of a pair (G5h), also python-chess SVG.
+  $("lichess-b").href = it.url_b || "";
   $("move").textContent = it.move;
   $("move-wrap").hidden = !it.move;
   const claim = it.kind === "claim";
@@ -85,8 +93,19 @@ function show(i) {
   $("claim").textContent = it.claim;
   $("ask-claim").hidden = !claim;
   $("ask-answer").hidden = claim;
-  $("correct").classList.toggle("on", it.value === "correct");
-  $("incorrect").classList.toggle("on", it.value === "incorrect");
+  verdicts = (L.verdicts || ["correct", "incorrect"]).map(String);
+  $("verdicts").replaceChildren(...verdicts.map((v) => {
+    const b = document.createElement("button");
+    b.textContent = v[0].toUpperCase() + v.slice(1);
+    b.classList.toggle("on", it.value === v);
+    b.onclick = () => answer(v);
+    return b;
+  }));
+  $("keys").replaceChildren(...verdicts.flatMap((v) => {
+    const k = document.createElement("kbd");
+    k.textContent = v[0].toUpperCase();
+    return [k, ` ${v} `];
+  }));
   $("missed").value = claim ? "" : it.value;
   $("note").value = it.note;
   $("reveal").textContent = it.reveal || "";
@@ -122,8 +141,6 @@ async function answer(value) {
   }
 }
 
-$("correct").onclick = () => answer("correct");
-$("incorrect").onclick = () => answer("incorrect");
 $("save-missed").onclick = () => answer($("missed").value);
 $("prev").onclick = () => show(at - 1);
 $("next").onclick = () => show(at + 1);
@@ -135,8 +152,8 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   const k = e.key.toLowerCase();
-  if (k === "c" && items[at].kind === "claim") answer("correct");
-  if (k === "i" && items[at].kind === "claim") answer("incorrect");
+  const pick = verdicts.find((v) => v[0].toLowerCase() === k);
+  if (pick && items[at].kind === "claim") answer(pick);
   if (k === "n") show(at + 1);
   if (k === "p") show(at - 1);
 });

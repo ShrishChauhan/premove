@@ -195,6 +195,25 @@ Plan: `plans/g5g-concept-relevance.md`. The question: does the engine care about
 - Small sample: 29 not-meaningful findings. One or two findings move the AUC by a few points. The gap to 0.75 is far larger.
 - Decision (from the plan): keep the reach test alone. The coach does not gate concepts on this probe. A later probe needs a phase-matched control or a per-kind test.
 
+## Contrasting pairs (G5h)
+Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.md`. Offline picker only. No session item yet.
+- Change from the source plan: the G5g relevance gate failed. Position A (matters) and B (present, does not matter) split by the label-round meaning pass plus reach.
+- Source: 2891 rapid dump positions (2026-11, ply 16 on, one per game). Pairs share the rating band (400 points), material within 3 points, the same queens on or off, and neither board more than 2 points up.
+- Grade A: meaningful, not borderline, reach 2 or less. Grade B: not meaningful, or no piece gets there within 3 moves. A pawn's reach counts any enemy piece that lands on it.
+- Labelled check: pass 1 and pass 2 as in label rounds, then Claude read every pair as boards. Gate, fixed before the run: 85% of 30 pairs clear.
+
+| Round | Change | Clear | Gate |
+|---|---|---|---|
+| 1 | first rules | 30 of 30 by code. Board reading found many wrong B boards | not scored |
+| 2 | files: no sparse B, pawns: rooks, queens and the king count, B squares empty, balanced boards | 22 of 30 | fail |
+| 3 | files: no king, rook or queen on a B file | 24 of 30 (80%) | fail |
+
+- Result: fail at 80%, Claude's reading. Shrish's sample is pending: 18 pairs in `ml/data/contrast-pairs-v1/audit`.
+- The code label alone said 30 of 30 each round. It shares rules with the picker, so it cannot catch the gaps. The board reading did.
+- All 6 unclear pairs in round 3 fail the same way. Board A holds a bigger story than the concept: an attack on a king or a pawn about to queen.
+- Files ran short: only 4 file pairs remain after the round 3 rule. Holes, outposts and pawns took their places.
+- Next step (not built): pick only quiet positions, for example with the stored dump eval near level and no check. That needs a new plan row.
+
 ## Reproduce
 
 ```
@@ -207,4 +226,5 @@ uv run --package premove-ml python -m premove_ml.label_rounds --auto-label
 uv run --package premove-ml python -m premove_ml.label_rounds --score-round --audit ml/data/sts/label-audit-v1
 uv run --package premove-ml python -m premove_ml.label_rounds --sample-audit --seed 1
 uv run --package premove-ml python -m premove_ml.concept_relevance --engine node_modules/stockfish/bin/stockfish-19-lite-single.js
+uv run --package premove-ml python -m premove_ml.contrast_pairs --build --sample-audit
 ```
