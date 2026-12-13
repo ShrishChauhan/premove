@@ -33,17 +33,17 @@
   <section>
     <div id="board"></div>
     <div><a id="lichess" target="_blank" rel="noopener noreferrer">Open in Lichess analysis</a></div>
-    <div class="label">Move</div><div id="move" class="box"></div>
+    <div id="move-wrap"><div class="label">Move</div><div id="move" class="box"></div></div>
   </section>
   <section>
     <div class="label" id="sentence-label">Sentence</div><div id="sentence" class="box"></div>
     <div class="label" id="claim-label">Claim the judge scored</div><div id="claim" class="box"></div>
     <div id="ask-claim">
-      <div class="ask">Is this claim true in the position? <kbd>C</kbd> correct, <kbd>I</kbd> incorrect</div>
+      <div class="ask" id="ask-claim-text">Is this claim true in the position?</div><div class="ask"> <kbd>C</kbd> correct, <kbd>I</kbd> incorrect</div>
       <div class="row"><button id="correct">Correct</button><button id="incorrect">Incorrect</button></div>
     </div>
     <div id="ask-answer">
-      <div class="ask">How many true, important claims did this answer leave out?</div>
+      <div class="ask" id="ask-answer-text">How many true, important claims did this answer leave out?</div>
       <div class="row"><input id="missed" type="number" min="0" step="1"><button id="save-missed">Save</button></div>
     </div>
     <div class="label">Note (optional)</div><textarea id="note"></textarea>
@@ -71,10 +71,15 @@ function show(i) {
   $("board").innerHTML = it.board;  // SVG made by python-chess on the server.
   $("lichess").href = it.url;
   $("move").textContent = it.move;
+  $("move-wrap").hidden = !it.move;
   const claim = it.kind === "claim";
-  $("title").textContent = claim ? "Check one claim" : "Check one whole answer";
-  $("sentence-label").textContent = claim ? "Sentence" : "Answer sentences";
-  $("claim-label").textContent = claim ? "Claim the judge scored" : "Claims the judge found";
+  // Optional wording from audit-labels.json, so other audits reuse this page.
+  const L = it.labels || {};
+  $("title").textContent = claim ? L.claim_title ?? "Check one claim" : L.answer_title ?? "Check one whole answer";
+  $("sentence-label").textContent = claim ? L.sentence ?? "Sentence" : L.answer_sentences ?? "Answer sentences";
+  $("claim-label").textContent = claim ? L.claim ?? "Claim the judge scored" : L.answer_claims ?? "Claims the judge found";
+  $("ask-claim-text").textContent = L.ask_claim ?? "Is this claim true in the position?";
+  $("ask-answer-text").textContent = L.ask_answer ?? "How many true, important claims did this answer leave out?";
   $("sentence").textContent = it.sentence;
   $("claim").textContent = it.claim;
   $("ask-claim").hidden = !claim;

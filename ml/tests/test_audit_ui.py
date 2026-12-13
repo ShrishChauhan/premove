@@ -147,3 +147,9 @@ def test_the_server_shows_the_page_and_saves_answers(base: str, folder: Path) ->
     assert rows(folder / "audit-claims.csv")[1]["your_verdict"] == "incorrect"
     code, body = post(base + "/api/answer", {"key": "claim-2", "value": "unsure"})
     assert code == 400 and "correct or incorrect" in body["error"]
+
+
+def test_items_carry_optional_wording(folder: Path) -> None:
+    assert Audit(folder).items()[0]["labels"] == {}
+    (folder / "audit-labels.json").write_text(json.dumps({"claim": "Finding"}), "utf-8")
+    assert Audit(folder).items()[0]["labels"] == {"claim": "Finding"}
