@@ -1,6 +1,6 @@
 # Plan: G5f reach, knight routes and levers
 
-- Status: self-reviewed 2026-12-13. Build thread, no Cowork step.
+- Status: built 2026-12-13 in three parts. Self-reviewed, build thread, no Cowork step.
 - Source plan: `plans/research-c1-concept-reach.md` (approved). Branch `feat/concept-reach`.
 
 ## Goal

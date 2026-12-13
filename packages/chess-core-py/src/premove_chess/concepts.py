@@ -29,6 +29,8 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   own pieces block, and squares on the route are empty and safe from enemy pawns. Reach
   ignores the opponent's replies: "can reach d5 in two moves", never "should go to d5".
 - Knight route (G5f): a knight move that lowers its reach to an own outpost from 2 to 1.
+- Lever (G5f, Kmoch): a pawn push, one or two squares, after which the pawn attacks an enemy
+  pawn. Captures do not count.
 - Open diagonal (G5e): a bishop or queen on a diagonal of 4 or more squares with no own pawn.
 - Bishop Pair: bishops on both square colours.
 - Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
@@ -86,6 +88,15 @@ class Route:
     square: chess.Square
     to: chess.Square
     target: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class Lever:
+    """A pawn of `color` on `square` that pushes `to` a square where it attacks an enemy pawn."""
+
+    square: chess.Square
+    to: chess.Square
     color: chess.Color
 
 
@@ -413,6 +424,24 @@ def knight_routes(board: chess.Board) -> list[Route]:
 def _safe(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
     """No enemy pawn attacks `square`."""
     return not board.attackers_mask(not color, square) & board.pieces_mask(chess.PAWN, not color)
+
+
+def levers(board: chess.Board) -> list[Lever]:
+    """Pawn pushes after which the pawn attacks an enemy pawn. By square, then step."""
+    out = []
+    for color in _COLORS:
+        step = 8 if color == chess.WHITE else -8
+        enemy = board.pieces_mask(chess.PAWN, not color)
+        for s in board.pieces(chess.PAWN, color):
+            one = s + step
+            if not 0 <= one < 64 or board.piece_at(one):
+                continue
+            pushes = [one]
+            two = one + step
+            if _rank(s, color) == 1 and not board.piece_at(two):
+                pushes.append(two)
+            out += [Lever(s, t, color) for t in pushes if chess.BB_PAWN_ATTACKS[color][t] & enemy]
+    return sorted(out, key=lambda x: (x.square, x.to))
 
 
 def bishop_pair(board: chess.Board) -> list[chess.Color]:

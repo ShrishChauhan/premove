@@ -49,7 +49,7 @@ LABEL_FIELDS = [
     "meaning",
     "confidence",
 ]
-SPACE = {"hole", "outpost", "open_file", "half_open_file", "diagonal"}
+SPACE = {"hole", "outpost", "open_file", "half_open_file", "diagonal", "route"}
 RATE, DRIFT_RATE, MIN_PER_KIND = 0.2, 0.4, 3
 SPARSE = 6
 """Pawns in all at or below which a board is a sparse endgame. One more is borderline."""
@@ -201,6 +201,45 @@ def _square_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]
     return out
 
 
+def _move_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]]:
+    """Knight routes and levers, from the outpost rule and plain move geometry."""
+    out = set()
+    unsafe = chess.SquareSet()
+    for p in board.pieces(chess.PAWN, not color):
+        unsafe |= board.attacks(p)
+    for kind, text in _square_rules(board, color):
+        target = chess.parse_square(text.split()[2])
+        if kind != "outpost" or " on the rim" in text or board.color_at(target) == color:
+            continue
+        for s in board.pieces(chess.KNIGHT, color):
+            if target in chess.SquareSet(chess.BB_KNIGHT_ATTACKS[s]):
+                continue
+            for t in chess.SquareSet(chess.BB_KNIGHT_ATTACKS[s]):
+                near = target in chess.SquareSet(chess.BB_KNIGHT_ATTACKS[t])
+                if near and board.piece_at(t) is None and t not in unsafe:
+                    names = f"{chess.square_name(s)}-{chess.square_name(t)}"
+                    text_ = f"knight route {names} to outpost {chess.square_name(target)}"
+                    out.add(("route", f"{_side(color)} {text_}"))
+    up = 1 if color else -1
+    for s in board.pieces(chess.PAWN, color):
+        f, r = chess.square_file(s), chess.square_rank(s)
+        steps = [1, 2] if _up(s, color) == 1 else [1]
+        for n in steps:
+            if any(board.piece_at(chess.square(f, r + up * i)) for i in range(1, n + 1)):
+                break
+            ahead = r + up * (n + 1)
+            hits = [
+                x
+                for x in _beside(f)
+                if 0 <= ahead < 8
+                and board.piece_at(chess.square(x, ahead)) == chess.Piece(chess.PAWN, not color)
+            ]
+            if hits:
+                to = chess.square_name(chess.square(f, r + up * n))
+                out.add(("lever", f"{_side(color)} lever {chess.square_name(s)}-{to}"))
+    return out
+
+
 def _line_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]]:
     out = set()
     shades = {(b % 8 + b // 8) % 2 for b in board.pieces(chess.BISHOP, color)}
@@ -246,7 +285,7 @@ def rule_findings(board: chess.Board) -> set[tuple[str, str]]:
     """Pass 1: every finding the guide's rules give, as (kind, sentence)."""
     out: set[tuple[str, str]] = set()
     for color in chess.COLORS:
-        for rules in (_pawn_rules, _file_rules, _square_rules, _line_rules):
+        for rules in (_pawn_rules, _file_rules, _square_rules, _move_rules, _line_rules):
             out |= rules(board, color)
     return out
 

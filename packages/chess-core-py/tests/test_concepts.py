@@ -32,6 +32,7 @@ DETECTORS: dict[str, Callable[[chess.Board], list[Any]]] = {
     "rooksOnOpenFiles": k.rooks_on_open_files,
     "diagonals": k.open_diagonals,
     "routes": k.knight_routes,
+    "levers": k.levers,
 }
 SQUARE_FIELDS = ("square", "to", "target")
 

@@ -13,8 +13,8 @@ the matching G5a detector is fixed before the run:
 - STS14 7th Rank: a rook on the seventh.
 Per theme: how often the best move gains the concept, how often the other legal moves do
 (averaged per position), and the lift. Gate: best rate 40% or more and lift 3 or more.
-Two exploratory themes have no gate: STS1 Undermining (new enemy weak pawns) and STS5
-Bishop vs Knight (the mover keeps or wins the bishop pair).
+Two exploratory themes have no gate: STS1 Undermining (new enemy weak pawns, and G5f
+levers) and STS5 Bishop vs Knight (the mover keeps or wins the bishop pair).
 
 `--sheet` writes 50 real-game positions with every detector finding in words, for Shrish to
 mark right or wrong.
@@ -130,14 +130,25 @@ def _knight_route(board: chess.Board, move: chess.Move) -> bool:
     )
 
 
-MOVE_GAINS: dict[str, Callable[[chess.Board, chess.Move], bool]] = {"STS3": _knight_route}
+def _lever(board: chess.Board, move: chess.Move) -> bool:
+    """The move is a lever of the mover (G5f)."""
+    return any(
+        (x.square, x.to, x.color) == (move.from_square, move.to_square, board.turn)
+        for x in concepts.levers(board)
+    )
+
+
+MOVE_GAINS: dict[str, Callable[[chess.Board, chess.Move], bool]] = {
+    "STS1": _lever,
+    "STS3": _knight_route,
+}
 """Themes where a move also gains by its kind, not only by a count that rises."""
 
 
 def gains(board: chess.Board, uci: str, theme: str) -> bool:
     """True when the mover's count of the theme's concept rises after `uci`, or the move gains.
 
-    STS3 also counts knight routes (G5f).
+    STS3 also counts knight routes and STS1 counts levers (G5f).
     """
     move_gain = MOVE_GAINS.get(theme)
     if move_gain and move_gain(board, chess.Move.from_uci(uci)):
@@ -224,6 +235,17 @@ def findings(board: chess.Board) -> list[tuple[str, str]]:
         ends = f"{sq(line[0])}-{sq(line[-1])}"
         piece = chess.piece_name(board.piece_type_at(d.square) or chess.BISHOP)
         out.append(("diagonal", f"{side(d.color)} {piece} {sq(d.square)} on open diagonal {ends}"))
+    out += [
+        (
+            "route",
+            f"{side(r.color)} knight route {sq(r.square)}-{sq(r.to)} to outpost {sq(r.target)}",
+        )
+        for r in concepts.knight_routes(board)
+    ]
+    out += [
+        ("lever", f"{side(x.color)} lever {sq(x.square)}-{sq(x.to)}")
+        for x in concepts.levers(board)
+    ]
     out += [("bishop_pair", f"{side(c)} bishop pair") for c in concepts.bishop_pair(board)]
     out += [
         ("seventh", f"{side(r.color)} rook on the seventh {sq(r.square)}")

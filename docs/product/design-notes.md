@@ -337,3 +337,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) G5e part 3: Claude labels each round in two passes, Shrish audits a sample. On the G5d set, verdict kappa is 1.0 and meaning agrees on 120 of 129.
 - (Dec 13) G5f: reach counts the moves a piece needs to a square or file. Filtering holes and outposts by reach dropped squares Shrish marked correct, so reach stays a stated fact.
 - (Dec 13) G5f part 2: a knight move that brings a knight one move from an own outpost counts for STS3. STS3 now passes its gate.
+- (Dec 13) G5f part 3: pawn levers (a push that attacks an enemy pawn) explain 86% of STS1 best moves. Routes and levers join the label rounds.

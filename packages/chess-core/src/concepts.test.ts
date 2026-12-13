@@ -12,6 +12,7 @@ import {
   halfOpenFiles,
   holes,
   isolatedPawns,
+  levers,
   knightRoutes,
   openDiagonals,
   openFiles,
@@ -67,6 +68,7 @@ const DETECTORS: Record<string, (fen: string) => unknown[]> = {
   rooksOnOpenFiles,
   diagonals: openDiagonals,
   routes: knightRoutes,
+  levers,
 };
 const SQUARE_FIELDS = ["square", "to", "target"];
 

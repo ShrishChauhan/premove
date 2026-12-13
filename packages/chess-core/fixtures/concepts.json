@@ -340,6 +340,30 @@
       "fen": "4k3/8/8/8/4P3/2N5/8/4K3 w - - 0 1",
       "note": "The c3 knight reaches d5 in 1 already. A route must lower reach from 2 to 1.",
       "routes": []
+    },
+    {
+      "name": "lever-push",
+      "fen": "4k3/8/8/3p4/8/4P3/8/4K3 w - - 0 1",
+      "note": "e3-e4 attacks d5. d5-d4 attacks e3.",
+      "levers": [
+        { "square": "e3", "to": "e4", "color": "w" },
+        { "square": "d5", "to": "d4", "color": "b" }
+      ]
+    },
+    {
+      "name": "lever-double-push",
+      "fen": "4k3/8/8/3p4/8/8/2P1P3/4K3 w - - 0 1",
+      "note": "c2-c4 and e2-e4 attack d5. One-square pushes attack nothing. d5-d4 attacks empty squares.",
+      "levers": [
+        { "square": "c2", "to": "c4", "color": "w" },
+        { "square": "e2", "to": "e4", "color": "w" }
+      ]
+    },
+    {
+      "name": "lever-blocked",
+      "fen": "4k3/8/8/3p4/4p3/4P3/8/4K3 w - - 0 1",
+      "note": "e4 blocks e3. Only d5-d4 makes contact. Captures are not levers.",
+      "levers": [{ "square": "d5", "to": "d4", "color": "b" }]
     }
   ],
   "reach": [

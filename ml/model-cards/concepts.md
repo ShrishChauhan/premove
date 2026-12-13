@@ -161,6 +161,20 @@ Runtime: Node 24 on the laptop, 198 STS positions. Usable files, knight routes (
 
 - Routes add 18 of 86 best moves. STS2 and STS14 do not change.
 
+## G5f levers
+- `levers`: a pawn push, one or two squares, after which the pawn attacks an enemy pawn (Kmoch). Captures do not count.
+- The plan kept levers only if STS1 lift reached 2. STS1 stays exploratory, with no gate.
+
+| STS1 undermining | Best | Others | Lift |
+|---|---|---|---|
+| Weak pawns only (G5d) | 3.5% | 3.2% | 1.1 |
+| Levers only | 85.9% | 4.1% | 21.1 |
+| Weak pawns or levers (now) | 85.9% | 6.9% | 12.4 |
+
+- New finding kinds `route` and `lever` join the label sheet, the guide and the independent rule check.
+- On the 50 G5d positions: 816 findings, 90 levers and 12 routes among them. Pass 1 agrees with the detectors on all 816.
+- Levers average about 2 per position. A round of Shrish's audit should test whether a coach would name them.
+
 ## Reproduce
 
 ```

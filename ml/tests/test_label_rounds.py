@@ -38,6 +38,29 @@ def test_the_rule_check_names_a_carlsbad_and_an_open_diagonal() -> None:
     assert ("diagonal", "White bishop b2 on open diagonal a1-h8") in rule_findings(board)
 
 
+def test_the_rule_check_names_a_knight_route_and_a_lever() -> None:
+    board = chess.Board("4k3/8/8/3p4/4P3/8/8/1N2K3 w - - 0 1")
+    found = rule_findings(board)
+    assert ("lever", "Black lever d5-d4") not in found
+    board = chess.Board("4k3/8/8/8/4P3/8/8/1N2K3 w - - 0 1")
+    assert ("route", "White knight route b1-c3 to outpost d5") in rule_findings(board)
+    board = chess.Board("4k3/8/8/3p4/8/4P3/8/4K3 w - - 0 1")
+    assert ("lever", "White lever e3-e4") in rule_findings(board)
+    assert ("lever", "Black lever d5-d4") in rule_findings(board)
+
+
+@pytest.mark.parametrize(
+    "fen",
+    [
+        "4k3/8/8/8/4P3/8/8/1N2K3 w - - 0 1",
+        "4k3/8/8/3p4/8/2P1P3/1N6/4K3 w - - 0 1",
+        "r1bq1rk1/pp3ppp/2n1pn2/3p4/2PP4/2N2N2/PP3PPP/R2QKB1R w KQ - 0 9",
+    ],
+)
+def test_the_rule_check_agrees_on_routes_and_levers(fen: str) -> None:
+    assert rule_findings(chess.Board(fen)) == set(findings(chess.Board(fen)))
+
+
 def test_a_false_finding_is_incorrect_and_unsure() -> None:
     board = chess.Board(CARLSBAD)
     out = label(board, "isolated", "White isolated pawn d4")
