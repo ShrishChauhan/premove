@@ -1,0 +1,94 @@
+"""Tests for Claude label rounds: the rule check, the meaning pass, the sampler and kappa."""
+
+from collections import Counter
+
+import chess
+import pytest
+
+from premove_ml.label_rounds import (
+    gate,
+    kappa,
+    label,
+    rule_findings,
+    sample,
+)
+from premove_ml.sts_agreement import findings
+
+CARLSBAD = "r1bq1rk1/pp2bppp/2p2n2/3p4/3P4/2NBPN2/PP3PPP/R2QK2R w KQ - 0 1"
+MIDDLEGAMES = [
+    chess.STARTING_FEN,
+    CARLSBAD,
+    "r1bq1rk1/pp1n1pbp/5np1/3p4/PP1Pp3/4P1P1/3N1PBP/RNBQ1RK1 w - - 1 12",
+    "rnq2rk1/2pbb1pp/p2p2n1/1P1Pp3/4Pp2/1BNQ1N2/1PPB1PPP/R4RK1 w - - 1 14",
+    "2r2rk1/1b2qppp/p3pn2/1p6/3N4/1B2P3/PP2QPPP/2RR2K1 b - - 0 18",
+    "5r1k/5B1p/1p1r4/p3b2R/P1p4P/4P3/6PK/5R2 w - - 2 31",
+    "3r2k1/pp3ppp/2n5/2Np4/3P4/6P1/PP3P1P/2R3K1 w - - 0 25",
+]
+
+
+@pytest.mark.parametrize("fen", MIDDLEGAMES)
+def test_the_rule_check_finds_what_the_detectors_find(fen: str) -> None:
+    assert rule_findings(chess.Board(fen)) == set(findings(chess.Board(fen)))
+
+
+def test_the_rule_check_names_a_carlsbad_and_an_open_diagonal() -> None:
+    found = rule_findings(chess.Board(CARLSBAD))
+    assert ("structure", "White structure: carlsbad") in found
+    board = chess.Board("6k1/5ppp/8/8/8/8/1B3PPP/6K1 w - - 0 1")
+    assert ("diagonal", "White bishop b2 on open diagonal a1-h8") in rule_findings(board)
+
+
+def test_a_false_finding_is_incorrect_and_unsure() -> None:
+    board = chess.Board(CARLSBAD)
+    out = label(board, "isolated", "White isolated pawn d4")
+    assert out["verdict"] == "incorrect" and out["confidence"] == "unsure"
+    assert out["meaning"] == ""
+
+
+def test_the_meaning_pass_drops_space_findings_in_sparse_endgames() -> None:
+    board = chess.Board("6k1/5ppp/8/8/8/8/1B3PPP/6K1 w - - 0 1")
+    out = label(board, "diagonal", "White bishop b2 on open diagonal a1-h8")
+    assert out["verdict"] == "correct" and out["meaning"] == "not meaningful"
+    kept = label(chess.Board(CARLSBAD), "structure", "White structure: carlsbad")
+    assert kept["meaning"] == "meaningful" and kept["confidence"] == "sure"
+
+
+def test_kappa() -> None:
+    assert kappa(["c", "c", "i", "i"], ["c", "i", "i", "i"]) == pytest.approx(0.5)
+    assert kappa(["c", "c"], ["c", "c"]) == 1.0
+    assert kappa(["c", "i"], ["i", "c"]) == pytest.approx(-1.0)
+    assert kappa([], []) is None
+
+
+def test_gate() -> None:
+    assert gate(0.85, {"hole": 0.9, "passed": 0.7})
+    assert not gate(0.79, {"hole": 0.9})
+    assert not gate(0.9, {"hole": 0.69})
+
+
+def _labels() -> list[dict[str, str]]:
+    rows = [{"id": f"a{i}", "kind": "hole", "confidence": "sure"} for i in range(100)]
+    rows += [{"id": f"b{i}", "kind": "passed", "confidence": "sure"} for i in range(10)]
+    rows += [{"id": f"c{i}", "kind": "seventh", "confidence": "sure"} for i in range(2)]
+    rows[50]["confidence"] = "unsure"
+    return rows
+
+
+def test_the_sample_takes_a_share_per_kind_and_every_unsure_label() -> None:
+    picked = sample(_labels(), seed=7)
+    kinds = Counter(r["kind"] for r in picked)
+    assert kinds["hole"] in (20, 21) and kinds["passed"] == 3 and kinds["seventh"] == 2
+    assert "a50" in {r["id"] for r in picked}
+    assert len({r["id"] for r in picked}) == len(picked)
+
+
+def test_the_sample_is_shuffled_with_a_fixed_seed() -> None:
+    first = [r["id"] for r in sample(_labels(), seed=7)]
+    assert first == [r["id"] for r in sample(_labels(), seed=7)]
+    assert first != [r["id"] for r in sample(_labels(), seed=8)]
+    assert first != sorted(first)
+
+
+def test_every_third_round_samples_twice_as_many() -> None:
+    kinds = Counter(r["kind"] for r in sample(_labels(), seed=7, round_no=3))
+    assert kinds["hole"] >= 40 and kinds["passed"] == 4

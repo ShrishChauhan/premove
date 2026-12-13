@@ -109,6 +109,26 @@ Why STS2 and STS3 miss the rate:
 
 - STS2 passes the lift threshold of 3 only narrowly.
 
+## Label rounds (G5e part 3)
+- Date: 2026-12-13. Plan: `plans/research-c1-label-rounds.md`. Guide: `ml/labels/guide.md`. Code: `premove_ml.label_rounds`.
+- Pass 1 recomputes each guide rule with its own code, not the detectors. Pass 2 judges meaning from written heuristics. Each label is sure or unsure.
+- Shrish audits a 20% sample per kind, at least 3 per kind, plus every unsure label. The portal hides Claude's label until he answers.
+- Gate: Cohen's kappa on the verdict, overall 0.8 or more, no kind below 0.7.
+- First use: the 50 G5d positions under the current detectors. Shrish's 154 verdicts count as a full audit. Matched by position, kind and square or file.
+
+| Result | Value |
+|---|---|
+| Findings labelled | 714, 59 unsure |
+| Pass 1 against the detectors | 714 of 714 agree |
+| Shrish verdicts matched | 129 of 154. The other 25 dropped in G5e, his 5 incorrect among them. |
+| Verdict kappa, every kind and overall | 1.0. Gate passes. |
+| Meaning agreement with the notes | 120 of 129, kappa 0.63 |
+
+- The verdict kappa is weak evidence. Every matched pair is correct on both sides, so kappa is 1.0 by convention. The first sampled round with new positions is the real test.
+- Meaning misses: Claude marks 6 not meaningful that the notes leave unmarked (3 open files, 2 outposts, 1 hole). The notes call 3 minor that Claude keeps (2 half-open files, 1 rook file in an endgame).
+- Not meaningful marks come from note phrases such as "irrelevant", "minor" or "no knight". An empty note counts as meaningful.
+- The sample on this set is 195 of 714 (27%). The borderline is exactly 7 pawns, one above the sparse line. Holes and outposts with no knight to use them are also unsure.
+
 ## Reproduce
 
 ```
@@ -117,4 +137,7 @@ uv run --package premove-ml python -m premove_ml.sts_agreement --sheet
 uv run --package premove-ml python -m premove_ml.sts_agreement --audit
 uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/sts/label-audit-v1
 uv run --package premove-ml python -m premove_ml.sts_agreement --score-audit
+uv run --package premove-ml python -m premove_ml.label_rounds --auto-label
+uv run --package premove-ml python -m premove_ml.label_rounds --score-round --audit ml/data/sts/label-audit-v1
+uv run --package premove-ml python -m premove_ml.label_rounds --sample-audit --seed 1
 ```

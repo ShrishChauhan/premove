@@ -31,6 +31,8 @@ ANSWERS = "audit-completeness.csv"
 NOTES = "audit-notes.json"
 LABELS = "audit-labels.json"
 """Optional page wording, so other audits (G5d concepts) reuse this page."""
+HIDDEN = "audit-hidden.json"
+"""Optional rater labels by item key. The page shows one only after the item is answered."""
 VERDICTS = ("correct", "incorrect")
 MAX_BODY = 64_000
 
@@ -91,10 +93,15 @@ class Audit:
         path = self.folder / LABELS
         return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
 
+    def _hidden(self) -> dict[str, str]:
+        path = self.folder / HIDDEN
+        return dict(json.loads(path.read_text("utf-8"))) if path.exists() else {}
+
     def items(self) -> list[dict[str, Any]]:
         """Claims first, then answers, each with its board and the saved answer."""
         notes = self._notes()
         labels = self._labels()
+        hidden = self._hidden()
         out = []
         for row in _read(self.folder / CLAIMS)[1]:
             key = f"claim-{row['audit_id']}"
@@ -110,6 +117,7 @@ class Audit:
                     "value": row["your_verdict"],
                     "note": notes.get(key, ""),
                     "labels": labels,
+                    "reveal": hidden.get(key, "") if row["your_verdict"] else "",
                 }
             )
         for row in _read(self.folder / ANSWERS)[1]:
@@ -130,8 +138,11 @@ class Audit:
             )
         return out
 
-    def save(self, key: str, value: str, note: str = "") -> None:
-        """Write one answer. A claim takes correct or incorrect, an answer a count from 0."""
+    def save(self, key: str, value: str, note: str = "") -> str:
+        """Write one answer. A claim takes correct or incorrect, an answer a count from 0.
+
+        Returns the hidden label for the item, or an empty string.
+        """
         kind, _, item_id = key.partition("-")
         value = value.strip().lower()
         if kind == "claim":
@@ -159,6 +170,7 @@ class Audit:
             tmp = self.folder / (NOTES + ".tmp")
             tmp.write_text(json.dumps(notes, indent=2) + "\n", "utf-8")
             os.replace(tmp, self.folder / NOTES)
+        return self._hidden().get(key, "")
 
 
 PAGE = (Path(__file__).with_name("audit_ui.html")).read_text("utf-8")
@@ -201,11 +213,11 @@ def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
                 return
             try:
                 body: Mapping[str, Any] = json.loads(self.rfile.read(length) or b"{}")
-                audit.save(str(body["key"]), str(body["value"]), str(body.get("note", "")))
+                reveal = audit.save(str(body["key"]), str(body["value"]), str(body.get("note", "")))
             except (AuditError, KeyError, ValueError) as err:
                 self._json(400, {"error": str(err)})
                 return
-            self._json(200, {"ok": True})
+            self._json(200, {"ok": True, "reveal": reveal} if reveal else {"ok": True})
 
     return Handler
 
