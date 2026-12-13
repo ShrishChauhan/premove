@@ -102,17 +102,23 @@ def test_mirrored_board_gives_the_mirrored_facts(case: dict[str, Any]) -> None:
         assert ordered(detect(board, key)) == ordered([flip(key, x) for x in case[key]]), key
 
 
-def test_results_are_sorted_by_square() -> None:
+def test_rim_outposts_sort_last() -> None:
     board = chess.Board("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1")
-    squares = [o.square for o in k.outposts(board)]
-    assert squares == sorted(squares)
+    assert [o.square for o in k.outposts(board)] == [chess.C5, chess.A5]
 
 
 def test_rook_on_an_outpost_has_no_piece() -> None:
-    board = chess.Board("4k3/2p5/8/R7/1P6/8/8/4K3 w - - 0 1")
-    assert k.outposts(board)[0] == k.Outpost(chess.A5, chess.WHITE, None)
+    board = chess.Board("4k3/2p5/8/R7/1P6/8/8/4K2N w - - 0 1")
+    assert k.outposts(board)[-1] == k.Outpost(chess.A5, chess.WHITE, None, rim=True)
 
 
 def test_enemy_knight_on_an_outpost_square_is_not_named() -> None:
-    board = chess.Board("4k3/2p5/8/n7/1P6/8/8/4K3 w - - 0 1")
-    assert k.outposts(board)[0].piece is None
+    board = chess.Board("4k3/2p5/8/n7/1P6/8/8/4K2N w - - 0 1")
+    assert k.outposts(board)[-1].piece is None
+
+
+def test_sparse_endgame_counts_pawns_and_pieces() -> None:
+    assert not k.sparse_endgame(chess.Board())
+    assert k.sparse_endgame(chess.Board("3qk3/pppp4/8/8/8/8/PP6/3QK3 w - - 0 1"))
+    assert k.few_pieces(chess.Board("r3k1n1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1"))
+    assert not k.few_pieces(chess.Board("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1"))

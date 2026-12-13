@@ -21,7 +21,10 @@
       "name": "isolated-edge-files",
       "fen": "4k3/8/8/8/8/8/P1PP3P/4K3 w - - 0 1",
       "note": "a2 has no b-pawn and h2 no g-pawn. c2 and d2 stand side by side. No black pawns, so every pawn is passed and each pawn file is half-open for Black.",
-      "isolated": [{ "square": "a2", "color": "w" }, { "square": "h2", "color": "w" }],
+      "isolated": [
+        { "square": "a2", "color": "w" },
+        { "square": "h2", "color": "w" }
+      ],
       "doubled": [],
       "passed": [
         { "square": "a2", "color": "w" },
@@ -42,16 +45,28 @@
       "name": "doubled-isolated",
       "fen": "4k3/8/8/8/8/2P5/2P5/4K3 w - - 0 1",
       "note": "c2 and c3 share a file with no neighbours. Both count as passed: own pawns ahead do not block a passed pawn.",
-      "isolated": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }],
-      "doubled": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }],
-      "passed": [{ "square": "c2", "color": "w" }, { "square": "c3", "color": "w" }]
+      "isolated": [
+        { "square": "c2", "color": "w" },
+        { "square": "c3", "color": "w" }
+      ],
+      "doubled": [
+        { "square": "c2", "color": "w" },
+        { "square": "c3", "color": "w" }
+      ],
+      "passed": [
+        { "square": "c2", "color": "w" },
+        { "square": "c3", "color": "w" }
+      ]
     },
     {
       "name": "doubled-with-neighbour",
       "fen": "4k3/8/8/8/2P5/8/1PP5/4K3 w - - 0 1",
       "note": "c2 and c4 are doubled. The b2 pawn stands next to them, so no pawn is isolated.",
       "isolated": [],
-      "doubled": [{ "square": "c2", "color": "w" }, { "square": "c4", "color": "w" }]
+      "doubled": [
+        { "square": "c2", "color": "w" },
+        { "square": "c4", "color": "w" }
+      ]
     },
     {
       "name": "tripled-h-file",
@@ -105,7 +120,10 @@
       "name": "passed-and-stopped",
       "fen": "4k3/5p2/2p5/P3P3/8/8/8/4K3 w - - 0 1",
       "note": "f7 stands ahead of e5 on an adjacent file, so e5 is not passed. a5 and c6 have no enemy pawn ahead nearby. e5 stands ahead of f7.",
-      "passed": [{ "square": "a5", "color": "w" }, { "square": "c6", "color": "b" }],
+      "passed": [
+        { "square": "a5", "color": "w" },
+        { "square": "c6", "color": "b" }
+      ],
       "isolated": [
         { "square": "a5", "color": "w" },
         { "square": "e5", "color": "w" },
@@ -117,14 +135,20 @@
       "name": "passed-past-each-other",
       "fen": "4k3/8/8/3P4/4p3/8/8/4K3 w - - 0 1",
       "note": "d5 and e4 have passed each other. An enemy pawn behind does not stop a passed pawn.",
-      "passed": [{ "square": "e4", "color": "b" }, { "square": "d5", "color": "w" }]
+      "passed": [
+        { "square": "e4", "color": "b" },
+        { "square": "d5", "color": "w" }
+      ]
     },
     {
       "name": "files",
       "fen": "4k3/1pp5/8/8/8/8/PP6/4K3 w - - 0 1",
       "note": "a has only a white pawn, so it is half-open for Black. c has only a black pawn, so it is half-open for White. b has both.",
       "openFiles": ["d", "e", "f", "g", "h"],
-      "halfOpenFiles": [{ "file": "a", "color": "b" }, { "file": "c", "color": "w" }]
+      "halfOpenFiles": [
+        { "file": "a", "color": "b" },
+        { "file": "c", "color": "w" }
+      ]
     },
     {
       "name": "rooks-on-files",
@@ -135,7 +159,10 @@
         { "square": "e8", "color": "b", "open": false }
       ],
       "openFiles": ["b", "c", "d", "g", "h"],
-      "halfOpenFiles": [{ "file": "a", "color": "b" }, { "file": "e", "color": "b" }],
+      "halfOpenFiles": [
+        { "file": "a", "color": "b" },
+        { "file": "e", "color": "b" }
+      ],
       "rooksOnSeventh": []
     },
     {
@@ -164,25 +191,79 @@
     },
     {
       "name": "holes-english",
-      "fen": "4k3/ppp2ppp/3p4/4p3/2P1P3/3P4/PP3PPP/4K3 w - - 0 1",
-      "note": "No white pawn on c or e stands below d3 or d4, so both are holes. e5 defends d4, and no white pawn can attack it: a black outpost. Black pawns cover c5 to f6.",
-      "holes": [{ "square": "d3", "color": "w" }, { "square": "d4", "color": "w" }],
-      "outposts": [{ "square": "d4", "color": "b", "piece": null }]
+      "fen": "3qk3/ppp2ppp/3p1n2/4p3/2P1P3/3P4/PP3PPP/3QK3 w - - 0 1",
+      "note": "No white pawn on c or e can attack d3 or d4. d3 holds a white pawn, so it is a weak pawn, not a hole. d4 is a hole: Black has a knight, and White kept c4 and e4 beside it. e5 defends d4 for Black, no white pawn can attack it, and Black has a knight: a black outpost.",
+      "holes": [{ "square": "d4", "color": "w" }],
+      "outposts": [{ "square": "d4", "color": "b", "piece": null, "rim": false }]
     },
     {
       "name": "outpost-knight",
-      "fen": "4k3/ppp2ppp/3p4/4p3/2PnP3/3P4/PP3PPP/4K3 w - - 0 1",
-      "note": "As holes-english with a black knight on d4.",
-      "holes": [{ "square": "d3", "color": "w" }, { "square": "d4", "color": "w" }],
-      "outposts": [{ "square": "d4", "color": "b", "piece": "n" }]
+      "fen": "3qk3/ppp2ppp/3p4/4p3/2PnP3/3P4/PP3PPP/3QK3 w - - 0 1",
+      "note": "As holes-english with the black knight on d4. An enemy piece on a hole keeps it a hole.",
+      "holes": [{ "square": "d4", "color": "w" }],
+      "outposts": [{ "square": "d4", "color": "b", "piece": "n", "rim": false }]
     },
     {
       "name": "outpost-a-file",
       "fen": "4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1",
-      "note": "b4 defends a5 and c5. No black pawn stands on b or d to attack them. c7 defends b6 and d6, but those are on Black's 3rd rank.",
+      "note": "b4 defends a5 and c5. No black pawn stands on b or d to attack them. c7 defends b6 and d6, but those are on Black's 3rd rank. a5 is on the rim, so it sorts last.",
       "outposts": [
-        { "square": "a5", "color": "w", "piece": "n" },
-        { "square": "c5", "color": "w", "piece": null }
+        { "square": "c5", "color": "w", "piece": null, "rim": false },
+        { "square": "a5", "color": "w", "piece": "n", "rim": true }
+      ]
+    },
+    {
+      "name": "hole-wrong-bishop",
+      "fen": "3qk3/ppp2ppp/3pb3/4p3/2P1P3/3P4/PP3PPP/3QK3 w - - 0 1",
+      "note": "As holes-english with a light-squared black bishop and no knight. Nothing of Black's can use the dark d4, so it is no hole and no black outpost.",
+      "holes": [],
+      "outposts": []
+    },
+    {
+      "name": "hole-dark-bishop",
+      "fen": "3qk3/ppp1bppp/3p4/4p3/2P1P3/3P4/PP3PPP/3QK3 w - - 0 1",
+      "note": "As hole-wrong-bishop with the bishop on dark e7. It can use d4.",
+      "holes": [{ "square": "d4", "color": "w" }],
+      "outposts": [{ "square": "d4", "color": "b", "piece": null, "rim": false }]
+    },
+    {
+      "name": "hole-needs-a-pawn-beside",
+      "fen": "1n1qk3/pppppppp/8/8/8/8/PPPP3P/3QK3 w - - 0 1",
+      "note": "White has no e- or g-pawn, so no pawn could ever cover f3 or f4. No pawn was pushed past them, so they are no holes.",
+      "holes": []
+    },
+    {
+      "name": "hole-few-pawns",
+      "fen": "3qk3/8/5n2/4p3/2P1P3/8/P7/3QK3 w - - 0 1",
+      "note": "d4 fits every hole rule, but only 4 pawns are left. Pawn-sparse endgames name no hole.",
+      "holes": []
+    },
+    {
+      "name": "hole-few-pieces",
+      "fen": "4k3/ppp2ppp/3p1n2/4p3/2P1P3/3P4/PP3PPP/4K3 w - - 0 1",
+      "note": "As holes-english without queens. Each side has 2 or fewer pieces, so no hole. Outposts do not depend on it.",
+      "holes": [],
+      "outposts": [{ "square": "d4", "color": "b", "piece": null, "rim": false }]
+    },
+    {
+      "name": "outpost-needs-a-piece",
+      "fen": "4k3/2p5/8/R7/1P6/8/8/4K3 w - - 0 1",
+      "note": "As outpost-a-file with a rook. White has no knight or bishop to use a5 or c5.",
+      "outposts": []
+    },
+    {
+      "name": "outpost-light-bishop",
+      "fen": "4k3/2p5/8/8/1P6/8/8/4KB2 w - - 0 1",
+      "note": "a5 and c5 are dark. The f1 bishop is light, so it cannot use them.",
+      "outposts": []
+    },
+    {
+      "name": "outpost-dark-bishop",
+      "fen": "4k3/2p5/8/8/1P6/8/8/2B1K3 w - - 0 1",
+      "note": "The c1 bishop is dark, so both squares count. The rim square a5 sorts last.",
+      "outposts": [
+        { "square": "c5", "color": "w", "piece": null, "rim": false },
+        { "square": "a5", "color": "w", "piece": null, "rim": true }
       ]
     }
   ]

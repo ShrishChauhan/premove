@@ -145,3 +145,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-13 | G2c phone timing | mid phone over hotspot, 2.4 to 2.9 s per position, about 105 ms per probe | Budget phone with F12
 2026-12-13 | G5d label portal | audit_ui takes optional wording, concept audit folder (154 findings, 50 positions), score command | Shrish labels, then score
 2026-12-13 | G5d hand labels scored | 154 findings, 50 positions, Claude recheck, G5e plan | G5e after Shrish reads results
+2026-12-13 | G5e PR 1: holes, outposts, structures | tightened rules in both ports, label check 12 of 29 meaningless findings drop, structures 8 of 9 | PR 2 files and diagonals, PR 3 auto-label rounds

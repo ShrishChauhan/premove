@@ -331,3 +331,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) G5d: concept detectors against STS v6. 7th rank passes (44%, lift 72). Open files (25%) and knight outposts (29%) miss the 40% gate: no diagonal detector, and STS3 includes repositioning. Detectors stay board facts, not move reasons.
 - (Dec 13) G2c phone timing on a mid-range phone: 24 to 26 probes take 2.4 to 2.9 s on one worker, about 105 ms each. Prewarm covers it. Budget phones wait for F12.
 - (Dec 13) G5d hand labels: board-rule findings all true, structures 4 of 10. Holes, outposts and files often true but meaningless in sparse endgames. G5e tightens them before the coach states them.
+- (Dec 13) G5e: holes need a usable square, an enemy knight or matching bishop, and a pawn beside. None in pawn-sparse endgames. Outposts need a knight or matching bishop, rim squares sort last. IQP and Maroczy need the enemy d-pawn they act on. Structures agree with 8 of 9 labels.

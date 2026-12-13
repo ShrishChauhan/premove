@@ -52,6 +52,11 @@ def test_gains_rook_on_open_file() -> None:
     assert not gains(board, "g1f1", "STS2")
 
 
+def test_describe_marks_rim_outposts() -> None:
+    lines = describe(chess.Board("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1"))
+    assert "White outpost a5 with its knight on the rim" in lines
+
+
 def test_gains_rook_on_seventh() -> None:
     board = chess.Board(SEVENTH)
     assert gains(board, "d1d7", "STS14")

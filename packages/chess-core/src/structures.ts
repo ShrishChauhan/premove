@@ -1,6 +1,8 @@
 import { Chess } from "chess.js";
 import type { Color, Square } from "chess.js";
 
+import { fewPieces } from "./concepts";
+
 /**
  * Pawn structure classes from the pawns alone (G5c).
  *
@@ -8,6 +10,8 @@ import type { Color, Square } from "chess.js";
  * `fixtures/structures.json`. The Python module cites the Wikipedia "Pawn structure" diagrams
  * and the Chessprogramming wiki for each class. Board only, no engine. Each class names the
  * side that holds it. Each pattern is written for White. Black uses it with ranks flipped.
+ * G5e: IQP needs no enemy d-pawn, Maroczy needs an enemy d-pawn on d6 or d7, and no class is
+ * named with few pieces (`fewPieces`).
  */
 
 /** The class `kind` held by `color`. */
@@ -30,9 +34,9 @@ const PATTERNS: Record<string, Pattern> = {
   "caro-slav": { own: ["c3", "e3"], enemy: ["d5"], noOwn: "d" },
   "french-chain": { own: ["d4", "e5"], enemy: ["d5", "e6"] },
   "hanging-pawns": { own: ["c4", "d4"], noOwn: "be", noEnemy: "cd" },
-  iqp: { own: ["d4|d5"], noOwn: "ce" },
+  iqp: { own: ["d4|d5"], noOwn: "ce", noEnemy: "d" },
   "kings-indian-chain": { own: ["d5", "e4"], enemy: ["d6", "e5"] },
-  maroczy: { own: ["c4", "e4"], noOwn: "d", noEnemy: "c" },
+  maroczy: { own: ["c4", "e4"], enemy: ["d6|d7"], noOwn: "d", noEnemy: "c" },
   stonewall: { own: ["d4", "e3", "f4"] },
 };
 
@@ -73,10 +77,11 @@ function holds(chess: Chess, pattern: Pattern, color: Color): boolean {
 }
 
 /**
- * Every class either side holds, sorted by kind, White first.
+ * Every class either side holds, sorted by kind, White first. None with few pieces.
  * @param fen - Any position.
  */
 export function structures(fen: string): Structure[] {
+  if (fewPieces(fen)) return [];
   const chess = new Chess(fen);
   return KINDS.flatMap((kind) =>
     (["w", "b"] as Color[])

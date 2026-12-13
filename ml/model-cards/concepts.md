@@ -65,6 +65,29 @@ Why STS2 and STS3 miss the rate:
 - Rules for pawns, bishop pair and rooks stand.
 - Tighten holes, outposts, files and structures before the coach states them (plan `plans/g5e-concept-rule-tightening.md`).
 
+## G5e
+- Date: 2026-12-13. Plan: `plans/g5e-concept-rule-tightening.md`. PR 1 tightens holes, outposts and structures. PR 2 adds usable files, the diagonal detector and the STS rerun.
+- New rules, in both ports with shared fixtures:
+  - Holes: the square is empty or holds an enemy piece. The enemy has a knight or a bishop of the square's colour. The side kept a pawn on an adjacent file. None in pawn-sparse endgames: 6 or fewer pawns in all, or no queens and 2 or fewer pieces a side.
+  - Outposts: the side has a knight or a bishop of the square's colour. Squares on the a and h files carry `rim` and sort last.
+  - Structures: IQP needs no enemy d-pawn. Maroczy needs an enemy d-pawn on d6 or d7. No class with queens off and 2 or fewer pieces a side.
+- Check on the G5d labels. A finding counts as "not meaningful" when its note says so, such as "irrelevant", "minor", "no knight" or "endgame".
+
+| Kind | Not meaningful | Now dropped | Other correct | Now dropped |
+|---|---|---|---|---|
+| hole | 7 | 7 | 8 | 3 |
+| outpost | 9 | 5 | 6 | 0 |
+
+- Outposts kept: 2 rim squares (a4), now flagged `rim` as planned. 2 squares (b4, b5) remain because the side has a bishop of that colour.
+- Holes dropped that were correct: position 21 White d3, position 31 Black e5 and position 50 White e4. Each has no own pawn on an adjacent file. The note on position 50 calls e4 a real king entry square. That is an endgame idea the hole rule does not cover.
+- Every other kind is unchanged: 0 of its correct findings drop.
+- Structures against the labels:
+  - Kept and correct: position 9 Carlsbad, 19 French chain, 20 IQP, 29 King's Indian chain.
+  - Dropped and incorrect: position 5 Maroczy (no Black d-pawn), 22 IQP (endgame), 27 Maroczy (endgame), 36 IQP (blocked by d5).
+  - Kept but incorrect: position 34 IQP. Queens are off, but White has two rooks and a bishop, so the few-pieces rule does not apply.
+  - Disputed: position 16 Caro-Slav is kept. Shrish now marks it correct.
+  - Result: 8 of 9 undisputed structure labels agree, up from 4 of 10.
+
 ## Reproduce
 
 ```
