@@ -48,6 +48,7 @@
     </div>
     <div class="label">Note (optional)</div><textarea id="note"></textarea>
     <div class="row"><button id="prev">Back <kbd>P</kbd></button><button id="next">Next <kbd>N</kbd></button><button id="todo">Next empty</button></div>
+    <div id="reveal" class="status" hidden></div>
     <div id="status" class="status"></div>
   </section>
 </main>
@@ -88,6 +89,8 @@ function show(i) {
   $("incorrect").classList.toggle("on", it.value === "incorrect");
   $("missed").value = claim ? "" : it.value;
   $("note").value = it.note;
+  $("reveal").textContent = it.reveal || "";
+  $("reveal").hidden = !it.reveal;  // Set only after an answer, so it cannot sway one.
   $("status").textContent = "";
 }
 
@@ -106,11 +109,13 @@ async function save(value) {
   }
   it.value = String(value).trim().toLowerCase();
   it.note = $("note").value.trim();
+  it.reveal = out.reveal || "";
   return true;
 }
 
 async function answer(value) {
-  if (await save(value)) show(at + 1 < items.length ? at + 1 : at);
+  // Stay on the item when it has a hidden label to show. Next moves on.
+  if (await save(value)) show(items[at].reveal || at + 1 >= items.length ? at : at + 1);
   if (items.every((x) => x.value !== "")) {
     $("status").className = "status";
     $("status").textContent = "All answered. Tell Claude in the thread.";

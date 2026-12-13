@@ -4,7 +4,7 @@ Approved research plans waiting for the build loop. The research loop appends. T
 
 | Plan | Goal | Slot | State |
 |---|---|---|---|
-| research-c1-label-rounds.md | Claude labels rounds, Shrish audits a 20% sample | Folded into G5e | taken |
+| research-c1-label-rounds.md | Claude labels rounds, Shrish audits a 20% sample | Folded into G5e | built: G5d set kappa 1.0, gate pass (no disagreements to test) |
 | research-c1-concept-reach.md | Reach test for squares and files, knight routes | G5f, after G5e | queued |
 | research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | queued |
 | research-c1-feed-forward.md | One next-time check per mistake answer | Next coach eval gate after G2f | queued |

@@ -153,3 +153,12 @@ def test_items_carry_optional_wording(folder: Path) -> None:
     assert Audit(folder).items()[0]["labels"] == {}
     (folder / "audit-labels.json").write_text(json.dumps({"claim": "Finding"}), "utf-8")
     assert Audit(folder).items()[0]["labels"] == {"claim": "Finding"}
+
+
+def test_a_hidden_label_shows_only_after_the_answer(folder: Path) -> None:
+    (folder / "audit-hidden.json").write_text(json.dumps({"claim-1": "Claude: correct"}), "utf-8")
+    audit = Audit(folder)
+    assert audit.items()[0]["reveal"] == ""
+    assert audit.save("claim-1", "incorrect") == "Claude: correct"
+    assert audit.items()[0]["reveal"] == "Claude: correct"
+    assert audit.save("claim-2", "correct") == ""

@@ -1,6 +1,6 @@
 # Plan: G5e, tighten the concept rules from the hand labels
 
-- Status: parts 1 and 2 built (PR 184 and the files PR). Part 3, label rounds, next.
+- Status: parts 1, 2 and 3 built. Part 3 is `feat/label-rounds`.
 - Session: G5e (Phase G). G5d hand labels are scored (`ml/model-cards/concepts.md`).
 - Branch: `feat/concept-rules`
 
