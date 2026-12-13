@@ -5,7 +5,7 @@ Every label round uses this guide. Claude and Shrish label by the same rules.
 ## Two fields per finding
 - Verdict: correct when the board fits the kind's rule below. Importance does not change the verdict.
 - Meaning: meaningful or not meaningful. A true finding that a coach would not mention is not meaningful.
-- Confidence (Claude only): sure, or unsure when a meaning heuristic is borderline or the rule check disagrees with the detector.
+- Confidence (Claude only): sure, or unsure when a meaning heuristic is borderline (exactly 7 pawns for square and line kinds) or the rule check disagrees with the detector.
 
 ## Terms
 - Side: the side the finding names. Relative rank counts from that side's back rank.

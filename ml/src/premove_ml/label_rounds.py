@@ -51,6 +51,8 @@ LABEL_FIELDS = [
 ]
 SPACE = {"hole", "outpost", "open_file", "half_open_file", "diagonal"}
 RATE, DRIFT_RATE, MIN_PER_KIND = 0.2, 0.4, 3
+SPARSE = 6
+"""Pawns in all at or below which a board is a sparse endgame. One more is borderline."""
 GATE_OVERALL, GATE_KIND = 0.8, 0.7
 NOT_MEANINGFUL = ("not meaningful", "irrelevant", "minor", "no knight", "not relevant", "rank low")
 """Note phrases that mark a true finding as not meaningful."""
@@ -111,7 +113,7 @@ def _queenless(board: chess.Board, limit: int, either: bool) -> bool:
 
 def sparse(board: chess.Board) -> bool:
     """The guide's sparse endgame."""
-    return chess.popcount(board.pawns) <= 6 or _queenless(board, 2, False)
+    return chess.popcount(board.pawns) <= SPARSE or _queenless(board, 2, False)
 
 
 def _user(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
@@ -252,7 +254,7 @@ def rule_findings(board: chess.Board) -> set[tuple[str, str]]:
 def meaning(board: chess.Board, kind: str, text: str) -> tuple[str, bool]:
     """Pass 2: meaningful or not meaningful, and whether the call is borderline."""
     pawns = chess.popcount(board.pawns)
-    borderline = kind in SPACE and pawns in (7, 8)
+    borderline = kind in SPACE and pawns == SPARSE + 1
     color = text.startswith("White")
     if kind in SPACE and sparse(board):
         return "not meaningful", False

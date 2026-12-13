@@ -118,7 +118,7 @@ Why STS2 and STS3 miss the rate:
 
 | Result | Value |
 |---|---|
-| Findings labelled | 714, 117 unsure |
+| Findings labelled | 714, 59 unsure |
 | Pass 1 against the detectors | 714 of 714 agree |
 | Shrish verdicts matched | 129 of 154. The other 25 dropped in G5e, his 5 incorrect among them. |
 | Verdict kappa, every kind and overall | 1.0. Gate passes. |
@@ -127,7 +127,7 @@ Why STS2 and STS3 miss the rate:
 - The verdict kappa is weak evidence. Every matched pair is correct on both sides, so kappa is 1.0 by convention. The first sampled round with new positions is the real test.
 - Meaning misses: Claude marks 6 not meaningful that the notes leave unmarked (3 open files, 2 outposts, 1 hole). The notes call 3 minor that Claude keeps (2 half-open files, 1 rook file in an endgame).
 - Not meaningful marks come from note phrases such as "irrelevant", "minor" or "no knight". An empty note counts as meaningful.
-- The sample on this set is 242 of 714 (34%). Unsure labels drive it, mostly from the 7 or 8 pawn borderline.
+- The sample on this set is 195 of 714 (27%). The borderline is exactly 7 pawns, one above the sparse line. Holes and outposts with no knight to use them are also unsure.
 
 ## Reproduce
 
