@@ -335,3 +335,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) Research loop runs on its own: Monday and Thursday cycles, self-approved plans within the settled choices, queue in plans/research-queue.md. Shrish gets a digest. Design loop gets engagement findings.
 - (Dec 13) G5e part 2: files count only when a rook or queen can use them. Open diagonals added. Structures hide when either side has 2 or fewer pieces. Each concept keeps its own threshold.
 - (Dec 13) G5e part 3: Claude labels each round in two passes, Shrish audits a sample. On the G5d set, verdict kappa is 1.0 and meaning agrees on 120 of 129.
+- (Dec 13) G5f: reach counts the moves a piece needs to a square or file. Filtering holes and outposts by reach dropped squares Shrish marked correct, so reach stays a stated fact.

@@ -4,7 +4,7 @@ import type { Color, PieceSymbol, Square } from "chess.js";
 /**
  * Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks
  * (G5b). G5e tightens holes, outposts and files after the G5d hand labels, and adds open
- * diagonals.
+ * diagonals. G5f adds reach, the fewest moves a piece needs to a square or file.
  *
  * A port of `packages/chess-core-py/src/premove_chess/concepts.py`. Both ports must pass
  * `fixtures/concepts.json`. The Python module cites the Chessprogramming wiki page for each
@@ -173,40 +173,166 @@ const BISHOP_STEPS = [
   [-1, -1],
 ];
 
+const KNIGHT_STEPS = [
+  [1, 2],
+  [2, 1],
+  [2, -1],
+  [1, -2],
+  [-1, -2],
+  [-2, -1],
+  [-2, 1],
+  [-1, 2],
+];
+const STEPS: Partial<Record<PieceSymbol, number[][]>> = {
+  n: KNIGHT_STEPS,
+  b: BISHOP_STEPS,
+  r: ROOK_STEPS,
+  q: [...ROOK_STEPS, ...BISHOP_STEPS],
+};
+
+/** Reach counts moves up to this cap. Past it a square counts as out of reach. */
+export const REACH_CAP = 3;
+
+/** The board by square index, as python-chess counts squares. */
+type Grid = ({ type: PieceSymbol; color: Color } | null)[];
+
+function grid(chess: Chess): Grid {
+  const out: Grid = new Array<Grid[number]>(64).fill(null);
+  for (const row of chess.board())
+    for (const p of row) if (p) out[index(p.square)] = { type: p.type, color: p.color };
+  return out;
+}
+
+const nameOf = (i: number): Square => at(i % 8, Math.floor(i / 8)) ?? "a1";
+
 /**
- * Squares a slider on `from` moves to: empty squares and the first enemy piece on each line.
- * @param chess - A position.
- * @param from - The slider's square.
- * @param steps - File and rank steps.
+ * Squares a piece of `type` on `from` attacks. Sliders stop at the first piece.
+ * @param g - The board.
+ * @param type - A knight, bishop, rook or queen.
+ * @param from - The piece's square index.
  */
-function slides(chess: Chess, from: Square, steps: number[][]): Square[] {
-  const color = chess.get(from)?.color;
-  const out: Square[] = [];
-  for (const [df = 0, dr = 0] of steps) {
-    let to = at(fileOf(from) + df, rankOf(from) + dr);
+function moves(g: Grid, type: PieceSymbol, from: number): number[] {
+  const out: number[] = [];
+  for (const [df = 0, dr = 0] of STEPS[type] ?? []) {
+    let to = at((from % 8) + df, Math.floor(from / 8) + dr);
     while (to) {
-      const p = chess.get(to);
-      if (p?.color === color) break;
-      out.push(to);
-      if (p) break;
-      to = at(fileOf(to) + df, rankOf(to) + dr);
+      const i = index(to);
+      out.push(i);
+      if (type === "n" || g[i]) break;
+      to = at((i % 8) + df, Math.floor(i / 8) + dr);
     }
   }
   return out;
 }
 
 /**
- * Files a rook or queen of `color` stands on or moves to in one move.
- * @param chess - A position.
- * @param color - The side of the pieces.
+ * Squares a pawn of `by` attacks.
+ * @param g - The board.
+ * @param by - The side of the pawns.
  */
-function reachableFiles(chess: Chess, color: Color): Set<string> {
-  const out = new Set<string>();
-  const add = (s: Square) => out.add(s[0] ?? "");
-  for (const s of pieces(chess, "r", color)) [s, ...slides(chess, s, ROOK_STEPS)].forEach(add);
-  for (const s of pieces(chess, "q", color))
-    [s, ...slides(chess, s, [...ROOK_STEPS, ...BISHOP_STEPS])].forEach(add);
+function pawnAttacked(g: Grid, by: Color): Set<number> {
+  const out = new Set<number>();
+  g.forEach((p, i) => {
+    if (p?.type !== "p" || p.color !== by) return;
+    for (const df of [-1, 1]) {
+      const to = at((i % 8) + df, Math.floor(i / 8) + (by === "w" ? 1 : -1));
+      if (to) out.add(index(to));
+    }
+  });
   return out;
+}
+
+/**
+ * Fewest moves for a piece of `type` and `color` on `start` to a square that `hit` accepts,
+ * up to the cap. The piece leaves `start`. No move lands on an own piece. A square in the
+ * middle of the route is empty and not attacked by an enemy pawn. The last square may hold an
+ * enemy piece.
+ * @param g - The board.
+ * @param start - The piece's square index.
+ * @param type - The piece type.
+ * @param color - The piece's side.
+ * @param hit - The target test.
+ */
+function pieceReach(
+  g: Grid,
+  start: number,
+  type: PieceSymbol,
+  color: Color,
+  hit: (i: number) => boolean,
+): number | null {
+  if (hit(start)) return 0;
+  const board = [...g];
+  board[start] = null;
+  const unsafe = pawnAttacked(board, other(color));
+  const seen = new Set([start]);
+  let frontier = [start];
+  for (let n = 1; n <= REACH_CAP; n++) {
+    const stops: number[] = [];
+    for (const s of frontier)
+      for (const t of moves(board, type, s)) {
+        if (seen.has(t) || board[t]?.color === color) continue;
+        if (hit(t)) return n;
+        seen.add(t);
+        if (!board[t] && !unsafe.has(t)) stops.push(t);
+      }
+    frontier = stops;
+  }
+  return null;
+}
+
+function fewest(values: (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v !== null);
+  return known.length > 0 ? Math.min(...known) : null;
+}
+
+/**
+ * Fewest moves for a knight or a same-coloured bishop of `color` to `square`, up to 3. 0 when
+ * one stands there. Null when none gets there within the cap.
+ * @param fen - Any position.
+ * @param color - The side whose pieces move.
+ * @param square - The target square.
+ */
+export function squareReach(fen: string, color: Color, square: Square): number | null {
+  const g = grid(new Chess(fen));
+  const target = index(square);
+  return fewest(
+    g.map((p, i) =>
+      p?.color === color &&
+      (p.type === "n" || (p.type === "b" && shade(nameOf(i)) === shade(square)))
+        ? pieceReach(g, i, p.type, color, (t) => t === target)
+        : null,
+    ),
+  );
+}
+
+function fileReachIn(g: Grid, color: Color, file: number): number | null {
+  return fewest(
+    g.map((p, i) =>
+      p?.color === color && (p.type === "r" || p.type === "q")
+        ? pieceReach(g, i, p.type, color, (t) => t % 8 === file)
+        : null,
+    ),
+  );
+}
+
+/**
+ * Fewest moves for a rook or queen of `color` to any square of `file`, up to 3.
+ * @param fen - Any position.
+ * @param color - The side whose pieces move.
+ * @param file - A file letter.
+ */
+export const fileReach = (fen: string, color: Color, file: string) =>
+  fileReachIn(grid(new Chess(fen)), color, FILES.indexOf(file));
+
+/**
+ * A rook or queen of `color` stands on the file or reaches it in one move.
+ * @param g - The board.
+ * @param color - The side.
+ * @param file - A file letter.
+ */
+function usable(g: Grid, color: Color, file: string): boolean {
+  const reach = fileReachIn(g, color, FILES.indexOf(file));
+  return reach !== null && reach <= 1;
 }
 
 type Shows = (chess: Chess, s: Square, color: Color) => boolean;
@@ -295,12 +421,9 @@ export function halfOpenFiles(fen: string): HalfOpenFile[] {
  * @param fen - Any position.
  */
 export function usableOpenFiles(fen: string): SideFile[] {
-  const chess = new Chess(fen);
+  const g = grid(new Chess(fen));
   return openFiles(fen).flatMap((file) =>
-    COLORS.filter((color) => reachableFiles(chess, color).has(file)).map((color) => ({
-      file,
-      color,
-    })),
+    COLORS.filter((color) => usable(g, color, file)).map((color) => ({ file, color })),
   );
 }
 
@@ -309,8 +432,8 @@ export function usableOpenFiles(fen: string): SideFile[] {
  * @param fen - Any position.
  */
 export function usableHalfOpenFiles(fen: string): HalfOpenFile[] {
-  const chess = new Chess(fen);
-  return halfOpenFiles(fen).filter((h) => reachableFiles(chess, h.color).has(h.file));
+  const g = grid(new Chess(fen));
+  return halfOpenFiles(fen).filter((h) => usable(g, h.color, h.file));
 }
 
 /**

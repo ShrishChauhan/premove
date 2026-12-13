@@ -15,7 +15,7 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   Isolated pawns are left out, so each weak pawn gets one name.
 - Open File and Half-open File: no pawns, or no own pawn but an enemy pawn.
 - Usable files (G5e): an open or half-open file of a side counts only when a rook or queen of
-  that side stands on it or reaches it in one move. `open_files` and `half_open_files` stay
+  that side stands on it or reaches it in one move (G5f: file reach 1 or less). `open_files` and `half_open_files` stay
   board-only facts.
 - Holes: a square no own pawn can ever attack, on the own 3rd and 4th rank in the extended
   centre (files c to f). Blocked pawns still count as able to advance. G5e: the square is empty
@@ -24,13 +24,17 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
 - Outposts: a square on the side's 4th to 6th rank, defended by an own pawn, that
   no enemy pawn can ever attack. Squares with a pawn on them do not count. G5e: the side has a
   knight or a bishop of the square's colour. Squares on the a and h files are `rim` and sort last.
+- Reach (G5f): the fewest moves a piece needs to a square or file on the current board, up
+  to 3. After Botvinnik's Pioneer and Stilman's trajectories. The piece leaves its square,
+  own pieces block, and squares on the route are empty and safe from enemy pawns. Reach
+  ignores the opponent's replies: "can reach d5 in two moves", never "should go to d5".
 - Open diagonal (G5e): a bishop or queen on a diagonal of 4 or more squares with no own pawn.
 - Bishop Pair: bishops on both square colours.
 - Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
 - Rook on Open File: a rook on a file with no own pawn. Open or half-open.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import chess
@@ -233,25 +237,99 @@ def _never_attacked(board: chess.Board, square: chess.Square, by: chess.Color) -
     return all(r >= _rank(square, by) for r in behind)
 
 
-def _reachable_files(board: chess.Board, color: chess.Color) -> set[int]:
-    """Files a rook or queen of `color` stands on or moves to in one move."""
-    out = set()
-    for s in board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color):
-        out.add(chess.square_file(s))
-        out |= {chess.square_file(t) for t in board.attacks(s) & ~board.occupied_co[color]}
-    return out
+REACH_CAP = 3
+"""Reach counts moves up to this cap. Past it a square counts as out of reach."""
+
+
+def _moves(piece: chess.PieceType, square: chess.Square, occupied: int) -> int:
+    """Squares a `piece` on `square` attacks, as a mask. Sliders stop at the first piece."""
+    if piece == chess.KNIGHT:
+        return chess.BB_KNIGHT_ATTACKS[square]
+    diagonal = chess.BB_DIAG_ATTACKS[square][chess.BB_DIAG_MASKS[square] & occupied]
+    straight = (
+        chess.BB_RANK_ATTACKS[square][chess.BB_RANK_MASKS[square] & occupied]
+        | chess.BB_FILE_ATTACKS[square][chess.BB_FILE_MASKS[square] & occupied]
+    )
+    return {chess.BISHOP: diagonal, chess.ROOK: straight}.get(piece, diagonal | straight)
+
+
+def _piece_reach(
+    board: chess.Board,
+    start: chess.Square,
+    piece: chess.PieceType,
+    color: chess.Color,
+    targets: int,
+) -> int | None:
+    """Fewest moves for a `piece` of `color` on `start` to a square in `targets`, up to the cap.
+
+    The piece leaves `start`. No move lands on an own piece. A square in the middle of the
+    route is empty and not attacked by an enemy pawn. The last square may hold an enemy piece.
+    """
+    here = chess.BB_SQUARES[start]
+    if here & targets:
+        return 0
+    occupied = board.occupied & ~here
+    own = board.occupied_co[color] & ~here
+    unsafe = 0
+    for s in board.pieces(chess.PAWN, not color):
+        unsafe |= chess.BB_PAWN_ATTACKS[not color][s]
+    seen, frontier = here, [start]
+    for moves in range(1, REACH_CAP + 1):
+        stops = []
+        for s in frontier:
+            for t in chess.scan_forward(_moves(piece, s, occupied) & ~own & ~seen):
+                if chess.BB_SQUARES[t] & targets:
+                    return moves
+                seen |= chess.BB_SQUARES[t]
+                if not chess.BB_SQUARES[t] & (occupied | unsafe):
+                    stops.append(t)
+        frontier = stops
+    return None
+
+
+def _fewest(values: Iterable[int | None]) -> int | None:
+    known = [v for v in values if v is not None]
+    return min(known) if known else None
+
+
+def square_reach(board: chess.Board, color: chess.Color, square: chess.Square) -> int | None:
+    """Fewest moves for a knight or a same-coloured bishop of `color` to `square`, up to 3.
+
+    0 when one stands there. None when none gets there within the cap.
+    """
+    shade = chess.BB_LIGHT_SQUARES if chess.BB_SQUARES[square] & chess.BB_LIGHT_SQUARES else 0
+    shade = shade or chess.BB_DARK_SQUARES
+    target = chess.BB_SQUARES[square]
+    knights = board.pieces(chess.KNIGHT, color)
+    bishops = board.pieces_mask(chess.BISHOP, color) & shade
+    return _fewest(
+        [_piece_reach(board, s, chess.KNIGHT, color, target) for s in knights]
+        + [_piece_reach(board, s, chess.BISHOP, color, target) for s in chess.scan_forward(bishops)]
+    )
+
+
+def file_reach(board: chess.Board, color: chess.Color, file: int) -> int | None:
+    """Fewest moves for a rook or queen of `color` to any square of `file`, up to 3."""
+    return _fewest(
+        _piece_reach(board, s, board.piece_type_at(s) or chess.ROOK, color, chess.BB_FILES[file])
+        for s in board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color)
+    )
+
+
+def _usable(board: chess.Board, color: chess.Color, file: int) -> bool:
+    """A rook or queen of `color` stands on the file or reaches it in one move."""
+    reach = file_reach(board, color, file)
+    return reach is not None and reach <= 1
 
 
 def usable_open_files(board: chess.Board) -> list[SideFile]:
     """Open files a side's rook or queen stands on or reaches in one move. By file, White first."""
-    reach = {color: _reachable_files(board, color) for color in _COLORS}
-    return [SideFile(f, c) for f in open_files(board) for c in _COLORS if f in reach[c]]
+    return [SideFile(f, c) for f in open_files(board) for c in _COLORS if _usable(board, c, f)]
 
 
 def usable_half_open_files(board: chess.Board) -> list[HalfOpenFile]:
     """Half-open files a side's rook or queen stands on or reaches in one move."""
-    reach = {color: _reachable_files(board, color) for color in _COLORS}
-    return [h for h in half_open_files(board) if h.file in reach[h.color]]
+    return [h for h in half_open_files(board) if _usable(board, h.color, h.file)]
 
 
 def holes(board: chess.Board) -> list[Hole]:

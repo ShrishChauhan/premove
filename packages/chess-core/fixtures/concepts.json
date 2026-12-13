@@ -317,5 +317,103 @@
       "note": "An enemy pawn on the diagonal does not close it.",
       "diagonals": [{ "square": "b2", "color": "w", "rising": true }]
     }
+  ],
+  "reach": [
+    {
+      "name": "reach-knight-two",
+      "fen": "4k3/8/8/8/8/8/8/1N2K3 w - - 0 1",
+      "note": "b1 to c3 to d5.",
+      "color": "w",
+      "square": "d5",
+      "reach": 2
+    },
+    {
+      "name": "reach-already-there",
+      "fen": "4k3/8/8/3N4/8/8/8/4K3 w - - 0 1",
+      "note": "A knight on the square gives 0.",
+      "color": "w",
+      "square": "d5",
+      "reach": 0
+    },
+    {
+      "name": "reach-enemy-piece-on-target",
+      "fen": "4k3/8/8/3b4/8/2N5/8/4K3 w - - 0 1",
+      "note": "The last square may hold an enemy piece.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1
+    },
+    {
+      "name": "reach-pawn-guarded-stop",
+      "fen": "4k3/8/8/8/3p4/8/8/1N2K3 w - - 0 1",
+      "note": "d4 attacks c3, the only stop on a 2-move route. Every other route takes 4 moves, past the cap of 3.",
+      "color": "w",
+      "square": "d5",
+      "reach": null
+    },
+    {
+      "name": "reach-bishop-shade",
+      "fen": "4k3/8/8/8/8/8/8/2B1K3 w - - 0 1",
+      "note": "The dark-squared c1 bishop reaches d6 through f4.",
+      "color": "w",
+      "square": "d6",
+      "reach": 2
+    },
+    {
+      "name": "reach-bishop-wrong-shade",
+      "fen": "4k3/8/8/8/8/8/8/2B1K3 w - - 0 1",
+      "note": "d5 is a light square. A dark-squared bishop never reaches it.",
+      "color": "w",
+      "square": "d5",
+      "reach": null
+    },
+    {
+      "name": "reach-own-pawns-block",
+      "fen": "4k3/8/8/8/8/8/1P1P4/2B1K3 w - - 0 1",
+      "note": "b2 and d2 shut the c1 bishop in.",
+      "color": "w",
+      "square": "d6",
+      "reach": null
+    },
+    {
+      "name": "reach-no-piece",
+      "fen": "4k3/8/8/8/8/8/8/1N2K3 w - - 0 1",
+      "note": "Black has no knight or bishop.",
+      "color": "b",
+      "square": "d4",
+      "reach": null
+    },
+    {
+      "name": "file-reach-rook-on-file",
+      "fen": "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+      "note": "The rook stands on the a-file.",
+      "color": "w",
+      "file": "a",
+      "reach": 0
+    },
+    {
+      "name": "file-reach-rook-one-move",
+      "fen": "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+      "note": "a1 to d1.",
+      "color": "w",
+      "file": "d",
+      "reach": 1
+    },
+    {
+      "name": "file-reach-king-blocks",
+      "fen": "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+      "note": "The own king blocks e1, so the rook goes up the a-file first, then across.",
+      "color": "w",
+      "file": "e",
+      "reach": 2
+    },
+    {
+      "name": "file-reach-queen-diagonal",
+      "fen": "4k3/8/8/8/8/8/8/Q3K3 w - - 0 1",
+      "note": "The queen reaches the h-file along the long diagonal.",
+      "color": "w",
+      "file": "h",
+      "reach": 1
+    }
   ]
 }

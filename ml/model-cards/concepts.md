@@ -129,6 +129,27 @@ Why STS2 and STS3 miss the rate:
 - Not meaningful marks come from note phrases such as "irrelevant", "minor" or "no knight". An empty note counts as meaningful.
 - The sample on this set is 195 of 714 (27%). The borderline is exactly 7 pawns, one above the sparse line. Holes and outposts with no knight to use them are also unsure.
 
+## G5f reach
+- Date: 2026-12-13. Plans: `plans/research-c1-concept-reach.md`, `plans/g5f-concept-reach.md`.
+- Reach: the fewest moves a piece needs to a square or file on the current board, capped at 3. After Botvinnik's Pioneer and Stilman's trajectories.
+- Search rules: the piece leaves its square. No move lands on an own piece. Squares in the middle of the route are empty and safe from enemy pawns. The last square may hold an enemy piece.
+- `square_reach` counts knights and same-coloured bishops. `file_reach` counts rooks and queens. Usable files are now file reach 1 or less. Their output does not change.
+
+Label check on the G5d folder, fixed before the run. A note counts as not meaningful when it says "not meaningful", "irrelevant", "minor", "no knight", "no piece", "endgame", "rim square", "weak pawn" or "not a hole".
+
+| Holes and outposts | Labelled | Kept by G5e | Kept at reach 2 or less | Kept at reach 3 or less |
+|---|---|---|---|---|
+| Not meaningful | 17 | 4 | 2 | 2 |
+| Meaningful | 13 | 11 | 6 | 9 |
+
+- Not meaningful: 15 of 17 drop with reach 2. The check asked for 12. Reach adds 2 drops, both rim a4 outposts that G5e already flags.
+- Meaningful: the check asked for 0 drops. Reach 2 drops 5 of the 11 G5e keeps: hole c5 (position 17), hole d3 (35), outposts d5 (31), g4 (32) and c6 (29). Reach 3 still drops c5 and d5.
+- Why: c5 needs a stop on a4 or d5, both under pawn fire. The d5 bishop is shut in by its own pawns. g4 is 3 knight moves from the g5 knight.
+- Result: the check fails. Holes and outposts keep their G5e output. Reach stays a function the coach can state as a fact: "can reach d5 in two moves".
+- The bishop-only outposts b4 and b5 (positions 34, 47) stay. Reach 2 does not tell them apart.
+
+Runtime: Node 24 on the laptop, 198 STS positions. Usable files, knight routes (part 2) and reach for every hole and outpost take 0.75 ms per position. The phone probe page was not run this session. Expect a mid phone to be a few times slower.
+
 ## Reproduce
 
 ```

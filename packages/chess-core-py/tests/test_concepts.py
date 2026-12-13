@@ -32,6 +32,7 @@ DETECTORS: dict[str, Callable[[chess.Board], list[Any]]] = {
     "rooksOnOpenFiles": k.rooks_on_open_files,
     "diagonals": k.open_diagonals,
 }
+SQUARE_FIELDS = ("square",)
 
 
 def c(color: bool) -> str:
@@ -47,7 +48,7 @@ def as_json(value: Any) -> Any:
     out: dict[str, Any] = {}
     for f in fields(value):
         raw = getattr(value, f.name)
-        if f.name == "square":
+        if f.name in SQUARE_FIELDS:
             out[f.name] = chess.square_name(raw)
         elif f.name == "color":
             out[f.name] = c(raw)
@@ -74,6 +75,10 @@ def swap(color: str) -> str:
     return "b" if color == "w" else "w"
 
 
+def mirror_square(name: str) -> str:
+    return chess.square_name(chess.square_mirror(chess.parse_square(name)))
+
+
 def flip(key: str, item: Any) -> Any:
     """The same fact on the mirrored board: ranks flip and colours swap. Files stay."""
     if key == "bishopPair":
@@ -81,8 +86,9 @@ def flip(key: str, item: Any) -> Any:
     if key == "openFiles":
         return item
     out = dict(item)
-    if "square" in out:
-        out["square"] = chess.square_name(chess.square_mirror(chess.parse_square(out["square"])))
+    for name in SQUARE_FIELDS:
+        if name in out:
+            out[name] = mirror_square(out[name])
     out["color"] = swap(out["color"])
     if "rising" in out:
         out["rising"] = not out["rising"]
@@ -105,6 +111,30 @@ def test_mirrored_board_gives_the_mirrored_facts(case: dict[str, Any]) -> None:
     board = chess.Board(case["fen"]).mirror()
     for key in checked(case):
         assert ordered(detect(board, key)) == ordered([flip(key, x) for x in case[key]]), key
+
+
+REACH = read_cases("concepts.json", "reach")
+
+
+def reach(board: chess.Board, case: dict[str, Any], color: bool) -> int | None:
+    if "square" in case:
+        return k.square_reach(board, color, chess.parse_square(case["square"]))
+    return k.file_reach(board, color, chess.FILE_NAMES.index(case["file"]))
+
+
+@pytest.mark.parametrize("case", REACH, ids=names(REACH))
+def test_reach_matches_the_fixture(case: dict[str, Any]) -> None:
+    color = case["color"] == "w"
+    assert reach(chess.Board(case["fen"]), case, color) == case["reach"]
+
+
+@pytest.mark.parametrize("case", REACH, ids=[x["name"] for x in REACH])
+def test_mirrored_board_gives_the_same_reach(case: dict[str, Any]) -> None:
+    mirrored = dict(case)
+    if "square" in case:
+        mirrored["square"] = mirror_square(case["square"])
+    board = chess.Board(case["fen"]).mirror()
+    assert reach(board, mirrored, case["color"] != "w") == case["reach"]
 
 
 def test_rim_outposts_sort_last() -> None:

@@ -148,3 +148,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-13 | G5e PR 1: holes, outposts, structures | tightened rules in both ports, label check 12 of 29 meaningless findings drop, structures 8 of 9 | PR 2 files and diagonals, PR 3 auto-label rounds
 2026-12-13 | G5e part 2 | usable files, open diagonals, either-side structure threshold, STS2 passes | G5e part 3 label rounds
 2026-12-13 | G5e part 3 label rounds | label guide, independent rule check, sampler, kappa gate, hidden labels in audit_ui, G5d kappa 1.0 | Shrish audits the first sampled round
+2026-12-13 | G5f PR 1: reach | square and file reach in both ports, usable files use it, label check fails for a reach filter | G5f part 2 knight routes and STS3, part 3 levers
