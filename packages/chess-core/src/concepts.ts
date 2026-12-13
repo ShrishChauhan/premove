@@ -3,7 +3,7 @@ import type { Color, PieceSymbol, Square } from "chess.js";
 
 /**
  * Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks
- * (G5b).
+ * (G5b). G5e tightens holes and outposts after the G5d hand labels.
  *
  * A port of `packages/chess-core-py/src/premove_chess/concepts.py`. Both ports must pass
  * `fixtures/concepts.json`. The Python module cites the Chessprogramming wiki page for each
@@ -26,12 +26,21 @@ export interface Hole {
   square: Square;
   color: Color;
 }
-/** An outpost of `color`. `piece` is its knight or bishop on the square, else null. */
+/**
+ * An outpost of `color`. `piece` is its knight or bishop on the square, else null. `rim` marks
+ * the a and h files.
+ */
 export interface Outpost {
   square: Square;
   color: Color;
   piece: PieceSymbol | null;
+  rim: boolean;
 }
+
+/** A board with this many pawns or fewer, both sides together, is a pawn-sparse endgame. */
+export const SPARSE_PAWNS = 6;
+/** With queens off, a side with this many pieces or fewer, kings and pawns aside, has few. */
+export const FEW_PIECES = 2;
 /** A rook of `color` on `square` that shows the concept. */
 export interface Rook {
   square: Square;
@@ -67,6 +76,7 @@ const ALL: Square[] = [...Array(64).keys()].map((i) => at(i % 8, Math.floor(i / 
  * @param color - The side whose back rank counts as 0.
  */
 const rel = (s: Square, color: Color) => (color === "w" ? rankOf(s) : 7 - rankOf(s));
+const shade = (s: Square) => (fileOf(s) + rankOf(s)) % 2;
 const adjacent = (f: number) => [f - 1, f + 1].filter((x) => x >= 0 && x <= 7);
 
 function pieces(chess: Chess, type: PieceSymbol, color: Color): Square[] {
@@ -102,6 +112,40 @@ function pawnAttacks(chess: Chess, color: Color, s: Square): boolean {
     const p = from ? chess.get(from) : undefined;
     return p?.type === "p" && p.color === color;
   });
+}
+
+/**
+ * No queens, and each side has `FEW_PIECES` or fewer knights, bishops and rooks.
+ * @param fen - Any position.
+ */
+export function fewPieces(fen: string): boolean {
+  const chess = new Chess(fen);
+  if (COLORS.some((c) => pieces(chess, "q", c).length > 0)) return false;
+  return COLORS.every(
+    (c) =>
+      (["n", "b", "r"] as PieceSymbol[]).flatMap((t) => pieces(chess, t, c)).length <= FEW_PIECES,
+  );
+}
+
+/**
+ * `SPARSE_PAWNS` or fewer pawns in all, or few pieces. Holes mean little here.
+ * @param fen - Any position.
+ */
+export function sparseEndgame(fen: string): boolean {
+  const chess = new Chess(fen);
+  const pawnCount = COLORS.flatMap((c) => pieces(chess, "p", c)).length;
+  return pawnCount <= SPARSE_PAWNS || fewPieces(fen);
+}
+
+/**
+ * `color` has a knight, or a bishop on the colour of `s`.
+ * @param chess - A position.
+ * @param color - The side that would use the square.
+ * @param s - A square.
+ */
+function usesSquare(chess: Chess, color: Color, s: Square): boolean {
+  if (pieces(chess, "n", color).length > 0) return true;
+  return pieces(chess, "b", color).some((b) => shade(b) === shade(s));
 }
 
 type Shows = (chess: Chess, s: Square, color: Color) => boolean;
@@ -196,10 +240,13 @@ function neverAttacked(chess: Chess, s: Square, by: Color): boolean {
 }
 
 /**
- * Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack.
+ * Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack. The
+ * square is empty or holds an enemy piece, the enemy can use it with a knight or bishop, and an
+ * own pawn stands on an adjacent file. Pawn-sparse endgames have none.
  * @param fen - Any position.
  */
 export function holes(fen: string): Hole[] {
+  if (sparseEndgame(fen)) return [];
   const chess = new Chess(fen);
   return COLORS.flatMap((color) =>
     ALL.filter(
@@ -207,6 +254,9 @@ export function holes(fen: string): Hole[] {
         fileOf(s) >= 2 &&
         fileOf(s) <= 5 &&
         [2, 3].includes(rel(s, color)) &&
+        chess.get(s)?.color !== color &&
+        usesSquare(chess, other(color), s) &&
+        pawnRanks(chess, color, color, adjacent(fileOf(s))).length > 0 &&
         neverAttacked(chess, s, color),
     ).map((square) => ({ square, color })),
   ).sort(bySquare);
@@ -214,6 +264,7 @@ export function holes(fen: string): Hole[] {
 
 /**
  * Squares on a side's 4th to 6th rank, defended by its pawn, that no enemy pawn can attack.
+ * The side needs a knight or a bishop of the square's colour. Rim squares sort last.
  * @param fen - Any position.
  */
 export function outposts(fen: string): Outpost[] {
@@ -223,13 +274,15 @@ export function outposts(fen: string): Outpost[] {
     for (const square of ALL) {
       const here = chess.get(square);
       if (![3, 4, 5].includes(rel(square, color)) || here?.type === "p") continue;
+      if (!usesSquare(chess, color, square)) continue;
       if (!pawnAttacks(chess, color, square)) continue;
       if (!neverAttacked(chess, square, other(color))) continue;
       const mine = here?.color === color && (here.type === "n" || here.type === "b");
-      out.push({ square, color, piece: mine ? here.type : null });
+      const rim = fileOf(square) === 0 || fileOf(square) === 7;
+      out.push({ square, color, piece: mine ? here.type : null, rim });
     }
   }
-  return out.sort(bySquare);
+  return out.sort((a, b) => Number(a.rim) - Number(b.rim) || bySquare(a, b));
 }
 
 /**

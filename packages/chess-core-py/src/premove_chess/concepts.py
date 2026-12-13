@@ -1,5 +1,8 @@
 """Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks (G5a).
 
+G5e tightens holes, outposts and structures after the G5d hand labels. See
+`ml/model-cards/concepts.md`.
+
 Board only, no engine. Each detector covers both sides and returns sorted plain data.
 A "relative rank" counts from the side's own back rank: 0 is White's 1st or Black's 8th.
 
@@ -12,9 +15,12 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   Isolated pawns are left out, so each weak pawn gets one name.
 - Open File and Half-open File: no pawns, or no own pawn but an enemy pawn.
 - Holes: a square no own pawn can ever attack, on the own 3rd and 4th rank in the extended
-  centre (files c to f). Blocked pawns still count as able to advance.
+  centre (files c to f). Blocked pawns still count as able to advance. G5e: the square is empty
+  or holds an enemy piece, the enemy has a knight or a bishop of the square's colour, the side
+  kept a pawn on an adjacent file, and the board is no pawn-sparse endgame.
 - Outposts: a square on the side's 4th to 6th rank, defended by an own pawn, that
-  no enemy pawn can ever attack. Squares with a pawn on them do not count.
+  no enemy pawn can ever attack. Squares with a pawn on them do not count. G5e: the side has a
+  knight or a bishop of the square's colour. Squares on the a and h files are `rim` and sort last.
 - Bishop Pair: bishops on both square colours.
 - Rook on Seventh: the enemy king on the 8th rank or an enemy pawn on the 7th.
 - Rook on Open File: a rook on a file with no own pawn. Open or half-open.
@@ -57,6 +63,7 @@ class Outpost:
     square: chess.Square
     color: chess.Color
     piece: chess.PieceType | None
+    rim: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,6 +84,32 @@ class RookFile:
 
 
 _COLORS = (chess.WHITE, chess.BLACK)
+SPARSE_PAWNS = 6
+"""A board with this many pawns or fewer, both sides together, is a pawn-sparse endgame."""
+FEW_PIECES = 2
+"""With queens off, a side with this many pieces or fewer, kings and pawns aside, has few."""
+
+
+def few_pieces(board: chess.Board) -> bool:
+    """No queens, and each side has `FEW_PIECES` or fewer knights, bishops and rooks."""
+    if board.queens:
+        return False
+    minor_major = board.knights | board.bishops | board.rooks
+    return all(chess.popcount(minor_major & board.occupied_co[c]) <= FEW_PIECES for c in _COLORS)
+
+
+def sparse_endgame(board: chess.Board) -> bool:
+    """`SPARSE_PAWNS` or fewer pawns in all, or few pieces. Holes mean little here."""
+    return chess.popcount(board.pawns) <= SPARSE_PAWNS or few_pieces(board)
+
+
+def _uses_square(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
+    """`color` has a knight, or a bishop on the colour of `square`."""
+    light = chess.BB_SQUARES[square] & chess.BB_LIGHT_SQUARES
+    shade = chess.BB_LIGHT_SQUARES if light else chess.BB_DARK_SQUARES
+    return bool(
+        board.pieces_mask(chess.KNIGHT, color) or board.pieces_mask(chess.BISHOP, color) & shade
+    )
 
 
 def _rank(square: chess.Square, color: chess.Color) -> int:
@@ -177,24 +210,38 @@ def _never_attacked(board: chess.Board, square: chess.Square, by: chess.Color) -
 
 
 def holes(board: chess.Board) -> list[Hole]:
-    """Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack."""
+    """Squares on a side's 3rd and 4th rank, files c to f, that its pawns can never attack.
+
+    The square is empty or holds an enemy piece, the enemy can use it with a knight or bishop,
+    and an own pawn stands on an adjacent file. Pawn-sparse endgames have none.
+    """
+    if sparse_endgame(board):
+        return []
     out = [
         Hole(s, color)
         for color in _COLORS
         for s in chess.SQUARES
         if 2 <= chess.square_file(s) <= 5
         and _rank(s, color) in (2, 3)
+        and board.color_at(s) != color
+        and _uses_square(board, not color, s)
+        and _pawn_ranks(board, color, color, _adjacent(chess.square_file(s)))
         and _never_attacked(board, s, color)
     ]
     return sorted(out, key=lambda h: h.square)
 
 
 def outposts(board: chess.Board) -> list[Outpost]:
-    """Squares on a side's 4th to 6th rank, defended by its pawn, that no enemy pawn can attack."""
+    """Squares on a side's 4th to 6th rank, defended by its pawn, that no enemy pawn can attack.
+
+    The side needs a knight or a bishop of the square's colour. Rim squares sort last.
+    """
     out = []
     for color in _COLORS:
         for s in chess.SQUARES:
             if _rank(s, color) not in (3, 4, 5) or board.piece_type_at(s) == chess.PAWN:
+                continue
+            if not _uses_square(board, color, s):
                 continue
             if not board.attackers(color, s) & board.pieces(chess.PAWN, color):
                 continue
@@ -202,8 +249,9 @@ def outposts(board: chess.Board) -> list[Outpost]:
                 continue
             kind = board.piece_type_at(s)
             mine = board.color_at(s) == color and kind in (chess.KNIGHT, chess.BISHOP)
-            out.append(Outpost(s, color, kind if mine else None))
-    return sorted(out, key=lambda o: o.square)
+            rim = chess.square_file(s) in (0, 7)
+            out.append(Outpost(s, color, kind if mine else None, rim))
+    return sorted(out, key=lambda o: (o.rim, o.square))
 
 
 def bishop_pair(board: chess.Board) -> list[chess.Color]:

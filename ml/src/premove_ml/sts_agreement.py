@@ -187,7 +187,8 @@ def findings(board: chess.Board) -> list[tuple[str, str]]:
     out += [("hole", f"{side(h.color)} hole {sq(h.square)}") for h in concepts.holes(board)]
     for o in concepts.outposts(board):
         held = f" with its {chess.piece_name(o.piece)}" if o.piece else ""
-        out.append(("outpost", f"{side(o.color)} outpost {sq(o.square)}{held}"))
+        rim = " on the rim" if o.rim else ""
+        out.append(("outpost", f"{side(o.color)} outpost {sq(o.square)}{held}{rim}"))
     out += [("bishop_pair", f"{side(c)} bishop pair") for c in concepts.bishop_pair(board)]
     out += [
         ("seventh", f"{side(r.color)} rook on the seventh {sq(r.square)}")

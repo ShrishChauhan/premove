@@ -1,6 +1,6 @@
 # Plan: G5e, tighten the concept rules from the hand labels
 
-- Status: proposed. Build after Shrish reads the G5d results.
+- Status: PR 1 built on `feat/concept-rules` (2026-12-13). PR 2 and PR 3 wait for PR 1 to merge.
 - Session: G5e (Phase G). G5d hand labels are scored (`ml/model-cards/concepts.md`).
 - Branch: `feat/concept-rules`
 
@@ -19,10 +19,30 @@
 - Rerun STS agreement. STS2 rate with the diagonal detector, gate unchanged.
 - Fixtures shared by Python and TypeScript, as in G5a and G5b.
 
-## Size
-- About 300 lines with tests across both languages. Split Python and TypeScript if over 400.
+## Files: board facts stay, a new view filters them
+- `open_files` and `half_open_files` stay board-only facts. Their G5a fixtures keep their meaning.
+- New `usable_open_files` and `usable_half_open_files` (TypeScript `usableOpenFiles`, `usableHalfOpenFiles`) apply rule 3. The finding list uses them.
+- Reason: a file with no pawns is still open. Whether it matters depends on the pieces, so that test lives in its own view. No other code reads these detectors today, so nothing else changes.
+- Rook-file findings already need a rook on the file. They stay as they are.
+
+## Size and split
+- Built size is about 700 lines, mostly shared fixtures. Split by rule, not by language.
+- Reason: both test suites read the shared fixtures. A Python-only PR fails the TypeScript fixture tests in CI.
+- PR 1 (`feat/concept-rules`): holes, outposts and structures in both languages.
+- PR 2 (`feat/concept-files`, from main after PR 1 merges): usable files, the diagonal detector, the STS2 count and the STS rerun.
+- PR 3 (`feat/label-rounds`, after PR 2): automated label rounds, below.
+
+## Automated label rounds (added at Shrish's request)
+- Follow the approved plan `plans/research-c1-label-rounds.md`. It replaces the earlier 20-item, 90% agreement design.
+- Label guide: `ml/labels/guide.md`, one rule per finding kind with an example and a counter-example.
+- Claude labels every finding in two passes: independent code that recomputes the rule, then a written judgement on meaning. Each label is sure or unsure.
+- Audit sample for Shrish: 20% of findings, at least 3 per kind, every unsure label and every pass disagreement. Shuffled, with Claude's label hidden until Shrish answers.
+- Score: Cohen's kappa per kind and overall. Gate: overall 0.8 or more, and no kind below 0.7.
+- Reason: a model grading its own rules can share their blind spots. The independent code and the human sample guard against that.
+- First use: label the G5d set and score it against Shrish's 154 labels.
+- Size: about 150 lines. It does not fit PR 1, so it is PR 3 on `feat/label-rounds`, after PR 2.
 
 ## Self-review (docs/process/review-checklist.md)
 1. Scope: G5 follow-up from labels. Pass. 2. Fixed decisions. Pass. 3. Dependencies: none. Pass.
 4. License. Pass. 5. Security. Pass. 6. Tests first. Pass. 7. Done means: label and STS reruns. Pass.
-8. Size: split if needed. Pass. 9. No speculative code. Pass. 10. Plain language. Pass. 11. Docs. Pass.
+8. Size: split in three by rule. Pass. 9. No speculative code. Pass. 10. Plain language. Pass. 11. Docs. Pass.

@@ -15,6 +15,8 @@ export {
   backwardPawns,
   bishopPair,
   doubledPawns,
+  FEW_PIECES,
+  fewPieces,
   halfOpenFiles,
   holes,
   isolatedPawns,
@@ -23,6 +25,8 @@ export {
   passedPawns,
   rooksOnOpenFiles,
   rooksOnSeventh,
+  SPARSE_PAWNS,
+  sparseEndgame,
 } from "./concepts";
 export type { HalfOpenFile, Hole, Outpost, Pawn, Rook, RookFile } from "./concepts";
 export { KINDS, structures } from "./structures";

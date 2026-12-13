@@ -6,6 +6,7 @@ import {
   backwardPawns,
   bishopPair,
   doubledPawns,
+  fewPieces,
   halfOpenFiles,
   holes,
   isolatedPawns,
@@ -14,6 +15,7 @@ import {
   passedPawns,
   rooksOnOpenFiles,
   rooksOnSeventh,
+  sparseEndgame,
 } from "./concepts";
 
 /**
@@ -114,20 +116,28 @@ describe("the mirrored board gives the mirrored facts", () => {
 });
 
 describe("concept details", () => {
-  it("sorts results by square", () => {
+  it("sorts rim outposts last", () => {
     const squares = outposts("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1").map((o) => o.square);
-    expect(squares).toEqual(["a5", "c5"]);
+    expect(squares).toEqual(["c5", "a5"]);
   });
 
   it("names no piece for a rook on an outpost", () => {
-    expect(outposts("4k3/2p5/8/R7/1P6/8/8/4K3 w - - 0 1")[0]).toEqual({
+    expect(outposts("4k3/2p5/8/R7/1P6/8/8/4K2N w - - 0 1").at(-1)).toEqual({
       square: "a5",
       color: "w",
       piece: null,
+      rim: true,
     });
   });
 
   it("names no piece for an enemy knight on an outpost square", () => {
-    expect(outposts("4k3/2p5/8/n7/1P6/8/8/4K3 w - - 0 1")[0]?.piece).toBeNull();
+    expect(outposts("4k3/2p5/8/n7/1P6/8/8/4K2N w - - 0 1").at(-1)?.piece).toBeNull();
+  });
+
+  it("counts pawns and pieces for a sparse endgame", () => {
+    expect(sparseEndgame("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")).toBe(false);
+    expect(sparseEndgame("3qk3/pppp4/8/8/8/8/PP6/3QK3 w - - 0 1")).toBe(true);
+    expect(fewPieces("r3k1n1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1")).toBe(true);
+    expect(fewPieces("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1")).toBe(false);
   });
 });
