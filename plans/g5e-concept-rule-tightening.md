@@ -30,18 +30,17 @@
 - Reason: both test suites read the shared fixtures. A Python-only PR fails the TypeScript fixture tests in CI.
 - PR 1 (`feat/concept-rules`): holes, outposts and structures in both languages.
 - PR 2 (`feat/concept-files`, from main after PR 1 merges): usable files, the diagonal detector, the STS2 count and the STS rerun.
-- PR 3 (`feat/auto-label`, after PR 2): automated label rounds, below.
+- PR 3 (`feat/label-rounds`, after PR 2): automated label rounds, below.
 
 ## Automated label rounds (added at Shrish's request)
-- Goal: future label rounds like G5d need about 20 items of Shrish's time, not 150.
-- Claude labels every item. An independent rule checker gives each label. It is written apart from the detectors and reuses none of their code. An engine check backs it where useful, such as whether a hole square is ever reached in the main line.
-- Shrish reviews a random spot-check of about 20 items per round, drawn with a fixed seed.
-- The round reports the agreement rate between Claude's labels and Shrish's on that sample, and lists every disagreement.
-- The round fails when agreement is under 90%. Shrish then labels the full set.
-- Reason: a model grading its own rules can share their blind spots. The human sample and the independent checker guard against that.
-- Build: `sts_agreement --auto-label` writes labels with source `claude` to a separate file. `--spot-check N --seed S` builds a portal folder of N items for Shrish. `--score-audit` scores each source on its own and the agreement on the shared items.
-- First use: label the G5d set with the checker and compare with Shrish's 154 labels. They should all match after his fixes. Position 16 Caro-Slav is now correct.
-- Size: about 250 lines with tests. It does not fit PR 1, so it is PR 3.
+- Follow the approved plan `plans/research-c1-label-rounds.md`. It replaces the earlier 20-item, 90% agreement design.
+- Label guide: `ml/labels/guide.md`, one rule per finding kind with an example and a counter-example.
+- Claude labels every finding in two passes: independent code that recomputes the rule, then a written judgement on meaning. Each label is sure or unsure.
+- Audit sample for Shrish: 20% of findings, at least 3 per kind, every unsure label and every pass disagreement. Shuffled, with Claude's label hidden until Shrish answers.
+- Score: Cohen's kappa per kind and overall. Gate: overall 0.8 or more, and no kind below 0.7.
+- Reason: a model grading its own rules can share their blind spots. The independent code and the human sample guard against that.
+- First use: label the G5d set and score it against Shrish's 154 labels.
+- Size: about 150 lines. It does not fit PR 1, so it is PR 3 on `feat/label-rounds`, after PR 2.
 
 ## Self-review (docs/process/review-checklist.md)
 1. Scope: G5 follow-up from labels. Pass. 2. Fixed decisions. Pass. 3. Dependencies: none. Pass.
