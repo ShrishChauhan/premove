@@ -15,7 +15,10 @@
       "outposts": [],
       "bishopPair": ["w", "b"],
       "rooksOnSeventh": [],
-      "rooksOnOpenFiles": []
+      "rooksOnOpenFiles": [],
+      "usableOpenFiles": [],
+      "usableHalfOpenFiles": [],
+      "diagonals": []
     },
     {
       "name": "isolated-edge-files",
@@ -143,17 +146,19 @@
     {
       "name": "files",
       "fen": "4k3/1pp5/8/8/8/8/PP6/4K3 w - - 0 1",
-      "note": "a has only a white pawn, so it is half-open for Black. c has only a black pawn, so it is half-open for White. b has both.",
+      "note": "a has only a white pawn, so it is half-open for Black. c has only a black pawn, so it is half-open for White. b has both. No rook or queen stands near any file, so no file is usable.",
       "openFiles": ["d", "e", "f", "g", "h"],
       "halfOpenFiles": [
         { "file": "a", "color": "b" },
         { "file": "c", "color": "w" }
-      ]
+      ],
+      "usableOpenFiles": [],
+      "usableHalfOpenFiles": []
     },
     {
       "name": "rooks-on-files",
       "fen": "4r1k1/5p2/8/8/4P3/8/P4P2/R2R2K1 w - - 0 1",
-      "note": "d1 stands on an open file. e8 stands on a file with only a white pawn. a1 stands behind its own a-pawn.",
+      "note": "d1 stands on an open file. e8 stands on a file with only a white pawn. a1 stands behind its own a-pawn. Each side's rooks reach b, c and d in one move. The kings stop them before g and h. Re8 reaches a8, and stands on e.",
       "rooksOnOpenFiles": [
         { "square": "d1", "color": "w", "open": true },
         { "square": "e8", "color": "b", "open": false }
@@ -163,7 +168,19 @@
         { "file": "a", "color": "b" },
         { "file": "e", "color": "b" }
       ],
-      "rooksOnSeventh": []
+      "rooksOnSeventh": [],
+      "usableOpenFiles": [
+        { "file": "b", "color": "w" },
+        { "file": "b", "color": "b" },
+        { "file": "c", "color": "w" },
+        { "file": "c", "color": "b" },
+        { "file": "d", "color": "w" },
+        { "file": "d", "color": "b" }
+      ],
+      "usableHalfOpenFiles": [
+        { "file": "a", "color": "b" },
+        { "file": "e", "color": "b" }
+      ]
     },
     {
       "name": "rook-seventh-king",
@@ -186,8 +203,15 @@
     {
       "name": "bishop-pair",
       "fen": "2b1k3/8/4b3/8/8/8/8/2B1KB2 w - - 0 1",
-      "note": "White has c1 (dark) and f1 (light). Both black bishops, c8 and e6, stand on light squares.",
-      "bishopPair": ["w"]
+      "note": "White has c1 (dark) and f1 (light). Both black bishops, c8 and e6, stand on light squares. No pawns, so each diagonal of 4 or more squares counts. c1 to a3 and f1 to h3 are too short.",
+      "bishopPair": ["w"],
+      "diagonals": [
+        { "square": "c1", "color": "w", "rising": true },
+        { "square": "f1", "color": "w", "rising": false },
+        { "square": "e6", "color": "b", "rising": false },
+        { "square": "e6", "color": "b", "rising": true },
+        { "square": "c8", "color": "b", "rising": false }
+      ]
     },
     {
       "name": "holes-english",
@@ -265,6 +289,33 @@
         { "square": "c5", "color": "w", "piece": null, "rim": false },
         { "square": "a5", "color": "w", "piece": null, "rim": true }
       ]
+    },
+    {
+      "name": "files-queen-diagonal",
+      "fen": "4k3/pp6/8/8/8/8/PP6/4K1Q1 w - - 0 1",
+      "note": "The g1 queen reaches f, g and h along the rank and file, and c, d and e along the a7 diagonal. Black has no rook or queen.",
+      "usableOpenFiles": [
+        { "file": "c", "color": "w" },
+        { "file": "d", "color": "w" },
+        { "file": "e", "color": "w" },
+        { "file": "f", "color": "w" },
+        { "file": "g", "color": "w" },
+        { "file": "h", "color": "w" }
+      ],
+      "usableHalfOpenFiles": [],
+      "diagonals": [{ "square": "g1", "color": "w", "rising": false }]
+    },
+    {
+      "name": "diagonal-own-pawn",
+      "fen": "4k3/8/8/4P3/8/8/1B6/4K3 w - - 0 1",
+      "note": "White's own e5 pawn stands on the long diagonal. a3 to c1 has only 3 squares.",
+      "diagonals": []
+    },
+    {
+      "name": "diagonal-enemy-pawn",
+      "fen": "4k3/8/8/4p3/8/8/1B6/4K3 w - - 0 1",
+      "note": "An enemy pawn on the diagonal does not close it.",
+      "diagonals": [{ "square": "b2", "color": "w", "rising": true }]
     }
   ]
 }

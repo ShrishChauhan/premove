@@ -332,3 +332,5 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) G2c phone timing on a mid-range phone: 24 to 26 probes take 2.4 to 2.9 s on one worker, about 105 ms each. Prewarm covers it. Budget phones wait for F12.
 - (Dec 13) G5d hand labels: board-rule findings all true, structures 4 of 10. Holes, outposts and files often true but meaningless in sparse endgames. G5e tightens them before the coach states them.
 - (Dec 13) G5e: holes need a usable square, an enemy knight or matching bishop, and a pawn beside. None in pawn-sparse endgames. Outposts need a knight or matching bishop, rim squares sort last. IQP and Maroczy need the enemy d-pawn they act on. Structures agree with 8 of 9 labels.
+- (Dec 13) Research loop runs on its own: Monday and Thursday cycles, self-approved plans within the settled choices, queue in plans/research-queue.md. Shrish gets a digest. Design loop gets engagement findings.
+- (Dec 13) G5e part 2: files count only when a rook or queen can use them. Open diagonals added. Structures hide when either side has 2 or fewer pieces. Each concept keeps its own threshold.

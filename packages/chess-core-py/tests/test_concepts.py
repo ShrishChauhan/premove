@@ -23,11 +23,14 @@ DETECTORS: dict[str, Callable[[chess.Board], list[Any]]] = {
     "backward": k.backward_pawns,
     "openFiles": k.open_files,
     "halfOpenFiles": k.half_open_files,
+    "usableOpenFiles": k.usable_open_files,
+    "usableHalfOpenFiles": k.usable_half_open_files,
     "holes": k.holes,
     "outposts": k.outposts,
     "bishopPair": k.bishop_pair,
     "rooksOnSeventh": k.rooks_on_seventh,
     "rooksOnOpenFiles": k.rooks_on_open_files,
+    "diagonals": k.open_diagonals,
 }
 
 
@@ -81,6 +84,8 @@ def flip(key: str, item: Any) -> Any:
     if "square" in out:
         out["square"] = chess.square_name(chess.square_mirror(chess.parse_square(out["square"])))
     out["color"] = swap(out["color"])
+    if "rising" in out:
+        out["rising"] = not out["rising"]
     return out
 
 
@@ -122,3 +127,6 @@ def test_sparse_endgame_counts_pawns_and_pieces() -> None:
     assert k.sparse_endgame(chess.Board("3qk3/pppp4/8/8/8/8/PP6/3QK3 w - - 0 1"))
     assert k.few_pieces(chess.Board("r3k1n1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1"))
     assert not k.few_pieces(chess.Board("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1"))
+    assert k.few_pieces(
+        chess.Board("r3kbn1/pppppppp/8/8/8/8/PPPPPPPP/R3KB2 w - - 0 1"), 2, either=True
+    )

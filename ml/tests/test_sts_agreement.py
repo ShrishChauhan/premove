@@ -52,8 +52,16 @@ def test_gains_rook_on_open_file() -> None:
     assert not gains(board, "g1f1", "STS2")
 
 
-def test_describe_marks_rim_outposts() -> None:
-    lines = describe(chess.Board("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1"))
+def test_gains_open_diagonal_for_sts2() -> None:
+    # Bd2 adds the a5 to e1 diagonal to the open c1 to h6 one.
+    board = chess.Board("6k1/pp4pp/8/8/8/8/P5PP/2B3K1 w - - 0 1")
+    assert gains(board, "c1d2", "STS2")
+    assert not gains(board, "g1f1", "STS2")
+
+
+def test_describe_names_diagonals_and_rim_outposts() -> None:
+    lines = describe(chess.Board("4k3/2p5/8/N7/1P6/8/1B6/4K3 w - - 0 1"))
+    assert "White bishop b2 on open diagonal a1-h8" in lines
     assert "White outpost a5 with its knight on the rim" in lines
 
 

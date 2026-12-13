@@ -1,6 +1,8 @@
 # Research and plan loop: method (2026-12-13)
 
-- Status: proposal. Runs beside the build loop. Writes plans only. Shrish approves each plan before it goes to the build loop.
+- Status: active. Runs beside the build loop and the design loop. Writes plans only.
+- Autonomy (Shrish, 2026-12-13): the loop approves plans that serve the AI chess coach vision and keep the settled choices. It escalates settled-choice changes, spend, user-facing scope or vision changes, unclear licences and anything irreversible.
+- Handoff files: approved plans go to `plans/research-queue.md`. Each cycle's digest goes to `plans/research-digest.md`. Engagement findings for the design loop go to `plans/research-for-design.md`.
 
 ## Tools
 - Claude Code on the laptop, in this project thread. Plan mode for writing plans.
@@ -31,4 +33,5 @@
 - After 4 cycles, drop fields with nothing approved and add new ones. Keep at least one wild-card field per cycle.
 
 ## Cadence
-- Manual until Shrish picks. Proposed: Monday and Thursday at 10 AM IST, about 1 to 2 hours a cycle.
+- Scheduled task `premove-research-cycle` on the laptop: Monday and Thursday at 10 AM IST. It runs while the desktop app is open.
+- A cycle with 4 or more unbuilt plans in the queue writes no new plans. It updates the ledger and the digest only.

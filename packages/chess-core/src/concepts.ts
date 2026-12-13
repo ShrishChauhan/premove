@@ -3,7 +3,8 @@ import type { Color, PieceSymbol, Square } from "chess.js";
 
 /**
  * Positional concepts present on the board: pawn weaknesses, files, holes, outposts, rooks
- * (G5b). G5e tightens holes and outposts after the G5d hand labels.
+ * (G5b). G5e tightens holes, outposts and files after the G5d hand labels, and adds open
+ * diagonals.
  *
  * A port of `packages/chess-core-py/src/premove_chess/concepts.py`. Both ports must pass
  * `fixtures/concepts.json`. The Python module cites the Chessprogramming wiki page for each
@@ -16,11 +17,13 @@ export interface Pawn {
   square: Square;
   color: Color;
 }
-/** A file with no pawn of `color` and at least one enemy pawn. `file` is a letter. */
-export interface HalfOpenFile {
+/** A file of `color`. `file` is a letter. */
+export interface SideFile {
   file: string;
   color: Color;
 }
+/** A file with no pawn of `color` and at least one enemy pawn. */
+export type HalfOpenFile = SideFile;
 /** A square no pawn of `color` can ever attack, on its 3rd or 4th rank, files c to f. */
 export interface Hole {
   square: Square;
@@ -35,6 +38,12 @@ export interface Outpost {
   color: Color;
   piece: PieceSymbol | null;
   rim: boolean;
+}
+/** A bishop or queen with an open diagonal. `rising` is true for a1 to h8, false for a8 to h1. */
+export interface Diagonal {
+  square: Square;
+  color: Color;
+  rising: boolean;
 }
 
 /** A board with this many pawns or fewer, both sides together, is a pawn-sparse endgame. */
@@ -115,16 +124,19 @@ function pawnAttacks(chess: Chess, color: Color, s: Square): boolean {
 }
 
 /**
- * No queens, and each side has `FEW_PIECES` or fewer knights, bishops and rooks.
+ * No queens, and each side (or with `either`, one side) has `limit` or fewer knights, bishops
+ * and rooks. Each concept picks its own `limit`.
  * @param fen - Any position.
+ * @param limit - Most pieces a side may have.
+ * @param either - True when one side with few pieces is enough.
  */
-export function fewPieces(fen: string): boolean {
+export function fewPieces(fen: string, limit = FEW_PIECES, either = false): boolean {
   const chess = new Chess(fen);
   if (COLORS.some((c) => pieces(chess, "q", c).length > 0)) return false;
-  return COLORS.every(
-    (c) =>
-      (["n", "b", "r"] as PieceSymbol[]).flatMap((t) => pieces(chess, t, c)).length <= FEW_PIECES,
+  const few = COLORS.map(
+    (c) => (["n", "b", "r"] as PieceSymbol[]).flatMap((t) => pieces(chess, t, c)).length <= limit,
   );
+  return either ? few.some(Boolean) : few.every(Boolean);
 }
 
 /**
@@ -146,6 +158,55 @@ export function sparseEndgame(fen: string): boolean {
 function usesSquare(chess: Chess, color: Color, s: Square): boolean {
   if (pieces(chess, "n", color).length > 0) return true;
   return pieces(chess, "b", color).some((b) => shade(b) === shade(s));
+}
+
+const ROOK_STEPS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+const BISHOP_STEPS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/**
+ * Squares a slider on `from` moves to: empty squares and the first enemy piece on each line.
+ * @param chess - A position.
+ * @param from - The slider's square.
+ * @param steps - File and rank steps.
+ */
+function slides(chess: Chess, from: Square, steps: number[][]): Square[] {
+  const color = chess.get(from)?.color;
+  const out: Square[] = [];
+  for (const [df = 0, dr = 0] of steps) {
+    let to = at(fileOf(from) + df, rankOf(from) + dr);
+    while (to) {
+      const p = chess.get(to);
+      if (p?.color === color) break;
+      out.push(to);
+      if (p) break;
+      to = at(fileOf(to) + df, rankOf(to) + dr);
+    }
+  }
+  return out;
+}
+
+/**
+ * Files a rook or queen of `color` stands on or moves to in one move.
+ * @param chess - A position.
+ * @param color - The side of the pieces.
+ */
+function reachableFiles(chess: Chess, color: Color): Set<string> {
+  const out = new Set<string>();
+  const add = (s: Square) => out.add(s[0] ?? "");
+  for (const s of pieces(chess, "r", color)) [s, ...slides(chess, s, ROOK_STEPS)].forEach(add);
+  for (const s of pieces(chess, "q", color))
+    [s, ...slides(chess, s, [...ROOK_STEPS, ...BISHOP_STEPS])].forEach(add);
+  return out;
 }
 
 type Shows = (chess: Chess, s: Square, color: Color) => boolean;
@@ -227,6 +288,29 @@ export function halfOpenFiles(fen: string): HalfOpenFile[] {
         pawnRanks(chess, color, other(color), [f]).length > 0,
     ).map((color) => ({ file, color })),
   );
+}
+
+/**
+ * Open files a side's rook or queen stands on or reaches in one move. By file, White first.
+ * @param fen - Any position.
+ */
+export function usableOpenFiles(fen: string): SideFile[] {
+  const chess = new Chess(fen);
+  return openFiles(fen).flatMap((file) =>
+    COLORS.filter((color) => reachableFiles(chess, color).has(file)).map((color) => ({
+      file,
+      color,
+    })),
+  );
+}
+
+/**
+ * Half-open files a side's rook or queen stands on or reaches in one move.
+ * @param fen - Any position.
+ */
+export function usableHalfOpenFiles(fen: string): HalfOpenFile[] {
+  const chess = new Chess(fen);
+  return halfOpenFiles(fen).filter((h) => reachableFiles(chess, h.color).has(h.file));
 }
 
 /**
@@ -329,4 +413,37 @@ export function rooksOnOpenFiles(fen: string): RookFile[] {
         open: pawnRanks(chess, color, other(color), [fileOf(square)]).length === 0,
       })),
   ).sort(bySquare);
+}
+
+/**
+ * Every square on the diagonal through `s`, itself included.
+ * @param s - A square.
+ * @param rising - True for the a1 to h8 direction.
+ */
+function diagonal(s: Square, rising: boolean): Square[] {
+  const step = rising ? 1 : -1;
+  const out: Square[] = [];
+  for (let i = -7; i <= 7; i++) {
+    const to = at(fileOf(s) + i, rankOf(s) + step * i);
+    if (to) out.push(to);
+  }
+  return out;
+}
+
+/**
+ * Bishops and queens on a diagonal of 4 or more squares with no own pawn. By square.
+ * @param fen - Any position.
+ */
+export function openDiagonals(fen: string): Diagonal[] {
+  const chess = new Chess(fen);
+  const out: Diagonal[] = [];
+  for (const color of COLORS) {
+    const own = new Set(pieces(chess, "p", color));
+    for (const square of [...pieces(chess, "b", color), ...pieces(chess, "q", color)])
+      for (const rising of [false, true]) {
+        const line = diagonal(square, rising);
+        if (line.length >= 4 && !line.some((t) => own.has(t))) out.push({ square, color, rising });
+      }
+  }
+  return out.sort((a, b) => bySquare(a, b) || Number(a.rising) - Number(b.rising));
 }

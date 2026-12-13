@@ -88,6 +88,27 @@ Why STS2 and STS3 miss the rate:
   - Disputed: position 16 Caro-Slav is kept. Shrish now marks it correct.
   - Result: 8 of 9 undisputed structure labels agree, up from 4 of 10.
 
+## G5e part 2
+- Files: `usable_open_files` and `usable_half_open_files` keep a side's file only when its rook or queen stands on it or reaches it in one move. The board-only `open_files` and `half_open_files` stay.
+- Open diagonals: a bishop or queen on a diagonal of 4 or more squares with no own pawn. STS2 now counts rooks on files and pieces on open diagonals.
+- Structures: hidden with queens off when either side has 2 or fewer pieces (Shrish, 2026-12-13). Each concept keeps its own threshold in `few_pieces(limit, either)`.
+
+| Kind | Not meaningful | Now dropped | Other correct | Now dropped |
+|---|---|---|---|---|
+| open_file | 5 | 3 | 10 | 0 |
+| half_open_file | 7 | 2 | 8 | 0 |
+
+- Structures: all 10 labels now agree. Position 34 IQP drops.
+- Over parts 1 and 2: 17 of 29 not-meaningful findings drop, and 3 of 118 other correct findings drop (the holes above).
+
+| STS theme | Best | Others | Lift | Gate |
+|---|---|---|---|---|
+| STS2 open files and diagonals | 48.8% | 14.3% | 3.4 | pass (was 25.0%, 3.5%, fail) |
+| STS3 knight outposts | 29.1% | 1.0% | 28.3 | fail |
+| STS14 seventh rank | 44.3% | 0.6% | 72.2 | pass |
+
+- STS2 passes the lift threshold of 3 only narrowly.
+
 ## Reproduce
 
 ```

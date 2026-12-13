@@ -22,8 +22,8 @@ Definitions follow the pawn diagrams of the Wikipedia "Pawn structure" article
 - Caro and Slav formations: own c3 and e3 with no d-pawn, against enemy d5. In games Black holds
   it with c6 and e6 against White d4.
 Open and closed centres are left out. `board_tags.center` classifies them.
-No class is named in an endgame with few pieces (`concepts.few_pieces`, G5e): the classes are
-opening and middlegame plans.
+No class is named in an endgame (G5e): queens off and either side with `STRUCTURE_PIECES` or
+fewer pieces. The classes are opening and middlegame plans. Each concept has its own threshold.
 """
 
 from dataclasses import dataclass
@@ -31,6 +31,9 @@ from dataclasses import dataclass
 import chess
 
 from premove_chess.concepts import few_pieces
+
+STRUCTURE_PIECES = 2
+"""With queens off, a side with this many pieces or fewer, kings and pawns aside, ends the plan."""
 
 
 @dataclass(frozen=True)
@@ -93,8 +96,8 @@ def _holds(board: chess.Board, pattern: _Pattern, color: chess.Color) -> bool:
 
 
 def structures(board: chess.Board) -> list[Structure]:
-    """Every class either side holds, sorted by kind, White first. None with few pieces."""
-    if few_pieces(board):
+    """Every class either side holds, sorted by kind, White first. None in an endgame."""
+    if few_pieces(board, STRUCTURE_PIECES, either=True):
         return []
     return [
         Structure(kind, color)

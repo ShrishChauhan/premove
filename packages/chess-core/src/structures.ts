@@ -3,6 +3,9 @@ import type { Color, Square } from "chess.js";
 
 import { fewPieces } from "./concepts";
 
+/** With queens off, a side with this many pieces or fewer, kings and pawns aside, ends the plan. */
+export const STRUCTURE_PIECES = 2;
+
 /**
  * Pawn structure classes from the pawns alone (G5c).
  *
@@ -11,7 +14,7 @@ import { fewPieces } from "./concepts";
  * and the Chessprogramming wiki for each class. Board only, no engine. Each class names the
  * side that holds it. Each pattern is written for White. Black uses it with ranks flipped.
  * G5e: IQP needs no enemy d-pawn, Maroczy needs an enemy d-pawn on d6 or d7, and no class is
- * named with few pieces (`fewPieces`).
+ * named in an endgame: queens off and either side with `STRUCTURE_PIECES` or fewer pieces.
  */
 
 /** The class `kind` held by `color`. */
@@ -77,11 +80,11 @@ function holds(chess: Chess, pattern: Pattern, color: Color): boolean {
 }
 
 /**
- * Every class either side holds, sorted by kind, White first. None with few pieces.
+ * Every class either side holds, sorted by kind, White first. None in an endgame.
  * @param fen - Any position.
  */
 export function structures(fen: string): Structure[] {
-  if (fewPieces(fen)) return [];
+  if (fewPieces(fen, STRUCTURE_PIECES, true)) return [];
   const chess = new Chess(fen);
   return KINDS.flatMap((kind) =>
     (["w", "b"] as Color[])

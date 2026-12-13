@@ -1,0 +1,11 @@
+# Research queue
+
+Approved research plans waiting for the build loop. The research loop appends. The build loop marks a row taken when it starts the plan and adds the gate result when it ends.
+
+| Plan | Goal | Slot | State |
+|---|---|---|---|
+| research-c1-label-rounds.md | Claude labels rounds, Shrish audits a 20% sample | Folded into G5e | taken |
+| research-c1-concept-reach.md | Reach test for squares and files, knight routes | G5f, after G5e | queued |
+| research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | queued |
+| research-c1-feed-forward.md | One next-time check per mistake answer | Next coach eval gate after G2f | queued |
+| research-c1-contrasting-cases.md | Concept lessons as contrasting pairs | After the relevance probe | queued |
