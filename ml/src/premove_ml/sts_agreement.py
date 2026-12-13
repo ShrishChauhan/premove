@@ -8,7 +8,8 @@ A move "gains" a concept when the mover's count of it rises after the move. For 
 the matching G5a detector is fixed before the run:
 - STS2 Open Files and Diagonals: a rook on a file with no own pawn. G5e adds a bishop or
   queen on an open diagonal, so STS2 counts both.
-- STS3 Knight Outposts: a knight on an own outpost.
+- STS3 Knight Outposts: a knight on an own outpost. G5f adds a knight route: a move that
+  brings the knight one move from an own outpost.
 - STS14 7th Rank: a rook on the seventh.
 Per theme: how often the best move gains the concept, how often the other legal moves do
 (averaged per position), and the lift. Gate: best rate 40% or more and lift 3 or more.
@@ -119,8 +120,28 @@ def parse_line(line: str) -> StsPosition:
     return StsPosition(fen, theme_of(ops["id"]), moves, points)
 
 
+def _knight_route(board: chess.Board, move: chess.Move) -> bool:
+    """The move is a knight route of the mover to an own outpost (G5f)."""
+    if board.piece_type_at(move.from_square) != chess.KNIGHT:
+        return False
+    return any(
+        (r.square, r.to, r.color) == (move.from_square, move.to_square, board.turn)
+        for r in concepts.knight_routes(board)
+    )
+
+
+MOVE_GAINS: dict[str, Callable[[chess.Board, chess.Move], bool]] = {"STS3": _knight_route}
+"""Themes where a move also gains by its kind, not only by a count that rises."""
+
+
 def gains(board: chess.Board, uci: str, theme: str) -> bool:
-    """True when the mover's count of the theme's concept rises after `uci`."""
+    """True when the mover's count of the theme's concept rises after `uci`, or the move gains.
+
+    STS3 also counts knight routes (G5f).
+    """
+    move_gain = MOVE_GAINS.get(theme)
+    if move_gain and move_gain(board, chess.Move.from_uci(uci)):
+        return True
     count = COUNTS[theme]
     color = board.turn
     before = count(board, color)

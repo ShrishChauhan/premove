@@ -316,6 +316,30 @@
       "fen": "4k3/8/8/4p3/8/8/1B6/4K3 w - - 0 1",
       "note": "An enemy pawn on the diagonal does not close it.",
       "diagonals": [{ "square": "b2", "color": "w", "rising": true }]
+    },
+    {
+      "name": "route-knight-two",
+      "fen": "4k3/8/8/8/4P3/8/8/1N2K3 w - - 0 1",
+      "note": "e4 makes d5 and f5 outposts. The b1 knight reaches d5 in 2 through c3, so b1-c3 is a route. f5 is 3 moves away.",
+      "routes": [{ "square": "b1", "to": "c3", "target": "d5", "color": "w" }]
+    },
+    {
+      "name": "route-pawn-guarded",
+      "fen": "4k3/8/8/8/1p2P3/8/8/1N2K3 w - - 0 1",
+      "note": "The b4 pawn attacks a3 and c3, so the knight cannot stop there. d5 is now 4 moves away.",
+      "routes": []
+    },
+    {
+      "name": "route-outpost-held",
+      "fen": "4k3/8/8/3B4/4P3/8/8/1N2K3 w - - 0 1",
+      "note": "White's own bishop holds d5, so no knight route goes there. f5 stays 3 moves away.",
+      "routes": []
+    },
+    {
+      "name": "route-knight-one-away",
+      "fen": "4k3/8/8/8/4P3/2N5/8/4K3 w - - 0 1",
+      "note": "The c3 knight reaches d5 in 1 already. A route must lower reach from 2 to 1.",
+      "routes": []
     }
   ],
   "reach": [
