@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import type { Square } from "chess.js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +8,7 @@ import {
   bishopPair,
   doubledPawns,
   fewPieces,
+  fileReach,
   halfOpenFiles,
   holes,
   isolatedPawns,
@@ -17,6 +19,7 @@ import {
   rooksOnOpenFiles,
   rooksOnSeventh,
   sparseEndgame,
+  squareReach,
   usableHalfOpenFiles,
   usableOpenFiles,
 } from "./concepts";
@@ -34,9 +37,18 @@ interface Case {
   [key: string]: unknown;
 }
 
-const { cases } = JSON.parse(
+interface ReachCase {
+  name: string;
+  fen: string;
+  color: "w" | "b";
+  square?: Square;
+  file?: string;
+  reach: number | null;
+}
+
+const { cases, reach: reachCases } = JSON.parse(
   readFileSync(new URL("../fixtures/concepts.json", import.meta.url), "utf8"),
-) as { cases: Case[] };
+) as { cases: Case[]; reach: ReachCase[] };
 
 const DETECTORS: Record<string, (fen: string) => unknown[]> = {
   isolated: isolatedPawns,
@@ -54,6 +66,7 @@ const DETECTORS: Record<string, (fen: string) => unknown[]> = {
   rooksOnOpenFiles,
   diagonals: openDiagonals,
 };
+const SQUARE_FIELDS = ["square"];
 
 function checked(c: Case): string[] {
   const keys = Object.keys(c).filter((k) => !["name", "fen", "note"].includes(k));
@@ -69,6 +82,7 @@ function detect(fen: string, key: string): unknown[] {
 }
 
 const swap = (color: string) => (color === "w" ? "b" : "w");
+const flipSquare = (s: string) => `${s[0] ?? ""}${9 - Number(s[1])}`;
 const swapCase = (s: string) =>
   [...s].map((ch) => (ch === ch.toUpperCase() ? ch.toLowerCase() : ch.toUpperCase())).join("");
 
@@ -96,8 +110,10 @@ function flip(key: string, item: unknown): unknown {
   if (key === "bishopPair") return swap(item as string);
   if (key === "openFiles") return item;
   const out = { ...(item as Record<string, unknown>) };
-  if (typeof out.square === "string")
-    out.square = `${out.square[0] ?? ""}${9 - Number(out.square[1])}`;
+  for (const name of SQUARE_FIELDS) {
+    const value = out[name];
+    if (typeof value === "string") out[name] = flipSquare(value);
+  }
   out.color = swap(out.color as string);
   if (typeof out.rising === "boolean") out.rising = !out.rising;
   return out;
@@ -119,6 +135,30 @@ describe("the mirrored board gives the mirrored facts", () => {
       const expected = (c[key] as unknown[]).map((x) => flip(key, x));
       expect(ordered(detect(fen, key)), key).toEqual(ordered(expected));
     }
+  });
+});
+
+/**
+ * Reach for the case's square or file.
+ * @param c - A reach case.
+ * @param fen - The position, the case's own or its mirror.
+ * @param color - The side whose pieces move.
+ * @param square - The target square, mirrored with the board.
+ */
+function reachOf(c: ReachCase, fen: string, color: "w" | "b", square?: Square): number | null {
+  return square ? squareReach(fen, color, square) : fileReach(fen, color, c.file ?? "a");
+}
+
+describe("reach matches the shared fixtures", () => {
+  it.each(reachCases)("$name", (c) => {
+    expect(reachOf(c, c.fen, c.color, c.square)).toBe(c.reach);
+  });
+});
+
+describe("the mirrored board gives the same reach", () => {
+  it.each(reachCases)("$name", (c) => {
+    const square = c.square ? (flipSquare(c.square) as Square) : undefined;
+    expect(reachOf(c, mirror(c.fen), swap(c.color) as "w" | "b", square)).toBe(c.reach);
   });
 });
 
