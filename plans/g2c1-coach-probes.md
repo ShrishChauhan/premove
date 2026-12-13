@@ -1,6 +1,6 @@
 # Plan: G2c1, key-piece, pair and null-move probes in the browser
 
-- Status: done. Built on 2026-12-09. Phone timing pending. G2c2 adds the request field.
+- Status: done. Built on 2026-12-09. Mid-phone timing done 2026-12-13 (below). Budget-phone timing waits for F12 phones. G2c2 adds the request field.
 - Session: G2c1 (Phase G). First part of G2c. G2b (#161) and H2 (#162) are merged.
 - Branch: `feat/coach-probes`
 - Date: 2026-12-09
@@ -36,3 +36,17 @@
 3. Dependencies: none. Pass. 4. License: own code. Pass. 5. Security: dev-only page, 404 in production. Pass.
 6. Tests first. Pass. 7. Done means: phone timing needs Shrish's phone, asked after merge. Pass.
 8. Size: under 400. Pass. 9. No speculative code: G2c2 consumes it next. Pass. 10. Plain language. Pass. 11. Docs. Pass.
+
+## Phone timing (2026-12-13)
+- Device: Shrish's mid-range Android phone (8 cores, Chrome 158), dev server over the phone hotspot. Three runs.
+- Engine load: 1,164 ms cold, then 334 and 398 ms.
+
+| Position | Probes | Total ms (3 runs) | Slowest probe ms |
+|---|---|---|---|
+| 1 | 25 | 2,499 / 2,668 / 2,643 | 169 / 165 / 144 |
+| 2 | 26 | 2,573 / 2,832 / 2,854 | 130 / 126 / 128 |
+| 3 | 24 | 2,421 / 2,442 / 2,495 | 108 / 116 / 132 |
+
+- About 105 ms per 20,000-node probe on one worker, about 190,000 nodes per second.
+- The design's 36-probe, two-depth explanation would take about 4 s on one worker. It runs before the session (prewarm), so the user does not wait. Probes in parallel workers would cut it.
+- Budget phones are still unmeasured. They wait for the F12 phones.
