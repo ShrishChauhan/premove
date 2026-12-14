@@ -354,3 +354,5 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) Research cycles add a frontier step. External labels (MATE) and Maia-2 teaching value planned. Lichess study text rejected: no licence.
 - (Dec 14) Outside human testers deferred by Shrish until the queued ideas are built and tested. Gates use Claude labels plus his sampled audits.
 - (Dec 14) G5m: the finding model fails its gate by small margins. Piece count still explains most of Shrish's labels. Concepts stay ungated.
+- (Dec 14) Public annotation text: Shrish accepts the licence risk. Training and labels only, text deleted after tagging, never shown. Puzzle themes become the second key for tactic facts.
+- (Dec 14) G6a: MATE strategy text is a rule template. The move type sets the group, a random sentence fills it. MATE dropped as a label prior.

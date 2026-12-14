@@ -449,3 +449,48 @@ Plan: `plans/g5m-combiner.md`, PR 1 of `plans/research-c5-explanation-combiner.m
 
 - Decision (from the plan): concepts stay ungated. PR 2 (move model) does not start.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.finding_model --audit <sts/label-audit-v1> --round <label-round-2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.
+
+## MATE quality (G6a)
+Plan: `plans/g6a-mate-quality.md`, steps 1 to 3 of `plans/research-c6-external-labels.md`. Code: `premove_ml.mate_sample`. Offline only.
+- Licence: unconfirmed. The card has an "mit" tag, but there is no LICENSE file and no licence in the paper. Shrish allowed offline research only. See the licence audit in `docs/product/architecture-stack-and-costs.md`.
+- Data: the strategy zip, 16 files, 1,365,488 items. Each item holds a FEN, two candidate moves with one explanation each, and the move MATE marks better.
+- Sample: 100 items drawn over all files with seed 6. Judgements are kept per item in `ml/data/mate/quality-v1` (gitignored).
+- Reading: Claude checked each explanation against the board with python-chess facts. Facts: capture, SEE after the move, squares the piece attacks before and after, check, new targets, pawn wing.
+- Main unit: the explanation of the better move. A prior would learn that one as the main reason.
+
+| Gate (fixed before the run) | Result |
+|---|---|
+| 70 or more of 100 hold on the board | 46 hold, 28 partly, 26 no. Fail (74 even with partly) |
+| Text written per position, not one template per group | Fail. A rule template, see below |
+
+- Template finding: 2,730,976 explanations use 200 distinct sentences. Activity, king safety, material and structure have 20 each. Space has 20 sentences with a slot for side and one for wing (120 strings).
+- Each sentence within a group appears at a near equal rate (activity 88,505 to 89,426). The sentence is a random draw.
+- A five-branch move-type rule gives the group on 200 of 200 sample explanations:
+  - pawn takes pawn: structure
+  - other pawn move: space, with the side and wing filled in
+  - capture of a higher-valued piece: material
+  - capture on a defended square within 2 of the enemy king: king safety
+  - anything else: activity
+- No explanation names a square, a piece or a plan on this board. Per position: 0 of 200.
+- So MATE's groups restate the move type. Our own facts already compute it. A prior would teach our rules back, the risk the research plan named.
+
+| Group (tag map) | Our fact kinds | Better moves | All 200 | Full set |
+|---|---|---|---|---|
+| Activity | outposts, files, diagonals, routes, reach. In MATE it is the catch-all | 67 | 126 | 65.2% |
+| Space | none. Gap | 14 | 16 | 8.4% |
+| King safety | king reach, king entry, attacks near the king | 8 | 38 | 16.3% |
+| Material | material balance, captures, SEE | 6 | 8 | 6.5% |
+| Structure | pawn weakness kinds, levers | 5 | 12 | 3.6% |
+
+- Hold rate by group (better moves): structure 5 of 5, material 6 of 6, space 13 of 14 (1 partly).
+- King safety 3 of 8 (5 partly). Activity 19 of 67 (22 partly, 26 no).
+- The groups that hold are true by construction: the rule that picks the group also makes the claim true.
+- Activity fails most. A queen check or a hanging rook move gets the same "more control" sentence as a real improvement.
+- Examples (paraphrased):
+  - A knight takes a rook with check. The text says a smaller piece trades for a bigger one. Holds.
+  - Black plays f7-f6 and hits a centre knight. The text says Black gains kingside space. Partly: the pawn stays on its third rank and the reason is the attack.
+  - A queen moves with check and keeps the same number of squares. The text says it gains board control. Partly.
+  - A rook moves to the seventh rank, where it can be taken for nothing. The text says it gains control. No.
+- Decision: MATE drops as a label source. Step 4 (prior for combiner PR 2b) does not run.
+- Space stays a gap in our fact kinds. No MATE label fills it, since MATE's space is any pawn push.
+- Reproduce: `uv run --package premove-ml python -I -m premove_ml.mate_sample --zip <ml/data/mate/v1/strategy.zip> --out <ml/data/mate/quality-v1>`. About 30 seconds.
