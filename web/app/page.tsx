@@ -8,6 +8,7 @@ import { GuestUpload } from "@/app/guest-upload";
 import { Horizon } from "@/app/horizon";
 import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
+import { WeekJourney } from "@/app/week-journey";
 import { getLinkedAccounts } from "@/lib/auth/linked";
 import { getMe, signedInText } from "@/lib/auth/me";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie";
@@ -81,6 +82,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
           Today&apos;s session
         </a>
       </FocusLink>
+      <WeekJourney />
       <a className="btn-secondary w-full" href="/collection">
         Collection
       </a>
