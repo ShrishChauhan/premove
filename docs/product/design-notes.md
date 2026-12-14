@@ -358,5 +358,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) D4 weekly rhythm: home shows the v1 knight journey. One hop per completed session, Monday weeks, weeks kept as a total, no day streak. Guard: the short-session share query.
 - (Dec 14) Public annotation text: Shrish accepts the licence risk. Training and labels only, text deleted after tagging, never shown. Puzzle themes become the second key for tactic facts.
 - (Dec 14) G6a: MATE strategy text is a rule template. The move type sets the group, a random sentence fills it. MATE dropped as a label prior.
+- (Dec 14) D2 focus cue and game receipt: the session end shows one if-then cue for hanging pieces. Home shows a receipt from a game after the first session, held or missed by engine grade and the board detector, with its sample. The 50-receipt audit is follow-up D2a.
 - (Dec 14) G6b: puzzle themes fail as the second key for relation facts. Reads blame our facts first: checking forks, forceless pins and skewers. Fix list in the plan.
 - (Dec 14) G6c: relation facts fixed from the G6b reads. Checking forks and discoveries now count. Forceless forks, skewers and pawn pins drop. Theme gate still fails on untagged pins.
+- (Dec 14) D6 hint ladder: a coach question from engine facts, then marked squares, then the move. The move unlocks after one wrong try after the marks. Items solved at step 3 return 3 days later in a core slot. `hints_used` already logs the step, no migration.

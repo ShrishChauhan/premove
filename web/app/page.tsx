@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
+import { GameReceipt } from "@/app/game-receipt";
 import { GuestUpload } from "@/app/guest-upload";
 import { Horizon } from "@/app/horizon";
 import { ReportLinks } from "@/app/report-links";
@@ -77,6 +78,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       )}
       <GuestUpload />
       <AnalyzeOnOpen />
+      <GameReceipt />
       <FocusLink>
         <a className="btn-primary w-full" href="/session">
           Today&apos;s session

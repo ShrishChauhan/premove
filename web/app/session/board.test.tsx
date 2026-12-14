@@ -16,7 +16,7 @@ const CHECKED = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
 afterEach(cleanup);
 
 function square(name: string): HTMLElement {
-  return screen.getByRole("button", { name: new RegExp(`^${name}( |$)`) });
+  return screen.getByRole("button", { name: new RegExp(`^${name}( |,|$)`) });
 }
 
 function squares(): HTMLElement[] {
@@ -203,4 +203,12 @@ test("the king of the side to move in check is marked", () => {
 test("no square is marked when nobody is in check", () => {
   render(<Board fen={START} orientation="white" onMove={() => {}} />);
   expect(squares().filter((s) => s.dataset.check)).toHaveLength(0);
+});
+
+test("hint marks set data-hint and end the square label in marked", () => {
+  render(<Board fen={START} orientation="white" hinted={["g1", "f3"]} />);
+  expect(square("g1").dataset.hint).toBe("true");
+  expect(square("g1").getAttribute("aria-label")).toBe("g1 white knight, marked");
+  expect(square("f3").getAttribute("aria-label")).toBe("f3, marked");
+  expect(square("e2").dataset.hint).toBeUndefined();
 });

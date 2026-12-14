@@ -31,6 +31,8 @@ export type BoardProps = {
   disabled?: boolean;
   /** The move to mark, in UCI. */
   lastMove?: string;
+  /** Squares a hint marks. Their labels end in ", marked". */
+  hinted?: readonly string[];
   /** Called with a legal move in UCI, with the promotion letter when there is one. No handler makes the board read-only. */
   onMove?: (uci: string) => void;
 };
@@ -108,14 +110,14 @@ function checkedKing(chess: Chess): Square | null {
  * side to move, then a target square. A pawn move to the last rank opens a promotion picker.
  *
  * It shows the v1 round 2 states the app can show: the hatched last move, the selected frame,
- * legal dots and capture rings for the picked piece, and the check tint. Marks are data
+ * legal dots and capture rings for the picked piece, the check tint, and hint marks. Marks are data
  * attributes, styled in globals.css under "Session board".
  *
  * @param props - See {@link BoardProps}.
  * @returns The board.
  */
 export function Board(props: BoardProps) {
-  const { fen, orientation, disabled, lastMove, onMove } = props;
+  const { fen, orientation, disabled, lastMove, hinted = [], onMove } = props;
   const chess = useMemo(() => new Chess(fen), [fen]);
   // The selection belongs to one position. A new fen clears it without an effect.
   const [picked, setPicked] = useState<{ fen: string; from: Square } | null>(null);
@@ -161,11 +163,12 @@ export function Board(props: BoardProps) {
               key={cell.square}
               type="button"
               className={`board-square ${dark ? "bg-board-dark" : "bg-board-light"}`}
-              aria-label={cell.label}
+              aria-label={hinted.includes(cell.square) ? `${cell.label}, marked` : cell.label}
               aria-pressed={cell.square === from}
               data-shade={dark ? "dark" : "light"}
               data-piece={cell.text || undefined}
               data-last-move={marked.includes(cell.square) ? "true" : undefined}
+              data-hint={hinted.includes(cell.square) ? "true" : undefined}
               data-target={targets.get(cell.square)}
               data-check={cell.square === check ? "true" : undefined}
               disabled={readOnly}

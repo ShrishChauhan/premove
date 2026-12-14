@@ -15,7 +15,7 @@ from premove.sessions.candidates import (
 )
 from premove.sessions.difficulty import pick_puzzle, rating_estimate, target_rating
 from premove.sessions.themes import puzzle_themes
-from premove.sessions.types import Kind, PlannedItem, PlannerInput, Role
+from premove.sessions.types import Kind, PlannedItem, PlannerInput, Role, SolvedItem
 
 CORE_COUNT = {10: 5, 5: 2}
 """Core items per session length, the stretch item included."""
@@ -76,7 +76,8 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     Own-game core items come one per source per round: conversion miss, better move,
     which blunder, anything here. With a focus, the focus source takes those slots first
     and core puzzles prefer the focus themes. Puzzles fill the rest of the core. When
-    puzzles run out, own-game items fill. When both run out, the session is shorter.
+    puzzles run out, own-game items fill. When both run out, the session is shorter. An item
+    due to return after hint step 3 takes one core slot ahead of the puzzles.
 
     Args:
         inputs: The user's planner inputs.
@@ -109,12 +110,15 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     }
     own_max = OWN_GAME_MAX[minutes]
     sources = list(by_kind.values())
+    returning = plan.returning_item()
     regular: list[PlannedItem] = []
     if inputs.focus is not None:
         focus_source = by_kind.pop(inputs.focus)
         regular = plan.own_items([focus_source], own_max)
         sources = [focus_source, *by_kind.values()]
     regular.extend(plan.own_items(sources, own_max - len(regular)))
+    if returning is not None:
+        regular.insert(0, returning)
     while len(regular) < regular_count:
         puzzle = plan.puzzle(target.core, themes)
         if puzzle is None:
@@ -177,22 +181,32 @@ class _Planner:
                         break
         return taken
 
-    def solved_item(self) -> PlannedItem | None:
-        """Takes the solved item with the oldest last solve, ties by item id."""
-        for solved in sorted(self.inputs.solved, key=lambda s: (s.last_solved_at, s.item_id)):
-            item = self.claim(
-                PlannedItem(
-                    role="close",
-                    kind="review",
-                    source=solved.source,
-                    epd=solved.epd,
-                    solution_uci=solved.solution_uci,
-                    item_id=solved.item_id,
-                )
-            )
+    def returning_item(self) -> PlannedItem | None:
+        """Takes the first item due to return as a core review, or None."""
+        for due in self.inputs.returning:
+            item = self.claim(_review(due, "core"))
             if item is not None:
                 return item
         return None
+
+    def solved_item(self) -> PlannedItem | None:
+        """Takes the solved item with the oldest last solve, ties by item id."""
+        for solved in sorted(self.inputs.solved, key=lambda s: (s.last_solved_at, s.item_id)):
+            item = self.claim(_review(solved, "close"))
+            if item is not None:
+                return item
+        return None
+
+
+def _review(solved: SolvedItem, role: Role) -> PlannedItem:
+    return PlannedItem(
+        role=role,
+        kind="review",
+        source=solved.source,
+        epd=solved.epd,
+        solution_uci=solved.solution_uci,
+        item_id=solved.item_id,
+    )
 
 
 def _with_role(item: PlannedItem | None, role: Role) -> PlannedItem | None:

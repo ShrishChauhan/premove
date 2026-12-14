@@ -38,11 +38,14 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Stale session | Today's saved training session when a game was analyzed after it was built, and the user has not started it. The next open rebuilds it | `today_session` |
 | Close item | The last item: an item the user solved before, the oldest solve first. Sessions end on a win | `"close"` |
 | Attempt | One try at one item, with the result and the time used | `Attempt`, `attempts` |
+| Hint ladder | Three hint steps on an item: a coach question from engine facts, marked squares, then the move. The move unlocks after one wrong try. `hints_used` stores the step reached | `hintsUsed`, `moveLocked`, `hints_used` |
+| Return item | An item solved at hint step 3. It comes back as a core item 3 or more days later, one per session | `due_returns`, `returning` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
 | Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
-| Focus cue | One short instruction for the user's next real game | `focus_cue` |
+| Focus cue | One short if-then plan for the user's next real game, shown at the session end. Hanging pieces for now | `FOCUS_CUE` |
+| Game receipt | The move where the focus cue came up in a real game, and whether it held. The sample shows beside it. Only games after the first completed session count | `build_receipt`, `GameReceipt`, `GET /focus/receipt` |
 | Active user | A user with a `started` or `completed` session in the last 14 local days. Only active users get reminders and prewarms | `ACTIVE_DAYS` |
 | Focus | The training focus the user agreed to for 7 local days. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus`, `user_focus` |
 | Focus proposal | The focus kind that cost the user the most win chance in their newest 20 analyzed games. It needs at least 2 misses | `KindEvidence`, `rank` |

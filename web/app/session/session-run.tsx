@@ -15,7 +15,7 @@ import { type Card, getCollection } from "@/lib/concepts/api";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
 import type { Provider } from "@/lib/report/store";
-import { type ItemResult, nextGameFocus } from "@/lib/session/focus";
+import { FOCUS_CUE, type ItemResult, RECEIPT_PROMISE } from "@/lib/session/focus";
 import { createSync, type Sync, type SyncCalls, type SyncState } from "@/lib/session/sync";
 
 type TodayItem = components["schemas"]["TodayItem"];
@@ -227,7 +227,15 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
         <p className="label-muted">Each solve lights more of the route.</p>
         <div className="card flex flex-col gap-1">
           <p className="eyebrow">Next game</p>
-          <p data-testid="next-game-focus">{nextGameFocus(results)}</p>
+          <p className="font-semibold" data-testid="next-game-focus">
+            {FOCUS_CUE.when}
+          </p>
+          <p className="label-muted">{FOCUS_CUE.then}</p>
+          {signedIn && (
+            <p className="label-muted" data-testid="receipt-promise">
+              {RECEIPT_PROMISE}
+            </p>
+          )}
         </div>
         {save === "failed" ? (
           <div className="notice-error flex flex-col items-start gap-3">

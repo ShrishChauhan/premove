@@ -1,12 +1,14 @@
 """Request and response bodies of the focus routes."""
 
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
 from premove.focus.checkin import State
 from premove.focus.proposal import FocusSource
+from premove.focus.receipt import Outcome
 from premove.sessions.types import Focus
+from premove_chess import Color
 
 
 class FocusActive(BaseModel):
@@ -74,3 +76,27 @@ class FocusSaved(BaseModel):
     starts_on: date
     ends_on: date
     confirm: str
+
+
+class GameReceipt(BaseModel):
+    """One moment from a real game where the focus cue came up.
+
+    `fen` is the position after the move, for a read-only board. `text` and `sample` come
+    from templates filled with board and engine facts.
+    """
+
+    played_at: datetime
+    speed: str
+    color: Color
+    outcome: Outcome
+    move_number: int
+    move_uci: str
+    fen: str
+    text: str
+    sample: str
+
+
+class ReceiptAnswer(BaseModel):
+    """Answer of `GET /focus/receipt`. `receipt` is null when no game shows the cue yet."""
+
+    receipt: GameReceipt | None

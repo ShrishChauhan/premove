@@ -73,7 +73,7 @@ class RatedAttempt:
 
 @dataclass(frozen=True, slots=True)
 class SolvedItem:
-    """An item the user solved before. The close item reuses one."""
+    """An item the user solved before. The close item and the return item reuse one."""
 
     item_id: UUID
     source: Source
@@ -92,6 +92,7 @@ class PlannerInput:
         puzzles: A puzzle pool the store fetched near the target ratings.
         attempts: The user's attempts on rated items.
         solved: Items the user solved before.
+        returning: Items solved at hint step 3 and due to return, oldest first.
         used_puzzle_ids: Puzzles the user already saw. The planner skips them.
         focus: The agreed training focus, or None. It steers the core items.
     """
@@ -101,6 +102,7 @@ class PlannerInput:
     puzzles: tuple[PuzzleRow, ...] = ()
     attempts: tuple[RatedAttempt, ...] = ()
     solved: tuple[SolvedItem, ...] = ()
+    returning: tuple[SolvedItem, ...] = ()
     used_puzzle_ids: frozenset[str] = frozenset()
     focus: Focus | None = None
 

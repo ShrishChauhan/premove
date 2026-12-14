@@ -49,7 +49,7 @@ function fakeEngine(lines: Line[] = START_LINES, threat?: Threat) {
 }
 
 function square(name: string): HTMLElement {
-  return screen.getByRole("button", { name: new RegExp(`^${name}( |$)`) });
+  return screen.getByRole("button", { name: new RegExp(`^${name}( |,|$)`) });
 }
 
 async function play(uci: string) {
@@ -77,7 +77,7 @@ test("the solution move ends the item correct with no hints", async () => {
 test("hint 1 runs the threat search, then shows the hint", async () => {
   const engine = fakeEngine();
   render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Hint" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Show a hint" }));
   expect(await screen.findByTestId("hint")).toBeTruthy();
   expect(engine.searchThreat).toHaveBeenCalledWith(expect.stringMatching(/^rnbqkbnr\/pppppppp\//));
 });
@@ -88,8 +88,37 @@ test("a failed threat search still shows hint 1", async () => {
     throw new Error("engine failed");
   });
   render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Hint" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Show a hint" }));
   expect(await screen.findByTestId("hint")).toBeTruthy();
+});
+
+test("the ladder marks squares, then shows the move only after one try", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show a hint" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Mark the squares" }));
+  expect(screen.getByTestId("hint").textContent).toBe("Your pawn on e2 is marked. What can it do?");
+  expect(square("e2").dataset.hint).toBe("true");
+  expect(square("e2").getAttribute("aria-label")).toBe("e2 white pawn, marked");
+
+  const locked = screen.getByRole("button", { name: "Show the move" }) as HTMLButtonElement;
+  expect(locked.disabled).toBe(true);
+  expect(screen.getByText("Try one move first.")).toBeTruthy();
+
+  await play("a2a3");
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  const open = (await screen.findByRole("button", { name: "Show the move" })) as HTMLButtonElement;
+  expect(open.disabled).toBe(false);
+  expect(screen.queryByText("Try one move first.")).toBeNull();
+  fireEvent.click(open);
+  expect(screen.getByTestId("hint").textContent).toBe("The engine plays 1. e4 e5.");
+  expect(square("e4").dataset.hint).toBe("true");
+
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: false, hints_used: 3 }), {
+    dropped: false,
+  });
 });
 
 test("a wrong move shows the refutation, then the target ends the item not correct", async () => {
@@ -116,7 +145,7 @@ test("skip ends the item skipped, and the close item has no skip", async () => {
   unmount();
 
   render(<ItemPlayer item={item({ role: "close" })} engine={fakeEngine()} onDone={() => {}} />);
-  await screen.findByRole("button", { name: "Hint" });
+  await screen.findByRole("button", { name: "Show a hint" });
   expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
 });
 
