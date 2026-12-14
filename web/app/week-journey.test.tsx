@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { WeekJourney } from "@/app/week-journey";
+import { growthLine, WeekJourney } from "@/app/week-journey";
 import { getWeek, type WeekRhythm } from "@/lib/session/week";
 
 vi.mock("@/lib/session/week", async (actual) => ({
@@ -18,6 +18,7 @@ const WEEK: WeekRhythm = {
   target: 4,
   weeks_kept: 0,
   fresh_start: false,
+  solved: 0,
 };
 
 async function show(week: Partial<WeekRhythm>) {
@@ -37,6 +38,16 @@ test("the board shows hops of target and the knight on its square", async () => 
   expect(lit).toEqual(["b3", "c1"]);
   expect(screen.getByText("Each session moves your knight one hop.")).toBeTruthy();
   expect(screen.queryByText(/Weeks kept/)).toBeNull();
+  expect(screen.queryByText(/solved/)).toBeNull();
+});
+
+test("solved positions show as the growth line", async () => {
+  await show({ solved: 6 });
+  expect(screen.getByText("This week: 6 positions solved.")).toBeTruthy();
+});
+
+test("the growth line counts one position in the singular", () => {
+  expect(growthLine(1)).toBe("This week: 1 position solved.");
 });
 
 test("a short last week shows the fresh-start line", async () => {

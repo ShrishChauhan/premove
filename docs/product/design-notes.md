@@ -363,3 +363,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G6c: relation facts fixed from the G6b reads. Checking forks and discoveries now count. Forceless forks, skewers and pawn pins drop. Theme gate still fails on untagged pins.
 - (Dec 15) G6d: the pin fact drops pins that hold nothing. The theme check scores created pins only. Pin fails the gate on both rates. A read of 50 king pins finds 39 real, one short of the pass mark. The false ones break by taking the pinner.
 - (Dec 14) D6 hint ladder: a coach question from engine facts, then marked squares, then the move. The move unlocks after one wrong try after the marks. Items solved at step 3 return 3 days later in a core slot. `hints_used` already logs the step, no migration.
+- (Dec 15) D2b, D16, D4b motivation copy: the receipt says Not yet and gives the cue as the next step. The closed-session line and report leaks name the chance. This week shows positions solved, hidden at 0.

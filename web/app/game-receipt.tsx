@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Board } from "@/app/session/board";
 import { type GameReceipt as Receipt, getReceipt } from "@/lib/focus/receipt";
+import { FOCUS_CUE } from "@/lib/session/focus";
 
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
@@ -19,7 +20,8 @@ export function receiptHeader(receipt: Receipt): string {
 
 /**
  * The "Game receipt" card on the signed-in home (design row D2). It shows where the focus
- * cue came up in a real game, whether it held, and the sample beside it. The board shows
+ * cue came up in a real game, Held or Not yet, and the sample beside it. Misses still show
+ * first (design row D2b). Under a not-yet moment, the cue is the next step. The board shows
  * the position after the move, from the user's side, with the move marked. No receipt, a
  * failed call and loading all show nothing. The card has no motion.
  */
@@ -45,11 +47,16 @@ export function GameReceipt() {
           data-testid="receipt-outcome"
           className={`ml-auto text-sm font-semibold${held ? "" : " text-muted-foreground"}`}
         >
-          {held ? "Held" : "Missed"}
+          {held ? "Held" : "Not yet"}
         </p>
       </div>
       <Board fen={receipt.fen} orientation={receipt.color} lastMove={receipt.move_uci} disabled />
       <p className="text-sm leading-[1.45] text-pretty">{receipt.text}</p>
+      {!held && (
+        <p data-testid="receipt-next" className="text-sm leading-[1.45] text-pretty">
+          <span className="font-semibold">Next game:</span> {FOCUS_CUE.when} {FOCUS_CUE.then}
+        </p>
+      )}
       <p className="text-muted-foreground text-sm">{receipt.sample}</p>
     </section>
   );

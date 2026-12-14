@@ -32,7 +32,14 @@ test("hops past the ring wrap back to a1 with every square lit", () => {
 });
 
 test("getWeek maps 409 to setup and a body to ok", async () => {
-  const week = { week_start: "2026-11-23", hops: 1, target: 4, weeks_kept: 0, fresh_start: false };
+  const week = {
+    week_start: "2026-11-23",
+    hops: 1,
+    target: 4,
+    weeks_kept: 0,
+    fresh_start: false,
+    solved: 0,
+  };
   const ok = vi.fn(async () => Response.json(week));
   expect(await getWeek(ok, "http://api.test")).toEqual({ ok: true, week });
   const setup = vi.fn(async () => Response.json({ detail: "Setup not done" }, { status: 409 }));
