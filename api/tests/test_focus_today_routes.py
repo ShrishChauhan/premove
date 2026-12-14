@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from test_focus_routes import add_blunders, cached_entry, ready
 from test_games import account_of
 from test_session_store import insert_focus, insert_game, insert_move
-from test_sessions_today import DAY, NOW, add_puzzles
+from test_sessions_today import DAY, NOW, add_puzzles, age_session
 
 from premove.focus import LABELS, evidence_text
 from premove.focus.today import TRIAL_DAYS, Arm
@@ -165,7 +165,10 @@ async def test_a_second_open_reads_the_stored_offer(
     user_id = await ready(db, api)
     await add_blunders(db, user_id, 3)
     first = (await api.get("/focus/today")).json()
-    await add_blunders(db, user_id, 4)
+    # A newer game with more blunders. Its own time keeps its provider game id unique.
+    game_id = await insert_game(db, await account_of(db, user_id), NOW - timedelta(minutes=30))
+    for i in range(4):
+        await insert_move(db, game_id, 2 * i + 1, classification="blunder")
 
     assert (await api.get("/focus/today")).json() == first
     assert len(await offer_rows(db, user_id)) == 1
@@ -309,6 +312,8 @@ async def test_the_picked_theme_rebuilds_an_unstarted_session(
         )
     offer = (await api.get("/focus/today")).json()["offer"]
     before = (await api.get("/sessions/today")).json()
+    # The test runs in one transaction, so `now()` never moves. Age the build instead.
+    await age_session(db, UUID(before["session_id"]))
 
     await api.put("/focus/today", json={"focus": offer["other"]["kind"]})
     after = (await api.get("/sessions/today")).json()
