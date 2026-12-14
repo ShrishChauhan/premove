@@ -28,6 +28,8 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
   to 3. After Botvinnik's Pioneer and Stilman's trajectories. The piece leaves its square,
   own pieces block, and squares on the route are empty and safe from enemy pawns. Reach
   ignores the opponent's replies: "can reach d5 in two moves", never "should go to d5".
+- Safe reach (G5i, offline until its TypeScript port): reach where the piece must not lose
+  material on any stop or on the last square, by static exchange evaluation (`see`).
 - Knight route (G5f): a knight move that lowers its reach to an own outpost from 2 to 1.
 - Lever (G5f, Kmoch): a pawn push, one or two squares, after which the pawn attacks an enemy
   pawn. Captures do not count.
@@ -275,17 +277,80 @@ def _moves(piece: chess.PieceType, square: chess.Square, occupied: int) -> int:
     return {chess.BISHOP: diagonal, chess.ROOK: straight}.get(piece, diagonal | straight)
 
 
+SEE_VALUES = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+    chess.KING: 0,
+}
+"""Piece values for `see`. The king captures last and is never captured, so its value is unused."""
+
+
+def see(board: chess.Board, square: chess.Square, color: chess.Color) -> int:
+    """Material `color` wins by starting the captures on `square` (static exchange evaluation).
+
+    Swap algorithm: each side takes with its cheapest attacker, and a slider behind a capturer
+    joins in (x-ray). Each side may stop when going on would lose. The king takes last and
+    never onto a square the other side still attacks. Pins, checks and promotions are ignored.
+    0 when the square holds no piece of the other side or `color` has no capture that pays.
+    """
+    target = board.piece_at(square)
+    if target is None or target.color == color:
+        return 0
+    occupied, side = board.occupied, color
+    on_square, won = SEE_VALUES[target.piece_type], []
+    while True:
+        attackers = board.attackers_mask(side, square, occupied) & occupied
+        kind = next((t for t in chess.PIECE_TYPES if attackers & board.pieces_mask(t, side)), None)
+        if kind is None:
+            break
+        mover = chess.lsb(attackers & board.pieces_mask(kind, side))
+        occupied &= ~chess.BB_SQUARES[mover]
+        if kind == chess.KING and board.attackers_mask(not side, square, occupied) & occupied:
+            break
+        won.append(on_square)
+        on_square, side = SEE_VALUES[kind], not side
+    gain = 0
+    for value in reversed(won):
+        gain = max(0, value - gain)
+    return gain
+
+
+def _arrives_safely(board: chess.Board, start: chess.Square, to: chess.Square) -> bool:
+    """The piece on `start` can stand on `to` without losing material, the enemy to move.
+
+    A capture on `to` must at least pay for the piece it takes. An empty square must give the
+    enemy no winning capture. The king needs a square the enemy does not attack.
+    """
+    piece = board.piece_at(start)
+    if piece is None:
+        return False
+    after = board.copy(stack=False)
+    victim = after.remove_piece_at(to)
+    after.remove_piece_at(start)
+    after.set_piece_at(to, piece)
+    if piece.piece_type == chess.KING:
+        return not after.attackers_mask(not piece.color, to)
+    taken = SEE_VALUES[victim.piece_type] if victim else 0
+    return see(after, to, not piece.color) <= taken
+
+
 def _piece_reach(
     board: chess.Board,
     start: chess.Square,
     piece: chess.PieceType,
     color: chess.Color,
     targets: int,
+    safe: bool = False,
 ) -> int | None:
     """Fewest moves for a `piece` of `color` on `start` to a square in `targets`, up to the cap.
 
     The piece leaves `start`. No move lands on an own piece. A square in the middle of the
     route is empty and not attacked by an enemy pawn. The last square may hold an enemy piece.
+    With `safe` (G5i), the piece stands on `start`, and every stop and the last square must
+    pass `_arrives_safely` in place of the pawn test.
     """
     here = chess.BB_SQUARES[start]
     if here & targets:
@@ -293,18 +358,22 @@ def _piece_reach(
     occupied = board.occupied & ~here
     own = board.occupied_co[color] & ~here
     unsafe = 0
-    for s in board.pieces(chess.PAWN, not color):
+    for s in board.pieces(chess.PAWN, not color) if not safe else []:
         unsafe |= chess.BB_PAWN_ATTACKS[not color][s]
     seen, frontier = here, [start]
     for moves in range(1, REACH_CAP + 1):
         stops = []
         for s in frontier:
             for t in chess.scan_forward(_moves(piece, s, occupied) & ~own & ~seen):
-                if chess.BB_SQUARES[t] & targets:
-                    return moves
                 seen |= chess.BB_SQUARES[t]
-                if not chess.BB_SQUARES[t] & (occupied | unsafe):
-                    stops.append(t)
+                target = chess.BB_SQUARES[t] & targets
+                if not target and chess.BB_SQUARES[t] & (occupied | unsafe):
+                    continue
+                if safe and not _arrives_safely(board, start, t):
+                    continue
+                if target:
+                    return moves
+                stops.append(t)
         frontier = stops
     return None
 
@@ -314,10 +383,12 @@ def _fewest(values: Iterable[int | None]) -> int | None:
     return min(known) if known else None
 
 
-def square_reach(board: chess.Board, color: chess.Color, square: chess.Square) -> int | None:
+def square_reach(
+    board: chess.Board, color: chess.Color, square: chess.Square, safe: bool = False
+) -> int | None:
     """Fewest moves for a knight or a same-coloured bishop of `color` to `square`, up to 3.
 
-    0 when one stands there. None when none gets there within the cap.
+    0 when one stands there. None when none gets there within the cap. `safe`: safe reach.
     """
     shade = chess.BB_LIGHT_SQUARES if chess.BB_SQUARES[square] & chess.BB_LIGHT_SQUARES else 0
     shade = shade or chess.BB_DARK_SQUARES
@@ -325,33 +396,40 @@ def square_reach(board: chess.Board, color: chess.Color, square: chess.Square) -
     knights = board.pieces(chess.KNIGHT, color)
     bishops = board.pieces_mask(chess.BISHOP, color) & shade
     return _fewest(
-        [_piece_reach(board, s, chess.KNIGHT, color, target) for s in knights]
-        + [_piece_reach(board, s, chess.BISHOP, color, target) for s in chess.scan_forward(bishops)]
+        [_piece_reach(board, s, chess.KNIGHT, color, target, safe) for s in knights]
+        + [
+            _piece_reach(board, s, chess.BISHOP, color, target, safe)
+            for s in chess.scan_forward(bishops)
+        ]
     )
 
 
-def file_reach(board: chess.Board, color: chess.Color, file: int) -> int | None:
+def file_reach(board: chess.Board, color: chess.Color, file: int, safe: bool = False) -> int | None:
     """Fewest moves for a rook or queen of `color` to any square of `file`, up to 3."""
     return _fewest(
-        _piece_reach(board, s, board.piece_type_at(s) or chess.ROOK, color, chess.BB_FILES[file])
+        _piece_reach(
+            board, s, board.piece_type_at(s) or chess.ROOK, color, chess.BB_FILES[file], safe
+        )
         for s in board.pieces(chess.ROOK, color) | board.pieces(chess.QUEEN, color)
     )
 
 
-def _usable(board: chess.Board, color: chess.Color, file: int) -> bool:
+def _usable(board: chess.Board, color: chess.Color, file: int, safe: bool = False) -> bool:
     """A rook or queen of `color` stands on the file or reaches it in one move."""
-    reach = file_reach(board, color, file)
+    reach = file_reach(board, color, file, safe)
     return reach is not None and reach <= 1
 
 
-def usable_open_files(board: chess.Board) -> list[SideFile]:
+def usable_open_files(board: chess.Board, safe: bool = False) -> list[SideFile]:
     """Open files a side's rook or queen stands on or reaches in one move. By file, White first."""
-    return [SideFile(f, c) for f in open_files(board) for c in _COLORS if _usable(board, c, f)]
+    return [
+        SideFile(f, c) for f in open_files(board) for c in _COLORS if _usable(board, c, f, safe)
+    ]
 
 
-def usable_half_open_files(board: chess.Board) -> list[HalfOpenFile]:
+def usable_half_open_files(board: chess.Board, safe: bool = False) -> list[HalfOpenFile]:
     """Half-open files a side's rook or queen stands on or reaches in one move."""
-    return [h for h in half_open_files(board) if _usable(board, h.color, h.file)]
+    return [h for h in half_open_files(board) if _usable(board, h.color, h.file, safe)]
 
 
 def holes(board: chess.Board) -> list[Hole]:
@@ -399,11 +477,12 @@ def outposts(board: chess.Board) -> list[Outpost]:
     return sorted(out, key=lambda o: (o.rim, o.square))
 
 
-def knight_routes(board: chess.Board) -> list[Route]:
+def knight_routes(board: chess.Board, safe: bool = False) -> list[Route]:
     """Knight moves that lower the knight's reach to an own outpost from 2 to 1.
 
     The move goes to an empty square no enemy pawn attacks. Rim outposts and outposts an own
     piece holds do not count. One knight move lowers reach by one at most. By square, then step.
+    `safe` uses safe reach, and the knight must also stand safely on the step square.
     """
     out = []
     for o in outposts(board):
@@ -411,12 +490,16 @@ def knight_routes(board: chess.Board) -> list[Route]:
             continue
         target = chess.BB_SQUARES[o.square]
         for s in board.pieces(chess.KNIGHT, o.color):
-            if _piece_reach(board, s, chess.KNIGHT, o.color, target) != 2:
+            if _piece_reach(board, s, chess.KNIGHT, o.color, target, safe) != 2:
                 continue
             for t in chess.scan_forward(chess.BB_KNIGHT_ATTACKS[s] & ~board.occupied):
-                if _piece_reach(board, t, chess.KNIGHT, o.color, target) == 1 and _safe(
-                    board, t, o.color
-                ):
+                if not _safe(board, t, o.color) or safe and not _arrives_safely(board, s, t):
+                    continue
+                step = board
+                if safe:  # The knight stands on the step square for the next search.
+                    step = board.copy(stack=False)
+                    step.set_piece_at(t, step.remove_piece_at(s))
+                if _piece_reach(step, t, chess.KNIGHT, o.color, target, safe) == 1:
                     out.append(Route(s, t, o.square, o.color))
     return sorted(out, key=lambda r: (r.square, r.to, r.target))
 

@@ -463,5 +463,120 @@
       "file": "h",
       "reach": 1
     }
+  ],
+  "see": [
+    {
+      "name": "see-free-pawn",
+      "fen": "4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1",
+      "note": "Nothing defends d5.",
+      "color": "w",
+      "square": "d5",
+      "see": 1
+    },
+    {
+      "name": "see-pawn-defended-by-pawn",
+      "fen": "4k3/8/4p3/3p4/8/8/8/3QK3 w - - 0 1",
+      "note": "The queen would fall to the e6 pawn, so White does not take.",
+      "color": "w",
+      "square": "d5",
+      "see": 0
+    },
+    {
+      "name": "see-x-ray-rook",
+      "fen": "4k3/3r4/8/3p4/8/8/3R4/3RK3 w - - 0 1",
+      "note": "The d1 rook backs up the d2 rook through it. White wins the pawn.",
+      "color": "w",
+      "square": "d5",
+      "see": 1
+    },
+    {
+      "name": "see-king-takes-free-pawn",
+      "fen": "4k3/8/8/8/8/8/2Kp4/8 w - - 0 1",
+      "note": "The king takes an undefended pawn.",
+      "color": "w",
+      "square": "d2",
+      "see": 1
+    },
+    {
+      "name": "see-king-never-takes-defended",
+      "fen": "4k3/8/8/8/8/4p3/2Kp4/8 w - - 0 1",
+      "note": "The e3 pawn defends d2, so the king may not take.",
+      "color": "w",
+      "square": "d2",
+      "see": 0
+    },
+    {
+      "name": "see-empty-square",
+      "fen": "4k3/8/8/8/8/8/8/3QK3 w - - 0 1",
+      "note": "Nothing to take.",
+      "color": "w",
+      "square": "d5",
+      "see": 0
+    }
+  ],
+  "safe_reach": [
+    {
+      "name": "safe-knight-takes-defended-pawn",
+      "fen": "4k3/8/4p3/3p4/8/2N5/8/4K3 w - - 0 1",
+      "note": "Nxd5 loses the knight for a pawn. Every route ends on d5.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1,
+      "safe_reach": null
+    },
+    {
+      "name": "safe-bishop-takes-knight-for-free",
+      "fen": "4k3/5b2/8/8/8/2N5/8/4K3 w - - 0 1",
+      "note": "The f7 bishop takes a knight on d5 for nothing.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1,
+      "safe_reach": null
+    },
+    {
+      "name": "safe-defended-arrival",
+      "fen": "4k3/5b2/8/8/4P3/2N5/8/4K3 w - - 0 1",
+      "note": "The e4 pawn takes back on d5, so the trade is even.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1,
+      "safe_reach": 1
+    },
+    {
+      "name": "safe-rook-file-square-hit-by-knight",
+      "fen": "k7/8/8/4n3/8/7R/8/K7 w - - 0 1",
+      "note": "The e5 knight takes a rook on d3. The rook goes h1 and d1 instead.",
+      "color": "w",
+      "file": "d",
+      "reach": 1,
+      "safe_reach": 2
+    },
+    {
+      "name": "safe-stop-hit-by-defended-knight",
+      "fen": "4k3/8/8/5p2/4n3/8/8/1N2K3 w - - 0 1",
+      "note": "The only route stops on c3, where the e4 knight takes for free.",
+      "color": "w",
+      "square": "d5",
+      "reach": 2,
+      "safe_reach": null
+    },
+    {
+      "name": "safe-equal-trade",
+      "fen": "4k3/8/4p3/3n4/8/2N5/8/4K3 w - - 0 1",
+      "note": "Knight for knight is even. Reach stays.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1,
+      "safe_reach": 1
+    },
+    {
+      "name": "safe-pawn-won-outright",
+      "fen": "4k3/8/8/3p4/8/2N5/8/4K3 w - - 0 1",
+      "note": "Nothing defends d5. Reach stays.",
+      "color": "w",
+      "square": "d5",
+      "reach": 1,
+      "safe_reach": 1
+    }
   ]
 }
