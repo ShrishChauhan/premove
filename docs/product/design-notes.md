@@ -343,3 +343,6 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G5h round 2: a quiet-position filter halves the tactical A boards. Still 24 of 30 clear. Reach misses castling and moving blockers.
 - (Dec 14) Contrasting pairs: Shrish matched Claude on 10 of 18. Reach ignores losing trades on arrival. Safe reach goes to the research loop.
 - (Dec 14) G5i: safe reach by static exchange fails its gate. It prunes good pairs and labelled squares. The picker keeps plain reach.
+- (Dec 14) Research loops split: the research loop runs ML and detector research only. Product, UI/UX and engagement research runs in the design loop.
+- (Dec 14) Safe reach plan: reach counts a piece only if it keeps its material on arrival and on the way (SEE). Queued above the pair differential plan.
+- (Dec 14) G5h round 3: the one-story check and wide reach fix board B. Board A still rewards losing trades. Contrasting pairs stop offline.

@@ -156,3 +156,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-14 | G5h round 2: quiet pairs | quiet filter (check, capture, far pawn, king, eval), 459 of 2891 kept, 24 of 30 clear (80%), gate fail, no audit | Reach for castling and moving blockers, no pawn endings
 2026-12-14 | G5h sample scored | Shrish 10 of 18 agree, reach-vs-trade issue queued for research | safe reach plan
 2026-12-14 | G5i safe reach | SEE and safe reach as an offline option, engine route check 80.5%, gates 1 to 3 fail, STS3 pass, 4 label drops | research loop: arrival-only safe reach for the pair picker
+2026-12-14 | G5h round 3: pair differential | one-story check (44 drops), wide reach for board B, no pawn endings, 411 pool, 11 of 30 clear by the timeout reading, gate fail, no audit | contrasting pairs stop offline. Losing-trade reach on board A stays open
