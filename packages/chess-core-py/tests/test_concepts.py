@@ -177,6 +177,40 @@ def test_safe_usable_file_needs_a_safe_square() -> None:
     assert k.SideFile(3, chess.WHITE) not in k.usable_open_files(board, safe=True)
 
 
+KING = read_cases("concepts.json", "king")
+KING_REACH = [x for x in KING if "reach" in x]
+KING_ROUTES = [x for x in KING if "routes" in x]
+
+
+@pytest.mark.parametrize("case", KING_REACH, ids=names(KING_REACH))
+def test_king_reach_matches_the_fixture(case: dict[str, Any]) -> None:
+    board, color = chess.Board(case["fen"]), case["color"] == "w"
+    assert k.king_reach(board, color, chess.parse_square(case["square"])) == case["reach"]
+    mirrored = chess.parse_square(mirror_square(case["square"]))
+    assert k.king_reach(board.mirror(), not color, mirrored) == case["reach"]
+
+
+@pytest.mark.parametrize("case", KING_ROUTES, ids=names(KING_ROUTES))
+def test_king_routes_match_the_fixture(case: dict[str, Any]) -> None:
+    board = chess.Board(case["fen"])
+    assert [as_json(x) for x in k.king_routes(board)] == case["routes"]
+    mirrored = [as_json(x) for x in k.king_routes(board.mirror())]
+    assert ordered(mirrored) == ordered([flip("routes", x) for x in case["routes"]])
+
+
+def test_entry_squares_touch_an_enemy_pawn_or_hole() -> None:
+    # d5 is next to c5 and is a Black hole. b6, c6 and d6 are five king moves away.
+    board = chess.Board("8/8/8/2p5/8/8/8/K6k w - - 0 1")
+    assert k.entry_squares(board, chess.WHITE) == [chess.B5, chess.C5, chess.D5]
+    assert k.entry_squares(board, chess.BLACK) == []
+
+
+def test_king_already_on_its_entry_square_has_reach_zero() -> None:
+    board = chess.Board("8/8/8/2p5/2K5/8/8/7k w - - 0 1")
+    assert k.king_reach(board, chess.WHITE, chess.C4) == 0
+    assert k.king_reach(board, chess.WHITE, chess.C5) == 1
+
+
 def test_rim_outposts_sort_last() -> None:
     board = chess.Board("4k3/2p5/8/N7/1P6/8/8/4K3 w - - 0 1")
     assert [o.square for o in k.outposts(board)] == [chess.C5, chess.A5]

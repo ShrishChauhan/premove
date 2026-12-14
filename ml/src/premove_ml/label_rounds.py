@@ -240,6 +240,86 @@ def _move_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]]:
     return out
 
 
+def _king_steps(board: chess.Board, color: chess.Color, target: chess.Square) -> int | None:
+    """King moves to `target`, at most 4, over empty unguarded squares. None past 4."""
+    king = board.king(color)
+    if king is None:
+        return None
+    if king == target:
+        return 0
+    piece = board.piece_at(target)
+    if piece and (piece.color == color or piece.piece_type != chess.PAWN):
+        return None
+    if not _king_stands(board, color, target):
+        return None
+    empty = board.copy(stack=False)
+    empty.remove_piece_at(king)
+    seen, frontier = {king}, [king]
+    for n in range(1, 5):
+        nxt = []
+        for s in frontier:
+            for t in chess.SquareSet(chess.BB_KING_ATTACKS[s]):
+                if t == target:
+                    return n
+                free = empty.piece_at(t) is None and not empty.is_attacked_by(not color, t)
+                if t not in seen and free:
+                    seen.add(t)
+                    nxt.append(t)
+        frontier = nxt
+    return None
+
+
+def _king_stands(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
+    """The king of `color` moved to `square` is not attacked there."""
+    after = board.copy(stack=False)
+    king = after.king(color)
+    if king is not None:
+        after.remove_piece_at(king)
+    after.set_piece_at(square, chess.Piece(chess.KING, color))
+    return not after.is_attacked_by(not color, square)
+
+
+def _entry(board: chess.Board, color: chess.Color, s: chess.Square) -> bool:
+    """The guide's entry square, before the reach test."""
+    if _up(s, color) < 4 or board.color_at(s) == color:
+        return False
+    pawns = board.pieces(chess.PAWN, not color)
+    if any(chess.square_distance(s, p) <= 1 for p in pawns):
+        return True
+    f, up = chess.square_file(s), _up(s, not color)
+    beside = _ups(board, not color, not color, _beside(f))
+    return 2 <= f <= 5 and up in (2, 3) and bool(beside) and all(r >= up for r in beside)
+
+
+def _king_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]]:
+    """King routes: with no queen on, a king step one move nearer an entry square."""
+    king = board.king(color)
+    if board.pieces(chess.QUEEN, chess.WHITE) or board.pieces(chess.QUEEN, chess.BLACK):
+        return set()
+    if king is None:
+        return set()
+    entries = {e: _king_steps(board, color, e) for e in chess.SQUARES if _entry(board, color, e)}
+    out = set()
+    for t in chess.SquareSet(chess.BB_KING_ATTACKS[king]):
+        piece = board.piece_at(t)
+        if piece and (piece.color == color or piece.piece_type != chess.PAWN):
+            continue
+        if not _king_stands(board, color, t):
+            continue
+        after = board.copy(stack=False)
+        after.remove_piece_at(t)
+        after.set_piece_at(t, after.remove_piece_at(king))
+        nearer = []
+        for e, r in entries.items():
+            if r and _king_steps(after, color, e) == r - 1:
+                nearer.append((r - 1, e))
+        if nearer:
+            names = f"{chess.square_name(king)}-{chess.square_name(t)}"
+            text = f"king route {names} to entry {chess.square_name(min(nearer)[1])}"
+            out.add(("king_route", f"{_side(color)} {text}"))
+    return out
+
+
 def _line_rules(board: chess.Board, color: chess.Color) -> set[tuple[str, str]]:
     out = set()
     shades = {(b % 8 + b // 8) % 2 for b in board.pieces(chess.BISHOP, color)}
@@ -284,9 +364,10 @@ def _files(letters: str) -> list[int]:
 def rule_findings(board: chess.Board) -> set[tuple[str, str]]:
     """Pass 1: every finding the guide's rules give, as (kind, sentence)."""
     out: set[tuple[str, str]] = set()
+    rules = (_pawn_rules, _file_rules, _square_rules, _move_rules, _line_rules, _king_rules)
     for color in chess.COLORS:
-        for rules in (_pawn_rules, _file_rules, _square_rules, _move_rules, _line_rules):
-            out |= rules(board, color)
+        for rule in rules:
+            out |= rule(board, color)
     return out
 
 

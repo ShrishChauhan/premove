@@ -578,5 +578,70 @@
       "reach": 1,
       "safe_reach": 1
     }
+  ],
+  "king": [
+    {
+      "name": "king-reach-open",
+      "fen": "7k/8/8/8/8/8/8/K7 w - - 0 1",
+      "note": "a1 to d4 in three king moves.",
+      "color": "w",
+      "square": "d4",
+      "reach": 3
+    },
+    {
+      "name": "king-reach-past-cap",
+      "fen": "7k/8/8/8/8/8/8/K7 w - - 0 1",
+      "note": "f6 is five moves away. The cap is 4.",
+      "color": "w",
+      "square": "f6",
+      "reach": null
+    },
+    {
+      "name": "king-reach-cut-off",
+      "fen": "1r5k/8/8/8/8/8/8/K7 w - - 0 1",
+      "note": "The b8 rook guards every square of the b-file the king must cross.",
+      "color": "w",
+      "square": "c3",
+      "reach": null
+    },
+    {
+      "name": "king-reach-x-ray",
+      "fen": "r6k/8/8/8/8/8/K7/8 w - - 0 1",
+      "note": "The a8 rook still guards a1 once the king leaves a2.",
+      "color": "w",
+      "square": "a1",
+      "reach": null
+    },
+    {
+      "name": "king-reach-takes-loose-pawn",
+      "fen": "7k/8/8/8/3p4/8/8/K7 w - - 0 1",
+      "note": "The pawn guards c3 and e3. The king goes round by b3 and c4, then takes on d4.",
+      "color": "w",
+      "square": "d4",
+      "reach": 4
+    },
+    {
+      "name": "king-reach-defended-pawn",
+      "fen": "7k/8/8/4p3/3p4/8/8/K7 w - - 0 1",
+      "note": "e5 defends d4, so the king cannot take there.",
+      "color": "w",
+      "square": "d4",
+      "reach": null
+    },
+    {
+      "name": "king-route-entry",
+      "fen": "8/8/8/2p5/8/8/8/K6k w - - 0 1",
+      "note": "Entry squares b5, c5 and d5 are 4 moves away. a2 and b2 bring all three to 3. The nearest, then lowest, is b5. b1 lowers none.",
+      "routes": [
+        { "square": "a1", "to": "a2", "target": "b5", "color": "w" },
+        { "square": "a1", "to": "b2", "target": "b5", "color": "w" }
+      ]
+    },
+    {
+      "name": "king-route-queens-on",
+      "fen": "6nq/6pp/8/2p5/8/8/8/K6k w - - 0 1",
+      "note": "The same king walk, but a queen is on the board.",
+      "routes": []
+    }
   ]
 }

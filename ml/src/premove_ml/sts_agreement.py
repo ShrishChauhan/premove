@@ -11,6 +11,8 @@ the matching G5a detector is fixed before the run:
 - STS3 Knight Outposts: a knight on an own outpost. G5f adds a knight route: a move that
   brings the knight one move from an own outpost.
 - STS14 7th Rank: a rook on the seventh.
+- STS11 King Activity (G5k): the move is a king route, a king step nearer an entry square
+  with queens off. STS11 has no count, so a move gains only by its kind.
 Per theme: how often the best move gains the concept, how often the other legal moves do
 (averaged per position), and the lift. Gate: best rate 40% or more and lift 3 or more.
 Two exploratory themes have no gate: STS1 Undermining (new enemy weak pawns, and G5f
@@ -82,7 +84,16 @@ def _bishop_pair(board: chess.Board, color: chess.Color) -> int:
     return int(color in concepts.bishop_pair(board))
 
 
-GATED: dict[str, Count] = {"STS2": _open_lines, "STS3": _knight_outposts, "STS14": _seventh}
+def _no_count(board: chess.Board, color: chess.Color) -> int:
+    return 0
+
+
+GATED: dict[str, Count] = {
+    "STS2": _open_lines,
+    "STS3": _knight_outposts,
+    "STS11": _no_count,
+    "STS14": _seventh,
+}
 EXPLORATORY: dict[str, Count] = {"STS1": _enemy_weak_pawns, "STS5": _bishop_pair}
 COUNTS = GATED | EXPLORATORY
 
@@ -138,9 +149,20 @@ def _lever(board: chess.Board, move: chess.Move) -> bool:
     )
 
 
+def _king_route(board: chess.Board, move: chess.Move) -> bool:
+    """The move is a king route of the mover (G5k)."""
+    if board.piece_type_at(move.from_square) != chess.KING:
+        return False
+    return any(
+        (r.square, r.to, r.color) == (move.from_square, move.to_square, board.turn)
+        for r in concepts.king_routes(board)
+    )
+
+
 MOVE_GAINS: dict[str, Callable[[chess.Board, chess.Move], bool]] = {
     "STS1": _lever,
     "STS3": _knight_route,
+    "STS11": _king_route,
 }
 """Themes where a move also gains by its kind, not only by a count that rises."""
 
@@ -148,7 +170,7 @@ MOVE_GAINS: dict[str, Callable[[chess.Board, chess.Move], bool]] = {
 def gains(board: chess.Board, uci: str, theme: str) -> bool:
     """True when the mover's count of the theme's concept rises after `uci`, or the move gains.
 
-    STS3 also counts knight routes and STS1 counts levers (G5f).
+    STS3 also counts knight routes and STS1 counts levers (G5f). STS11 counts king routes (G5k).
     """
     move_gain = MOVE_GAINS.get(theme)
     if move_gain and move_gain(board, chess.Move.from_uci(uci)):
@@ -245,6 +267,13 @@ def findings(board: chess.Board) -> list[tuple[str, str]]:
     out += [
         ("lever", f"{side(x.color)} lever {sq(x.square)}-{sq(x.to)}")
         for x in concepts.levers(board)
+    ]
+    out += [
+        (
+            "king_route",
+            f"{side(r.color)} king route {sq(r.square)}-{sq(r.to)} to entry {sq(r.target)}",
+        )
+        for r in concepts.king_routes(board)
     ]
     out += [("bishop_pair", f"{side(c)} bishop pair") for c in concepts.bishop_pair(board)]
     out += [

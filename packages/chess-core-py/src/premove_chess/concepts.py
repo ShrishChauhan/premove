@@ -31,6 +31,10 @@ Definitions follow the Chessprogramming wiki (https://www.chessprogramming.org/)
 - Safe reach (G5i, offline until its TypeScript port): reach where the piece must not lose
   material on any stop or on the last square, by static exchange evaluation (`see`).
 - Knight route (G5f): a knight move that lowers its reach to an own outpost from 2 to 1.
+- King reach (G5k, Python only until a gate passes): the fewest king moves to a square, up to
+  4, through empty squares no enemy piece attacks. The last square may hold a loose enemy pawn.
+- King route (G5k): with queens off, a king step that lowers king reach to an entry square by
+  one. An entry square lies in the enemy half on or next to an enemy pawn, or on an enemy hole.
 - Lever (G5f, Kmoch): a pawn push, one or two squares, after which the pawn attacks an enemy
   pawn. Captures do not count.
 - Open diagonal (G5e): a bishop or queen on a diagonal of 4 or more squares with no own pawn.
@@ -86,6 +90,16 @@ class Outpost:
 @dataclass(frozen=True)
 class Route:
     """A knight of `color` on `square` that steps `to` a square one move from outpost `target`."""
+
+    square: chess.Square
+    to: chess.Square
+    target: chess.Square
+    color: chess.Color
+
+
+@dataclass(frozen=True)
+class KingRoute:
+    """The king of `color` on `square` steps `to` a square one move nearer entry square `target`."""
 
     square: chess.Square
     to: chess.Square
@@ -502,6 +516,108 @@ def knight_routes(board: chess.Board, safe: bool = False) -> list[Route]:
                 if _piece_reach(step, t, chess.KNIGHT, o.color, target, safe) == 1:
                     out.append(Route(s, t, o.square, o.color))
     return sorted(out, key=lambda r: (r.square, r.to, r.target))
+
+
+KING_REACH_CAP = 4
+"""King reach counts moves up to this cap."""
+
+
+def king_reach(board: chess.Board, color: chess.Color, square: chess.Square) -> int | None:
+    """Fewest king moves for `color` to `square`, up to 4. None past the cap or with no king.
+
+    A stop is empty and no enemy piece attacks it once the king has left its square. The last
+    square is empty or holds an enemy pawn, and the king stands there safely (`_arrives_safely`).
+    """
+    start = board.king(color)
+    if start is None:
+        return None
+    if start == square:
+        return 0
+    target = board.piece_at(square)
+    if target and (target.color == color or target.piece_type != chess.PAWN):
+        return None
+    if not _arrives_safely(board, start, square):
+        return None
+    occupied = board.occupied & ~chess.BB_SQUARES[start]
+    unsafe = 0
+    for s in chess.SQUARES:
+        if board.attackers_mask(not color, s, occupied):
+            unsafe |= chess.BB_SQUARES[s]
+    seen, frontier = chess.BB_SQUARES[start], [start]
+    for moves in range(1, KING_REACH_CAP + 1):
+        stops = []
+        for s in frontier:
+            near = chess.BB_KING_ATTACKS[s]
+            if near & chess.BB_SQUARES[square]:
+                return moves
+            for t in chess.scan_forward(near & ~seen & ~occupied & ~unsafe):
+                seen |= chess.BB_SQUARES[t]
+                stops.append(t)
+        frontier = stops
+    return None
+
+
+def _enemy_hole(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
+    """`square` is a hole of the enemy of `color` by pawns alone, files c to f.
+
+    The enemy's 3rd or 4th rank, a pawn of the enemy on an adjacent file, and none that can
+    ever attack the square. Unlike `holes`, no piece or sparse-endgame rule.
+    """
+    enemy, file = not color, chess.square_file(square)
+    return (
+        2 <= file <= 5
+        and _rank(square, enemy) in (2, 3)
+        and bool(_pawn_ranks(board, enemy, enemy, _adjacent(file)))
+        and _never_attacked(board, square, enemy)
+    )
+
+
+def entry_squares(board: chess.Board, color: chess.Color) -> list[chess.Square]:
+    """Squares in the enemy half the king of `color` reaches in 4 moves or fewer, by square.
+
+    The square is empty or holds an enemy pawn. It is on an enemy pawn or a king step from
+    one, or it is an enemy hole.
+    """
+    pawns = board.pieces_mask(chess.PAWN, not color)
+    out = []
+    for s in chess.SQUARES:
+        if _rank(s, color) < 4 or board.color_at(s) == color:
+            continue
+        touches = (chess.BB_SQUARES[s] | chess.BB_KING_ATTACKS[s]) & pawns
+        if (touches or _enemy_hole(board, color, s)) and king_reach(board, color, s) is not None:
+            out.append(s)
+    return out
+
+
+def king_routes(board: chess.Board) -> list[KingRoute]:
+    """King steps that lower king reach to an entry square by one. None with a queen on.
+
+    The step goes to an empty square or a loose enemy pawn, where the king stands safely. One
+    route per step: the entry square nearest after it, then the lowest. By square, then step.
+    """
+    if board.queens:
+        return []
+    out = []
+    for color in _COLORS:
+        start = board.king(color)
+        if start is None:
+            continue
+        reach = {e: king_reach(board, color, e) for e in entry_squares(board, color)}
+        for t in chess.scan_forward(chess.BB_KING_ATTACKS[start] & ~board.occupied_co[color]):
+            piece = board.piece_type_at(t)
+            if piece not in (None, chess.PAWN) or not _arrives_safely(board, start, t):
+                continue
+            step = board.copy(stack=False)
+            step.remove_piece_at(t)
+            step.set_piece_at(t, step.remove_piece_at(start))
+            nearer = []
+            for e, r in reach.items():
+                after = king_reach(step, color, e)
+                if r and after is not None and after == r - 1:
+                    nearer.append((after, e))
+            if nearer:
+                out.append(KingRoute(start, t, min(nearer)[1], color))
+    return sorted(out, key=lambda r: (r.square, r.to))
 
 
 def _safe(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
