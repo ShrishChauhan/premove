@@ -1812,6 +1812,41 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WeekRhythm": {
+        "description": "Answer of `GET /sessions/week`: the weekly knight journey on home (design row D4).\n\nA week starts on Monday in the user's timezone. Each completed session is one hop. There\nis no day streak: a missed day changes nothing, and weeks kept is a total, never a run.",
+        "properties": {
+          "fresh_start": {
+            "title": "Fresh Start",
+            "type": "boolean"
+          },
+          "hops": {
+            "title": "Hops",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          },
+          "weeks_kept": {
+            "title": "Weeks Kept",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week_start",
+          "hops",
+          "target",
+          "weeks_kept",
+          "fresh_start"
+        ],
+        "title": "WeekRhythm",
+        "type": "object"
       }
     }
   },
@@ -2803,6 +2838,31 @@
           }
         },
         "summary": "Get Today",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/week": {
+      "get": {
+        "description": "Return the user's weekly knight journey: hops this week, weeks kept, the fresh start.\n\nEach completed session is one hop. A week starts on Monday in the user's timezone.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "get_week_sessions_week_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekRhythm"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Week",
         "tags": [
           "sessions"
         ]

@@ -98,3 +98,22 @@ class SessionStatus(BaseModel):
 
     session_id: UUID
     status: Literal["started", "completed"]
+
+
+class WeekRhythm(BaseModel):
+    """Answer of `GET /sessions/week`: the weekly knight journey on home (design row D4).
+
+    A week starts on Monday in the user's timezone. Each completed session is one hop. There
+    is no day streak: a missed day changes nothing, and weeks kept is a total, never a run.
+    """
+
+    # The Monday of the user's local week.
+    week_start: date
+    # Completed sessions this week.
+    hops: int
+    # The user's weekly target from training settings.
+    target: int
+    # Weeks, this one included, whose hops reached the current target.
+    weeks_kept: int
+    # Last week fell short of the target, the user trained before, and this week has no hop.
+    fresh_start: bool

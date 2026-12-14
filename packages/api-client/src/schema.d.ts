@@ -564,6 +564,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Week
+         * @description Return the user's weekly knight journey: hops this week, weeks kept, the fresh start.
+         *
+         *     Each completed session is one hop. A week starts on Monday in the user's timezone.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        get: operations["get_week_sessions_week_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/attempts": {
         parameters: {
             query?: never;
@@ -1454,6 +1479,28 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * WeekRhythm
+         * @description Answer of `GET /sessions/week`: the weekly knight journey on home (design row D4).
+         *
+         *     A week starts on Monday in the user's timezone. Each completed session is one hop. There
+         *     is no day streak: a missed day changes nothing, and weeks kept is a total, never a run.
+         */
+        WeekRhythm: {
+            /** Fresh Start */
+            fresh_start: boolean;
+            /** Hops */
+            hops: number;
+            /** Target */
+            target: number;
+            /**
+             * Week Start
+             * Format: date
+             */
+            week_start: string;
+            /** Weeks Kept */
+            weeks_kept: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -2317,6 +2364,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodaySession"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_week_sessions_week_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekRhythm"];
                 };
             };
             /** @description Setup not done */
