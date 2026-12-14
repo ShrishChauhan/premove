@@ -349,3 +349,7 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G5j: engine lines never use a not-meaningful finding, but miss half the good ones. Concepts stay ungated.
 - (Dec 14) G5k: king routes fail the STS11 gate (15.7% of best moves). King reach stays a fact the coach can state.
 - (Dec 14) G5l: label round 2 finds 171 not-meaningful square and file findings on 50 new positions. Relevance work can restart once Shrish checks the 40-item sample.
+- (Dec 14) Explanation combiner plan: a calibrated model combines today's failed signals. Code, not an LLM, ranks a move's certified reasons.
+- (Dec 14) Combiner plan adds GM reasoning: contrast with the second-best move, threat stopped, dynamic before static, and a rule-order baseline.
+- (Dec 14) Research cycles add a frontier step. External labels (MATE) and Maia-2 teaching value planned. Lichess study text rejected: no licence.
+- (Dec 14) Outside human testers deferred by Shrish until the queued ideas are built and tested. Gates use Claude labels plus his sampled audits.

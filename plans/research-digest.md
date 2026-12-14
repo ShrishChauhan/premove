@@ -1,5 +1,27 @@
 # Research digest
 
+## Cycle 6 (2026-12-14, extra run)
+- Ranked the 4 coordinator ideas for engine-to-human explanations:
+  1. External labels: the MATE dataset, with about 490k strategy-tagged positions and an MIT tag.
+  2. Teaching value with Maia-2.
+  3. User outcomes: Phase I.
+  4. Counterfactual board edits: already failed as G5g.
+- Approved 2 plans: `research-c6-external-labels.md` and `research-c6-teaching-value.md`. Both feed the combiner.
+- Lichess studies rejected: no content licence found. Commercial annotated PGNs rejected: copyrighted.
+- Method change: every cycle now has a frontier step. It writes 3 to 5 leap ideas, each with a payoff estimate, a cheap test and a kill rule.
+- Human judges: Shrish (2026-12-14) defers outside testers until the ideas are built and tested. Gates keep Claude labels plus Shrish's sampled audits. Needs Shrish: nothing.
+
+## Cycle 5 (2026-12-14, extra run)
+- Approved 1 plan from Shrish's idea: the explanation combiner (`plans/research-c5-explanation-combiner.md`).
+- Step 1: a small calibrated logistic model scores each concept finding from today's near-miss signals. Step 2: a choice model gives a distribution over a move's certified reasons.
+- No LLM at run time. Code still picks what to say. Claude labels offline and Shrish audits.
+- Labels: about 200 not-meaningful findings after label round 2 is enough for step 1. Step 2 needs 200 labelled moves and a 40-move check by Shrish.
+- Gate for step 1: grouped AUC 0.80 or more, 0.05 above piece count, and calibrated.
+- Today's gates: safe reach, pair differential, concept use and king activity all failed. Their signals feed the combiner.
+- GM reasoning added: 12 practitioner rules become features, a fixed label order and a rule baseline. Key ones: explain what the move changes, contrast with the second-best move, stopping the opponent's threat, dynamic before static.
+- New gate: the model must beat a fixed GM rule order by 5 points, or the rule order ships instead.
+- Needs Shrish: nothing now. The 40-move check comes with step 2.
+
 ## Cycle 4 (2026-12-14, extra run)
 - ML only. Product, UI and engagement research now runs in the design loop.
 - Approved 1 plan: safe reach (`plans/research-c4-safe-reach.md`), top of the queue. A piece counts as reaching a square only if it does not lose material there (SEE) or on the way.
