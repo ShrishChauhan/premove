@@ -32,6 +32,20 @@ One row per idea that reached scoring. Fate: rejected, proposed, approved, merge
 
 ## Cycle notes
 
+### Cycle 6 (2026-12-14): extra run, coordinator's 4 ideas
+- Approved: external labels (MATE, distant supervision, practitioner channel), teaching value with Maia-2 (concept transfer, constraint flip).
+- Rejected: counterfactual board edits (G5g failed, AUC 0.441), Lichess study text (no licence), commercial annotated PGNs (copyright).
+- Deferred: learning from users' later games, to Phase I.
+- Method: frontier step added as cycle step 7.
+
+### Cycle 5 (2026-12-14): extra run, Shrish's combiner idea
+- One plan: explanation combiner. Ideas and scores in `plans/research-c5-explanation-combiner.md`.
+- Approved: logistic stacking (medicine, prediction models), conditional logit (economics, discrete choice), probability-mass plan rule (inversion of the impact rule). GBM kept as a challenger.
+- Deferred: conformal reason sets. Rejected: Snorkel label model, LLM orchestrator at run time (settled choice), engine Shapley values (G5g failed).
+- Gate results since cycle 4: G5i safe reach fail (engine agreement 80.5%). G5h round 3 fail (11 of 30). G5j concept use fail (AUC 0.725). G5k king routes fail (STS11 15.7%).
+- Practitioner channel (Shrish's ask): 12 GM rules from Aagaard, Dvoretsky, Silman, de Groot, Caruana and Kim et al. 2025 folded into the combiner as features, label order and a rule baseline. No fixed priority order exists in the sources.
+- Channel note: failure mining keeps giving plans, but 4 of 4 single-signal plans failed today. A combined test is the next step before more single detectors.
+
 ### Cycle 4 (2026-12-14): extra run, ML only
 - One plan: safe reach. Ideas and scores in `plans/research-c4-safe-reach.md`.
 - Approved: SEE on arrival (failure mining), SEE-safe stops (ecology, distant field), engine route check (adjacent), inversion unit cases (inversion).

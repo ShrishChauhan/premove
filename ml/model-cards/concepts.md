@@ -403,3 +403,49 @@ Plan: `plans/g5l-label-round-2.md`. Code: `premove_ml.label_round_use`. Aim: 30 
 - The 20% rate alone would give about 180 items. The cut keeps the audit to one sitting. Per-kind kappa will rest on few items.
 - Next: Shrish answers the sample. A not-meaningful note marks meaning, as in round 1. Then score with `label_rounds.score`.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.label_round_use --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/label-round-2>`.
+
+## Finding model (G5m)
+Plan: `plans/g5m-combiner.md`, PR 1 of `plans/research-c5-explanation-combiner.md`. Code: `premove_ml.finding_model`. Offline only.
+- Question: is a concept finding meaningful on this board? The model outputs p(meaningful).
+- Features: use score, use above 0, plain reach, safe reach, the G5i arrival test for the nearest piece, pieces, phase (pieces other than pawns and kings), the center rule, and the kind. No reach caps at 4.
+- King reach is left out. No labelled kind is a king route.
+- Logistic regression, L2 of 1 on standardized features. Platt scaling inside each training fold. 5 folds grouped by position, seed 5. LightGBM runs as the challenger on the same folds.
+- Labels: the four square and file kinds only. Isolated and backward pawns have no not-meaningful label, so they would only lift the AUC.
+  - G5d: 60 findings on 34 positions, 31 meaningful and 29 not. Shrish's notes, 20 of them [Claude] notes he accepted.
+  - Round 2: 335 findings on 49 positions, 164 meaningful and 171 not. Claude's reading. Shrish has not answered the sample.
+- The model trains on both sources pooled. A model trained on Claude's labels learns Claude's taste. The G5d rows show how far that carries to Shrish's.
+- G5d use scores: the G5j use test, depth 12, MultiPV 3, 2 engines, about 12 seconds.
+
+| Gate (fixed before the run) | G5d (Shrish) | Round 2 (Claude) |
+|---|---|---|
+| Grouped AUC 0.80 or more | 0.866, pass | 0.831, pass |
+| 0.05 above piece count | 0.818, margin 0.048, fail | 0.655, margin 0.176, pass |
+| Calibration slope 0.8 to 1.2 | 1.188, pass | 1.311, fail |
+| Brier below base-rate Brier | 0.204 against 0.255, pass | 0.169 against 0.252, pass |
+| 40% of not meaningful removed at 90% recall | 18 of 29 (62%), pass | 74 of 171 (43%), pass |
+
+- Result: fail. Each source misses one check.
+- Leakage guard: round 2 AUC sits 0.035 below G5d, under the 0.05 line. No leak shows, so both sources count.
+- Challenger: LightGBM scores 0.823 on G5d and 0.871 on round 2. It does not beat the logistic model by 0.03 on both, so it loses.
+- Trained on one source alone: G5d 0.886, round 2 0.829.
+- Best single signal: piece count on G5d (0.818), use on round 2 (0.73). The combined model adds 0.048 and 0.101. The signals do not share one failure.
+- Slope above 1 on round 2: the pooled model is too cautious there. Its p sits too near the middle.
+- Single signal AUC, G5d then round 2: use 0.645 and 0.73, plain reach 0.223 and 0.302 (lower reach means meaningful), safe reach 0.343 and 0.289, arrival 0.604 and 0.622, phase 0.802 and 0.662, center 0.662 and 0.55.
+- Piece count on these 60 G5d rows scores 0.818, above the 0.770 G5j found on all 80 claims.
+
+| Weight (standardized, pooled fit) | Value |
+|---|---|
+| pieces | 1.047 |
+| use | 0.783 |
+| plain reach | -0.553 |
+| center | 0.339 |
+| outpost kind | 0.213 |
+| safe reach | -0.177 |
+| arrival | 0.088 |
+| open file kind | 0.083 |
+| used | 0.069 |
+| phase | 0.063 |
+| half-open file kind | -0.038 |
+
+- Decision (from the plan): concepts stay ungated. PR 2 (move model) does not start.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.finding_model --audit <sts/label-audit-v1> --round <label-round-2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.
