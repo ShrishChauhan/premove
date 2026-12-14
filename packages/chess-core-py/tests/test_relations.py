@@ -260,6 +260,9 @@ SKEWER_GUARDED = "4k3/8/8/8/q3K2R/6P1/8/8 w - - 0 1"
 SKEWER_TAKEN = "4k3/8/8/8/8/1r1K3R/3N4/8 w - - 0 1"
 SKEWER_MATE = "R5kn/5ppp/8/8/8/8/8/6K1 b - - 0 1"
 PAWN_PIN = "4k3/8/8/4r3/8/2p5/8/B3K3 w - - 0 1"
+PIN_HOLDS_NOTHING = "4r3/5k2/3p4/4n3/8/8/8/4R2K w - - 0 1"
+PIN_OUTNUMBERED = "4r3/5k2/8/4n3/8/5N2/8/4R2K w - - 0 1"
+PIN_TO_QUEEN = "4k3/1p1q4/2n5/1B6/8/8/8/4K3 w - - 0 1"
 
 
 def test_threatened_in_check_counts_pieces_lost_after_every_reply() -> None:
@@ -295,3 +298,19 @@ def test_skewer_of_a_loose_rook_stays() -> None:
 def test_pawn_pins_only_to_its_king() -> None:
     assert pins(chess.Board(PAWN_PIN)) == []
     assert Pin(sq("h3"), sq("h7"), sq("h8"), chess.BLACK) in pins(chess.Board(CLAIM5))
+
+
+def test_pin_that_holds_nothing_is_dropped() -> None:
+    # The knight steps away, Rxe8 Kxe8 trades rooks. Rook and pawn guard the knight.
+    assert pins(chess.Board(PIN_HOLDS_NOTHING)) == []
+
+
+def test_pin_of_an_outnumbered_piece_stays() -> None:
+    board = chess.Board(PIN_OUTNUMBERED)
+    assert pins(board) == [Pin(sq("e1"), sq("e5"), sq("e8"), chess.BLACK)]
+
+
+def test_pin_whose_escape_loses_material_stays() -> None:
+    # The knight has two guards, but stepping away loses the queen for the bishop.
+    board = chess.Board(PIN_TO_QUEEN)
+    assert pins(board) == [Pin(sq("b5"), sq("c6"), sq("d7"), chess.BLACK)]

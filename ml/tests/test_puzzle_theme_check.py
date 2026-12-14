@@ -114,9 +114,9 @@ def test_checking_fork_fires_fork() -> None:
     assert "fork" in puzzle_facts(CHECK_FORK_FEN, CHECK_FORK_MOVES)[0]
 
 
-def test_move_that_uses_an_old_pin_fires_pin() -> None:
+def test_move_that_uses_an_old_pin_does_not_fire_pin() -> None:
     board, move = solver_moves(USED_PIN_FEN, USED_PIN_MOVES)[0]
-    assert move_facts(board, move)["pin"] == ["d5 uses the pin of the knight on c6."]
+    assert "pin" not in move_facts(board, move)
 
 
 def test_map_fixes_keep_the_sample_strata() -> None:

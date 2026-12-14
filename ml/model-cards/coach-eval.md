@@ -224,6 +224,26 @@ Decision: the themes do not become the second key, and the mapped labels do not 
 - Puzzles with 1,000 plays or more agree: fork 80.7% and 5.6%, pin 93.8% and 28.8%, skewer 91.3% and 3.4%.
 - The G6b verdict file went with its worktree. This rerun reports rates only. No new read.
 
+### Rerun after the G6d pin scope (2026-12-15)
+- Plan: `plans/g6d-pin-scope.md`. Same 2,000 puzzles, seed 7, same strata, same gate.
+- Checker: pin fires on created pins only, as the coach states them. The used-pin rule is gone.
+- Fact, both ports: a pin counts only when it holds something. The piece behind is the king, or the escape loses material after SEE, or the pinned piece is attacked more times than defended.
+- Before is a fresh run of the G6c code. It matches the G6c table.
+
+| Fact | Tagged, any move | Tagged, first move | Untagged, any move | Untagged, first move |
+|---|---|---|---|---|
+| fork | 82.6% (299 of 362), was 82.6% | 44.5%, was 44.5% | 5.1%, was 5.1% | 2.6%, was 2.6% |
+| pin | 56.4% (193 of 342), was 94.2% | 34.2%, was 67.5% | 11.8%, was 27.0% | 6.5%, was 14.4% |
+| skewer | 91.5% (279 of 305), was 91.5% | 47.5%, was 47.5% | 2.7%, was 2.7% | 1.1%, was 1.1% |
+| discovered | 79.0% (286 of 362), was 79.0% | 55.8%, was 55.8% | 2.1%, was 2.1% | 1.2%, was 1.2% |
+| hanging | 100% (312 of 312), was 100% | 100%, was 100% | 78.4%, was 78.4% | 5.2%, was 5.2% |
+
+- Gate: fail on pin, both rates. Fork and skewer pass.
+- The new rule barely moves created pins: 56.7% to 56.4% tagged, 11.8% to 11.8% untagged. It dropped 21 pin texts and added 23 old pins that start to hold after the move.
+- Untagged pin hits: 102 pin to the king, 69 to a rook, 30 to a queen. A puzzle can count twice. Pins to the king always count.
+- Puzzles with 1,000 plays or more: pin 61.2% and 12.0%.
+- No tuning after the rerun. The next step for pin waits on a decision in the plan.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

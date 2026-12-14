@@ -22,7 +22,7 @@ import chess
 import duckdb
 
 from premove_chess.coach_facts import _reasons
-from premove_chess.relations import hanging, pins
+from premove_chess.relations import hanging
 from premove_chess.themes import puzzle_start
 
 STRATA: dict[str, tuple[str, ...]] = {
@@ -93,40 +93,15 @@ def solver_moves(fen: str, moves: str) -> list[tuple[chess.Board, chess.Move]]:
     return out
 
 
-def _used_pins(board: chess.Board, move: chess.Move) -> list[str]:
-    """Texts for enemy pins that exist before the move and that the move uses.
-
-    The move uses a pin when it takes the pinned piece or attacks it. It also uses one when it
-    lands on a square the pinned piece guards off its pin line, so the piece cannot take back.
-    """
-    after = board.copy(stack=False)
-    after.push(move)
-    to, out = move.to_square, []
-    for p in pins(board):
-        if p.color == board.turn:
-            continue
-        line = chess.SquareSet(chess.between(p.pinner, p.behind)) | {p.pinner}
-        guards = to in board.attacks(p.pinned) and to not in line
-        if to == p.pinned or p.pinned in after.attacks(to) or guards:
-            name = chess.piece_name(board.piece_type_at(p.pinned) or chess.PAWN)
-            out.append(
-                f"{board.san(move)} uses the pin of the {name} on {chess.square_name(p.pinned)}."
-            )
-    return out
-
-
 def move_facts(board: chess.Board, move: chess.Move) -> dict[str, list[str]]:
     """Our fact kinds that fire for one move, each with its fact texts.
 
-    Pin also fires when the move uses a pin that exists before it (G6c map). The fact graph
-    states only pins the move creates.
+    Pin fires on pins the move creates, as the fact graph states them (G6d).
     """
     out: dict[str, list[str]] = {}
     for item in _reasons(board, move, board.san(move)):
         if item[0] in KINDS:
             out.setdefault(item[0], []).append(item[1])
-    if used := _used_pins(board, move):
-        out.setdefault("pin", []).extend(used)
     taken = board.piece_type_at(move.to_square)
     if taken and move.to_square in {h.square for h in hanging(board)}:
         name = f"{chess.piece_name(taken)} on {chess.square_name(move.to_square)}"
