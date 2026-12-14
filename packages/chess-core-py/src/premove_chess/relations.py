@@ -158,6 +158,30 @@ def _taken(board: chess.Board, square: chess.Square) -> bool:
     return False
 
 
+def _holds(board: chess.Board, pin: Pin) -> bool:
+    """The pin holds something (G6d).
+
+    It holds when the behind piece is the king, when the escape loses material, or when the
+    pinned piece is attacked more times than it is defended. The escape test takes the pinned
+    piece off, gives the pinner's side the move and lets the pinner take the piece behind. It
+    counts when that capture gains after SEE.
+    """
+    if board.piece_type_at(pin.behind) == chess.KING:
+        return True
+    escaped = board.copy(stack=False)
+    escaped.remove_piece_at(pin.pinned)
+    escaped.turn = not pin.color
+    escaped.ep_square = None
+    take = chess.Move(pin.pinner, pin.behind)
+    if escaped.is_legal(take):
+        after = escaped.copy(stack=False)
+        after.push(take)
+        if _value(board, pin.behind) - see(after, pin.behind) > 0:
+            return True
+    attackers = board.attackers(not pin.color, pin.pinned)
+    return len(attackers) > len(board.attackers(pin.color, pin.pinned))
+
+
 def pins(board: chess.Board) -> list[Pin]:
     """Every pin on the board, of both sides.
 
@@ -165,6 +189,7 @@ def pins(board: chess.Board) -> list[Pin]:
     then reaches a piece of that side worth more: the king, or a more valuable piece.
     The slider must move along that line: bishops on diagonals, rooks on ranks and files.
     A pawn counts as pinned only to its king. A pawn pinned to a piece wins nothing (G6c).
+    A pin must also hold something, as `_holds` says (G6d).
 
     Returns:
         Pins sorted by the pinned square.
@@ -198,8 +223,9 @@ def pins(board: chess.Board) -> list[Pin]:
                     board.piece_type_at(behind) != chess.KING
                 ):
                     continue
-                if _value(board, behind) > _value(board, pinned):
-                    out.append(Pin(pinner, pinned, behind, color))
+                pin = Pin(pinner, pinned, behind, color)
+                if _value(board, behind) > _value(board, pinned) and _holds(board, pin):
+                    out.append(pin)
     return sorted(out, key=lambda p: (p.pinned, p.pinner, p.behind))
 
 

@@ -341,8 +341,32 @@ function takenOn(chess: Chess, s: Square): boolean {
 export const threatened = (fen: string, color: Color) => threatenedOn(new Chess(fen), color);
 
 /**
+ * The pin holds something: the behind piece is the king, the escape loses material, or the
+ * pinned piece is attacked more times than it is defended (G6d). The escape test takes the
+ * pinned piece off, gives the pinner's side the move and lets the pinner take the piece
+ * behind. It counts when that capture gains after SEE.
+ * @param chess - A position.
+ * @param pin - A pin on it.
+ */
+function holds(chess: Chess, pin: Pin): boolean {
+  if (chess.get(pin.behind)?.type === "k") return true;
+  const escaped = new Chess(chess.fen(), { skipValidation: true });
+  escaped.remove(pin.pinned);
+  const parts = escaped.fen().split(" ");
+  parts[1] = other(pin.color);
+  parts[3] = "-";
+  const turned = new Chess(parts.join(" "), { skipValidation: true });
+  const take = turned
+    .moves({ verbose: true })
+    .find((m) => m.from === pin.pinner && m.to === pin.behind);
+  if (take && value(chess, pin.behind) - seeOn(play(turned, take), pin.behind) > 0) return true;
+  const attacked = attackers(chess, other(pin.color), pin.pinned).length;
+  return attacked > attackers(chess, pin.color, pin.pinned).length;
+}
+
+/**
  * Every pin of both sides: a slider, one enemy piece, then a more valuable enemy piece.
- * A pawn counts as pinned only to its king.
+ * A pawn counts as pinned only to its king. The pin must hold something (G6d).
  * @param fen - Any position.
  */
 export function pins(fen: string): Pin[] {
@@ -360,8 +384,8 @@ export function pins(fen: string): Pin[] {
         const pinned = blockers[0];
         if (blockers.length !== 1 || !pinned || chess.get(pinned)?.color !== color) continue;
         if (chess.get(pinned)?.type === "p" && chess.get(behind)?.type !== "k") continue;
-        if (value(chess, behind) > value(chess, pinned))
-          out.push({ pinner, pinned, behind, color });
+        const pin = { pinner, pinned, behind, color };
+        if (value(chess, behind) > value(chess, pinned) && holds(chess, pin)) out.push(pin);
       }
     }
   }
