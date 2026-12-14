@@ -32,6 +32,11 @@ One row per idea that reached scoring. Fate: rejected, proposed, approved, merge
 
 ## Cycle notes
 
+### Cycle 7 (2026-12-14): extra run, free and public labels
+- Approved: puzzle themes as second key and tactic labels (practitioner data, CC0), public study annotations as distant labels (Shrish's licence call).
+- Finding: puzzle themes hold no positional concept labels. They cannot train the finding model.
+- Rejected: commercial annotated collections (copyright).
+
 ### Cycle 6 (2026-12-14): extra run, coordinator's 4 ideas
 - Approved: external labels (MATE, distant supervision, practitioner channel), teaching value with Maia-2 (concept transfer, constraint flip).
 - Rejected: counterfactual board edits (G5g failed, AUC 0.441), Lichess study text (no licence), commercial annotated PGNs (copyright).
