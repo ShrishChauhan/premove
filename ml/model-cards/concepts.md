@@ -397,7 +397,9 @@ Plan: `plans/g5l-label-round-2.md`. Code: `premove_ml.label_round_use`. Aim: 30 
 - 14 go the other way. Rooks use entry squares in endings, and a bishop or queen already holds a hole.
 - Use score against the reading: AUC 0.73 on the 335. Holes 0.583, outposts 0.652, open files 0.796, half-open files 0.714.
 - Unlike G5j, lines do use some not-meaningful findings: 44 of 171. Most are open files in rook and queen endings. 56 of 164 meaningful findings have use 0.
-- Sample: 40 items. 21 are use-0 square or file findings. By kind: 9 holes, 6 outposts, 6 half-open files, 4 open files, 5 diagonals, 4 levers, 3 isolated pawns, 1 bishop pair, 1 doubled pawn, 1 rook file.
+- Sample: 40 items. 21 are use-0 square or file findings.
+- Sample square and file kinds: 9 holes, 6 outposts, 6 half-open files, 4 open files.
+- Sample other kinds: 5 diagonals, 4 levers, 3 isolated pawns, 1 bishop pair, 1 doubled pawn, 1 rook file.
 - The 20% rate alone would give about 180 items. The cut keeps the audit to one sitting. Per-kind kappa will rest on few items.
 - Next: Shrish answers the sample. A not-meaningful note marks meaning, as in round 1. Then score with `label_rounds.score`.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.label_round_use --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/label-round-2>`.
