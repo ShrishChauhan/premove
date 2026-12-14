@@ -2,6 +2,7 @@
 
 from datetime import date
 
+from premove.focus.receipt import Moment
 from premove.sessions.types import Focus
 
 LABELS: dict[Focus, str] = {
@@ -55,6 +56,23 @@ def no_pattern_text(games: int) -> str:
     """The line when no kind has enough misses to propose."""
     window = "your last game" if games == 1 else f"your last {games} games"
     return f"No clear pattern in {window}."
+
+
+def receipt_text(found: Moment) -> str:
+    """The receipt line: the move, the loose piece and whether the cue held."""
+    start = f"Move {found.move_number}."
+    if found.outcome == "held":
+        return (
+            f"{start} Your {found.piece} on {found.square} was under attack."
+            f" You played {found.san} and left no piece loose."
+        )
+    return f"{start} After {found.san}, your {found.piece} on {found.square} was loose."
+
+
+def sample_text(games: int, came_up: int, held: int) -> str:
+    """The sample beside the receipt: every moment in the games read."""
+    window = "your last game" if games == 1 else f"your last {games} games"
+    return f"In {window}, it came up {_times(came_up)}. Held: {held} of {came_up}."
 
 
 def _times(n: int) -> str:

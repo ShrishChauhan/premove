@@ -226,6 +226,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Receipt
+         * @description Return where the focus cue came up in the user's newest games, and the sample.
+         *
+         *     Reads the newest 5 analyzed games played after the first completed session. Null
+         *     when none of them has a moment. Needs no setup: no local day is involved.
+         */
+        get: operations["get_receipt_focus_receipt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/import": {
         parameters: {
             query?: never;
@@ -877,6 +900,8 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** @enum {string} */
+        Color: "white" | "black";
         /**
          * ConceptCard
          * @description One card of the library, with the user's unlock.
@@ -1066,6 +1091,34 @@ export interface components {
             due: boolean;
         };
         /**
+         * GameReceipt
+         * @description One moment from a real game where the focus cue came up.
+         *
+         *     `fen` is the position after the move, for a read-only board. `text` and `sample` come
+         *     from templates filled with board and engine facts.
+         */
+        GameReceipt: {
+            color: components["schemas"]["Color"];
+            /** Fen */
+            fen: string;
+            /** Move Number */
+            move_number: number;
+            /** Move Uci */
+            move_uci: string;
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /** Sample */
+            sample: string;
+            /** Speed */
+            speed: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * GuestAttempt
          * @description One try at one item of the guest's first session. Built in the browser.
          *
@@ -1250,6 +1303,8 @@ export interface components {
         };
         /** @enum {string} */
         Motif: "hangs-piece" | "missed-capture";
+        /** @enum {string} */
+        Outcome: "held" | "missed";
         /**
          * PendingGame
          * @description One stored game that has no analysis yet.
@@ -1306,6 +1361,13 @@ export interface components {
             /** Endpoint */
             endpoint: string;
             keys: components["schemas"]["PushKeys"];
+        };
+        /**
+         * ReceiptAnswer
+         * @description Answer of `GET /focus/receipt`. `receipt` is null when no game shows the cue yet.
+         */
+        ReceiptAnswer: {
+            receipt: components["schemas"]["GameReceipt"] | null;
         };
         /** @enum {string} */
         Role: "warm_up" | "core" | "stretch" | "close";
@@ -1811,6 +1873,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_receipt_focus_receipt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptAnswer"];
+                };
             };
         };
     };

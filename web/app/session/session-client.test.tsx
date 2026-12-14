@@ -10,7 +10,7 @@ import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
 import { type Card, getCollection } from "@/lib/concepts/api";
 import { browserImport } from "@/lib/import/run-import";
 import * as api from "@/lib/session/api";
-import { FOCUS } from "@/lib/session/focus";
+import { FOCUS_CUE } from "@/lib/session/focus";
 import * as guest from "@/lib/session/guest-store";
 import type { SyncCalls } from "@/lib/session/sync";
 
@@ -168,8 +168,9 @@ test("start posts once, plays each item, then shows the end screen", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Finish item-2" }));
 
   expect(await screen.findByText("Session done")).toBeTruthy();
-  // One puzzle miss and one better_move miss tie, so the warm-up kind wins.
-  expect(screen.getByTestId("next-game-focus").textContent).toBe(FOCUS.puzzle);
+  // One focus cue for every session: hanging pieces, the cue a receipt can prove.
+  expect(screen.getByTestId("next-game-focus").textContent).toBe(FOCUS_CUE.when);
+  expect(screen.getByTestId("receipt-promise")).toBeTruthy();
   await waitFor(() => expect(api.completeSession).toHaveBeenCalledTimes(1));
   expect(api.saveAttempt).toHaveBeenCalledTimes(2);
   expect(api.startSession).toHaveBeenCalledTimes(1);
@@ -410,6 +411,9 @@ test("a guest end screen analyzes nothing", async () => {
   expect(await screen.findByText("Session done")).toBeTruthy();
   expect(runPending).not.toHaveBeenCalled();
   expect(browserImport).not.toHaveBeenCalled();
+  // A guest's games do not import, so no receipt is promised. The cue still shows.
+  expect(screen.getByTestId("next-game-focus").textContent).toBe(FOCUS_CUE.when);
+  expect(screen.queryByTestId("receipt-promise")).toBeNull();
 });
 
 function card(key: string, unlocked: boolean): Card {

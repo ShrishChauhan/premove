@@ -150,6 +150,7 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("GET", "/concepts"): [Case("own concepts", get("/concepts"), 200)],
     ("GET", "/focus"): [Case("own focus", get("/focus"), 200)],
     ("GET", "/focus/check-in"): [Case("own check-in", get("/focus/check-in"), 200)],
+    ("GET", "/focus/receipt"): [Case("own games", get("/focus/receipt"), 200)],
     ("PUT", "/focus"): [Case("own focus", put("/focus", {"focus": "better_move"}), 201)],
     ("GET", "/games/pending"): [Case("own games", get("/games/pending"), 200)],
     ("POST", "/games/{game_id}/analysis"): [Case("B's game id", b_game_analysis, 404)],

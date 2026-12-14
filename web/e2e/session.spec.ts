@@ -78,8 +78,8 @@ const EXPECTED = [
   { item_id: id(5), correct: true, hints_used: 0, skipped: false },
 ];
 
-// The puzzle focus sentence in lib/session/focus.ts.
-const PUZZLE_FOCUS = "Before each move, list every check and capture for both sides.";
+// The focus cue in lib/session/focus.ts.
+const FOCUS_CUE = "When they move, ask: what does it attack?";
 
 type Attempt = { item_id: string; time_ms: number } & Record<string, unknown>;
 type Event = { call: "start" | "complete" } | { call: "attempt"; body: Attempt; status: number };
@@ -206,8 +206,7 @@ test("plays a full session and saves every attempt in order", async ({ page }) =
   await play(page, "c5c8");
   await answerWhy(page, page.getByRole("heading", { name: "Session done" }));
 
-  // Misses: one better_move and one anything_here. The tie goes to the warm-up kind.
-  await expect(page.getByTestId("next-game-focus")).toHaveText(PUZZLE_FOCUS);
+  await expect(page.getByTestId("next-game-focus")).toHaveText(FOCUS_CUE);
   await expect(page.getByTestId("save-state")).toHaveText("Results saved", { timeout: 30_000 });
   await expect(page.getByTestId("concepts-met")).toHaveText("Concepts met: Back-rank mate");
 
