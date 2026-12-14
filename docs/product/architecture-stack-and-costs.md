@@ -74,6 +74,14 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
 - **Permissive:** TypeScript (Apache-2.0), Python (PSF), Next.js, React, Tailwind, shadcn/ui, FastAPI, Pydantic, SQLAlchemy, Alembic, arq, ONNX Runtime, react-chessboard, pytest, Taskiq, Motion, openapi-typescript, gitleaks (MIT); chess.js (BSD-2); Celery (BSD-3); PostgreSQL (PostgreSQL License); Playwright, Docker Engine (Apache-2.0); Lichess databases (CC0).
 - **GPL-3.0:** Stockfish (the `stockfish` npm package) and python-chess. Server-side use is not distribution, so the backend stays closed if we want. Shipping Stockfish WASM to browsers is distribution: keep it a separate worker file, include the license, link the exact source. A future mobile app bundling either needs a GPL plan.
 - **Maia (`skill-tree-design.md` section 14):** Maia-1 is GPL-3.0. Maia-2 code is MIT. Maia-2 author Joseph Tang confirmed by email on Dec 1, 2026 that the released blitz and rapid checkpoints are MIT too. Commercial use, ONNX conversion and self-hosting are allowed. The only requirement: keep the copyright notice and the LICENSE text. A citation is welcome but not required. Maia-3 checkpoints are AGPL-3.0, so Premove uses Maia-2 only.
+- **Lichess puzzles (CC0):** the puzzle database, themes included, is public domain. Free to use as labels.
+- **Public annotation text (Shrish's decision, 2026-12-14):** comments in public Lichess studies and other openly posted annotated games belong to their authors. No licence passes those rights to Premove. Shrish accepts the risk and uses them for model training and labels only.
+  - Fetch through the official Lichess API, one request at a time, within its rate limits.
+  - Keep only derived labels (position, move and concept tag). Delete the comment text after tagging.
+  - Never show or quote the text in the product. Never commit it to the public repo.
+  - Paid or copyrighted collections (books, commercial databases) stay out.
+  - Residual risk: a model trained on the text is a derived work. An author or Lichess may object. Then retrain without that source.
+- **MATE dataset:** tagged MIT on Hugging Face. `plans/research-c6-external-labels.md` reads the full licence before any use.
 - **Check:** piece-set image licenses (some Lichess sets are non-commercial).
 - **Avoid copying:** Lichess lila (AGPL), chessground (GPL).
 - **Redis 8:** tri-licensed (AGPLv3/RSALv2/SSPL); fine for our own use; Valkey (BSD) avoids the question.

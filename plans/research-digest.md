@@ -1,5 +1,12 @@
 # Research digest
 
+## Cycle 7 (2026-12-14, extra run)
+- Puzzle themes checked: 6.16M puzzles, 73 themes, mostly tactics and mates. No theme covers holes, outposts, files or pawn weaknesses.
+- Plan `research-c7-puzzle-themes.md`: themes become the second key for fork, pin and skewer facts, plus labels for tactics, king safety and threat stopped.
+- Plan `research-c7-public-annotations.md`: human main-reason labels from public Lichess studies, official API only. Text is deleted after tagging and never shown. Rows are kept only when our detector confirms the concept.
+- Licence: Shrish accepts the risk for public annotation text. Recorded in the licence audit. Paid collections stay out.
+- Needs Shrish: nothing.
+
 ## Cycle 6 (2026-12-14, extra run)
 - Ranked the 4 coordinator ideas for engine-to-human explanations:
   1. External labels: the MATE dataset, with about 490k strategy-tagged positions and an MIT tag.
