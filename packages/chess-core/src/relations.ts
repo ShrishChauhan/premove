@@ -325,10 +325,13 @@ function threatenedOn(chess: Chess, color: Color): Hanging[] {
  * The side to move can take the enemy piece on `s` and lose no material after SEE.
  * @param chess - A position.
  * @param s - The square of the enemy piece.
+ * @param by - Only captures by the piece on this square count, when given.
  */
-function takenOn(chess: Chess, s: Square): boolean {
+function takenOn(chess: Chess, s: Square, by?: Square): boolean {
   if (chess.get(s)?.color !== other(chess.turn())) return false;
-  return captures(chess, s).some((m) => gainOf(m) - seeOn(play(chess, m), s) >= 0);
+  return captures(chess, s).some(
+    (m) => (by === undefined || m.from === by) && gainOf(m) - seeOn(play(chess, m), s) >= 0,
+  );
 }
 
 /**
@@ -366,7 +369,9 @@ function holds(chess: Chess, pin: Pin): boolean {
 
 /**
  * Every pin of both sides: a slider, one enemy piece, then a more valuable enemy piece.
- * A pawn counts as pinned only to its king. The pin must hold something (G6d).
+ * A pawn counts as pinned only to its king. The pin must hold something (G6d). A pin is dropped
+ * when the pinned side is to move and the pinned piece takes the pinner for free or for an even
+ * trade (G6e).
  * @param fen - Any position.
  */
 export function pins(fen: string): Pin[] {
@@ -385,7 +390,8 @@ export function pins(fen: string): Pin[] {
         if (blockers.length !== 1 || !pinned || chess.get(pinned)?.color !== color) continue;
         if (chess.get(pinned)?.type === "p" && chess.get(behind)?.type !== "k") continue;
         const pin = { pinner, pinned, behind, color };
-        if (value(chess, behind) > value(chess, pinned) && holds(chess, pin)) out.push(pin);
+        if (value(chess, behind) <= value(chess, pinned) || !holds(chess, pin)) continue;
+        if (!(chess.turn() === color && takenOn(chess, pinner, pinned))) out.push(pin);
       }
     }
   }

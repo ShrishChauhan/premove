@@ -263,6 +263,10 @@ PAWN_PIN = "4k3/8/8/4r3/8/2p5/8/B3K3 w - - 0 1"
 PIN_HOLDS_NOTHING = "4r3/5k2/3p4/4n3/8/8/8/4R2K w - - 0 1"
 PIN_OUTNUMBERED = "4r3/5k2/8/4n3/8/5N2/8/4R2K w - - 0 1"
 PIN_TO_QUEEN = "4k3/1p1q4/2n5/1B6/8/8/8/4K3 w - - 0 1"
+# G6e: the e4 and e7 rooks pin each other to their kings. White to move.
+PIN_TAKEN = "4k3/4r3/8/8/4R3/8/8/4K3 w - - 0 1"
+# G6d read, puzzle Y18uy: after Qxe6 the f7 pawn pins nothing. fxe6 wins the queen.
+PIN_TAKEN_READ = "r4rk1/3n1pp1/p3Qb2/1p6/4p3/2P1B2N/P6P/3R1R1K b - - 0 27"
 
 
 def test_threatened_in_check_counts_pieces_lost_after_every_reply() -> None:
@@ -314,3 +318,14 @@ def test_pin_whose_escape_loses_material_stays() -> None:
     # The knight has two guards, but stepping away loses the queen for the bishop.
     board = chess.Board(PIN_TO_QUEEN)
     assert pins(board) == [Pin(sq("b5"), sq("c6"), sq("d7"), chess.BLACK)]
+
+
+def test_pin_the_pinned_piece_takes_is_dropped() -> None:
+    # Rxe7 Kxe7 is an even trade, so White's rook is not held. Black's rook is.
+    assert pins(chess.Board(PIN_TAKEN)) == [Pin(sq("e4"), sq("e7"), sq("e8"), chess.BLACK)]
+    assert pins(chess.Board(PIN_TAKEN_READ)) == []
+
+
+def test_pin_stays_when_the_pinner_side_is_to_move() -> None:
+    board = chess.Board(PIN_TAKEN.replace(" w ", " b "))
+    assert pins(board) == [Pin(sq("e7"), sq("e4"), sq("e1"), chess.WHITE)]

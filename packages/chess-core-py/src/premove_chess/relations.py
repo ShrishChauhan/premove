@@ -146,11 +146,16 @@ def threatened(board: chess.Board, color: chess.Color) -> list[Hanging]:
     return sorted((common or {}).values(), key=lambda h: h.square)
 
 
-def _taken(board: chess.Board, square: chess.Square) -> bool:
-    """The side to move can take the enemy piece on `square` and lose no material after SEE."""
+def _taken(board: chess.Board, square: chess.Square, by: chess.Square | None = None) -> bool:
+    """The side to move can take the enemy piece on `square` and lose no material after SEE.
+
+    `by` limits the captures to the piece on that square.
+    """
     if board.color_at(square) != (not board.turn):
         return False
     for move in _captures(board, square):
+        if by is not None and move.from_square != by:
+            continue
         after = board.copy(stack=False)
         after.push(move)
         if _gain(board, move) - see(after, square) >= 0:
@@ -189,7 +194,8 @@ def pins(board: chess.Board) -> list[Pin]:
     then reaches a piece of that side worth more: the king, or a more valuable piece.
     The slider must move along that line: bishops on diagonals, rooks on ranks and files.
     A pawn counts as pinned only to its king. A pawn pinned to a piece wins nothing (G6c).
-    A pin must also hold something, as `_holds` says (G6d).
+    A pin must also hold something, as `_holds` says (G6d). A pin is dropped when the pinned
+    side is to move and the pinned piece takes the pinner for free or for an even trade (G6e).
 
     Returns:
         Pins sorted by the pinned square.
@@ -224,7 +230,9 @@ def pins(board: chess.Board) -> list[Pin]:
                 ):
                     continue
                 pin = Pin(pinner, pinned, behind, color)
-                if _value(board, behind) > _value(board, pinned) and _holds(board, pin):
+                if _value(board, behind) <= _value(board, pinned) or not _holds(board, pin):
+                    continue
+                if not (board.turn == color and _taken(board, pinner, by=pinned)):
                     out.append(pin)
     return sorted(out, key=lambda p: (p.pinned, p.pinner, p.behind))
 

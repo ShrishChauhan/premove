@@ -1235,6 +1235,556 @@
    "batteries": [],
    "soleDefenders": [],
    "overloaded": []
+  },
+  {
+   "name": "pin-taken",
+   "fen": "4k3/4r3/8/8/4R3/8/8/4K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "e4"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [
+    {
+     "pinner": "e4",
+     "pinned": "e7",
+     "behind": "e8",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e8",
+     "target": "e7",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-taken-pinner-to-move",
+   "fen": "4k3/4r3/8/8/4R3/8/8/4K3 b - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "e4",
+     "piece": "r",
+     "color": "w",
+     "gain": 5
+    }
+   ],
+   "threatened": {
+    "w": [
+     "e4"
+    ],
+    "b": []
+   },
+   "win": {
+    "e4": 5
+   },
+   "pins": [
+    {
+     "pinner": "e7",
+     "pinned": "e4",
+     "behind": "e1",
+     "color": "w"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e8",
+     "target": "e7",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-GRbPV",
+   "fen": "2rr2k1/pb2bp1p/1p2Q1pB/4N2n/3q4/P6P/BP3PP1/R4RK1 b - - 0 21",
+   "move": null,
+   "hanging": [
+    {
+     "square": "e6",
+     "piece": "q",
+     "color": "w",
+     "gain": 8
+    }
+   ],
+   "threatened": {
+    "w": [
+     "e6"
+    ],
+    "b": [
+     "e7"
+    ]
+   },
+   "win": {
+    "b2": 1,
+    "e6": 8
+   },
+   "pins": [
+    {
+     "pinner": "d4",
+     "pinned": "f2",
+     "behind": "g1",
+     "color": "w"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "a1",
+     "second": "f1",
+     "color": "w"
+    },
+    {
+     "first": "a2",
+     "second": "e6",
+     "color": "w"
+    },
+    {
+     "first": "d4",
+     "second": "d8",
+     "color": "b"
+    },
+    {
+     "first": "c8",
+     "second": "d8",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "a2",
+     "target": "e6",
+     "color": "w"
+    },
+    {
+     "defender": "e6",
+     "target": "e5",
+     "color": "w"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-Y18uy",
+   "fen": "r4rk1/3n1pp1/p3Qb2/1p6/4p3/2P1B2N/P6P/3R1R1K b - - 0 27",
+   "move": null,
+   "hanging": [
+    {
+     "square": "e6",
+     "piece": "q",
+     "color": "w",
+     "gain": 9
+    }
+   ],
+   "threatened": {
+    "w": [
+     "e6"
+    ],
+    "b": [
+     "d7"
+    ]
+   },
+   "win": {
+    "c3": 1,
+    "e6": 9
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "d1",
+     "second": "f1",
+     "color": "w"
+    },
+    {
+     "first": "a8",
+     "second": "f8",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-4b1My",
+   "fen": "3R1r1k/p5p1/7p/5p2/1Q6/2P5/5PPP/5K2 b - - 0 36",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d8",
+     "piece": "r",
+     "color": "w",
+     "gain": 5
+    }
+   ],
+   "threatened": {
+    "w": [
+     "d8"
+    ],
+    "b": [
+     "f8"
+    ]
+   },
+   "win": {
+    "d8": 5
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-lu99Q",
+   "fen": "8/1pN5/2p2kp1/1pPp1p2/1P3Pn1/4P1P1/1P1B3r/r3RK2 w - - 0 43",
+   "move": null,
+   "hanging": [
+    {
+     "square": "a1",
+     "piece": "r",
+     "color": "b",
+     "gain": 5
+    }
+   ],
+   "threatened": {
+    "w": [
+     "d2"
+    ],
+    "b": [
+     "a1"
+    ]
+   },
+   "win": {
+    "a1": 5
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-DMdsM",
+   "fen": "q4rk1/p4npp/8/8/5pP1/PP3B2/4PPK1/b2N3R w - - 0 27",
+   "move": null,
+   "hanging": [
+    {
+     "square": "a8",
+     "piece": "q",
+     "color": "b",
+     "gain": 6
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "a8"
+    ]
+   },
+   "win": {
+    "a8": 6
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "a8",
+     "second": "f8",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "f8",
+     "target": "a8",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-MQM43",
+   "fen": "3Q1r1k/ppp1Nppp/8/4P1N1/6b1/6P1/PPP2K2/R4B1q b - - 0 17",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d8",
+     "piece": "q",
+     "color": "w",
+     "gain": 9
+    }
+   ],
+   "threatened": {
+    "w": [
+     "d8"
+    ],
+    "b": [
+     "f8"
+    ]
+   },
+   "win": {
+    "d8": 9
+   },
+   "pins": [
+    {
+     "pinner": "h1",
+     "pinned": "f1",
+     "behind": "a1",
+     "color": "w"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-MmOJ5",
+   "fen": "r7/5k2/pb3prp/4p3/4P3/1P3P2/P4BP1/3R2K1 w - - 0 28",
+   "move": null,
+   "hanging": [
+    {
+     "square": "b6",
+     "piece": "b",
+     "color": "b",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "b6"
+    ]
+   },
+   "win": {
+    "b6": 3
+   },
+   "pins": [
+    {
+     "pinner": "g6",
+     "pinned": "g2",
+     "behind": "g1",
+     "color": "w"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "g1",
+     "target": "f2",
+     "color": "w"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-uRspj",
+   "fen": "3Rr1k1/p1Q2pp1/4q2p/8/8/1P5P/P4PP1/6K1 b - - 0 23",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "e6",
+     "second": "e8",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "e6",
+     "target": "e8",
+     "color": "b"
+    },
+    {
+     "defender": "c7",
+     "target": "d8",
+     "color": "w"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-KebtR",
+   "fen": "8/1Q4bk/8/2B2p2/3P2pp/P3Pq1P/2r2P2/1R1q1RK1 w - - 0 39",
+   "move": null,
+   "hanging": [
+    {
+     "square": "d1",
+     "piece": "q",
+     "color": "b",
+     "gain": 9
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "d1"
+    ]
+   },
+   "win": {
+    "d1": 9
+   },
+   "pins": [
+    {
+     "pinner": "b7",
+     "pinned": "g7",
+     "behind": "h7",
+     "color": "b"
+    }
+   ],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "b1",
+     "second": "b7",
+     "color": "w"
+    },
+    {
+     "first": "d1",
+     "second": "f3",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "b1",
+     "target": "b7",
+     "color": "w"
+    },
+    {
+     "defender": "g1",
+     "target": "f1",
+     "color": "w"
+    },
+    {
+     "defender": "f3",
+     "target": "d1",
+     "color": "b"
+    },
+    {
+     "defender": "d4",
+     "target": "c5",
+     "color": "w"
+    },
+    {
+     "defender": "b7",
+     "target": "b1",
+     "color": "w"
+    },
+    {
+     "defender": "h7",
+     "target": "g7",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-L0lMB",
+   "fen": "r2R1rk1/1Q2npp1/p3p2p/np6/4P3/2N2N2/PP3PPP/4R1K1 b - - 0 17",
+   "move": null,
+   "hanging": [
+    {
+     "square": "b7",
+     "piece": "q",
+     "color": "w",
+     "gain": 9
+    },
+    {
+     "square": "d8",
+     "piece": "r",
+     "color": "w",
+     "gain": 5
+    }
+   ],
+   "threatened": {
+    "w": [
+     "b7",
+     "d8"
+    ],
+    "b": [
+     "e7",
+     "a8"
+    ]
+   },
+   "win": {
+    "b7": 9,
+    "d8": 5
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "g8",
+     "target": "f8",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "pin-read-qp9qT",
+   "fen": "2r3k1/5ppp/p2B2b1/1p6/1P6/3pR1NP/P4PP1/2rR2K1 w - - 3 29",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "d1"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [
+    {
+     "first": "c1",
+     "second": "c8",
+     "color": "b"
+    }
+   ],
+   "soleDefenders": [
+    {
+     "defender": "c8",
+     "target": "c1",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
   }
  ]
 }
