@@ -283,3 +283,34 @@ Plan: `plans/g5i-safe-reach.md`, from `plans/research-c4-safe-reach.md`. Python 
 - Exploratory, after the gates and not gated: arrival-only safe reach (stops keep the pawn test) regrades 8 pairs, all ones Shrish marked unclear, and keeps all 5 clear pairs. It still drops 3 meaningful G5d labels. Pair 27 stays A.
 - Decision (from the plan): the gate fails. Safe reach stays an offline option. The pair picker keeps plain reach. No TypeScript port.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.safe_reach_check --pairs <contrast-pairs-v1> --labels <sts/label-audit-v1> --dump <dumps/positions-v2>`.
+
+## Pair differential (G5h round 3)
+Plan: `plans/g5h3-pair-differential.md`, from `plans/research-c3-pair-differential.md`. Offline picker only. Seed 2, output `ml/data/contrast-pairs-v3`.
+- One-story check: the product engine at depth 12, MultiPV 2, 2 engines, 2.5 minutes. A board fails when the best move beats the second by 100 cp or more, or checks, or takes a piece worth 3 or more.
+- No pawn endings: a board with only kings and pawns leaves the pool.
+- Wide reach, board B only: castling counts as a first move, and so does an own piece that steps off a reaching piece's line. A B grade that rests on "no piece gets there" drops when wide reach finds a route within 3 moves.
+- Timeout rubric: Claude wrote the biggest story on each board first, then read the concept. Shrish's notes counted: a reach that ends in a losing trade makes a pair unclear.
+
+| Positions | Check | Capture | Pawn | King | Eval | Pawn ending | One story | Pool |
+|---|---|---|---|---|---|---|---|---|
+| 2891 | 292 | 1264 | 151 | 89 | 636 | 4 | 44 | 411 |
+
+- Gap between the two best moves on 455 quiet boards: median 12 cp, 75th percentile 30 cp, 90th percentile 65 cp. 20 boards reach 100 cp.
+- Wide reach removes 135 of 428 "no route" B grades in the pool: 61 holes, 33 outposts, 15 backward pawns, 10 half-open files, 8 open files, 8 isolated pawns.
+- 30 pairs: 10 hole, 10 outpost, 7 isolated, 3 backward, 0 file pairs. Four kinds, so the kind gate holds.
+
+| Gate (fixed before the run) | Result | Verdict |
+|---|---|---|
+| 26 of 30 clear by the timeout reading | 11 of 30 (37%) | fail |
+| At least 3 kinds | 4 | pass |
+| At least 100 quiet positions | 411 | pass |
+| Shrish's sample, 90% agreement | not built, the reading gate failed | not run |
+
+- No B board failed. The castling and blocker fixes closed the round 2 gaps.
+- 13 of 19 unclear pairs fail on board A by Shrish's finding: the reach route ends in a losing trade. Examples: Qxa2 Rxa2 again (pair 11), Kxg6 on a defended pawn (pair 3), Nb5 into Rb8 (pair 21).
+- 6 unclear pairs hold a bigger story on board A: a queen raid, an attack on a king, or a pin.
+- The old reading said 24 of 30 clear. The timeout rubric and Shrish's standard are stricter, as his 10 of 18 match predicted.
+- Arrival-only safe reach arm: not run. Among A boards whose finding stays in reach under safe reach, 10 of 16 read clear (63%). A whole round at that rate gives about 19 of 30, well under 26.
+- Devil's advocate check: every unclear pair has a board A story or a losing route. The picker misses them, not the reader.
+- Decision (from the plan): the gate fails. Contrasting pairs stop offline. No audit sample for Shrish. The story the picker missed is Shrish's: reach that rewards losing trades.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.contrast_pairs --build --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.
