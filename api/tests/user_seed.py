@@ -14,6 +14,7 @@ from premove.db.models import (
     AuthToken,
     Concept,
     Event,
+    FocusOffer,
     Game,
     GameExport,
     GuestUpload,
@@ -161,6 +162,16 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
             misses=0,
             starts_on=date(2026, 12, 3),
             ends_on=date(2026, 12, 9),
+        )
+    )
+    await db.execute(
+        insert(FocusOffer).values(
+            user_id=user_id,
+            day=date(2026, 12, 3),
+            arm="choice",
+            pick="conversion",
+            other="better_move",
+            reason="In your last 3 games, 2 winning or drawn positions slipped away.",
         )
     )
     await db.execute(insert(SkillMastery).values(user_id=user_id, skill_key="tactics", score=0.5))

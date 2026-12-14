@@ -1,7 +1,8 @@
 """Today's session: read the saved row, or build one when the user opens the app (D4 part 3b).
 
-A saved row goes stale when one of the user's games was analyzed after the build, or the
-user agreed to a focus after it, and the row is still `scheduled` with no attempts. The
+A saved row goes stale when one of the user's games was analyzed after the build, the
+user agreed to a focus after it, or chose the day's theme after it (design row D13), and
+the row is still `scheduled` with no attempts. The
 next open deletes it and builds again. A started row never changes.
 """
 
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from premove.concepts.match import concepts_for
 from premove.db.models import (
     Attempt,
+    FocusOffer,
     Game,
     Item,
     LinkedAccount,
@@ -112,7 +114,7 @@ async def _settings(conn: AsyncConnection, user_id: UUID) -> tuple[str, int]:
     return row.timezone, row.session_minutes
 
 
-def _unstarted() -> ColumnElement[bool]:
+def unstarted() -> ColumnElement[bool]:
     """The session is `scheduled` and has no attempts."""
     return and_(Session.status == "scheduled", ~exists().where(Attempt.session_id == Session.id))
 
@@ -126,7 +128,7 @@ async def _read(conn: AsyncConnection, *where: ColumnElement[bool]) -> _Saved | 
 
 
 def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID], list[str], bool]:
-    """The session read. `ix_games_analyzed` and `ix_user_focus_user_agreed` serve stale."""
+    """The session read. The `games`, `user_focus` and `focus_offers` indexes serve stale."""
     analyzed_since_build = (
         exists()
         .where(
@@ -141,12 +143,22 @@ def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID]
         .where(UserFocus.user_id == Session.user_id, UserFocus.agreed_at > Session.created_at)
         .correlate(Session)
     )
+    theme_since_build = (
+        exists()
+        .where(
+            FocusOffer.user_id == Session.user_id,
+            FocusOffer.day == Session.scheduled_for,
+            FocusOffer.chosen_at > Session.created_at,
+        )
+        .correlate(Session)
+    )
+    changed = or_(analyzed_since_build, focus_since_build, theme_since_build)
     return select(
         Session.id,
         Session.status,
         Session.item_ids,
         Session.item_roles,
-        and_(_unstarted(), or_(analyzed_since_build, focus_since_build)).label("stale"),
+        and_(unstarted(), changed).label("stale"),
     ).where(*where)
 
 
@@ -162,7 +174,7 @@ async def _build(
         if stale is not None:
             # The guard sits in the DELETE: attempts cascade, so a started row must not match.
             deleted = await conn.execute(
-                delete(Session).where(Session.id == stale.id, _unstarted()).returning(Session.id)
+                delete(Session).where(Session.id == stale.id, unstarted()).returning(Session.id)
             )
             if deleted.scalar_one_or_none() is None:
                 await savepoint.rollback()

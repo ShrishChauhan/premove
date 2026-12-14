@@ -24,6 +24,13 @@
         "title": "AnalysisUpload",
         "type": "object"
       },
+      "Arm": {
+        "enum": [
+          "choice",
+          "assigned"
+        ],
+        "type": "string"
+      },
       "AttemptBody": {
         "description": "The result of one item, sent when the item ends (solved or skipped).\n\n`correct` means the user solved the item with no wrong move and no hint, as Lichess\ncounts a hint as a failure. A skip is never correct.",
         "properties": {
@@ -1552,6 +1559,69 @@
         ],
         "type": "string"
       },
+      "TodayFocus": {
+        "description": "Today's focus offer (design row D13).\n\n`reason` is the pick's evidence sentence from stored engine facts. `chosen` is the theme\nthat steers today's session: null until the user picks in the `choice` arm, the pick\nin the `assigned` arm.",
+        "properties": {
+          "arm": {
+            "$ref": "#/components/schemas/Arm"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Focus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "other": {
+            "$ref": "#/components/schemas/FocusChoice"
+          },
+          "pick": {
+            "$ref": "#/components/schemas/FocusChoice"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "arm",
+          "pick",
+          "other",
+          "reason",
+          "chosen"
+        ],
+        "title": "TodayFocus",
+        "type": "object"
+      },
+      "TodayFocusAnswer": {
+        "description": "Answer of `GET` and `PUT /focus/today`. `offer` is null when no offer shows today.",
+        "properties": {
+          "offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offer"
+        ],
+        "title": "TodayFocusAnswer",
+        "type": "object"
+      },
       "TodayItem": {
         "description": "One item of today's session, in play order.",
         "properties": {
@@ -2378,6 +2448,70 @@
           }
         },
         "summary": "Get Receipt",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/focus/today": {
+      "get": {
+        "description": "Return today's focus offer: two themes, the coach's pick and its reason (design row D13).\n\nThe first call of a local day stores the offer with the user's trial arm. Later calls\nread it. No offer shows while a weekly focus is active, after the 14-day trial, or\nwhen no kind has enough misses. A new assigned offer drops the cached session after\nthe commit, so the next open builds with the pick.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "operationId": "get_today_focus_focus_today_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayFocusAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Setup not done"
+          }
+        },
+        "summary": "Get Today Focus",
+        "tags": [
+          "focus"
+        ]
+      },
+      "put": {
+        "description": "Save the theme the user picked from today's offer, in the choice arm.\n\nThe user may change the pick until today's session starts. A save drops the cached\nsession after the commit, so the next open builds with the theme.\n\nRaises:\n    HTTPException: 404 with no offer today. 409 before setup, in the assigned arm or\n        once today's session has started. 422 for a theme not on offer.",
+        "operationId": "put_today_focus_focus_today_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayFocusAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No offer today"
+          },
+          "409": {
+            "description": "Setup not done"
+          },
+          "422": {
+            "description": "That theme is not on offer"
+          }
+        },
+        "summary": "Put Today Focus",
         "tags": [
           "focus"
         ]

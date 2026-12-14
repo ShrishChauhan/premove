@@ -78,7 +78,10 @@ None.
 
 ## Size
 
-About 120 API lines, 35 migration lines, 110 web lines, 40 doc lines. Tests extra. One PR.
+Built: about 450 API lines with the migration and docstrings, 140 web lines. Tests extra. Over 400, so two PRs:
+
+1. `feat/pick-focus`: migration, store, routes, session build, regenerated client, docs. Both arms log from the first `GET /focus/today`.
+2. `feat/pick-focus-web`, after PR 1 merges: `web/lib/focus/today.ts`, `web/app/today-focus.tsx`, the home page line, their tests and the web rows of `ARCHITECTURE.md`. The commit waits on a local branch of that name.
 
 ## Checks
 
@@ -105,7 +108,7 @@ About 120 API lines, 35 migration lines, 110 web lines, 40 doc lines. Tests extr
 5. Security: pass. Two routes, both with `CurrentUser`, both owner-filtered. The table is in the deletion rules.
 6. Tests: pass. Named above. Pure tests for the pick, reason and arm come first.
 7. Done means: pass. Both arms land in `focus_offers.arm`. The metric query reads them.
-8. Size: pass. About 300 code lines.
+8. Size: pass after the split. Two PRs, each near 400 code lines or under.
 9. No speculative code: pass. No experiment framework, one arm function for this trial.
 10. Plain language: pass. Decisions listed below.
 11. Docs: pass. Listed above.
@@ -118,4 +121,4 @@ About 120 API lines, 35 migration lines, 110 web lines, 40 doc lines. Tests extr
 
 ## Status
 
-Planned.
+PR 1 built on `feat/pick-focus`. PR 2 waits on the local branch `feat/pick-focus-web`. Local checks pass: ruff format and check, mypy on the API config, the pure today's focus tests, web typecheck, lint, format and vitest on the new files. DB tests (schema, routes, authz, no-Lichess, privacy, migrations) run in CI. The API client is regenerated. Docker stayed off. No screenshots: no local dev server.

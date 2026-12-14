@@ -603,6 +603,44 @@ class UserFocus(Base):
     agreed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+FOCUS_KINDS = "('conversion', 'better_move', 'which_blunder', 'anything_here')"
+
+
+class FocusOffer(Base):
+    """Today's focus offer (design row D13): one row per user and local day it showed.
+
+    The row logs the trial arm. `chosen` is the theme that steers the day's session.
+    """
+
+    __tablename__ = "focus_offers"
+    __table_args__ = (
+        # Serves the day read, the trial start and the stale check in `sessions.today`.
+        UniqueConstraint("user_id", "day"),
+        CheckConstraint("arm IN ('choice', 'assigned')", name="arm_known"),
+        CheckConstraint(f"pick IN {FOCUS_KINDS}", name="pick_known"),
+        CheckConstraint(f"other IN {FOCUS_KINDS}", name="other_known"),
+        CheckConstraint("pick <> other", name="pick_not_other"),
+        CheckConstraint("chosen IN (pick, other)", name="chosen_offered"),
+        CheckConstraint(
+            "arm = 'choice' OR chosen IS NOT DISTINCT FROM pick", name="assigned_is_pick"
+        ),
+        CheckConstraint("(chosen IS NULL) = (chosen_at IS NULL)", name="chosen_with_time"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # The user's local day.
+    day: Mapped[date]
+    arm: Mapped[str]
+    pick: Mapped[str]
+    other: Mapped[str]
+    # The pick's evidence sentence, as shown.
+    reason: Mapped[str]
+    chosen: Mapped[str | None]
+    offered_at: Mapped[datetime] = created_at()
+    chosen_at: Mapped[datetime | None]
+
+
 class SkillMastery(Base):
     """A user's score for one skill."""
 

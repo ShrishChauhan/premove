@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from premove.focus.checkin import State
 from premove.focus.proposal import FocusSource
 from premove.focus.receipt import Outcome
+from premove.focus.today import Arm
 from premove.sessions.types import Focus
 from premove_chess import Color
 
@@ -100,3 +101,25 @@ class ReceiptAnswer(BaseModel):
     """Answer of `GET /focus/receipt`. `receipt` is null when no game shows the cue yet."""
 
     receipt: GameReceipt | None
+
+
+class TodayFocus(BaseModel):
+    """Today's focus offer (design row D13).
+
+    `reason` is the pick's evidence sentence from stored engine facts. `chosen` is the theme
+    that steers today's session: null until the user picks in the `choice` arm, the pick
+    in the `assigned` arm.
+    """
+
+    day: date
+    arm: Arm
+    pick: FocusChoice
+    other: FocusChoice
+    reason: str
+    chosen: Focus | None
+
+
+class TodayFocusAnswer(BaseModel):
+    """Answer of `GET` and `PUT /focus/today`. `offer` is null when no offer shows today."""
+
+    offer: TodayFocus | None

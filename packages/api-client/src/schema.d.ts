@@ -249,6 +249,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today Focus
+         * @description Return today's focus offer: two themes, the coach's pick and its reason (design row D13).
+         *
+         *     The first call of a local day stores the offer with the user's trial arm. Later calls
+         *     read it. No offer shows while a weekly focus is active, after the 14-day trial, or
+         *     when no kind has enough misses. A new assigned offer drops the cached session after
+         *     the commit, so the next open builds with the pick.
+         *
+         *     Raises:
+         *         HTTPException: 409 when the user has not finished setup.
+         */
+        get: operations["get_today_focus_focus_today_get"];
+        /**
+         * Put Today Focus
+         * @description Save the theme the user picked from today's offer, in the choice arm.
+         *
+         *     The user may change the pick until today's session starts. A save drops the cached
+         *     session after the commit, so the next open builds with the theme.
+         *
+         *     Raises:
+         *         HTTPException: 404 with no offer today. 409 before setup, in the assigned arm or
+         *             once today's session has started. 422 for a theme not on offer.
+         */
+        put: operations["put_today_focus_focus_today_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/import": {
         parameters: {
             query?: never;
@@ -734,6 +773,8 @@ export interface components {
             moves: components["schemas"]["UploadMove"][];
             search: components["schemas"]["SearchSettings"];
         };
+        /** @enum {string} */
+        Arm: "choice" | "assigned";
         /**
          * AttemptBody
          * @description The result of one item, sent when the item ends (solved or skipped).
@@ -1418,6 +1459,34 @@ export interface components {
         /** @enum {string} */
         TimeUse: "rushed-critical" | "slow-flexible";
         /**
+         * TodayFocus
+         * @description Today's focus offer (design row D13).
+         *
+         *     `reason` is the pick's evidence sentence from stored engine facts. `chosen` is the theme
+         *     that steers today's session: null until the user picks in the `choice` arm, the pick
+         *     in the `assigned` arm.
+         */
+        TodayFocus: {
+            arm: components["schemas"]["Arm"];
+            chosen: components["schemas"]["Focus"] | null;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            other: components["schemas"]["FocusChoice"];
+            pick: components["schemas"]["FocusChoice"];
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * TodayFocusAnswer
+         * @description Answer of `GET` and `PUT /focus/today`. `offer` is null when no offer shows today.
+         */
+        TodayFocusAnswer: {
+            offer: components["schemas"]["TodayFocus"] | null;
+        };
+        /**
          * TodayItem
          * @description One item of today's session, in play order.
          */
@@ -1895,6 +1964,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReceiptAnswer"];
                 };
+            };
+        };
+    };
+    get_today_focus_focus_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayFocusAnswer"];
+                };
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_today_focus_focus_today_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayFocusAnswer"];
+                };
+            };
+            /** @description No offer today */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That theme is not on offer */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

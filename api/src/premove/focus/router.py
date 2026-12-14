@@ -1,4 +1,6 @@
-"""Focus routes: home status, check-in turns, the agreed focus and the game receipt."""
+"""Focus routes: home status, check-in turns, the agreed focus, today's focus and the receipt."""
+
+from dataclasses import replace
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 
@@ -17,16 +19,25 @@ from premove.focus.schemas import (
     FocusStatus,
     GameReceipt,
     ReceiptAnswer,
+    TodayFocus,
+    TodayFocusAnswer,
 )
 from premove.focus.store import (
     FocusRow,
+    OfferRow,
     active_row,
+    choose_offer,
+    day_offer,
+    first_offer_day,
     focus_status,
     insert_focus,
+    insert_offer,
     read_timezone,
     receipt_moves,
+    session_started,
 )
 from premove.focus.templates import LABELS, confirm_text, receipt_text, sample_text
+from premove.focus.today import assign_arm, in_trial, today_offer
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.router import Now
 from premove.sessions.store import recent_moves
@@ -126,6 +137,88 @@ async def put_focus(
     return _saved(saved)
 
 
+@router.get("/today", responses=SETUP_MISSING)
+async def get_today_focus(
+    user: CurrentUser, db: Db, now: Now, cache: TodayCacheDep, background: BackgroundTasks
+) -> TodayFocusAnswer:
+    """Return today's focus offer: two themes, the coach's pick and its reason (design row D13).
+
+    The first call of a local day stores the offer with the user's trial arm. Later calls
+    read it. No offer shows while a weekly focus is active, after the 14-day trial, or
+    when no kind has enough misses. A new assigned offer drops the cached session after
+    the commit, so the next open builds with the pick.
+
+    Raises:
+        HTTPException: 409 when the user has not finished setup.
+    """
+    try:
+        timezone = await read_timezone(db, user.user_id)
+    except SetupMissing as error:
+        raise _setup_missing(error) from error
+    day = local_day(timezone, now)
+    if await active_row(db, user.user_id, day) is not None:
+        return TodayFocusAnswer(offer=None)
+    stored = await day_offer(db, user.user_id, day)
+    if stored is not None:
+        return TodayFocusAnswer(offer=_today(stored))
+    if not in_trial(await first_offer_day(db, user.user_id), day):
+        return TodayFocusAnswer(offer=None)
+    recent = await recent_moves(db, user.user_id)
+    offer = today_offer(evidence(recent.moves), recent.games)
+    if offer is None:
+        return TodayFocusAnswer(offer=None)
+    arm = assign_arm(user.user_id)
+    if await insert_offer(db, user.user_id, day, arm, offer) and arm == "assigned":
+        background.add_task(cache.drop, user.user_id)
+    stored = await day_offer(db, user.user_id, day)
+    return TodayFocusAnswer(offer=None if stored is None else _today(stored))
+
+
+@router.put(
+    "/today",
+    responses={
+        **SETUP_MISSING,
+        404: {"description": "No offer today"},
+        422: {"description": "That theme is not on offer"},
+    },
+)
+async def put_today_focus(
+    body: FocusBody,
+    user: CurrentUser,
+    db: Db,
+    now: Now,
+    cache: TodayCacheDep,
+    background: BackgroundTasks,
+) -> TodayFocusAnswer:
+    """Save the theme the user picked from today's offer, in the choice arm.
+
+    The user may change the pick until today's session starts. A save drops the cached
+    session after the commit, so the next open builds with the theme.
+
+    Raises:
+        HTTPException: 404 with no offer today. 409 before setup, in the assigned arm or
+            once today's session has started. 422 for a theme not on offer.
+    """
+    try:
+        timezone = await read_timezone(db, user.user_id)
+    except SetupMissing as error:
+        raise _setup_missing(error) from error
+    day = local_day(timezone, now)
+    # The lock makes two parallel picks run one after the other.
+    stored = await day_offer(db, user.user_id, day, lock=True)
+    if stored is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No offer today")
+    if stored.arm == "assigned":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Today's focus is assigned")
+    if body.focus not in (stored.pick, stored.other):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That theme is not on offer")
+    if await session_started(db, user.user_id, day):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Today's session has started")
+    await choose_offer(db, user.user_id, day, body.focus)
+    background.add_task(cache.drop, user.user_id)
+    return TodayFocusAnswer(offer=_today(replace(stored, chosen=body.focus)))
+
+
 @router.get("/receipt")
 async def get_receipt(user: CurrentUser, db: Db) -> ReceiptAnswer:
     """Return where the focus cue came up in the user's newest games, and the sample.
@@ -156,6 +249,17 @@ def _active(row: FocusRow | None) -> FocusActive | None:
     if row is None:
         return None
     return FocusActive(kind=row.focus, label=LABELS[row.focus], ends_on=row.ends_on)
+
+
+def _today(row: OfferRow) -> TodayFocus:
+    return TodayFocus(
+        day=row.day,
+        arm=row.arm,
+        pick=FocusChoice(kind=row.pick, label=LABELS[row.pick]),
+        other=FocusChoice(kind=row.other, label=LABELS[row.other]),
+        reason=row.reason,
+        chosen=row.chosen,
+    )
 
 
 def _saved(row: FocusRow) -> FocusSaved:

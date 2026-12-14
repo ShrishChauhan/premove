@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import (
     Attempt,
+    FocusOffer,
     Game,
     Item,
     LichessPuzzle,
@@ -92,12 +93,13 @@ class RecentMoves:
 
 
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
-    """Reads everything the planner needs for one user, in eight queries.
+    """Reads everything the planner needs for one user, in nine queries.
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
     puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
-    user's sessions of the 180 days before `day`. The focus is the one active on `day`.
+    user's sessions of the 180 days before `day`. The focus is the one active on `day`,
+    else the theme the user chose or was assigned for `day` (design row D13).
     Return items are those whose newest attempt reached hint step 3, per `due_returns`.
 
     Args:
@@ -119,7 +121,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     )
     left_out = solved_moves | used_moves
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
-    focus = await active_focus(conn, user_id, day)
+    focus = await active_focus(conn, user_id, day) or await day_theme(conn, user_id, day)
     puzzles = await _pool(
         conn,
         rating_estimate(ratings, attempts),
@@ -136,6 +138,15 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         used_puzzle_ids=used_puzzles,
         focus=focus,
     )
+
+
+async def day_theme(conn: AsyncConnection, user_id: UUID, day: date) -> Focus | None:
+    """The theme chosen for `day` from today's focus offer, or None."""
+    statement = select(FocusOffer.chosen).where(
+        FocusOffer.user_id == user_id, FocusOffer.day == day
+    )
+    # The `chosen_offered` check keeps the value one of the four kinds.
+    return cast(Focus | None, (await conn.execute(statement)).scalar_one_or_none())
 
 
 async def active_focus(conn: AsyncConnection, user_id: UUID, day: date) -> Focus | None:
