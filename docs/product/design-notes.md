@@ -348,3 +348,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G5h round 3: the one-story check and wide reach fix board B. Board A still rewards losing trades. Contrasting pairs stop offline.
 - (Dec 14) G5j: engine lines never use a not-meaningful finding, but miss half the good ones. Concepts stay ungated.
 - (Dec 14) G5k: king routes fail the STS11 gate (15.7% of best moves). King reach stays a fact the coach can state.
+- (Dec 14) G5l: label round 2 finds 171 not-meaningful square and file findings on 50 new positions. Relevance work can restart once Shrish checks the 40-item sample.

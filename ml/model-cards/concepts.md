@@ -375,3 +375,29 @@ Plan: `plans/g5k-king-activity.md`, from `plans/research-c3-king-activity.md`. P
 - On the 50 G5d positions: 22 king routes on 9 positions. 19 positions have queens off.
 - Decision (from the plan): `king_reach` stays a fact the coach can state, such as "the king reaches d5 in three moves". No TypeScript port. `king_route` stays in the label sheet for a later round.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.sts_agreement`.
+
+## Label round 2 (G5l)
+Plan: `plans/g5l-label-round-2.md`. Code: `premove_ml.label_round_use`. Aim: 30 or more new not-meaningful findings for relevance work, as G5j asked.
+- Positions: 50 new dump positions (2026-11, rapid, ply 16 on), shuffled with seed 12, none from the G5d set.
+- Claude labels every finding with both passes. Use scores come from the G5j test: depth 12, MultiPV 3, 10 plies, 2 engines.
+- Claude read every hole, outpost, open file and half-open file on the board and wrote a reason for each (`review.json`). This reading sets the meaning of those kinds.
+- Shrish's sample: the round 2 sampler (20% per kind, at least 3, every unsure label), cut to 40 by weighted draws. A use-0 square or file finding weighs 4.
+
+| Kind | Findings | Use 0 | Heuristic not meaningful | Claude's reading not meaningful |
+|---|---|---|---|---|
+| hole | 78 | 72 | 11 | 51 |
+| outpost | 53 | 43 | 19 | 30 |
+| open_file | 106 | 25 | 37 | 46 |
+| half_open_file | 98 | 43 | 17 | 44 |
+| All four | 335 | 183 | 84 | 171 |
+
+- All 901 findings over 16 kinds: 197 diagonals, 117 levers, 49 isolated pawns and 20 backward pawns among them. Pass 1 agrees with the detectors on all 901. 34 labels are unsure.
+- Target met on the first 50 positions: 171 not meaningful. The extra 25 positions were not needed.
+- The reading overrules the heuristics on 115 of 335. 101 go from meaningful to not meaningful. Most are holes and outposts no piece can reach, and files with no target.
+- 14 go the other way. Rooks use entry squares in endings, and a bishop or queen already holds a hole.
+- Use score against the reading: AUC 0.73 on the 335. Holes 0.583, outposts 0.652, open files 0.796, half-open files 0.714.
+- Unlike G5j, lines do use some not-meaningful findings: 44 of 171. Most are open files in rook and queen endings. 56 of 164 meaningful findings have use 0.
+- Sample: 40 items. 21 are use-0 square or file findings. By kind: 9 holes, 6 outposts, 6 half-open files, 4 open files, 5 diagonals, 4 levers, 3 isolated pawns, 1 bishop pair, 1 doubled pawn, 1 rook file.
+- The 20% rate alone would give about 180 items. The cut keeps the audit to one sitting. Per-kind kappa will rest on few items.
+- Next: Shrish answers the sample. A not-meaningful note marks meaning, as in round 1. Then score with `label_rounds.score`.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.label_round_use --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/label-round-2>`.

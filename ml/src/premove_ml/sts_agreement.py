@@ -419,10 +419,11 @@ def score_audit(folder: Path) -> dict[str, Any]:
     }
 
 
-def _sheet_fens(month: str = SHEET_MONTH) -> list[str]:
+def _sheet_fens(month: str = SHEET_MONTH, dump: Path | None = None) -> list[str]:
     import duckdb
 
-    source = (DATA_DIR / "dumps" / "positions-v2" / month / "*.parquet").as_posix()
+    folder = dump or DATA_DIR / "dumps" / "positions-v2"
+    source = (folder / month / "*.parquet").as_posix()
     con = duckdb.connect()
     try:
         rows = con.sql(
