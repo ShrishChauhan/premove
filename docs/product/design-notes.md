@@ -340,3 +340,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 13) G5f part 3: pawn levers (a push that attacks an enemy pawn) explain 86% of STS1 best moves. Routes and levers join the label rounds.
 - (Dec 14) G5g: a remove-the-concept engine probe does not tell meaningful findings from the rest (AUC 0.44). The coach keeps the reach test alone.
 - (Dec 14) G5h: contrasting pairs picked by meaning and reach. 24 of 30 are clear, under the 85% gate. Tactical boards spoil the rest.
+- (Dec 14) G5h round 2: a quiet-position filter halves the tactical A boards. Still 24 of 30 clear. Reach misses castling and moving blockers.

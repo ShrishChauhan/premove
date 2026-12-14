@@ -212,7 +212,28 @@ Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.m
 - The code label alone said 30 of 30 each round. It shares rules with the picker, so it cannot catch the gaps. The board reading did.
 - All 6 unclear pairs in round 3 fail the same way. Board A holds a bigger story than the concept: an attack on a king or a pawn about to queen.
 - Files ran short: only 4 file pairs remain after the round 3 rule. Holes, outposts and pawns took their places.
-- Next step (not built): pick only quiet positions, for example with the stored dump eval near level and no check. That needs a new plan row.
+- Next step (built as round 2 below): pick only quiet positions, for example with the stored dump eval near level and no check. That needs a new plan row.
+
+### Round 2: quiet positions
+Plan: `plans/g5h2-quiet-pairs.md`. Both boards of a pair must be quiet. The pair rule and grades stay.
+- Check: the side to move is not in check.
+- Capture: no piece of either side stands attacked and undefended, or attacked by a cheaper piece. A simple stand-in for SEE. Pins are ignored.
+- Pawn: no pawn on its 6th or 7th rank.
+- King: no king has the enemy queen plus a knight, bishop or rook attacking its square or the squares next to it.
+- Eval: the stored `eval_before_cp` is within 150 cp of level. A mate score fails.
+
+| Positions | Check | Capture | Pawn | King | Eval | Quiet |
+|---|---|---|---|---|---|---|
+| 2891 | 292 | 1264 | 151 | 89 | 636 | 459 |
+
+- Each position counts once, under the first check it fails. The filter removes 2432 of 2891 (84%).
+- 30 pairs from 459 quiet positions, seed 1: 8 hole, 7 outpost, 1 half-open file, 0 open file, 7 isolated, 7 backward.
+- Claude read every pair as boards (`ml/data/contrast-pairs-v2/review.json`). 24 of 30 clear (80%). Gate fail at 85%.
+- Board A with a bigger story fell from 6 pairs to 3. They hold a knight attack on a king, a pin on a king's file and a kingside melee.
+- Two new failures come from reach on board B. Reach ignores castling (pair 3). It also ignores an own piece that steps off the line (pair 18).
+- One pair holds two pawn endings, where every pawn counts (pair 28).
+- No audit sample. The gate failed, so Shrish's round 1 sample stays the open one.
+- Next step (not built): count castling and a moving blocker in reach for board B, and keep pawn endings out.
 
 ## Reproduce
 
