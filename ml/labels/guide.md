@@ -13,7 +13,7 @@ Every label round uses this guide. Claude and Shrish label by the same rules.
 - Sparse endgame: 6 or fewer pawns in all, or no queens and each side with 2 or fewer pieces.
 - Reach: a rook or queen of the side stands on the file or moves to it in one move.
 - King reach: the fewest king moves, 4 at most, over empty squares no enemy piece attacks once the king leaves. The last square is empty or holds an enemy pawn, and no enemy piece attacks it after the king arrives.
-- Entry square: the enemy half, empty or an enemy pawn, king reach 4 or less. On or next to an enemy pawn, or on files c to f on the enemy's 3rd or 4th rank with an enemy pawn on an adjacent file and none that can still attack it.
+- Entry square: the enemy half, empty or an enemy pawn, king reach 4 or less. It is on or next to an enemy pawn, or it is an enemy hole by pawns alone. That hole is on files c to f and the enemy's 3rd or 4th rank. An enemy pawn stands on an adjacent file, and none can still attack it.
 
 ## Rules, with an example and a counter-example
 | Kind | Rule | Example | Counter-example |

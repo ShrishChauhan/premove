@@ -369,7 +369,7 @@ Plan: `plans/g5k-king-activity.md`, from `plans/research-c3-king-activity.md`. P
 
 - Result: fail.
 - The queens rule caps the best rate at 41 of 70 (59%). Even on the 41, routes reach 26.8%.
-- The 30 queens-off misses: 20 have no entry square within 4 king moves, 5 best moves are not king moves, 5 king moves bring no entry square nearer.
+- The 30 queens-off misses: 20 have no entry square within 4 king moves. In 5 the best move is not a king move. In 5 the king move brings no entry square nearer.
 - Against other king moves the lift falls to 2.5 times. Much of the high lift comes from king moves alone, as the plan's risk said.
 - Position 50 cannot pass as written. Both queens are on, and Black's king already stands on e4 (reach 0). It is a king hunt, not an endgame entry. With the queens removed, the routes aim at g3 and g4.
 - On the 50 G5d positions: 22 king routes on 9 positions. 19 positions have queens off.
