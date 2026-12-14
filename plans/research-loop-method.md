@@ -1,6 +1,7 @@
 # Research and plan loop: method (2026-12-13)
 
 - Status: active. Runs beside the build loop and the design loop. Writes plans only.
+- Scope (Shrish, 2026-12-14): ML and detector research only. Product, UI/UX and engagement research runs in the design loop. A product idea found here gets one line in `plans/research-for-design.md`, with no research.
 - Autonomy (Shrish, 2026-12-13): the loop approves plans that serve the AI chess coach vision and keep the settled choices. It escalates settled-choice changes, spend, user-facing scope or vision changes, unclear licences and anything irreversible.
 - Handoff files: approved plans go to `plans/research-queue.md`. Each cycle's digest goes to `plans/research-digest.md`. Engagement findings for the design loop go to `plans/research-for-design.md`.
 
