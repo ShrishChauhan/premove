@@ -342,3 +342,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G5h: contrasting pairs picked by meaning and reach. 24 of 30 are clear, under the 85% gate. Tactical boards spoil the rest.
 - (Dec 14) G5h round 2: a quiet-position filter halves the tactical A boards. Still 24 of 30 clear. Reach misses castling and moving blockers.
 - (Dec 14) Contrasting pairs: Shrish matched Claude on 10 of 18. Reach ignores losing trades on arrival. Safe reach goes to the research loop.
+- (Dec 14) G5i: safe reach by static exchange fails its gate. It prunes good pairs and labelled squares. The picker keeps plain reach.

@@ -256,3 +256,30 @@ uv run --package premove-ml python -m premove_ml.contrast_pairs --build --sample
 - One disagreement on the answer: pair 2. Shrish sees a fast knight route to e5 in position 1 that the outpost rule did not list.
 - Main finding (Shrish): reach counts a piece that arrives only to be traded off at a loss. Bad trades then look like a concept that matters. Example: pair 27, where a queen takes a2 and a rook takes the queen back.
 - Next: a safe-reach test, queued at the top of `plans/research-queue.md`. The pair item waits for it.
+
+## Safe reach (G5i)
+Plan: `plans/g5i-safe-reach.md`, from `plans/research-c4-safe-reach.md`. Python only, offline. The `safe` keyword is off by default, so no detector output changes.
+- `see`: static exchange evaluation by the swap algorithm. Cheapest attacker first, x-rays count, the king takes last and never onto an attacked square. Pins are ignored.
+- Safe reach: every route stop and the last square must not lose material by `see`. A capture must pay for the piece it takes. This replaces the pawn-only stop test.
+- Engine route check: the mover plays the route while the opponent passes. Start and end both have the opponent to move. Depth 12, 2 engines, 3 minutes. A drop of 150 cp or more is unsafe.
+
+| Gate (fixed before the run) | Result | Verdict |
+|---|---|---|
+| 1. Shrish's 18 pairs: pair 27 regrades | Pair 27 stays A. The queen capture no longer counts, but the c6 knight wins a2 safely via b4 (reach 1 to 2). 11 pairs regrade, all A to B. 9 of Shrish's 12 unclear pairs regrade | fail |
+| 2. Pairs both marked clear keep their grade, 90% | 3 of 5 (pairs 12 and 22 drop) | fail |
+| 3. SEE agrees with the engine on 200 findings, 85% | 80.5% | fail |
+| 4. STS3 with safe routes passes | 45.3%, lift 32.8 (was 50.0%, lift 27.4) | pass |
+| 4. G5d holes and outposts: at most 1 new meaningful drop at reach 2 | 4 drops: holes d5 and e3, outposts d6 and f6. 6 kept fall to 2 | fail |
+
+| Calibration | Engine safe | Engine unsafe |
+|---|---|---|
+| SEE safe | 128 | 6 |
+| SEE unsafe on arrival | 17 | 33 |
+| SEE unsafe on a stop only | 16 | 0 |
+
+- What SEE misses (6 findings): no pins. The moved piece leaves a defensive job, or a knight walks away from a passed pawn in an endgame.
+- Where the check disagrees with SEE: the opponent passes during the route, so the engine never punishes a stop. That covers 16 findings. In 10 of the 33 SEE-unsafe, engine-safe findings the piece already hangs at the start, so the drop stays small. Free moves also lift the end eval: 75 of 128 agreed safe findings show a negative drop.
+- Pair pool (2891 positions): grade A falls from 15012 to 11024 findings, grade B rises from 4374 to 8907. A found square that only a losing route reaches becomes "no piece gets there", which a coach would not say.
+- Exploratory, after the gates and not gated: arrival-only safe reach (stops keep the pawn test) regrades 8 pairs, all ones Shrish marked unclear, and keeps all 5 clear pairs. It still drops 3 meaningful G5d labels. Pair 27 stays A.
+- Decision (from the plan): the gate fails. Safe reach stays an offline option. The pair picker keeps plain reach. No TypeScript port.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.safe_reach_check --pairs <contrast-pairs-v1> --labels <sts/label-audit-v1> --dump <dumps/positions-v2>`.

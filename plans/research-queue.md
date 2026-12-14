@@ -4,7 +4,7 @@ Approved research plans waiting for the build loop. The research loop appends. T
 
 | Plan | Goal | Slot | State |
 |---|---|---|---|
-| research-c4-safe-reach.md | Safe reach: SEE on arrival and on route stops, engine route check as calibration. Fixes Shrish's pair 27 finding (2026-12-14) | Top: before the pair differential plan, same reach code | taken 2026-12-14: G5i, branch feat/safe-reach |
+| research-c4-safe-reach.md | Safe reach: SEE on arrival and on route stops, engine route check as calibration. Fixes Shrish's pair 27 finding (2026-12-14) | Top: before the pair differential plan, same reach code | built: G5i gate fail. Pair 27 stays A (knight route), clear pairs kept 3 of 5, engine agreement 80.5%, 4 G5d label drops. STS3 pass (45.3%, lift 32.8). Safe reach stays an offline option, no TS port |
 | research-c1-label-rounds.md | Claude labels rounds, Shrish audits a 20% sample | Folded into G5e | built: G5d set kappa 1.0, gate pass (no disagreements to test) |
 | research-c1-concept-reach.md | Reach test for squares and files, knight routes | G5f, after G5e | built in part: label check fails (5 meaningful drop), reach kept as a function. STS3 with routes 50.0%, lift 27.4, pass. Levers kept: STS1 lift 21 |
 | research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | built: G5g offline gate fail, AUC 0.441 (51 meaningful, 29 not), 90% threshold removes 1 of 29. Reach kept alone |

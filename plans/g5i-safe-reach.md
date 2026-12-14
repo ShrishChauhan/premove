@@ -35,7 +35,7 @@
 - In `packages/chess-core`: `npx vitest run`, `npm run typecheck`, `npm run lint`, `npm run format:check`: pass. The fixture file gains keys only.
 
 ## Size
-About 420 changed lines of code and tests, plus 115 lines of fixture data. The check script is 260 of them. It is offline and records the gate, so it stays in this PR.
+About 510 changed lines of code and tests, plus 115 lines of fixture data. The check script is 260 of them. It is offline and records the gate, so it stays in this PR. Splitting it out would leave the gate result without its code.
 
 ## Self-review (docs/process/review-checklist.md)
 1. Scope: PR 1 of the research plan only. No TypeScript port, no web code. Pass.
@@ -45,10 +45,20 @@ About 420 changed lines of code and tests, plus 115 lines of fixture data. The c
 5. Security: no endpoint, no secret. Pass.
 6. Tests: fixtures and tests written before the code. Inversion cases and controls as the research plan lists. Pass.
 7. Done means: each check has a command and a target. Pass.
-8. Size: slightly over 400 lines with the check script. Noted above. Pass with a note.
+8. Size: over 400 lines with the check script. Noted above. Pass with a note.
 9. No speculative code: `safe` is off by default and serves the gate run. Pass.
 10. Plain language: SEE and the arrival test are one sentence each. Pass.
 11. Docs: named above. Pass.
 
 ## Decisions for Shrish
 - None before the build.
+
+## Result (2026-12-14)
+- Gate 1 fail: pair 27 stays A. The queen capture no longer counts, but the c6 knight wins a2 safely via b4. 11 of 18 pairs regrade, all A to B. 9 of Shrish's 12 unclear pairs regrade.
+- Gate 2 fail: 3 of 5 pairs both marked clear keep their grade. Pairs 12 and 22 drop.
+- Gate 3 fail: SEE agrees with the engine route check on 80.5% of 200 findings. 16 disagreements are stop-only losses the passing opponent never punishes.
+- Gate 4: STS3 passes (45.3%, lift 32.8). The G5d check fails with 4 new meaningful drops.
+- Decision: safe reach stays an offline option. The pair picker keeps plain reach. No TypeScript port. Details: `ml/model-cards/concepts.md`, "Safe reach (G5i)".
+
+## Decisions for Shrish (after the build)
+- Next step for pairs. Option A (recommended): the research loop writes an arrival-only safe reach plan for the pair picker only, with a fresh gate. Exploratory numbers: it regrades 8 pairs, all ones you marked unclear, and keeps all 5 clear pairs. Option B: drop safe reach and build the pair differential plan on plain reach.
