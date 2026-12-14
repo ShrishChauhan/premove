@@ -252,6 +252,24 @@ Pin read (option 2, rule fixed before reading). 50 of 102 untagged puzzles with 
 - Pin is not yet recorded as limited in scope. The next step is a rule that drops pins the pinned piece can break by taking the pinner. Details: `plans/g6d-pin-scope.md`.
 - The theme gate stays for fork and skewer. Both pass it.
 
+### Pin capture rule and a fresh read (G6e, 2026-12-15)
+- Plan: `plans/g6e-pin-capture.md`. Same 2,000 puzzles, seed 7, same strata, same gate.
+- Fact, both ports: a pin drops when the pinned side is to move and the pinned piece takes the pinner for free or for an even trade.
+- Before is the G6d result. Fork, skewer, discovered and hanging do not move.
+
+| Fact | Tagged, any move | Tagged, first move | Untagged, any move | Untagged, first move |
+|---|---|---|---|---|
+| pin | 51.2% (175 of 342), was 56.4% | 29.8%, was 34.2% | 10.4%, was 11.8% | 5.8%, was 6.5% |
+
+- Gate: fail on pin, both rates. Fork and skewer pass.
+- Puzzles with 1,000 plays or more: pin 54.3% and 10.5%.
+
+Pin read (rule fixed before reading, same rule as G6d). 50 new untagged puzzles with a created pin to the king, seed 8, G6d read puzzles skipped.
+- Real pins: 50 of 50. The pass mark is 40. Read: pass.
+- The solution uses 7 of the 50. The other 43 are true pins the solution ignores.
+- Pin is recorded as limited in scope. The fact states pins a move creates, not pins the line uses. So pin leaves the theme gate. The pin reads are its check.
+- The theme gate stays for fork and skewer. Both pass it.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.
