@@ -165,6 +165,48 @@ Test check and ablations (200 fresh pairs):
 - The filter removes all 7 errors (hanging 4 of 20, saves 3 of 44). Probes add 0.3 facts per pair and cut unclear plans from 17% to 15%. Relations cut them from 22% to 15%.
 - Not yet measured: the LLM's faithfulness on these pairs (G2f2) and the hand audit.
 
+## Puzzle themes (G6b)
+- Question: can Lichess puzzle themes (CC0) be the second key for our relation facts? Plan: `plans/g6b-puzzle-themes.md`.
+- Sample: 2,000 train-split puzzles. Six theme kinds times four rating bands, 75 each, plus 200 with no rule. Seed 7. 722 have 1,000 plays or more.
+- Facts: the fact graph's own reasons (`coach_facts._reasons`) on each solver move, with no engine. Hanging means the move takes a piece in `relations.hanging`. Code: `premove_ml.puzzle_theme_check`.
+- Output (gitignored): `ml/data/puzzle-themes-v1/` holds `labels.jsonl`, `agreement.json`, `readsheet.md` and `verdicts.csv`. The run takes about 75 seconds.
+
+Agreement, all 2,000 puzzles. Tagged: share of puzzles with the theme where the fact fires. Untagged: share without it where the fact fires.
+
+| Fact | Themes | Tagged, any move | Tagged, first move | Untagged, any move | Untagged, first move |
+|---|---|---|---|---|---|
+| fork | fork | 57.5% (208 of 362) | 32.3% | 6.6% | 4.5% |
+| pin | pin | 64.6% (221 of 342) | 38.9% | 24.9% | 13.4% |
+| skewer | skewer | 97.7% (298 of 305) | 55.7% | 15.1% | 8.0% |
+| discovered | discoveredAttack | 48.7% (173 of 355) | 31.0% | 2.1% | 1.1% |
+| overloaded | deflection, capturingDefender | 1.3% (5 of 374) | 0.8% | 0.8% | 0.5% |
+| hanging | hangingPiece | 100% (312 of 312) | 100% | 78.4% | 5.2% |
+
+- Puzzles with 1,000 plays or more give close rates: fork 54.8% and 7.8%, pin 65.9% and 26.8%, skewer 97.1% and 14.5%.
+- Hanging on any move means little. Later captures in a won line take loose pieces. Its first-move rate is the fair one.
+- Gate: fail. Fork (57.5%) and pin (64.6%) miss 80% tagged. Pin (24.9%) and skewer (15.1%) miss 10% untagged. Every kind passes the read rule: 45 to 50 of 50 have a clear verdict.
+
+Read verdicts, 50 disagreements per kind. Fact: our fact is wrong or names a relation with no force. Theme: the theme misses a real motif. Scope: both are true and name different things.
+
+| Fact | Fact wrong | Theme wrong | Scope | Unclear |
+|---|---|---|---|---|
+| fork | 29 | 6 | 14 | 1 |
+| pin | 21 | 2 | 25 | 2 |
+| skewer | 29 | 9 | 7 | 5 |
+| discovered | 30 | 4 | 16 | 0 |
+| overloaded | 4 | 3 | 43 | 0 |
+| hanging | 13 | 10 | 27 | 0 |
+
+- Fork misses: 24 of 25 are checking forks. `threatened` returns nothing when the side is in check. So a fork with check counts only a target worth more than the forker.
+- Discovered misses: 18 of 25 have the same check cause. 6 more open a line onto a pawn, and pawn targets are excluded.
+- Pin: our fact reports pins the move creates. The theme marks pins the line uses, often ones that exist before the move or that the defender's block makes. 21 of 25 extras pin a pawn to a piece and win nothing.
+- Skewer: only 7 misses exist, so the sheet holds 43 extras. 27 of them have a pawn or a defended piece behind, a slider taken at once, or a mating move. 2 misses have an equal-value front piece, which our rule excludes.
+- Overloaded: deflection and capturing the defender mostly remove a defender with one duty. Our fact needs two attacked pieces. The map from those themes to overloaded is wrong.
+- Hanging: 13 of 50 extras are recaptures after a trade. The theme rightly skips them.
+- The themes also miss real motifs: 9 skewers, 6 forks and 10 hanging pieces.
+
+Decision: the themes do not become the second key, and the mapped labels do not join the combiner's training data. The fix list per fact is in `plans/g6b-puzzle-themes.md`. A rerun after the fixes can test the gate again.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

@@ -359,3 +359,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) Public annotation text: Shrish accepts the licence risk. Training and labels only, text deleted after tagging, never shown. Puzzle themes become the second key for tactic facts.
 - (Dec 14) G6a: MATE strategy text is a rule template. The move type sets the group, a random sentence fills it. MATE dropped as a label prior.
 - (Dec 14) D2 focus cue and game receipt: the session end shows one if-then cue for hanging pieces. Home shows a receipt from a game after the first session, held or missed by engine grade and the board detector, with its sample. The 50-receipt audit is follow-up D2a.
+- (Dec 14) G6b: puzzle themes fail as the second key for relation facts. Reads blame our facts first: checking forks, forceless pins and skewers. Fix list in the plan.
