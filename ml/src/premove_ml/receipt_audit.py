@@ -5,6 +5,8 @@ Plan: `plans/d2a-receipt-audit.md`. Run from the repo root:
     uv run --package premove-ml python -m premove_ml.receipt_audit --build
     uv run --package premove-ml python -m premove_ml.receipt_audit --sample-audit --score
 
+D2c reran it on seed 2 into `receipt-audit-v2`, with `--exclude` naming the D2a labels.
+
 `--build` grades dump moves from their Lichess evals with `premove_chess.error_class`. Then
 `premove.focus.receipt.build_receipt` runs on one side of one game, the code behind
 `GET /focus/receipt`. It keeps 25 Held and 25 Not yet receipts, one per game and per player,
@@ -125,9 +127,14 @@ def _order(row: Mapping[str, str], seed: int) -> str:
     return hashlib.sha256(f"{seed}:{row['id']}".encode()).hexdigest()
 
 
-def pick(found: Sequence[dict[str, str]], per_kind: int, seed: int) -> list[dict[str, str]]:
-    """Up to `per_kind` receipts per kind, one per game and one per player, in seeded order."""
-    games: set[str] = set()
+def pick(
+    found: Sequence[dict[str, str]], per_kind: int, seed: int, skip: frozenset[str] = frozenset()
+) -> list[dict[str, str]]:
+    """Up to `per_kind` receipts per kind, one per game and one per player, in seeded order.
+
+    Games in `skip`, such as those of an earlier round, are left out.
+    """
+    games: set[str] = set(skip)
     players: set[str] = set()
     counts: Counter[str] = Counter()
     out = []
@@ -157,11 +164,16 @@ def load_rows(shard: Path, games: int, seed: int) -> list[dict[str, Any]]:
 
 
 def write_audit(labels: Sequence[Mapping[str, str]], folder: Path, seed: int, size: int) -> int:
-    """An `audit_ui` folder of `size` labels from the `label_rounds` sampler, labels hidden."""
+    """An `audit_ui` folder of `size` labels, half per kind, labels hidden.
+
+    The `label_rounds` sampler draws each half.
+    """
     if any(not r["verdict"] for r in labels):
         raise ValueError("Every receipt needs a verdict before the sample.")
     folder.mkdir(parents=True, exist_ok=True)
-    picked = sample(labels, seed, size=size)
+    kinds = sorted({r["kind"] for r in labels})
+    half = [[r for r in labels if r["kind"] == k] for k in kinds]
+    picked = [r for mine in half for r in sample(mine, seed, size=size // len(kinds))]
     rows = [
         {f: r.get(f, "") for f in CLAIM_FIELDS} | {"audit_id": r["id"], "your_verdict": ""}
         for r in picked
@@ -200,12 +212,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--games", type=int, default=1500, help="Games to read from the shard.")
     p.add_argument("--out", type=Path, default=OUT_DIR)
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--exclude", type=Path, help="A labels.csv whose games to leave out.")
     args = p.parse_args(argv)
     labels_csv = args.out / "labels.csv"
     if args.build:
         args.out.mkdir(parents=True, exist_ok=True)
         found = receipts(load_rows(args.shard, args.games, args.seed))
-        picked = pick(found, PER_KIND, args.seed)
+        skip = (
+            frozenset(r["game_id"] for r in _read_csv(args.exclude))
+            if args.exclude
+            else frozenset()
+        )
+        picked = pick(found, PER_KIND, args.seed, skip)
         _write_csv(labels_csv, LABEL_FIELDS, picked)
         kinds = Counter(r["kind"] for r in picked)
         print(f"{len(found)} receipts in {args.games} games. Kept {dict(kinds)}: {labels_csv}")

@@ -63,6 +63,12 @@ def test_pick_keeps_one_receipt_per_game_and_per_player() -> None:
     assert len({r["mover_id"] for r in picked}) == 3
 
 
+def test_pick_skips_the_games_of_an_earlier_round() -> None:
+    found = receipts([_row("e1e2", -400, game=g, mover=g) for g in ("g1", "g2", "g3")])
+    picked = pick(found, per_kind=5, seed=1, skip=frozenset({"g2"}))
+    assert sorted(r["game_id"] for r in picked) == ["g1", "g3"]
+
+
 def _labels(n: int) -> list[dict[str, str]]:
     rows = []
     for i in range(n):

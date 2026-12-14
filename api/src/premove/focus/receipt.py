@@ -1,9 +1,12 @@
 """The game receipt (design row D2): where the hanging-pieces cue came up in a real game.
 
-A move counts only when the engine grade and the board detector agree. Held: a piece of
-the mover was loose before the move, none is loose after it, and the engine grades the
-move good. Missed: the engine grades it an inaccuracy or worse and a piece is loose after
-it, the stored `motif:hangs-piece` rule. Every other move is not counted.
+A move counts only when the engine grade and the board detector agree. Loose means the
+other side has a legal capture of the piece that wins material by SEE
+(`premove_chess.relations.hanging`), so pins and checks count. Held: a piece of the mover
+was loose before the move, none is loose after it, and the engine grades the move good.
+Missed: the engine grades it an inaccuracy or worse, and the best capture of a loose piece
+after it wins more than the move took. A trade is not a miss. Every other move is not
+counted. Rules and audits: `plans/d2c-receipt-fix.md`.
 """
 
 from collections.abc import Sequence
@@ -14,7 +17,8 @@ from uuid import UUID
 
 import chess
 
-from premove_chess import PIECE_VALUES, Color, ErrorClass, hanging_pieces
+from premove_chess import Color, ErrorClass
+from premove_chess.relations import VALUES, Hanging, hanging, threatened
 
 type Outcome = Literal["held", "missed"]
 """Whether the cue held at that move."""
@@ -89,17 +93,18 @@ def moment(move: ReceiptMove) -> Moment | None:
     """Classifies one owner move. None when the cue did not clearly come up."""
     board = chess.Board(move.epd)
     color: Color = "white" if board.turn == chess.WHITE else "black"
-    before = hanging_pieces(board.fen(), color)
+    before = threatened(board, board.turn)
     played = chess.Move.from_uci(move.move_uci)
     san = board.san(played)
+    took = _took(board, played)
     board.push(played)
-    after = hanging_pieces(board.fen(), color)
-    if move.error != "good" and after:
+    after = hanging(board)
+    if move.error != "good" and max((h.gain for h in after), default=0) > took:
         outcome: Outcome = "missed"
-        piece, square = _most_valuable(board, after)
+        piece, square = _most_valuable(after)
     elif move.error == "good" and before and not after:
         outcome = "held"
-        piece, square = _most_valuable(chess.Board(move.epd), before)
+        piece, square = _most_valuable(before)
     else:
         return None
     return Moment(
@@ -134,13 +139,18 @@ def build_receipt(moves: Sequence[ReceiptMove]) -> Receipt | None:
     )
 
 
-def _most_valuable(board: chess.Board, squares: list[str]) -> tuple[str, str]:
-    # `squares` is sorted, and max keeps the first of equal values.
-    def value(square: str) -> float:
-        piece = board.piece_at(chess.parse_square(square))
-        return PIECE_VALUES[piece.symbol().lower()] if piece else 0
+def _took(board: chess.Board, played: chess.Move) -> int:
+    """Pawns the move takes: the captured piece plus any promotion gain."""
+    took = VALUES[chess.PAWN] if board.is_en_passant(played) else 0
+    if board.is_capture(played) and (victim := board.piece_type_at(played.to_square)):
+        took = VALUES[victim]
+    if played.promotion:
+        took += VALUES[played.promotion] - VALUES[chess.PAWN]
+    return took
 
-    square = max(squares, key=value)
-    piece = board.piece_at(chess.parse_square(square))
-    name = chess.piece_name(piece.piece_type) if piece else "piece"
-    return name, square
+
+def _most_valuable(loose: list[Hanging]) -> tuple[str, str]:
+    # Sort by square name, and max keeps the first of equal values.
+    by_name = sorted(loose, key=lambda h: chess.square_name(h.square))
+    top = max(by_name, key=lambda h: VALUES[h.piece])
+    return chess.piece_name(top.piece), chess.square_name(top.square)
