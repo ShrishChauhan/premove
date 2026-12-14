@@ -121,16 +121,41 @@ def threatened(board: chess.Board, color: chess.Color) -> list[Hanging]:
     """Pieces of `color` the other side would win if it moved next.
 
     Returns:
-        `hanging` of the position with the other side to move. Empty when `color` is to move and
-        in check, because the other side cannot move next.
+        `hanging` of the position with the other side to move. When `color` is to move and in
+        check, it must answer the check first. A piece then counts when the other side still
+        wins it after every legal reply, with the smallest gain. Empty after checkmate.
     """
     if board.turn != color:
         return hanging(board)
-    if board.is_check():
-        return []
-    passed = board.copy(stack=False)
-    passed.push(chess.Move.null())
-    return hanging(passed)
+    if not board.is_check():
+        passed = board.copy(stack=False)
+        passed.push(chess.Move.null())
+        return hanging(passed)
+    common: dict[chess.Square, Hanging] | None = None
+    for reply in board.legal_moves:
+        after = board.copy(stack=False)
+        after.push(reply)
+        found = {h.square: h for h in hanging(after)}
+        if common is None:
+            common = found
+        common = {
+            s: min(h, found[s], key=lambda x: x.gain) for s, h in common.items() if s in found
+        }
+        if not common:
+            return []
+    return sorted((common or {}).values(), key=lambda h: h.square)
+
+
+def _taken(board: chess.Board, square: chess.Square) -> bool:
+    """The side to move can take the enemy piece on `square` and lose no material after SEE."""
+    if board.color_at(square) != (not board.turn):
+        return False
+    for move in _captures(board, square):
+        after = board.copy(stack=False)
+        after.push(move)
+        if _gain(board, move) - see(after, square) >= 0:
+            return True
+    return False
 
 
 def pins(board: chess.Board) -> list[Pin]:
@@ -139,6 +164,7 @@ def pins(board: chess.Board) -> list[Pin]:
     A pin needs a slider whose line passes through exactly one piece of the other side and
     then reaches a piece of that side worth more: the king, or a more valuable piece.
     The slider must move along that line: bishops on diagonals, rooks on ranks and files.
+    A pawn counts as pinned only to its king. A pawn pinned to a piece wins nothing (G6c).
 
     Returns:
         Pins sorted by the pinned square.
@@ -167,6 +193,10 @@ def pins(board: chess.Board) -> list[Pin]:
                     continue
                 pinned = next(iter(blockers))
                 if board.color_at(pinned) != color or pinned == behind:
+                    continue
+                if board.piece_type_at(pinned) == chess.PAWN and (
+                    board.piece_type_at(behind) != chess.KING
+                ):
                     continue
                 if _value(board, behind) > _value(board, pinned):
                     out.append(Pin(pinner, pinned, behind, color))
@@ -275,6 +305,9 @@ def _rides(kind: chess.PieceType | None, a: chess.Square, b: chess.Square) -> bo
 def forks(board: chess.Board) -> list[Fork]:
     """Pieces that attack two or more enemy pieces that are the king, worth more, or loose.
 
+    A fork is dropped when the forked side is to move and takes the forker for free or for an
+    even trade (G6c).
+
     Returns:
         Sorted by square. Targets are sorted.
     """
@@ -292,7 +325,7 @@ def forks(board: chess.Board) -> list[Fork]:
                     or t in loose
                 )
             )
-            if len(targets) >= 2:
+            if len(targets) >= 2 and not (board.turn != color and _taken(board, square)):
                 out.append(Fork(square, targets, color))
     return sorted(out, key=lambda f: f.square)
 
@@ -300,17 +333,22 @@ def forks(board: chess.Board) -> list[Fork]:
 def skewers(board: chess.Board) -> list[Skewer]:
     """Lines from a slider through an enemy piece to a cheaper or equal enemy piece behind it.
 
-    The front piece must be the king or worth more than the slider, so the slider gains.
+    The front piece must be the king or worth more than the slider. The piece behind must be a
+    knight, bishop, rook or queen that the slider wins once the front piece moves: no other
+    defender, or worth more than the slider. No skewer counts on a mating board, or when the
+    skewered side is to move and takes the slider for free or for an even trade (G6c).
 
     Returns:
         Sorted by slider, then front.
     """
+    if board.is_checkmate():
+        return []
     out = []
     for color in (chess.WHITE, chess.BLACK):
         own = sorted(chess.SquareSet(board.occupied_co[color]))
         for slider in chess.SquareSet(board.occupied_co[not color]):
             kind = board.piece_type_at(slider)
-            if kind not in _SLIDERS:
+            if kind not in _SLIDERS or (board.turn == color and _taken(board, slider)):
                 continue
             for front in own:
                 if front not in board.attacks(slider):
@@ -320,6 +358,11 @@ def skewers(board: chess.Board) -> list[Skewer]:
                 for behind in own:
                     line = chess.SquareSet(chess.between(slider, behind))
                     if front not in line or not _rides(kind, slider, behind):
+                        continue
+                    if board.piece_type_at(behind) not in _TARGETS:
+                        continue
+                    guards = board.attackers(color, behind) - chess.SquareSet([front])
+                    if guards and _value(board, behind) <= _value(board, slider):
                         continue
                     if len(line & board.occupied) == 1 and (
                         _value(board, behind) <= _value(board, front)

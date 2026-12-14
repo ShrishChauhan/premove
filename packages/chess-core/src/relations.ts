@@ -304,13 +304,37 @@ function passed(chess: Chess): Chess {
 
 function threatenedOn(chess: Chess, color: Color): Hanging[] {
   if (chess.turn() !== color) return hangingOn(chess);
-  if (chess.inCheck()) return [];
-  return hangingOn(passed(chess));
+  if (!chess.inCheck()) return hangingOn(passed(chess));
+  let common: Map<Square, Hanging> | undefined;
+  for (const reply of chess.moves({ verbose: true })) {
+    const found = new Map(hangingOn(play(chess, reply)).map((h) => [h.square, h]));
+    const next = new Map<Square, Hanging>();
+    for (const [s, h] of common ?? found) {
+      const f = found.get(s);
+      if (f) next.set(s, f.gain < h.gain ? f : h);
+    }
+    common = next;
+    if (common.size === 0) return [];
+  }
+  return [...(common ?? new Map<Square, Hanging>()).values()].sort((a, b) =>
+    byIndex(a.square, b.square),
+  );
 }
 
 /**
- * Pieces of `color` the other side would win if it moved next. Empty when `color` is to move
- * and in check.
+ * The side to move can take the enemy piece on `s` and lose no material after SEE.
+ * @param chess - A position.
+ * @param s - The square of the enemy piece.
+ */
+function takenOn(chess: Chess, s: Square): boolean {
+  if (chess.get(s)?.color !== other(chess.turn())) return false;
+  return captures(chess, s).some((m) => gainOf(m) - seeOn(play(chess, m), s) >= 0);
+}
+
+/**
+ * Pieces of `color` the other side would win if it moved next. When `color` is to move and in
+ * check, a piece counts when the other side still wins it after every legal reply, with the
+ * smallest gain. Empty after checkmate.
  * @param fen - Any position.
  * @param color - The side whose pieces are checked.
  */
@@ -318,6 +342,7 @@ export const threatened = (fen: string, color: Color) => threatenedOn(new Chess(
 
 /**
  * Every pin of both sides: a slider, one enemy piece, then a more valuable enemy piece.
+ * A pawn counts as pinned only to its king.
  * @param fen - Any position.
  */
 export function pins(fen: string): Pin[] {
@@ -334,6 +359,7 @@ export function pins(fen: string): Pin[] {
         const blockers = line.filter((t) => chess.get(t));
         const pinned = blockers[0];
         if (blockers.length !== 1 || !pinned || chess.get(pinned)?.color !== color) continue;
+        if (chess.get(pinned)?.type === "p" && chess.get(behind)?.type !== "k") continue;
         if (value(chess, behind) > value(chess, pinned))
           out.push({ pinner, pinned, behind, color });
       }
@@ -374,7 +400,8 @@ export function discovered(fen: string, uci: string): Discovered[] {
 }
 
 /**
- * Pieces that attack two or more enemy pieces that are the king, worth more, or loose.
+ * Pieces that attack two or more enemy pieces that are the king, worth more, or loose. A fork
+ * is dropped when the forked side is to move and takes the forker for free or for an even trade.
  * @param fen - Any position.
  */
 export function forks(fen: string): Fork[] {
@@ -389,7 +416,8 @@ export function forks(fen: string): Fork[] {
           chess.get(t)?.color === other(color) &&
           (chess.get(t)?.type === "k" || value(chess, t) > worth || loose.has(t)),
       );
-      if (targets.length >= 2) out.push({ square, targets, color });
+      if (targets.length < 2 || (chess.turn() !== color && takenOn(chess, square))) continue;
+      out.push({ square, targets, color });
     }
   }
   return out.sort((a, b) => byIndex(a.square, b.square));
@@ -397,22 +425,31 @@ export function forks(fen: string): Fork[] {
 
 /**
  * A slider attacks the king or a piece worth more, and a cheaper or equal piece stands behind.
+ * The piece behind is a knight, bishop, rook or queen the slider wins once the front piece
+ * moves: no other defender, or worth more than the slider. No skewer counts on a mating board,
+ * or when the skewered side is to move and takes the slider for free or for an even trade.
  * @param fen - Any position.
  */
 export function skewers(fen: string): Skewer[] {
   const chess = new Chess(fen);
   const out: Skewer[] = [];
+  if (chess.isCheckmate()) return out;
   for (const color of ["w", "b"] as Color[]) {
     const own = squares(chess, color);
     for (const slider of squares(chess, other(color))) {
       const kind = chess.get(slider)?.type;
       if (!kind || !SLIDERS.includes(kind)) continue;
+      if (chess.turn() === color && takenOn(chess, slider)) continue;
       for (const front of own) {
         if (!attacks(chess, slider).includes(front)) continue;
         if (value(chess, front) <= value(chess, slider)) continue;
         for (const behind of own) {
           const line = between(slider, behind);
           if (!line.includes(front) || !rides(kind, slider, behind)) continue;
+          const back = chess.get(behind)?.type;
+          if (!back || !TARGETS.includes(back)) continue;
+          const guards = attackers(chess, color, behind).filter((g) => g !== front);
+          if (guards.length > 0 && value(chess, behind) <= value(chess, slider)) continue;
           const blockers = line.filter((t) => chess.get(t));
           if (blockers.length === 1 && value(chess, behind) <= value(chess, front))
             out.push({ slider, front, behind, color });
