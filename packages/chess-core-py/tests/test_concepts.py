@@ -118,10 +118,10 @@ def test_mirrored_board_gives_the_mirrored_facts(case: dict[str, Any]) -> None:
 REACH = read_cases("concepts.json", "reach")
 
 
-def reach(board: chess.Board, case: dict[str, Any], color: bool) -> int | None:
+def reach(board: chess.Board, case: dict[str, Any], color: bool, safe: bool = False) -> int | None:
     if "square" in case:
-        return k.square_reach(board, color, chess.parse_square(case["square"]))
-    return k.file_reach(board, color, chess.FILE_NAMES.index(case["file"]))
+        return k.square_reach(board, color, chess.parse_square(case["square"]), safe=safe)
+    return k.file_reach(board, color, chess.FILE_NAMES.index(case["file"]), safe=safe)
 
 
 @pytest.mark.parametrize("case", REACH, ids=names(REACH))
@@ -137,6 +137,44 @@ def test_mirrored_board_gives_the_same_reach(case: dict[str, Any]) -> None:
         mirrored["square"] = mirror_square(case["square"])
     board = chess.Board(case["fen"]).mirror()
     assert reach(board, mirrored, case["color"] != "w") == case["reach"]
+
+
+SEE = read_cases("concepts.json", "see")
+SAFE = read_cases("concepts.json", "safe_reach")
+
+
+@pytest.mark.parametrize("case", SEE, ids=names(SEE))
+def test_see_matches_the_fixture(case: dict[str, Any]) -> None:
+    board = chess.Board(case["fen"])
+    assert k.see(board, chess.parse_square(case["square"]), case["color"] == "w") == case["see"]
+    mirrored = mirror_square(case["square"])
+    assert k.see(board.mirror(), chess.parse_square(mirrored), case["color"] != "w") == case["see"]
+
+
+@pytest.mark.parametrize("case", SAFE, ids=names(SAFE))
+def test_safe_reach_matches_the_fixture(case: dict[str, Any]) -> None:
+    board, color = chess.Board(case["fen"]), case["color"] == "w"
+    assert reach(board, case, color) == case["reach"]
+    assert reach(board, case, color, safe=True) == case["safe_reach"]
+    mirrored = dict(case)
+    if "square" in case:
+        mirrored["square"] = mirror_square(case["square"])
+    assert reach(board.mirror(), mirrored, not color, safe=True) == case["safe_reach"]
+
+
+def test_safe_knight_route_needs_a_safe_step() -> None:
+    # The only route to the d5 outpost steps on c3, where the f6 bishop takes for free.
+    board = chess.Board("4k3/8/5b2/8/4P3/8/8/1N2K3 w - - 0 1")
+    route = k.Route(chess.B1, chess.C3, chess.D5, chess.WHITE)
+    assert k.knight_routes(board) == [route]
+    assert k.knight_routes(board, safe=True) == []
+
+
+def test_safe_usable_file_needs_a_safe_square() -> None:
+    # The rook reaches the d-file only on d3, where the e5 knight takes it.
+    board = chess.Board("k7/8/8/4n3/8/7R/8/K7 w - - 0 1")
+    assert k.SideFile(3, chess.WHITE) in k.usable_open_files(board)
+    assert k.SideFile(3, chess.WHITE) not in k.usable_open_files(board, safe=True)
 
 
 def test_rim_outposts_sort_last() -> None:

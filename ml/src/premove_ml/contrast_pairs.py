@@ -1,7 +1,8 @@
 """Contrasting pairs of concept positions, picked offline, with a labelled check (G5h).
 
 Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.md`. Round 2
-adds the quiet filter (`plans/g5h2-quiet-pairs.md`).
+adds the quiet filter (`plans/g5h2-quiet-pairs.md`). G5i adds safe reach as an option
+(`plans/g5i-safe-reach.md`). Its gate failed, so the picker keeps plain reach.
 Position A holds a concept that matters. Position B holds the same kind of concept, and it
 does not matter. The split uses the label-round meaning pass and concept reach (G5f), not the
 G5g relevance probe, whose gate failed. No engine runs here.
@@ -224,52 +225,60 @@ def grade(board: chess.Board, kind: str, text: str, reach: int | None) -> tuple[
     return "", ""
 
 
-def _pawn_reach(board: chess.Board, color: chess.Color, square: chess.Square) -> int | None:
+def _pawn_reach(
+    board: chess.Board, color: chess.Color, square: chess.Square, safe: bool = False
+) -> int | None:
     """Fewest moves for an enemy piece to land on a pawn, up to 3. Pawns do not count.
 
     Knights and bishops as `square_reach` counts them, rooks and queens by the same route
-    rule, and the king by plain distance.
+    rule, and the king by plain distance. `safe` (G5i) uses safe reach, and the king only
+    takes a pawn the other side does not defend.
     """
     enemy, target = not color, chess.BB_SQUARES[square]
     heavy = board.pieces(chess.ROOK, enemy) | board.pieces(chess.QUEEN, enemy)
-    values = [concepts.square_reach(board, enemy, square)]
+    values = [concepts.square_reach(board, enemy, square, safe)]
     values += [
-        concepts._piece_reach(board, s, board.piece_type_at(s) or chess.ROOK, enemy, target)
+        concepts._piece_reach(board, s, board.piece_type_at(s) or chess.ROOK, enemy, target, safe)
         for s in heavy
     ]
     king = board.king(enemy)
-    if king is not None and chess.square_distance(king, square) <= concepts.REACH_CAP:
+    near = king is not None and chess.square_distance(king, square) <= concepts.REACH_CAP
+    if king is not None and near and (not safe or concepts._arrives_safely(board, king, square)):
         values.append(chess.square_distance(king, square))
     known = [v for v in values if v is not None]
     return min(known) if known else None
 
 
-def _found(board: chess.Board) -> list[tuple[str, str, int | None]]:
-    """Every concept of the six kinds as (kind, text, reach). Raw lists, reach not applied."""
+def _found(board: chess.Board, safe: bool = False) -> list[tuple[str, str, int | None]]:
+    """Every concept of the six kinds as (kind, text, reach). Raw lists, reach not applied.
+
+    `safe` gives safe reach (G5i). Its gate failed, so the picker keeps plain reach.
+    """
     sq, f = chess.square_name, chess.FILE_NAMES
     out: list[tuple[str, str, int | None]] = []
     for h in concepts.holes(board):
-        reach = concepts.square_reach(board, not h.color, h.square)
+        reach = concepts.square_reach(board, not h.color, h.square, safe)
         out.append(("hole", f"{_side(h.color)} hole {sq(h.square)}", reach))
     for o in concepts.outposts(board):
         held = f" with its {chess.piece_name(o.piece)}" if o.piece else ""
         rim = " on the rim" if o.rim else ""
         text = f"{_side(o.color)} outpost {sq(o.square)}{held}{rim}"
-        out.append(("outpost", text, concepts.square_reach(board, o.color, o.square)))
+        out.append(("outpost", text, concepts.square_reach(board, o.color, o.square, safe)))
     for half in concepts.half_open_files(board):
         text = f"{_side(half.color)} half-open file {f[half.file]}"
-        out.append(("half_open_file", text, concepts.file_reach(board, half.color, half.file)))
+        reach = concepts.file_reach(board, half.color, half.file, safe)
+        out.append(("half_open_file", text, reach))
     for file in concepts.open_files(board):
         for color in chess.COLORS[::-1]:
             text = f"{_side(color)} open file {f[file]}"
-            out.append(("open_file", text, concepts.file_reach(board, color, file)))
+            out.append(("open_file", text, concepts.file_reach(board, color, file, safe)))
     for kind, pawns in (
         ("isolated", concepts.isolated_pawns(board)),
         ("backward", concepts.backward_pawns(board)),
     ):
         for p in pawns:
             text = f"{_side(p.color)} {NAMES[kind]} {sq(p.square)}"
-            out.append((kind, text, _pawn_reach(board, p.color, p.square)))
+            out.append((kind, text, _pawn_reach(board, p.color, p.square, safe)))
     return out
 
 

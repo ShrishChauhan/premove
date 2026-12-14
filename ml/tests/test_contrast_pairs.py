@@ -9,6 +9,7 @@ import pytest
 from premove_ml.contrast_pairs import (
     Candidate,
     Pair,
+    _pawn_reach,
     balanced,
     band,
     candidates,
@@ -59,6 +60,19 @@ def test_a_rook_or_king_near_the_pawn_puts_it_in_reach() -> None:
     king = chess.Board("8/1p3ppp/8/p3k3/3P4/8/PP3PPP/6K1 w - - 0 1")
     found = [c for c in candidates(king) if c.text == "White isolated pawn d4"]
     assert found[0].reach == 1
+
+
+@pytest.mark.parametrize(
+    "fen",
+    [
+        "4k3/8/4q3/8/8/8/P7/R3K3 b - - 0 1",  # Pair 27: Qxa2 Rxa2.
+        "8/8/8/8/8/1k6/P7/R3K3 b - - 0 1",  # The king never takes a defended pawn.
+    ],
+)
+def test_a_capture_that_loses_material_does_not_reach_the_pawn(fen: str) -> None:
+    board = chess.Board(fen)
+    assert _pawn_reach(board, chess.WHITE, chess.A2) == 1
+    assert _pawn_reach(board, chess.WHITE, chess.A2, safe=True) is None
 
 
 def test_a_reached_file_in_a_sparse_endgame_is_neither() -> None:
