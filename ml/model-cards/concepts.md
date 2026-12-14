@@ -346,3 +346,32 @@ Plan: `plans/g5j-concept-use.md`, from `plans/research-c3-concept-use.md`. Offli
 - Levers: 53 of 63 levers on the labelled boards (84%) have use score 0. Engine lines rarely play them in 10 plies.
 - Decision (from the plan): concepts stay ungated. Relevance work stops until a label round adds 30 or more not-meaningful findings.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.concept_use --audit <sts/label-audit-v1> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.
+
+## King routes (G5k)
+Plan: `plans/g5k-king-activity.md`, from `plans/research-c3-king-activity.md`. Python only. No engine.
+- `king_reach`: the fewest king moves to a square, up to 4. Stops are empty and no enemy piece attacks them once the king leaves. The last square is empty or holds a loose enemy pawn, checked by the G5i arrival test.
+- Entry square: in the enemy half, empty or an enemy pawn, king reach 4 or less. It is on or next to an enemy pawn, or on an enemy hole by pawns alone.
+- `king_routes`: with no queen on the board, a king step that lowers reach to an entry square by one. One route per step, to the nearest entry square.
+- New finding kind `king_route` in the label guide and the independent rule check.
+- STS11 in the v6 EPD has 70 positions, not the 100 of the source. Of these, 41 have queens off. Of the best moves, 63 are king moves.
+
+| STS11 king activity | Positions | Best | Others | Lift |
+|---|---|---|---|---|
+| All (gated) | 70 | 15.7% | 0.8% | 20.6 |
+| Queens off | 41 | 26.8% | 1.3% | 20.5 |
+| Queens off, against other king moves only | 41 | 26.8% | 10.9% | 2.5 |
+
+| Gate (fixed before the run) | Result | Verdict |
+|---|---|---|
+| STS11 best rate 40% or more | 15.7% (11 of 70) | fail |
+| STS11 lift 3 or more | 20.6 | pass |
+| G5d position 50 gets a route to e4 | no route | fail |
+
+- Result: fail.
+- The queens rule caps the best rate at 41 of 70 (59%). Even on the 41, routes reach 26.8%.
+- The 30 queens-off misses: 20 have no entry square within 4 king moves. In 5 the best move is not a king move. In 5 the king move brings no entry square nearer.
+- Against other king moves the lift falls to 2.5 times. Much of the high lift comes from king moves alone, as the plan's risk said.
+- Position 50 cannot pass as written. Both queens are on, and Black's king already stands on e4 (reach 0). It is a king hunt, not an endgame entry. With the queens removed, the routes aim at g3 and g4.
+- On the 50 G5d positions: 22 king routes on 9 positions. 19 positions have queens off.
+- Decision (from the plan): `king_reach` stays a fact the coach can state, such as "the king reaches d5 in three moves". No TypeScript port. `king_route` stays in the label sheet for a later round.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.sts_agreement`.

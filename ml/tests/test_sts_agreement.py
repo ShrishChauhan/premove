@@ -91,6 +91,20 @@ def test_gains_lever_for_sts1() -> None:
     assert not gains(board, "e1d2", "STS1")
 
 
+KING_WALK = "8/8/8/2p5/8/8/8/K6k w - - 0 1"
+"""Kings only and a Black c5 pawn. Ka2 and Kb2 bring the king nearer to b5, c5 and d5."""
+
+
+def test_gains_king_route_for_sts11() -> None:
+    board = chess.Board(KING_WALK)
+    assert gains(board, "a1a2", "STS11")
+    assert not gains(board, "a1b1", "STS11")
+
+
+def test_describe_names_king_routes() -> None:
+    assert "White king route a1-b2 to entry b5" in describe(chess.Board(KING_WALK))
+
+
 def test_describe_names_routes_and_levers() -> None:
     lines = describe(chess.Board("4k3/8/8/3p4/8/2P1P3/1N6/4K3 w - - 0 1"))
     assert "White lever e3-e4" in lines
@@ -107,7 +121,7 @@ def test_theme_rates_and_lift() -> None:
     assert out["STS2"]["best_rate"] == 0.5
     assert out["STS2"]["other_rate"] == pytest.approx(0.1)
     assert out["STS2"]["lift"] == pytest.approx(5.0)
-    assert set(GATED) == {"STS2", "STS3", "STS14"}
+    assert set(GATED) == {"STS2", "STS3", "STS11", "STS14"}
 
 
 def test_describe_names_findings_in_words() -> None:

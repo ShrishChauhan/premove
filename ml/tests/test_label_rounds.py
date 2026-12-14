@@ -61,6 +61,26 @@ def test_the_rule_check_agrees_on_routes_and_levers(fen: str) -> None:
     assert rule_findings(chess.Board(fen)) == set(findings(chess.Board(fen)))
 
 
+ENDGAMES = [
+    "8/8/8/2p5/8/8/8/K6k w - - 0 1",
+    "8/5pk1/6p1/3K4/8/6P1/5P2/8 w - - 0 1",
+    "8/p4k2/1p6/2p1K3/2P5/1P6/P7/8 w - - 0 1",
+    "2r3k1/5pp1/4p2p/3pP3/3P4/5N2/5PPP/2R3K1 b - - 0 30",
+]
+
+
+@pytest.mark.parametrize("fen", ENDGAMES)
+def test_the_rule_check_agrees_on_king_routes(fen: str) -> None:
+    assert rule_findings(chess.Board(fen)) == set(findings(chess.Board(fen)))
+
+
+def test_the_rule_check_names_a_king_route_only_with_queens_off() -> None:
+    found = rule_findings(chess.Board("8/8/8/2p5/8/8/8/K6k w - - 0 1"))
+    assert ("king_route", "White king route a1-a2 to entry b5") in found
+    found = rule_findings(chess.Board("6nq/6pp/8/2p5/8/8/8/K6k w - - 0 1"))
+    assert not any(kind == "king_route" for kind, _ in found)
+
+
 def test_a_false_finding_is_incorrect_and_unsure() -> None:
     board = chess.Board(CARLSBAD)
     out = label(board, "isolated", "White isolated pawn d4")
