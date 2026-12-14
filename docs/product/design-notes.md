@@ -356,3 +356,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) G5m: the finding model fails its gate by small margins. Piece count still explains most of Shrish's labels. Concepts stay ungated.
 - (Dec 14) Public annotation text: Shrish accepts the licence risk. Training and labels only, text deleted after tagging, never shown. Puzzle themes become the second key for tactic facts.
 - (Dec 14) G6a: MATE strategy text is a rule template. The move type sets the group, a random sentence fills it. MATE dropped as a label prior.
+- (Dec 14) G6b: puzzle themes fail as the second key for relation facts. Reads blame our facts first: checking forks, forceless pins and skewers. Fix list in the plan.
