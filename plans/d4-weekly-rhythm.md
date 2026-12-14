@@ -51,7 +51,7 @@ None.
 
 ## Size
 
-About 330 code and test lines, plus the generated client. One PR.
+About 315 code lines and 285 test lines, plus the generated client and docs. One PR: the code half stays under 400, and an API route with no screen would ship nothing.
 
 ## Checks
 
@@ -77,7 +77,7 @@ About 330 code and test lines, plus the generated client. One PR.
 5. Security: pass. The route takes `CurrentUser` and reads only the caller's rows. The authz test covers it. No client database access.
 6. Tests: pass. Named above. The week rules are tested before the route.
 7. Done means: pass. Each check has a command.
-8. Size: pass. About 330 lines.
+8. Size: pass. About 315 code lines. Tests add 285.
 9. No speculative code: pass. No target history, no cache, no new log.
 10. Plain language: pass. No decision is open. Choices made are listed below.
 11. Docs: pass. Listed above.
@@ -90,4 +90,4 @@ About 330 code and test lines, plus the generated client. One PR.
 
 ## Status
 
-Built on `feat/weekly-rhythm`.
+Built on `feat/weekly-rhythm`. Local checks pass: ruff, mypy, the 13 pure week tests, the route and authz walks, web typecheck, lint, format and 14 vitest tests. Database tests (route, authz, no-Lichess cases) run in CI. Docker stayed off. No screenshots: no local dev server.

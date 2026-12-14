@@ -355,3 +355,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) Outside human testers deferred by Shrish until the queued ideas are built and tested. Gates use Claude labels plus his sampled audits.
 - (Dec 14) G5m: the finding model fails its gate by small margins. Piece count still explains most of Shrish's labels. Concepts stay ungated.
 - (Dec 14) Shrish lifts the Phase F hold for design screens only, the D rows in plans/design-queue.md. Other Phase F work stays on hold.
+- (Dec 14) D4 weekly rhythm: home shows the v1 knight journey. One hop per completed session, Monday weeks, weeks kept as a total, no day streak. Guard: the short-session share query.
