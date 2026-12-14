@@ -346,3 +346,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 14) Research loops split: the research loop runs ML and detector research only. Product, UI/UX and engagement research runs in the design loop.
 - (Dec 14) Safe reach plan: reach counts a piece only if it keeps its material on arrival and on the way (SEE). Queued above the pair differential plan.
 - (Dec 14) G5h round 3: the one-story check and wide reach fix board B. Board A still rewards losing trades. Contrasting pairs stop offline.
+- (Dec 14) G5j: engine lines never use a not-meaningful finding, but miss half the good ones. Concepts stay ungated.
