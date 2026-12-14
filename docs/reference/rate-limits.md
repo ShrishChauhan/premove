@@ -37,6 +37,7 @@ Every API route and the limits that apply to it. Recheck this table when a route
 | `GET /push/key` | Session | Per user | `push/router.py` |
 | `PUT /push/subscription` | Session | Per user. 4 KB body | `push/router.py` |
 | `GET /sessions/today` | Session | Per user | `sessions/router.py` |
+| `GET /sessions/week` | Session | Per user | `sessions/router.py` |
 | `POST /sessions/{session_id}/attempts` | Session | Per user | `sessions/router.py` |
 | `POST /sessions/{session_id}/complete` | Session | Per user | `sessions/router.py` |
 | `POST /sessions/{session_id}/start` | Session | Per user | `sessions/router.py` |

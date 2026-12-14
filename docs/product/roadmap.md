@@ -36,6 +36,7 @@ See ml-plan.md: theme classifier, think-time model, blunder-risk model, grounded
 - Session plans: docs/product/phase-d-decisions.md and docs/product/phase-e-decisions.md (written Oct 22).
 
 ## Phase F: Launch (1-2 weeks)
+- Hold (Dec 7): Phase F waits. Since Dec 14 the hold is lifted for design screens only, the D rows in `plans/design-queue.md`. Other Phase F work stays on hold.
 - Design polish pass before the first deploy: hero animation, page transitions, final visuals (docs/product/design-approach.md).
 - Deploy to Cloudflare + Oracle free VM; backups; monitoring.
 - Load test; security checks (authorization tests).

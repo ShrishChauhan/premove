@@ -113,6 +113,7 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("GET", "/push/key"): Case(get("/push/key"), 404),
     ("PUT", "/push/subscription"): Case(put("/push/subscription", SUBSCRIPTION), 204),
     ("GET", "/sessions/today"): Case(get("/sessions/today"), 200),
+    ("GET", "/sessions/week"): Case(get("/sessions/week"), 200),
     ("POST", "/sessions/{session_id}/start"): Case(post(f"/sessions/{SOME_ID}/start"), 404),
     ("POST", "/sessions/{session_id}/attempts"): Case(
         post(f"/sessions/{SOME_ID}/attempts", ATTEMPT), 404

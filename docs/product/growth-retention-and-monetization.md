@@ -49,6 +49,21 @@ Critics say Duolingo users maintain streaks instead of learning and mistake the 
 - Product-market fit: Sean Ellis test, 40%+ "very disappointed".
 - Transfer rate: share of trained ideas later applied correctly in real games (our moat).
 
+**Guard for the weekly knight journey (D4):** each completed session is one hop, so a hop could reward rushing. Watch the weekly share of short sessions. A short session is a completed session with under 3 minutes of item time. `attempts.time_ms` already holds each item's time, so nothing new is logged. Compare 4 weeks before and after D4 ships. The guard fails when the share rises past its pre-release week-to-week range. Then a hop needs a minimum, such as one solved item.
+
+```sql
+SELECT date_trunc('week', s.completed_at) AS week,
+       count(*) AS sessions,
+       round(avg((t.ms < 180000)::int), 3) AS short_share
+FROM sessions s
+CROSS JOIN LATERAL (
+  SELECT coalesce(sum(a.time_ms), 0) AS ms FROM attempts a WHERE a.session_id = s.id
+) t
+WHERE s.status = 'completed'
+GROUP BY 1
+ORDER BY 1;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

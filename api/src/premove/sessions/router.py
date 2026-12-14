@@ -1,4 +1,4 @@
-"""Session routes: today's training session for the signed-in user, and its progress."""
+"""Session routes: today's training session for the signed-in user, its progress, and the week."""
 
 from datetime import UTC, datetime
 from typing import Annotated
@@ -17,8 +17,9 @@ from premove.sessions.progress import (
     save_attempt,
     start_session,
 )
-from premove.sessions.schemas import AttemptBody, SessionStatus, TodaySession
+from premove.sessions.schemas import AttemptBody, SessionStatus, TodaySession, WeekRhythm
 from premove.sessions.today import SetupMissing, local_day, today_session
+from premove.sessions.week import load_week
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -59,6 +60,21 @@ async def get_today(
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
     return entry
+
+
+@router.get("/week", responses={409: {"description": "Setup not done"}})
+async def get_week(user: CurrentUser, db: Db, now: Now) -> WeekRhythm:
+    """Return the user's weekly knight journey: hops this week, weeks kept, the fresh start.
+
+    Each completed session is one hop. A week starts on Monday in the user's timezone.
+
+    Raises:
+        HTTPException: 409 when the user has not finished setup.
+    """
+    try:
+        return await load_week(db, user.user_id, now)
+    except SetupMissing as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 @router.post("/{session_id}/start", responses=PROGRESS_ERRORS)
