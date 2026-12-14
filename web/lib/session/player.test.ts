@@ -7,6 +7,8 @@ import {
   attemptResult,
   hintText,
   initPlayer,
+  markedSquares,
+  moveLocked,
   type PlayerAction,
   playerReducer,
   type PlayerState,
@@ -225,6 +227,14 @@ describe("hints", () => {
     expect(hintText(forcing)).toBe("Which checks and captures do you have?");
   });
 
+  // One wrong try: a move the engine refutes, then back to the board.
+  const wrongTry = (state: PlayerState) =>
+    run(state, move("f2f3"), after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]), {
+      type: "retry",
+    });
+  const toStep2 = (target: string, lines: Line[]) =>
+    run(playing({ solution_uci: [target] }, lines), HINT, { type: "threat-searched" }, HINT);
+
   it("follows the ladder up to 3 and makes the solve not correct", () => {
     const solved = (target: string, lines: Line[]) => {
       let state = run(playing({ solution_uci: [target] }, lines), HINT, {
@@ -232,8 +242,9 @@ describe("hints", () => {
       });
       expect(hintText(state)).toBe("Which of your pieces does the least?");
       state = run(state, HINT);
-      expect(hintText(state)).toBe(`What can your pawn on ${target.slice(0, 2)} do?`);
-      state = run(state, HINT, HINT);
+      const from = target.slice(0, 2);
+      expect(hintText(state)).toBe(`Your pawn on ${from} is marked. What can it do?`);
+      state = run(wrongTry(state), HINT);
       expect(state.hintsUsed).toBe(3);
       return state;
     };
@@ -243,6 +254,45 @@ describe("hints", () => {
     expect(hintText(solved("c2c4", START_LINES))).toBe("The engine plays 1. c4.");
     const state = run(second, move("d2d4"));
     expect(attemptResult(state)).toMatchObject({ correct: false, hints_used: 3 });
+  });
+
+  it("locks step 3 until one wrong try after step 2", () => {
+    const step2 = toStep2("d2d4", START_LINES);
+    expect(moveLocked(step2)).toBe(true);
+    expect(run(step2, HINT)).toBe(step2);
+    const tried = wrongTry(step2);
+    expect(moveLocked(tried)).toBe(false);
+    expect(run(tried, HINT).hintsUsed).toBe(3);
+  });
+
+  it("does not count a wrong try made before step 2", () => {
+    const early = run(wrongTry(playing({ solution_uci: ["d2d4"] }, START_LINES)), HINT, {
+      type: "threat-searched",
+    });
+    const step2 = run(early, HINT);
+    expect(step2.hintsUsed).toBe(2);
+    expect(moveLocked(step2)).toBe(true);
+    expect(run(step2, HINT).hintsUsed).toBe(2);
+  });
+
+  it("marks the piece at step 2 and the move at step 3", () => {
+    const step2 = toStep2("d2d4", START_LINES);
+    expect(markedSquares(step2)).toEqual(["d2"]);
+    expect(markedSquares(run(wrongTry(step2), HINT))).toEqual(["d2", "d4"]);
+    expect(markedSquares(playing({}, START_LINES))).toEqual([]);
+  });
+
+  it("marks the threat square at step 2 when step 1 found a threat", () => {
+    const state = run(
+      playing({ solution_uci: ["d2d4"] }, START_LINES),
+      HINT,
+      { type: "threat-searched", threat: THREAT },
+      HINT,
+    );
+    expect(markedSquares(state)).toEqual(["d2", "d1"]);
+    expect(hintText(state)).toBe(
+      "Your pawn on d2 is marked. So is d1, where they threaten Rd1#. What can it do?",
+    );
   });
 
   it("shows no hint text before a hint", () => {
@@ -274,6 +324,19 @@ describe("skip and the close item", () => {
     expect(state.phase).toEqual({ name: "threat-pending" });
     state = run(state, { type: "threat-searched" });
     expect(state).toMatchObject({ hintsUsed: 1, phase: { name: "move" } });
+  });
+
+  it("starts the step 3 lock again when a wrong move reaches step 2", () => {
+    const wrong = (state: PlayerState) =>
+      run(state, move("f2f3"), after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]), {
+        type: "retry",
+      });
+    let state = run(wrong(playing({ role: "close" }, START_LINES)), { type: "threat-searched" });
+    state = wrong(state);
+    expect(state).toMatchObject({ hintsUsed: 2, wrongTries: 2 });
+    expect(moveLocked(state)).toBe(true);
+    state = wrong(state);
+    expect(state).toMatchObject({ hintsUsed: 3, wrongTries: 3 });
   });
 });
 

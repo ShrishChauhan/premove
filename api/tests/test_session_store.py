@@ -213,18 +213,20 @@ async def insert_attempt(
     correct: bool,
     created_at: datetime,
     skipped: bool = False,
+    hints_used: int = 0,
 ) -> None:
     await db.execute(
         text(
             "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms,"
             " skipped, created_at)"
-            " VALUES (:user_id, :session_id, :item_id, :correct, 0, 1000, :skipped, :at)"
+            " VALUES (:user_id, :session_id, :item_id, :correct, :hints, 1000, :skipped, :at)"
         ),
         {
             "user_id": user_id,
             "session_id": session_id,
             "item_id": item_id,
             "correct": correct,
+            "hints": hints_used,
             "skipped": skipped,
             "at": created_at,
         },
@@ -446,6 +448,50 @@ async def test_solved_items_keep_the_newest_correct_attempt(db: AsyncConnection)
     assert (item.epd, item.solution_uci) == (EPD_AFTER_E4, ("e7e5",))
 
 
+async def test_an_item_solved_at_step_3_returns_after_3_days(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    due = await insert_puzzle_item(db, "p0001")
+    fresh = await insert_puzzle_item(db, "p0002")
+    retried = await insert_puzzle_item(db, "p0003")
+    for item_id, days in ((due, 4), (fresh, 1), (retried, 5)):
+        session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
+        await insert_attempt(
+            db,
+            user_id,
+            session_id,
+            item_id,
+            correct=False,
+            created_at=hours_ago(24 * days),
+            hints_used=3,
+        )
+    # A newer attempt below step 3 ends the return.
+    session_id = await insert_session(db, user_id, DAY - timedelta(days=2), [retried])
+    await insert_attempt(
+        db, user_id, session_id, retried, correct=False, created_at=hours_ago(48), hints_used=1
+    )
+
+    (item,) = (await load_inputs(db, user_id, DAY)).returning
+
+    assert (item.item_id, item.source, item.last_solved_at) == (
+        due,
+        "lichess_puzzle",
+        hours_ago(96),
+    )
+    assert (item.epd, item.solution_uci) == (EPD_AFTER_E4, ("e7e5",))
+
+
+async def test_another_users_step_3_attempt_does_not_return(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    other_id, _ = await insert_user(db, "hikaru")
+    item_id = await insert_puzzle_item(db, "p0001")
+    session_id = await insert_session(db, other_id, DAY - timedelta(days=5), [item_id])
+    await insert_attempt(
+        db, other_id, session_id, item_id, correct=False, created_at=hours_ago(120), hints_used=3
+    )
+
+    assert (await load_inputs(db, user_id, DAY)).returning == ()
+
+
 async def test_used_puzzles_come_from_the_last_180_days(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     other_id, _ = await insert_user(db, "hikaru")
@@ -653,7 +699,7 @@ async def test_recent_moves_without_owner_moves_count_no_games(db: AsyncConnecti
     assert await recent_moves(db, user_id) == RecentMoves(games=0, moves=())
 
 
-async def test_load_inputs_runs_seven_queries(db: AsyncConnection) -> None:
+async def test_load_inputs_runs_eight_queries(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON, rating=1500)
     await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
@@ -662,7 +708,7 @@ async def test_load_inputs_runs_seven_queries(db: AsyncConnection) -> None:
     with counted(db) as statements:
         await load_inputs(db, user_id, DAY)
 
-    assert len(statements) == 7
+    assert len(statements) == 8
 
 
 # save_session

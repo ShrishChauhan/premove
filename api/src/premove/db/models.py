@@ -519,6 +519,7 @@ class Attempt(Base):
     session_id: Mapped[UUID] = mapped_column(index=True)
     item_id: Mapped[UUID] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
     correct: Mapped[bool]
+    # The hint ladder step reached: 0 none, 1 coach question, 2 marked squares, 3 the move.
     hints_used: Mapped[int]
     time_ms: Mapped[int]
     # The user chose to skip the item. A skip is left out of the rating estimate.
