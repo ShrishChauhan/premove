@@ -229,7 +229,7 @@ Plan: `plans/g5h2-quiet-pairs.md`. Both boards of a pair must be quiet. The pair
 - Each position counts once, under the first check it fails. The filter removes 2432 of 2891 (84%).
 - 30 pairs from 459 quiet positions, seed 1: 8 hole, 7 outpost, 1 half-open file, 0 open file, 7 isolated, 7 backward.
 - Claude read every pair as boards (`ml/data/contrast-pairs-v2/review.json`). 24 of 30 clear (80%). Gate fail at 85%.
-- Board A with a bigger story fell from 6 pairs to 3: a knight attack on a king, a pin on a king's file and a kingside melee.
+- Board A with a bigger story fell from 6 pairs to 3. They hold a knight attack on a king, a pin on a king's file and a kingside melee.
 - Two new failures come from reach on board B. Reach ignores castling (pair 3). It also ignores an own piece that steps off the line (pair 18).
 - One pair holds two pawn endings, where every pawn counts (pair 28).
 - No audit sample. The gate failed, so Shrish's round 1 sample stays the open one.
