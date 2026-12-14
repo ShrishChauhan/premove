@@ -38,6 +38,16 @@ test("the leak card states the count with its games and total, and shows the boa
   );
 });
 
+test.each([
+  ["missed-capture", "free captures left on the board in 21 of 46 games"],
+  ["missed-mate", "mates left on the board in 21 of 46 games"],
+] as const)("the %s leak names the chance, not the failure", (id, text) => {
+  const leak = GOLDEN.leak.leak;
+  if (!leak) throw new Error("The golden report has a leak.");
+  render(<ReportCards report={{ ...GOLDEN, leak: { ...GOLDEN.leak, leak: { ...leak, id } } }} />);
+  expect(within(screen.getByTestId("report-leak")).getByText(text)).toBeTruthy();
+});
+
 test("each rate shows its percent and its count with total", () => {
   render(<ReportCards report={GOLDEN} />);
   const open = screen.getByTestId("rate-open");

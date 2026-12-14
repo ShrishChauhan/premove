@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { GameReceipt, receiptHeader } from "@/app/game-receipt";
 import { type GameReceipt as Receipt, getReceipt } from "@/lib/focus/receipt";
+import { FOCUS_CUE } from "@/lib/session/focus";
 
 vi.mock("@/lib/focus/receipt", () => ({ getReceipt: vi.fn() }));
 
@@ -31,10 +32,20 @@ test("a held receipt shows the move, the outcome and the sample", async () => {
   expect(card.textContent).toContain("Game receipt");
 });
 
-test("a missed receipt says Missed", async () => {
+test("a held receipt gives no next step", async () => {
+  vi.mocked(getReceipt).mockResolvedValue(RECEIPT);
+  render(<GameReceipt />);
+  await screen.findByTestId("game-receipt");
+  expect(screen.queryByTestId("receipt-next")).toBeNull();
+});
+
+test("a missed receipt says Not yet and gives the cue as the next step", async () => {
   vi.mocked(getReceipt).mockResolvedValue({ ...RECEIPT, outcome: "missed" });
   render(<GameReceipt />);
-  expect((await screen.findByTestId("receipt-outcome")).textContent).toBe("Missed");
+  expect((await screen.findByTestId("receipt-outcome")).textContent).toBe("Not yet");
+  expect(screen.getByTestId("receipt-next").textContent).toBe(
+    `Next game: ${FOCUS_CUE.when} ${FOCUS_CUE.then}`,
+  );
 });
 
 test("no receipt shows nothing", async () => {

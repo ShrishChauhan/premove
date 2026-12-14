@@ -117,3 +117,5 @@ class WeekRhythm(BaseModel):
     weeks_kept: int
     # Last week fell short of the target, the user trained before, and this week has no hop.
     fresh_start: bool
+    # Positions solved this week: correct, not skipped, before the hint shows the move (D4b).
+    solved: int

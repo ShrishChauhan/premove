@@ -125,7 +125,7 @@ export function SessionClient() {
     const text = {
       empty: "No session today yet. Play a few rated games, then come back.",
       completed: "Today's session is done.",
-      missed: "This session was missed.",
+      missed: "Yesterday's session has closed. Today's is ready.",
     }[status];
     return (
       <Message title={text}>

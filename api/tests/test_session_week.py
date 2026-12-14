@@ -9,8 +9,10 @@ from conftest import sign_in
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
+from test_session_store import insert_attempt, insert_puzzle_item, insert_session
 from test_sessions_today import set_up
 
+from premove.sessions.returns import MOVE_STEP
 from premove.sessions.router import utc_now
 from premove.sessions.schemas import WeekRhythm
 from premove.sessions.week import week_rhythm
@@ -27,8 +29,14 @@ def at(day: date, hour: int = 12) -> datetime:
     return datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
 
 
-def week(completed: list[datetime], *, target: int = 3, zone: str = "UTC") -> WeekRhythm:
-    return week_rhythm(completed, zone, NOW, target)
+def week(
+    completed: list[datetime],
+    *,
+    target: int = 3,
+    zone: str = "UTC",
+    solved: tuple[datetime, ...] = (),
+) -> WeekRhythm:
+    return week_rhythm(completed, zone, NOW, target, solved=solved)
 
 
 # The pure week rules
@@ -36,7 +44,7 @@ def week(completed: list[datetime], *, target: int = 3, zone: str = "UTC") -> We
 
 def test_no_sessions_start_on_a1() -> None:
     assert week([]) == WeekRhythm(
-        week_start=MONDAY, hops=0, target=3, weeks_kept=0, fresh_start=False
+        week_start=MONDAY, hops=0, target=3, weeks_kept=0, fresh_start=False, solved=0
     )
 
 
@@ -108,6 +116,24 @@ def test_a_session_after_now_counts_in_no_week() -> None:
     assert week([at(MONDAY + timedelta(weeks=1))]) == week([])
 
 
+def test_solved_counts_this_weeks_solves_only() -> None:
+    solves = (at(MONDAY - timedelta(days=1)), at(MONDAY), at(MONDAY + timedelta(days=1), 8))
+
+    assert week([], solved=solves).solved == 2
+
+
+def test_solved_follows_the_users_timezone() -> None:
+    # Sunday 20:00 UTC is Monday 01:30 in Kolkata, so the solve counts in the new week there.
+    late_sunday = (at(MONDAY - timedelta(days=1), hour=20),)
+
+    assert week([], zone="Asia/Kolkata", solved=late_sunday).solved == 1
+    assert week([], zone="UTC", solved=late_sunday).solved == 0
+
+
+def test_a_week_with_no_solves_counts_none() -> None:
+    assert week([at(MONDAY)], solved=(at(MONDAY - timedelta(weeks=1)),)).solved == 0
+
+
 # GET /sessions/week, real database
 
 
@@ -168,4 +194,31 @@ async def test_week_counts_own_completed_sessions(
         "target": 4,
         "weeks_kept": 0,
         "fresh_start": False,
+        "solved": 0,
     }
+
+
+async def test_week_counts_own_solves_without_the_move_step(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    other = await sign_in(db, api, username="Hikaru")
+    user_id = await sign_in(db, api)
+    await set_up(db, user_id)
+    items = [await insert_puzzle_item(db, f"w{n}") for n in range(5)]
+    mine = await insert_session(db, user_id, MONDAY, items)
+    theirs = await insert_session(db, other, MONDAY, items[:1])
+    await insert_attempt(db, other, theirs, items[0], correct=True, created_at=at(MONDAY))
+    await insert_attempt(db, user_id, mine, items[0], correct=True, created_at=at(MONDAY))
+    await insert_attempt(db, user_id, mine, items[1], correct=False, created_at=at(MONDAY))
+    await insert_attempt(
+        db, user_id, mine, items[2], correct=True, created_at=at(MONDAY), hints_used=MOVE_STEP
+    )
+    await insert_attempt(
+        db, user_id, mine, items[3], correct=True, created_at=at(MONDAY), hints_used=2
+    )
+    last_week = at(MONDAY - timedelta(days=2))
+    await insert_attempt(db, user_id, mine, items[4], correct=True, created_at=last_week)
+
+    response = await api.get("/sessions/week")
+
+    assert response.json()["solved"] == 2
