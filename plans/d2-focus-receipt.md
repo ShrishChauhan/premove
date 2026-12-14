@@ -119,4 +119,4 @@ About 230 API code lines and 150 web code lines, plus about 330 test lines, the 
 
 ## Status
 
-Planned. Self-review passed.
+Built on `feat/focus-receipt`. Local checks pass: ruff, mypy, the 16 pure receipt tests, the route walk in `test_auth.py` and the authz and no-Lichess coverage checks. Web typecheck, lint, format and 40 vitest tests pass. Database tests (route, authz, no-Lichess cases) run in CI. Docker stayed off. No screenshots: no local dev server. The 50-receipt audit is follow-up D2a.

@@ -42,7 +42,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
 | Training settings | The user's setup choices: cue time, session length and weekly target | `TrainingSettings`, `training_settings` |
-| Focus cue | One short instruction for the user's next real game | `focus_cue` |
+| Focus cue | One short if-then plan for the user's next real game, shown at the session end. Hanging pieces for now | `FOCUS_CUE` |
+| Game receipt | One move from a real game played after the first completed session where the focus cue came up, whether it held, and the sample beside it | `build_receipt`, `GameReceipt`, `GET /focus/receipt` |
 | Active user | A user with a `started` or `completed` session in the last 14 local days. Only active users get reminders and prewarms | `ACTIVE_DAYS` |
 | Focus | The training focus the user agreed to for 7 local days. One of the four own-game kinds. It steers the core items | `Focus`, `PlannerInput.focus`, `user_focus` |
 | Focus proposal | The focus kind that cost the user the most win chance in their newest 20 analyzed games. It needs at least 2 misses | `KindEvidence`, `rank` |

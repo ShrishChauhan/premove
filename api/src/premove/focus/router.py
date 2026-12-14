@@ -1,4 +1,4 @@
-"""Focus routes: the home status, the check-in turns, and saving the agreed focus."""
+"""Focus routes: home status, check-in turns, the agreed focus and the game receipt."""
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 
@@ -6,6 +6,7 @@ from premove.auth.dependencies import CurrentUser
 from premove.db.session import Db
 from premove.focus.checkin import check_in
 from premove.focus.proposal import evidence, source_for
+from premove.focus.receipt import build_receipt
 from premove.focus.schemas import (
     CheckInAnswer,
     FocusActive,
@@ -14,9 +15,18 @@ from premove.focus.schemas import (
     FocusProposal,
     FocusSaved,
     FocusStatus,
+    GameReceipt,
+    ReceiptAnswer,
 )
-from premove.focus.store import FocusRow, active_row, focus_status, insert_focus, read_timezone
-from premove.focus.templates import LABELS, confirm_text
+from premove.focus.store import (
+    FocusRow,
+    active_row,
+    focus_status,
+    insert_focus,
+    read_timezone,
+    receipt_moves,
+)
+from premove.focus.templates import LABELS, confirm_text, receipt_text, sample_text
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.router import Now
 from premove.sessions.store import recent_moves
@@ -114,6 +124,32 @@ async def put_focus(
     saved = await insert_focus(db, user.user_id, body.focus, source, misses, day)
     background.add_task(cache.drop, user.user_id)
     return _saved(saved)
+
+
+@router.get("/receipt")
+async def get_receipt(user: CurrentUser, db: Db) -> ReceiptAnswer:
+    """Return where the focus cue came up in the user's newest games, and the sample.
+
+    Reads the newest 5 analyzed games played after the first completed session. Null
+    when none of them has a moment. Needs no setup: no local day is involved.
+    """
+    receipt = build_receipt(await receipt_moves(db, user.user_id))
+    if receipt is None:
+        return ReceiptAnswer(receipt=None)
+    shown = receipt.shown
+    return ReceiptAnswer(
+        receipt=GameReceipt(
+            played_at=shown.move.played_at,
+            speed=shown.move.speed,
+            color=shown.color,
+            outcome=shown.outcome,
+            move_number=shown.move_number,
+            move_uci=shown.move.move_uci,
+            fen=shown.fen_after,
+            text=receipt_text(shown),
+            sample=sample_text(receipt.games, receipt.came_up, receipt.held),
+        )
+    )
 
 
 def _active(row: FocusRow | None) -> FocusActive | None:

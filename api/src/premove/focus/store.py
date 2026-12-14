@@ -1,4 +1,4 @@
-"""The focus store: the home status, the user's timezone, and the agreed focus rows.
+"""The focus store: home status, timezone, agreed focus rows and the receipt moves.
 
 Each function runs inside the caller's transaction. The active rule matches
 `sessions.store.active_focus`: the newest agreed row that covers the day.
@@ -23,8 +23,17 @@ from sqlalchemy import (
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.db.models import TrainingSettings, User, UserFocus
+from premove.db.models import (
+    Game,
+    LinkedAccount,
+    MoveAnalysis,
+    TrainingSession,
+    TrainingSettings,
+    User,
+    UserFocus,
+)
 from premove.focus.proposal import FocusSource
+from premove.focus.receipt import ReceiptMove
 from premove.focus.schemas import FocusActive, FocusStatus
 from premove.focus.templates import LABELS
 from premove.sessions.today import SetupMissing
@@ -32,6 +41,8 @@ from premove.sessions.types import Focus
 
 FOCUS_DAYS = 7
 """A focus covers this many local days, `starts_on` included."""
+RECEIPT_GAMES = 5
+"""The game receipt reads this many of the newest analyzed games."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,3 +166,55 @@ def _covering(
         .order_by(UserFocus.agreed_at.desc(), UserFocus.id.desc())
         .limit(1)
     )
+
+
+async def receipt_moves(conn: AsyncConnection, user_id: UUID) -> list[ReceiptMove]:
+    """The owner's moves in the newest analyzed games played after the first completed session.
+
+    One statement. Before that session the user never saw the focus cue. Newest game
+    first, in ply order. Empty when the user has no completed session.
+    """
+    first = (
+        select(func.min(TrainingSession.completed_at))
+        .where(TrainingSession.user_id == user_id, TrainingSession.status == "completed")
+        .scalar_subquery()
+    )
+    recent = (
+        select(Game.id, Game.played_at, Game.speed, Game.color)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(
+            LinkedAccount.user_id == user_id,
+            Game.analyzed_at.is_not(None),
+            Game.played_at > first,
+        )
+        .order_by(Game.played_at.desc(), Game.id)
+        .limit(RECEIPT_GAMES)
+        .subquery()
+    )
+    statement = (
+        select(
+            MoveAnalysis.game_id,
+            recent.c.played_at,
+            recent.c.speed,
+            MoveAnalysis.ply,
+            MoveAnalysis.epd,
+            MoveAnalysis.move_uci,
+            MoveAnalysis.classification,
+        )
+        .join(recent, recent.c.id == MoveAnalysis.game_id)
+        # Only the owner's moves: the side to move in `epd` is the owner's colour.
+        .where(func.split_part(MoveAnalysis.epd, " ", 2) == func.left(recent.c.color, 1))
+        .order_by(recent.c.played_at.desc(), recent.c.id, MoveAnalysis.ply)
+    )
+    return [
+        ReceiptMove(
+            game_id=row.game_id,
+            played_at=row.played_at,
+            speed=row.speed,
+            ply=row.ply,
+            epd=row.epd,
+            move_uci=row.move_uci,
+            error=row.classification,
+        )
+        for row in await conn.execute(statement)
+    ]

@@ -452,6 +452,13 @@
         "title": "CoachSentence",
         "type": "object"
       },
+      "Color": {
+        "enum": [
+          "white",
+          "black"
+        ],
+        "type": "string"
+      },
       "ConceptCard": {
         "description": "One card of the library, with the user's unlock.",
         "properties": {
@@ -888,6 +895,59 @@
         "title": "FocusStatus",
         "type": "object"
       },
+      "GameReceipt": {
+        "description": "One moment from a real game where the focus cue came up.\n\n`fen` is the position after the move, for a read-only board. `text` and `sample` come\nfrom templates filled with board and engine facts.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "move_uci": {
+            "title": "Move Uci",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "string"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "played_at",
+          "speed",
+          "color",
+          "outcome",
+          "move_number",
+          "move_uci",
+          "fen",
+          "text",
+          "sample"
+        ],
+        "title": "GameReceipt",
+        "type": "object"
+      },
       "GuestAttempt": {
         "additionalProperties": false,
         "description": "One try at one item of the guest's first session. Built in the browser.\n\n`correct` follows the `AttemptBody` rule: solved with no skip and no hint.\n`game_id` and `ply` name the item's origin, so a later task can turn it into rows.",
@@ -1259,6 +1319,13 @@
         ],
         "type": "string"
       },
+      "Outcome": {
+        "enum": [
+          "held",
+          "missed"
+        ],
+        "type": "string"
+      },
       "PendingGame": {
         "description": "One stored game that has no analysis yet.",
         "properties": {
@@ -1367,6 +1434,26 @@
           "keys"
         ],
         "title": "PushSubscriptionBody",
+        "type": "object"
+      },
+      "ReceiptAnswer": {
+        "description": "Answer of `GET /focus/receipt`. `receipt` is null when no game shows the cue yet.",
+        "properties": {
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "receipt"
+        ],
+        "title": "ReceiptAnswer",
         "type": "object"
       },
       "Role": {
@@ -2264,6 +2351,28 @@
           }
         },
         "summary": "Get Check In",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/focus/receipt": {
+      "get": {
+        "description": "Return where the focus cue came up in the user's newest games, and the sample.\n\nReads the newest 5 analyzed games played after the first completed session. Null\nwhen none of them has a moment. Needs no setup: no local day is involved.",
+        "operationId": "get_receipt_focus_receipt_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Receipt",
         "tags": [
           "focus"
         ]
