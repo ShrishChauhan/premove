@@ -12,5 +12,5 @@ Approved research plans waiting for the build loop. The research loop appends. T
 | research-c1-contrasting-cases.md | Concept lessons as contrasting pairs | After the relevance probe | built: G5h offline picker, gate fail, 24 of 30 clear (80%) by Claude's board reading, Shrish's 18-pair sample pending. Unclear pairs hold a bigger tactic on board A |
 | g5h2-quiet-pairs.md | Quiet-position filter for contrasting pairs (build loop follow-up) | After G5h | built: G5h round 2, gate fail, 24 of 30 clear (80%). Filter keeps 459 of 2891. Board A tactics fell from 6 to 3, reach gaps on board B |
 | research-c3-pair-differential.md | One-story check, castling and blocker reach, timeout rubric for pairs | After safe reach | built: G5h round 3, gate fail, 11 of 30 clear by the timeout reading. One-story check drops 44, pool 411, 4 kinds. B boards fixed. 13 of 19 unclear pairs reach by a losing trade on board A. Pairs stop offline, no audit |
-| research-c3-concept-use.md | Engine-line use test for concepts and levers, AUC gate | After the pair differential plan | queued |
+| research-c3-concept-use.md | Engine-line use test for concepts and levers, AUC gate | After the pair differential plan | taken: G5j, `g5j-concept-use.md` |
 | research-c3-king-activity.md | King entry routes, STS11 gate | After concept use, or stream B in parallel | queued |
