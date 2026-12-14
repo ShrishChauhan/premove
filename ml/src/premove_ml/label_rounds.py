@@ -50,7 +50,8 @@ LABEL_FIELDS = [
     "confidence",
 ]
 SPACE = {"hole", "outpost", "open_file", "half_open_file", "diagonal", "route"}
-RATE, DRIFT_RATE, MIN_PER_KIND = 0.2, 0.4, 3
+SQUARE_FILE = ("hole", "outpost", "open_file", "half_open_file")
+RATE, DRIFT_RATE, MIN_PER_KIND, UNUSED_WEIGHT = 0.2, 0.4, 3, 4
 SPARSE = 6
 """Pawns in all at or below which a board is a sparse endgame. One more is borderline."""
 GATE_OVERALL, GATE_KIND = 0.8, 0.7
@@ -410,10 +411,18 @@ def auto_label(fens: Sequence[str]) -> list[dict[str, str]]:
     return rows
 
 
+def _weight(row: Mapping[str, str]) -> int:
+    """Weight in the cut: a square or file finding no engine line uses counts 4 times (G5l)."""
+    return UNUSED_WEIGHT if row["kind"] in SQUARE_FILE and row.get("use") == "0" else 1
+
+
 def sample(
-    labels: Sequence[Mapping[str, str]], seed: int, round_no: int = 1
+    labels: Sequence[Mapping[str, str]], seed: int, round_no: int = 1, size: int | None = None
 ) -> list[Mapping[str, str]]:
-    """The audit share per kind (40% every third round), at least 3, plus every unsure label."""
+    """The audit share per kind (40% every third round), at least 3, plus every unsure label.
+
+    With `size`, a larger sample is cut to `size` items by weighted draws (`_weight`).
+    """
     rng = random.Random(seed)
     rate = DRIFT_RATE if round_no % 3 == 0 else RATE
     picked = [r for r in labels if r["confidence"] == "unsure"]
@@ -423,6 +432,9 @@ def sample(
         picked += mine[: max(MIN_PER_KIND, math.ceil(rate * len(mine)))]
     unique = list({r["id"]: r for r in picked}.values())
     rng.shuffle(unique)
+    if size is not None and len(unique) > size:
+        unique.sort(key=lambda r: rng.random() ** (1 / _weight(r)), reverse=True)
+        unique = unique[:size]
     return unique
 
 
@@ -444,11 +456,15 @@ def gate(overall: float | None, kinds: Mapping[str, float | None]) -> bool:
 
 
 def write_sample(
-    labels: Sequence[Mapping[str, str]], folder: Path, seed: int, round_no: int
+    labels: Sequence[Mapping[str, str]],
+    folder: Path,
+    seed: int,
+    round_no: int,
+    size: int | None = None,
 ) -> int:
     """An `audit_ui` folder for the sample. Claude's labels go to the hidden file."""
     folder.mkdir(parents=True, exist_ok=True)
-    picked = sample(labels, seed, round_no)
+    picked = sample(labels, seed, round_no, size)
     rows = [
         {f: r.get(f, "") for f in CLAIM_FIELDS} | {"audit_id": r["id"], "your_verdict": ""}
         for r in picked

@@ -135,3 +135,23 @@ def test_the_sample_is_shuffled_with_a_fixed_seed() -> None:
 def test_every_third_round_samples_twice_as_many() -> None:
     kinds = Counter(r["kind"] for r in sample(_labels(), seed=7, round_no=3))
     assert kinds["hole"] >= 40 and kinds["passed"] == 4
+
+
+def _used() -> list[dict[str, str]]:
+    rows = [{"id": f"h{i}", "kind": "hole", "confidence": "sure", "use": "0"} for i in range(20)]
+    rows += [{"id": f"u{i}", "kind": "hole", "confidence": "sure", "use": "1.0"} for i in range(20)]
+    rows += [{"id": f"p{i}", "kind": "passed", "confidence": "sure", "use": ""} for i in range(60)]
+    return rows
+
+
+def test_the_cut_keeps_the_size_and_favours_unused_square_findings() -> None:
+    picked = sample(_used(), seed=3, round_no=2, size=10)
+    assert len(picked) == 10 and len({r["id"] for r in picked}) == 10
+    unused = sum(r["id"].startswith("h") for r in picked)
+    assert unused > sum(r["id"].startswith("u") for r in picked)
+    again = [r["id"] for r in sample(_used(), seed=3, round_no=2, size=10)]
+    assert [r["id"] for r in picked] == again
+
+
+def test_the_cut_leaves_a_small_sample_whole() -> None:
+    assert len(sample(_labels(), seed=7, size=500)) == len(sample(_labels(), seed=7))
