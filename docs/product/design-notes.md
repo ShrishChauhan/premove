@@ -367,3 +367,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 15) D2b, D16, D4b motivation copy: the receipt says Not yet and gives the cue as the next step. The closed-session line and report leaks name the chance. This week shows positions solved, hidden at 0.
 - (Dec 15) D2a receipt audit: 14 of 50 receipts wrong, gate fail. Held receipts are all right. Not yet blames even trades, pinned attackers and checks. `moment` needs legal captures and a net loss before D9.
 - (Dec 15) D2c receipt fix: loose now means a legal capture that wins by SEE. A Not yet move must lose more than it took. A new audit of 50 receipts finds 0 wrong, gate pass.
+- (Dec 15) D13 today's focus: Today offers two themes and marks the coach's pick with its evidence sentence. Each user gets choice or assigned for 14 days, logged in `focus_offers`. No reward either way.

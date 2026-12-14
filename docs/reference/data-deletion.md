@@ -23,6 +23,7 @@ Every table is a user table or a shared table. `test_every_table_is_classified` 
 | `attempts` | User | `user_id` | Cascade | Yes |
 | `user_concepts` | User | `user_id` | Cascade | Yes |
 | `user_focus` | User | `user_id` | Cascade | Yes |
+| `focus_offers` | User | `user_id` | Cascade | Yes |
 | `skill_mastery` | User | `user_id` | Cascade | Yes |
 | `events` | User | `user_id` | Cascade | Yes |
 | `push_subscriptions` | User | `user_id` | Cascade | Yes, without `p256dh` and `auth` |

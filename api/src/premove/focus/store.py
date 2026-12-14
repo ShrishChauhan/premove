@@ -1,4 +1,4 @@
-"""The focus store: home status, timezone, agreed focus rows and the receipt moves.
+"""The focus store: home status, timezone, agreed focus rows, today's offer and receipt moves.
 
 Each function runs inside the caller's transaction. The active rule matches
 `sessions.store.active_focus`: the newest agreed row that covers the day.
@@ -15,15 +15,19 @@ from sqlalchemy import (
     DateTime,
     Select,
     bindparam,
+    exists,
     func,
     insert,
     select,
     true,
+    update,
 )
 from sqlalchemy import cast as sql_cast
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import (
+    FocusOffer,
     Game,
     LinkedAccount,
     MoveAnalysis,
@@ -36,7 +40,8 @@ from premove.focus.proposal import FocusSource
 from premove.focus.receipt import ReceiptMove
 from premove.focus.schemas import FocusActive, FocusStatus
 from premove.focus.templates import LABELS
-from premove.sessions.today import SetupMissing
+from premove.focus.today import Arm, TodayOffer
+from premove.sessions.today import SetupMissing, unstarted
 from premove.sessions.types import Focus
 
 FOCUS_DAYS = 7
@@ -154,6 +159,103 @@ async def insert_focus(
         )
     )
     return FocusRow(focus=focus, source=source, starts_on=starts_on, ends_on=ends_on)
+
+
+@dataclass(frozen=True, slots=True)
+class OfferRow:
+    """Today's stored offer."""
+
+    day: date
+    arm: Arm
+    pick: Focus
+    other: Focus
+    reason: str
+    chosen: Focus | None
+
+
+async def day_offer(
+    conn: AsyncConnection, user_id: UUID, day: date, *, lock: bool = False
+) -> OfferRow | None:
+    """The offer of `day`, or None. With `lock`, the row stays locked until the commit."""
+    statement = select(
+        FocusOffer.day,
+        FocusOffer.arm,
+        FocusOffer.pick,
+        FocusOffer.other,
+        FocusOffer.reason,
+        FocusOffer.chosen,
+    ).where(FocusOffer.user_id == user_id, FocusOffer.day == day)
+    if lock:
+        statement = statement.with_for_update()
+    row = (await conn.execute(statement)).one_or_none()
+    if row is None:
+        return None
+    # The table checks keep every value in its literal.
+    return OfferRow(
+        day=row.day,
+        arm=cast(Arm, row.arm),
+        pick=cast(Focus, row.pick),
+        other=cast(Focus, row.other),
+        reason=row.reason,
+        chosen=cast(Focus | None, row.chosen),
+    )
+
+
+async def first_offer_day(conn: AsyncConnection, user_id: UUID) -> date | None:
+    """The day of the user's first offer, which starts the trial."""
+    statement = select(func.min(FocusOffer.day)).where(FocusOffer.user_id == user_id)
+    first: date | None = (await conn.execute(statement)).scalar_one()
+    return first
+
+
+async def insert_offer(
+    conn: AsyncConnection, user_id: UUID, day: date, arm: Arm, offer: TodayOffer
+) -> bool:
+    """Stores the offer of `day`. The assigned arm stores the pick as chosen at once.
+
+    Returns:
+        False when a parallel open stored the day's row first.
+    """
+    assigned = arm == "assigned"
+    statement = (
+        pg_insert(FocusOffer)
+        .values(
+            user_id=user_id,
+            day=day,
+            arm=arm,
+            pick=offer.pick,
+            other=offer.other,
+            reason=offer.reason,
+            chosen=offer.pick if assigned else None,
+            chosen_at=func.now() if assigned else None,
+        )
+        .on_conflict_do_nothing(index_elements=["user_id", "day"])
+        .returning(FocusOffer.id)
+    )
+    return (await conn.execute(statement)).scalar_one_or_none() is not None
+
+
+async def choose_offer(conn: AsyncConnection, user_id: UUID, day: date, focus: Focus) -> None:
+    """Stores the user's choice of `day`. `chosen_at` is the DB time."""
+    await conn.execute(
+        update(FocusOffer)
+        .where(FocusOffer.user_id == user_id, FocusOffer.day == day)
+        .values(chosen=focus, chosen_at=func.now())
+    )
+
+
+async def session_started(conn: AsyncConnection, user_id: UUID, day: date) -> bool:
+    """Whether the daily session of `day` exists and has started."""
+    statement = select(
+        exists().where(
+            TrainingSession.user_id == user_id,
+            TrainingSession.scheduled_for == day,
+            TrainingSession.guest_upload_id.is_(None),
+            ~unstarted(),
+        )
+    )
+    started: bool = (await conn.execute(statement)).scalar_one()
+    return started
 
 
 def _covering(

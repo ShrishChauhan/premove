@@ -257,6 +257,23 @@ The training focus a user agreed to for 7 local days. A change mid-week adds a r
 
 Index `ix_user_focus_user_agreed` on `(user_id, agreed_at)` serves the active focus read and the stale check of today's session.
 
+### focus_offers
+Today's focus offer (design row D13), one row per user and local day it showed. The row logs the trial arm. `chosen` steers that day's session.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, default `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete |
+| day | date | The user's local day. Unique with `user_id` (`uq_focus_offers_user_id_day`) |
+| arm | text | `choice` or `assigned` (`ck_focus_offers_arm_known`) |
+| pick | text | The coach's pick, one of the four focus kinds (`ck_focus_offers_pick_known`) |
+| other | text | The second theme, a focus kind (`ck_focus_offers_other_known`). Not the pick (`ck_focus_offers_pick_not_other`) |
+| reason | text | The pick's evidence sentence, as shown |
+| chosen | text, nullable | The pick or the other theme (`ck_focus_offers_chosen_offered`). The pick in the assigned arm (`ck_focus_offers_assigned_is_pick`) |
+| offered_at | timestamptz | Default `now()` |
+| chosen_at | timestamptz, nullable | Set exactly when `chosen` is set (`ck_focus_offers_chosen_with_time`) |
+
+The unique key serves the day read, the trial start and the stale check of today's session.
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|

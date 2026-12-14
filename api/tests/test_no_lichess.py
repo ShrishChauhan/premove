@@ -92,6 +92,9 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("GET", "/focus/check-in"): Case(get("/focus/check-in"), 200),
     ("GET", "/focus/receipt"): Case(get("/focus/receipt"), 200),
     ("PUT", "/focus"): Case(put("/focus", {"focus": "better_move"}), 201),
+    # No games, so no offer today.
+    ("GET", "/focus/today"): Case(get("/focus/today"), 200),
+    ("PUT", "/focus/today"): Case(put("/focus/today", {"focus": "better_move"}), 404),
     ("GET", "/games/pending"): Case(get("/games/pending"), 200),
     ("POST", "/games/{game_id}/analysis"): Case(
         post(f"/games/{SOME_ID}/analysis", upload_body()), 404

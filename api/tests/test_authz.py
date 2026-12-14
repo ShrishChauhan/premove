@@ -14,7 +14,7 @@ import httpx
 import pytest
 from conftest import APP_URL, signed_in_routes
 from fastapi import FastAPI
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 from taskiq import InMemoryBroker
 from test_coach_gateway import GOOD, FakeLlm, FakeStore, llm_reply
@@ -101,6 +101,17 @@ async def start_a_session(_: AsyncConnection, api: httpx.AsyncClient, world: Wor
     assert response.status_code == 200
 
 
+async def b_offer_today(db: AsyncConnection, _: httpx.AsyncClient, world: World) -> None:
+    # Moves B's seeded offer to B's local today. A has none today, so A's pick finds nothing.
+    await db.execute(
+        text(
+            "UPDATE focus_offers o SET day = (now() AT TIME ZONE u.timezone)::date"
+            " FROM users u WHERE u.id = o.user_id AND o.user_id = :b"
+        ),
+        {"b": world.b},
+    )
+
+
 def attempt(item: UUID) -> dict[str, Any]:
     return {"item_id": str(item), "correct": True, "hints_used": 0, "time_ms": 1000}
 
@@ -152,6 +163,16 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("GET", "/focus/check-in"): [Case("own check-in", get("/focus/check-in"), 200)],
     ("GET", "/focus/receipt"): [Case("own games", get("/focus/receipt"), 200)],
     ("PUT", "/focus"): [Case("own focus", put("/focus", {"focus": "better_move"}), 201)],
+    ("GET", "/focus/today"): [Case("own offer", get("/focus/today"), 200)],
+    ("PUT", "/focus/today"): [
+        Case(
+            "B's offer today",
+            put("/focus/today", {"focus": "better_move"}),
+            404,
+            detail="No offer today",
+            setup=b_offer_today,
+        )
+    ],
     ("GET", "/games/pending"): [Case("own games", get("/games/pending"), 200)],
     ("POST", "/games/{game_id}/analysis"): [Case("B's game id", b_game_analysis, 404)],
     ("GET", "/games/import"): [Case("own account", get("/games/import"), 200)],

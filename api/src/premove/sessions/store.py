@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import (
     Attempt,
+    FocusOffer,
     Game,
     Item,
     LichessPuzzle,
@@ -97,7 +98,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
     puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
-    user's sessions of the 180 days before `day`. The focus is the one active on `day`.
+    user's sessions of the 180 days before `day`. The focus is the one active on `day`,
+    else the theme the user chose or was assigned for `day` (design row D13).
     Return items are those whose newest attempt reached hint step 3, per `due_returns`.
 
     Args:
@@ -119,7 +121,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     )
     left_out = solved_moves | used_moves
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
-    focus = await active_focus(conn, user_id, day)
+    focus = await session_focus(conn, user_id, day)
     puzzles = await _pool(
         conn,
         rating_estimate(ratings, attempts),
@@ -138,12 +140,36 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     )
 
 
+async def session_focus(conn: AsyncConnection, user_id: UUID, day: date) -> Focus | None:
+    """The focus that steers the session of `day`, in one query.
+
+    The active weekly focus wins. Without one, the theme chosen from today's focus offer
+    steers (design row D13). None when neither exists.
+    """
+    weekly = _covering_focus(user_id, day).scalar_subquery()
+    daily = (
+        select(FocusOffer.chosen)
+        .where(FocusOffer.user_id == user_id, FocusOffer.day == day)
+        .scalar_subquery()
+    )
+    focus = (await conn.execute(select(func.coalesce(weekly, daily)))).scalar_one()
+    # The `focus_known` and `chosen_offered` checks keep the value one of the four kinds.
+    return cast(Focus | None, focus)
+
+
 async def active_focus(conn: AsyncConnection, user_id: UUID, day: date) -> Focus | None:
     """The user's focus on `day`: the newest agreed row that covers it, or None.
 
     `ix_user_focus_user_agreed` serves the read.
     """
-    statement = (
+    focus = (await conn.execute(_covering_focus(user_id, day))).scalar_one_or_none()
+    # The `focus_known` check keeps the value one of the four kinds.
+    return cast(Focus | None, focus)
+
+
+def _covering_focus(user_id: UUID, day: date) -> Select[str]:
+    """The newest agreed focus that covers `day`, as one row at most."""
+    return (
         select(UserFocus.focus)
         .where(
             UserFocus.user_id == user_id,
@@ -153,9 +179,6 @@ async def active_focus(conn: AsyncConnection, user_id: UUID, day: date) -> Focus
         .order_by(UserFocus.agreed_at.desc(), UserFocus.id.desc())
         .limit(1)
     )
-    focus = (await conn.execute(statement)).scalar_one_or_none()
-    # The `focus_known` check keeps the value one of the four kinds.
-    return cast(Focus | None, focus)
 
 
 async def save_session(

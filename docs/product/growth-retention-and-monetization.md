@@ -64,6 +64,39 @@ GROUP BY 1
 ORDER BY 1;
 ```
 
+**Choice against assigned for today's focus (D13):** each user gets one arm for 14 days from their first offer. `focus_offers.arm` logs it on every offered day. Completion is the share of offered days with a completed daily session. Next-week return is the share of users with a completed session in the 7 days after their 14-day window. Only users whose return week has ended count. The row sets no gate, so this table informs the choice of arm.
+
+```sql
+WITH enrolled AS (
+  SELECT user_id, min(arm) AS arm, min(day) AS first_day, count(*) AS offered_days
+  FROM focus_offers
+  GROUP BY user_id
+  HAVING min(day) + 21 <= current_date
+),
+done AS (
+  SELECT o.user_id, count(*) AS completed_days
+  FROM focus_offers o
+  JOIN sessions s ON s.user_id = o.user_id AND s.scheduled_for = o.day
+   AND s.guest_upload_id IS NULL AND s.status = 'completed'
+  GROUP BY o.user_id
+)
+SELECT e.arm,
+       count(*) AS users,
+       sum(e.offered_days) AS offered_days,
+       round(sum(coalesce(d.completed_days, 0)) / sum(e.offered_days), 3) AS completion,
+       round(avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL
+           AND s.status = 'completed'
+           AND s.scheduled_for >= e.first_day + 14
+           AND s.scheduled_for < e.first_day + 21
+       ))::int), 3) AS next_week_return
+FROM enrolled e
+LEFT JOIN done d ON d.user_id = e.user_id
+GROUP BY e.arm
+ORDER BY e.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

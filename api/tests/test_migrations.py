@@ -39,6 +39,7 @@ TABLES = {
     "concepts",
     "user_concepts",
     "user_focus",
+    "focus_offers",
 }
 
 
