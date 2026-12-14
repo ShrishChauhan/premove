@@ -314,3 +314,35 @@ Plan: `plans/g5h3-pair-differential.md`, from `plans/research-c3-pair-differenti
 - Devil's advocate check: every unclear pair has a board A story or a losing route. The picker misses them, not the reader.
 - Decision (from the plan): the gate fails. Contrasting pairs stop offline. No audit sample for Shrish. The story the picker missed is Shrish's: reach that rewards losing trades.
 - Reproduce: `uv run --package premove-ml python -m premove_ml.contrast_pairs --build --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.
+
+## Concept use (G5j)
+Plan: `plans/g5j-concept-use.md`, from `plans/research-c3-concept-use.md`. Offline only. Folds in the matched control for G5g and lever salience.
+- Use test: the product engine at depth 12, MultiPV 3, a new game before each search. A line uses a finding when the side that gains does the concept's action within 10 plies.
+- Actions: a piece lands on the hole or outpost. A rook or queen ends a move on the file. The other side attacks, takes or blocks the weak pawn. The lever push is played.
+- Use score: the share of the 3 lines that use the finding, weighted 3, 2 and 1.
+- Matched control, no gate: the G5g edit against 4 control pawns on far files of the same board. The score is the share of controls that move the eval less.
+- Labels: the 80 G5d claims G5g scored (51 meaningful, 29 not). 37 positions, 2 runs, 28 seconds with 2 engines.
+
+| Sample | Meaningful | Not meaningful | Use AUC | Piece-count AUC | Center AUC | Control rank AUC | Not meaningful removed |
+|---|---|---|---|---|---|---|---|
+| G5g claims (gated) | 51 | 29 | 0.725 | 0.770 | 0.572 | 0.443 | 0 of 29 |
+| Claims the detectors still report | 49 | 11 | 0.735 | 0.715 | 0.761 | 0.495 | 0 of 11 |
+
+| Gate (fixed before the run) | Result | Verdict |
+|---|---|---|
+| Use AUC 0.75 or more | 0.725 | fail |
+| At least 0.05 above piece count | minus 0.045 | fail |
+| 90% keep threshold removes 8 or more of 29 | threshold 0, removes 0 | fail |
+
+- Result: fail on all three.
+- No line uses any of the 29 not-meaningful findings. Only 23 of 51 meaningful findings get used, so the 90% threshold falls to 0 and removes nothing.
+- A "use above 0" rule would keep 23 of 51 meaningful (45%) and remove all 29. That costs too many good findings for the coach.
+- Per kind, among labels with both groups: holes used 2 of 7 against 0 of 8, outposts 0 of 5 against 0 of 9, open files 5 of 10 against 0 of 5, half-open files 2 of 7 against 0 of 7.
+- Isolated and backward pawns have no not-meaningful label. Lines use 14 of their 22 findings. They lift the AUC without testing the gate.
+- Holes and outposts pay off late, as the plan's risk said. Depth 12 lines rarely land a piece there.
+- Center check: the center rule scores 0.572 on the gated sample. Central squares do not explain the use score.
+- Matched control: the concept edit beats its own controls no more often for meaningful findings (AUC 0.443). The G5g result holds with the board held fixed. A pawn edit is not a good probe for these labels.
+- Two runs gave the same use score on every row. The AUC gap is 0.
+- Levers: 53 of 63 levers on the labelled boards (84%) have use score 0. Engine lines rarely play them in 10 plies.
+- Decision (from the plan): concepts stay ungated. Relevance work stops until a label round adds 30 or more not-meaningful findings.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.concept_use --audit <sts/label-audit-v1> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js>`.

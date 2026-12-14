@@ -1,6 +1,6 @@
 # Plan: G5j concept use, offline measure
 
-- Status: approved by self-review 2026-12-14. Build thread, no Cowork step.
+- Status: built 2026-12-14. Gate fail. Self-reviewed. Build thread, no Cowork step.
 - Source: `plans/research-c3-concept-use.md` (cycle 3). Branch `feat/concept-use`.
 - Folded in from the cycle 3 index: the matched control for G5g relevance (row 6) and lever salience (row 10).
 - Problem: G5g asked "does the eval care?" with a pawn edit. AUC 0.441, gate fail. Not-meaningful findings sit on emptier boards.
@@ -63,3 +63,17 @@ About 200 changed lines of code and 120 of tests.
 
 ## Decisions for Shrish
 - None before the build.
+
+## Result (2026-12-14)
+- 82 claims on 37 positions. The gate reads the 80 that G5g scored (51 meaningful, 29 not). 2 runs, 28 seconds with 2 engines.
+- Use AUC 0.725, piece count 0.770, margin minus 0.045. The 90% threshold is 0 and removes 0 of 29. Gate fail on all three.
+- No line uses a not-meaningful finding. Only 23 of 51 meaningful findings get used.
+- Still reported (49 and 11): use AUC 0.735, piece count 0.715, center 0.761. No gate.
+- Matched control AUC 0.443. Center AUC 0.572. Two runs gave identical rows.
+- Levers: 53 of 63 have use score 0.
+- Decision (from the research plan): concepts stay ungated. Details: `ml/model-cards/concepts.md`, "Concept use (G5j)".
+
+## Decisions for Shrish (after the build)
+- Relevance work stops until a label round adds 30 or more not-meaningful findings, as the gate says.
+- Option A (recommended): the next concept label round samples findings with use score 0. They hold every not-meaningful label so far, so the round finds new ones fast.
+- Option B: a deeper or longer line read for holes and outposts. It costs engine time and the per-kind samples stay small.
