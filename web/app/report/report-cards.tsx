@@ -12,10 +12,10 @@ import { count, NOT_ENOUGH, percent, rateText } from "@/lib/report/format";
 /** What each leak counts, read before "in N of M games". */
 const LEAK_TEXT: Record<LeakId, string> = {
   "hangs-piece": "pieces left hanging",
-  "missed-capture": "free captures missed",
+  "missed-capture": "free captures left on the board",
   "rushed-critical": "critical moves rushed",
   "time-trouble": "errors with under 30 s left",
-  "missed-mate": "mates missed",
+  "missed-mate": "mates left on the board",
 };
 
 const AREA_NAME: Record<Area, string> = {

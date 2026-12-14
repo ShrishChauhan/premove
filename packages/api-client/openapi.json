@@ -1911,6 +1911,10 @@
             "title": "Hops",
             "type": "integer"
           },
+          "solved": {
+            "title": "Solved",
+            "type": "integer"
+          },
           "target": {
             "title": "Target",
             "type": "integer"
@@ -1930,7 +1934,8 @@
           "hops",
           "target",
           "weeks_kept",
-          "fresh_start"
+          "fresh_start",
+          "solved"
         ],
         "title": "WeekRhythm",
         "type": "object"

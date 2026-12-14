@@ -23,6 +23,14 @@ function line(week: WeekRhythm): string {
 }
 
 /**
+ * The growth line (design row D4b): positions solved this week, from stored attempts.
+ * @param solved Positions solved this week.
+ */
+export function growthLine(solved: number): string {
+  return `This week: ${solved} ${solved === 1 ? "position" : "positions"} solved.`;
+}
+
+/**
  * The 3 by 3 journey board: lit squares in purple, the next square edged, the knight on top.
  * On mount the knight hops once from its previous square. globals.css runs the hop only
  * without reduced motion, so reduced motion shows the final frame.
@@ -75,8 +83,9 @@ function Board({ week }: { week: WeekRhythm }) {
 
 /**
  * The "This week" card on the signed-in home (design row D4). Each completed session moves
- * the knight one hop. A missed day costs nothing, and there is no day streak. Errors,
- * signed-out and setup show nothing. While loading, an empty block keeps the links in place.
+ * the knight one hop. A missed day costs nothing, and there is no day streak. A growth line
+ * counts positions solved this week and hides at 0 (D4b). Errors, signed-out and setup show
+ * nothing. While loading, an empty block keeps the links in place.
  */
 export function WeekJourney() {
   const [result, setResult] = useState<WeekResult | "loading">("loading");
@@ -101,6 +110,7 @@ export function WeekJourney() {
       <div className="flex flex-col gap-1">
         <h2 className="text-[15px] font-semibold">This week</h2>
         <p className="text-muted-foreground text-sm leading-[1.45] text-pretty">{line(week)}</p>
+        {week.solved > 0 && <p className="text-sm">{growthLine(week.solved)}</p>}
         {week.weeks_kept > 0 && (
           <p className="text-muted-foreground text-sm">Weeks kept: {week.weeks_kept}</p>
         )}

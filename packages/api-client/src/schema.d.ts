@@ -1553,6 +1553,8 @@ export interface components {
             fresh_start: boolean;
             /** Hops */
             hops: number;
+            /** Solved */
+            solved: number;
             /** Target */
             target: number;
             /**
