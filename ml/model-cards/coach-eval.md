@@ -242,7 +242,15 @@ Decision: the themes do not become the second key, and the mapped labels do not 
 - The new rule barely moves created pins: 56.7% to 56.4% tagged, 11.8% to 11.8% untagged. It dropped 21 pin texts and added 23 old pins that start to hold after the move.
 - Untagged pin hits: 102 pin to the king, 69 to a rook, 30 to a queen. A puzzle can count twice. Pins to the king always count.
 - Puzzles with 1,000 plays or more: pin 61.2% and 12.0%.
-- No tuning after the rerun. The next step for pin waits on a decision in the plan.
+- No tuning after the rerun.
+
+Pin read (option 2, rule fixed before reading). 50 of 102 untagged puzzles with a created pin to the king, seed 7.
+- Real pin: the pinned piece cannot leave the line without exposing its king, and cannot take the pinner and come out even or ahead.
+- Real pins: 39 of 50. The pass mark is 40. Read: fail.
+- All 11 false pins: the pinned piece takes the pinner along the line, for a gain or an even trade.
+- The solution uses 6 of the 39 real pins. The other 33 are true pins the solution ignores. That is why the theme skips them.
+- Pin is not yet recorded as limited in scope. The next step is a rule that drops pins the pinned piece can break by taking the pinner. Details: `plans/g6d-pin-scope.md`.
+- The theme gate stays for fork and skewer. Both pass it.
 
 ## Task (v1, E7)
 

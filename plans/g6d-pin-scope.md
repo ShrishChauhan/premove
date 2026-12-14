@@ -1,6 +1,6 @@
 # Plan: G6d pin scope, created pins that hold something
 
-- Status: built 2026-12-15, gate fail on pin. Self-reviewed. Build thread, no Cowork step.
+- Status: built 2026-12-15, gate fail on pin, pin read fail (39 of 50). Self-reviewed. Build thread, no Cowork step.
 - Source: `plans/g6c-relation-fixes.md`, "Decisions for Shrish (after the build)", option B.
 - Branch `feat/pin-scope`.
 - Problem: G6c fails the gate on untagged pin only (27.0%). The checker's used-pin rule adds most of it. The created-pin fact alone fires on 11.8% of untagged puzzles. Many of those pins hold nothing: the pinned piece can step away and lose nothing.
@@ -89,3 +89,29 @@ About 60 changed lines of code, 50 of tests, plus fixture JSON.
 - Option 2: a read of 50 untagged created pins to the king. If most are real pins the theme skips, record pin as scope-limited and pass it on the read.
 - Option 3: return to option A, a coach fact for used pins.
 - Recommendation: option 2. It is cheap and it tests whether the 102 king pins are true facts.
+
+## Pin read (option 2, rule fixed before reading)
+- Shrish chose option 2 on 2026-12-15. Same branch and PR.
+- Pool: untagged puzzles of the rerun where a created pin to the king fires on any solver move.
+- Draw: 50 puzzles, `random.Random(7).sample` over the pool in sample order. One pin per puzzle: the first pin to the king in solver-move order.
+- Each item shows the board after the pinning move, the solver line in SAN, the themes and the pin text.
+- Real pin: on the board after the move, the pinned piece cannot leave the line without exposing its king. It also cannot take the pinner and come out even or ahead. Otherwise the pin is not real.
+- Matters: the line uses the pin. The pinned piece is taken or attacked again, or it cannot recapture or defend a square the line needs. Otherwise the pin is incidental.
+- Claude judges each item by hand and writes `real` and `matters` per item to `ml/data/puzzle-themes-v1/pin-read.csv` (gitignored).
+- Pass: 40 or more of 50 are real pins. Then pin is recorded as limited in scope: the fact states pins a move creates, not pins the line uses. The theme gate stays for fork and skewer.
+- Fail: fewer than 40 real pins. The fact rule for pins to the king needs a fix plan.
+
+## Pin read result (2026-12-15)
+- Pool: 102 untagged puzzles with a created pin to the king. 50 drawn, seed 7.
+- Real pins: 39 of 50. The rule needs 40. Read: fail.
+- All 11 pins that are not real have the same cause. The pinned piece takes the pinner along the line and wins it or trades evenly. 4 of them take a queen. 2 are even rook trades. Most come from a capture that the opponent simply takes back.
+- Matters to the solution: 6 of the 39 real pins. The line takes the pinned piece in 5 and attacks it again in 1. The other 33 are incidental: true pins the solution does not use.
+- So the theme skips most real king pins because the solution does not use them. That supports the scope reading. But 11 of 50 pins are false, so pin is not recorded as limited in scope yet.
+- Verdicts: `ml/data/puzzle-themes-v1/pin-read.csv` (gitignored). The read script lived in the job scratch folder.
+- The theme gate stays for fork and skewer. Both pass.
+
+## Decisions for Shrish (after the read)
+- The pin fact needs one more rule before pin can pass. Drop a pin when the pinned side is to move and the pinned piece takes the pinner for free or for an even trade. Forks and skewers already use this test (`_taken`).
+- Option 1: a G6e plan with that rule, then a fresh read of 50 new king pins with the same pass mark.
+- Option 2: accept 39 of 50 as close enough and record pin as limited in scope now.
+- Recommendation: option 1. The cause is single and clear, and the coach states these false pins today.
