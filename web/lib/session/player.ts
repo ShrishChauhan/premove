@@ -3,7 +3,7 @@ import { criticality, type Eval, type Line } from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 import { blunderChoices, type Choice } from "@/lib/session/choices";
-import { hint1, hint2, hint3 } from "@/lib/session/hints";
+import { hint1, hint2, hint3, hintSquares } from "@/lib/session/hints";
 import { isOwnGameCorrect } from "@/lib/session/judge";
 import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
@@ -55,7 +55,10 @@ export type PlayerState = {
   /** The threat search result and the position it belongs to. */
   threat?: { fen: string; threat?: Threat };
   wrongTries: number;
+  /** The hint ladder step reached: 1 coach question, 2 marked squares, 3 the move. */
   hintsUsed: number;
+  /** `wrongTries` when step 2 appeared. Step 3 needs one more wrong try. */
+  stepTries: number;
   skipped: boolean;
   dropped: boolean;
 };
@@ -105,6 +108,7 @@ export function initPlayer(item: TodayItem): PlayerState {
     targetPv: [],
     wrongTries: 0,
     hintsUsed: 0,
+    stepTries: 0,
     skipped: false,
     dropped: false,
   };
@@ -180,7 +184,9 @@ function wrongMove(state: PlayerState, fen: string, lines: Line[]): PlayerState 
   const close = state.item.role === "close";
   const hintsUsed = close ? Math.min(MAX_HINTS, state.hintsUsed + 1) : state.hintsUsed;
   const wrongTries = state.wrongTries + 1;
-  return { ...state, wrongTries, hintsUsed, phase: { name: "refutation", fen, pv } };
+  // A wrong move that reaches step 2 starts the step 3 lock again.
+  const stepTries = hintsUsed === 2 && state.hintsUsed !== 2 ? wrongTries : state.stepTries;
+  return { ...state, wrongTries, hintsUsed, stepTries, phase: { name: "refutation", fen, pv } };
 }
 
 function onAfterSearched(state: PlayerState, uci: string, lines: Line[]): PlayerState {
@@ -204,11 +210,23 @@ function needsThreat(state: PlayerState, hintsUsed: number): boolean {
   return hintsUsed === 1 && state.threat?.fen !== state.fen;
 }
 
+/**
+ * Tells whether step 3, the move, waits for a try. It unlocks after one wrong try made
+ * after step 2 appeared.
+ *
+ * @param state - The item now.
+ * @returns True at step 2 before that try.
+ */
+export function moveLocked(state: PlayerState): boolean {
+  return state.hintsUsed === 2 && state.wrongTries <= state.stepTries;
+}
+
 function onHint(state: PlayerState): PlayerState {
-  if (state.hintsUsed >= MAX_HINTS) return state;
+  if (state.hintsUsed >= MAX_HINTS || moveLocked(state)) return state;
   const hintsUsed = state.hintsUsed + 1;
   if (needsThreat(state, hintsUsed)) return { ...state, phase: { name: "threat-pending" } };
-  return { ...state, hintsUsed };
+  const stepTries = hintsUsed === 2 ? state.wrongTries : state.stepTries;
+  return { ...state, hintsUsed, stepTries };
 }
 
 type Choose = Extract<Phase, { name: "choose" }>;
@@ -279,11 +297,23 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
 export function hintText(state: PlayerState): string | undefined {
   const { fen, target, hintsUsed } = state;
   if (!target || hintsUsed === 0) return undefined;
-  if (hintsUsed === 1) {
-    const threat = state.threat?.fen === fen ? state.threat.threat : undefined;
-    return hint1(fen, target, threat);
-  }
-  return hintsUsed === 2 ? hint2(fen, target) : hint3(fen, state.targetPv);
+  if (hintsUsed === 1) return hint1(fen, target, threatHere(state));
+  return hintsUsed === 2 ? hint2(fen, target, threatHere(state)) : hint3(fen, state.targetPv);
+}
+
+/**
+ * Picks the squares the board marks for the hint step reached.
+ *
+ * @param state - The item now.
+ * @returns The marked squares, empty before step 2.
+ */
+export function markedSquares(state: PlayerState): string[] {
+  return state.target ? hintSquares(state.target, state.hintsUsed, threatHere(state)) : [];
+}
+
+// The threat search result, only when it belongs to the current position.
+function threatHere(state: PlayerState): Threat | undefined {
+  return state.threat?.fen === state.fen ? state.threat.threat : undefined;
 }
 
 /**

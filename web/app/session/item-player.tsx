@@ -7,7 +7,14 @@ import { Board } from "@/app/session/board";
 import { Refutation } from "@/app/session/refutation";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
-import { attemptResult, hintText, initPlayer, playerReducer } from "@/lib/session/player";
+import {
+  attemptResult,
+  hintText,
+  initPlayer,
+  markedSquares,
+  moveLocked,
+  playerReducer,
+} from "@/lib/session/player";
 import { sideToMove } from "@/lib/session/position";
 import { type Fact, whyCheck } from "@/lib/session/why";
 
@@ -32,6 +39,9 @@ const FACT_TEXT: Record<Fact, string> = {
   material: "It wins material",
   "stops-threat": "It stops a threat",
 };
+
+// The hint button names the next step of the ladder, by the step reached.
+const HINT_LABELS = ["Show a hint", "Mark the squares", "Show the move"];
 
 // The clock counts in these phases: from the first move the board accepts to the solve.
 const TIMED = ["move", "threat-pending", "checking", "refutation", "choose"];
@@ -131,6 +141,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
   const orientation = sideToMove(startFen);
   const hint = hintText(state);
   const canHint = phase.name === "move" && state.mode !== "pick" && state.hintsUsed < 3;
+  const locked = moveLocked(state);
   const canSkip = item.role !== "close" && SKIPPABLE.includes(phase.name);
 
   return (
@@ -163,6 +174,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
         <Board
           fen={fen}
           orientation={orientation}
+          hinted={markedSquares(state)}
           onMove={phase.name === "move" ? (uci) => dispatch({ type: "move", uci }) : undefined}
         />
       )}
@@ -212,15 +224,22 @@ export function ItemPlayer(props: ItemPlayerProps) {
           ))}
         </div>
       )}
+      {canHint && locked && (
+        <p id="hint-lock" className="label-muted text-center">
+          Try one move first.
+        </p>
+      )}
       {(canHint || canSkip) && (
         <div className="mt-auto flex gap-2">
           {canHint && (
             <button
               type="button"
               className="btn-secondary flex-1"
+              disabled={locked}
+              aria-describedby={locked ? "hint-lock" : undefined}
               onClick={() => dispatch({ type: "hint" })}
             >
-              Hint
+              {HINT_LABELS[state.hintsUsed]}
             </button>
           )}
           {canSkip && (

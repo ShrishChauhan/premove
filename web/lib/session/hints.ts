@@ -41,16 +41,41 @@ export function hint1(fen: string, bestUci: string, threat: Threat | undefined):
 }
 
 /**
- * Builds hint 2, a question about the piece to move.
+ * Builds hint 2, the text beside the marked squares. It names each marked square, so a screen
+ * reader gets the same facts as the board.
  *
  * @param fen - The item position.
  * @param bestUci - The engine's best move.
- * @returns For example "What can your knight on f3 do?".
+ * @param threat - The opponent's threat in this position, when hint 1 found one.
+ * @returns For example "Your knight on f3 is marked. What can it do?".
  */
-export function hint2(fen: string, bestUci: string): string {
+export function hint2(fen: string, bestUci: string, threat?: Threat): string {
   const from = bestUci.slice(0, 2) as Square;
   const piece = new Chess(fen).get(from);
-  return `What can your ${piece ? PIECE_NAMES[piece.type] : "piece"} on ${from} do?`;
+  const marked = `Your ${piece ? PIECE_NAMES[piece.type] : "piece"} on ${from} is marked.`;
+  const to = threat?.uci.slice(2, 4);
+  const threatText = !threat
+    ? ""
+    : to === from
+      ? ` They threaten ${threat.san}.`
+      : ` So is ${to}, where they threaten ${threat.san}.`;
+  return `${marked}${threatText} What can it do?`;
+}
+
+/**
+ * Picks the squares the board marks for a hint step.
+ *
+ * @param bestUci - The engine's best move.
+ * @param step - The hint step reached, 0 to 3.
+ * @param threat - The opponent's threat in this position, when hint 1 found one.
+ * @returns Step 2: the piece to move, then the threat square. Step 3: the move. Else none.
+ */
+export function hintSquares(bestUci: string, step: number, threat?: Threat): string[] {
+  const from = bestUci.slice(0, 2);
+  if (step >= 3) return [from, bestUci.slice(2, 4)];
+  if (step < 2) return [];
+  const to = threat?.uci.slice(2, 4);
+  return to && to !== from ? [from, to] : [from];
 }
 
 /**

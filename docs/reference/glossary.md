@@ -38,6 +38,8 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Stale session | Today's saved training session when a game was analyzed after it was built, and the user has not started it. The next open rebuilds it | `today_session` |
 | Close item | The last item: an item the user solved before, the oldest solve first. Sessions end on a win | `"close"` |
 | Attempt | One try at one item, with the result and the time used | `Attempt`, `attempts` |
+| Hint ladder | Three hint steps on an item: a coach question from engine facts, marked squares, then the move. The move unlocks after one wrong try. `hints_used` stores the step reached | `hintsUsed`, `moveLocked`, `hints_used` |
+| Return item | An item solved at hint step 3. It comes back as a core item 3 or more days later, one per session | `due_returns`, `returning` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |

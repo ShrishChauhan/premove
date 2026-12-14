@@ -127,6 +127,32 @@ def test_close_skips_a_solved_item_already_in_the_session() -> None:
     assert close.item_id == UUID(int=12)
 
 
+RETURNING = (
+    SolvedItem(UUID(int=21), "lichess_puzzle", "8/8/8/8/8/3k4/8/3K4 w - -", ("d1e1",), at(80)),
+    SolvedItem(UUID(int=22), "user_game", "8/8/8/8/8/4k3/8/4K3 w - -", ("e1f1",), at(70)),
+)
+
+
+def test_a_return_item_takes_one_core_slot() -> None:
+    items = compose(planner_input(returning=RETURNING), 10, SEED)
+    returned = [item for item in items if item.item_id in (UUID(int=21), UUID(int=22))]
+    assert [(r.role, r.kind, r.item_id) for r in returned] == [("core", "review", UUID(int=21))]
+    assert roles(items) == ["warm_up", "core", "core", "stretch", "core", "core", "close"]
+    assert len(own_core_kinds(items)) == 3
+
+
+def test_a_five_minute_session_keeps_two_core_items_with_a_return() -> None:
+    items = compose(planner_input(returning=RETURNING), 5, SEED)
+    assert roles(items) == ["warm_up", "core", "core", "close"]
+    assert UUID(int=21) in [item.item_id for item in core(items)]
+
+
+def test_a_return_item_already_in_the_session_is_skipped() -> None:
+    same = SolvedItem(UUID(int=23), "user_game", WARM_UP.epd, ("a1a2",), at(90))
+    items = compose(planner_input(returning=(same, *RETURNING)), 10, SEED)
+    assert [item.item_id for item in core(items) if item.item_id] == [UUID(int=21)]
+
+
 def test_without_games_every_item_is_a_puzzle() -> None:
     items = compose(planner_input(moves=(), game_ratings=()), 10, SEED)
     assert roles(items) == ["warm_up", "core", "core", "stretch", "core", "core", "close"]

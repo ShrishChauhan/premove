@@ -191,7 +191,7 @@ test("plays a full session and saves every attempt in order", async ({ page }) =
   await card.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Item 2 of 5")).toBeVisible();
 
-  await page.getByRole("button", { name: "Hint" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Show a hint" }).click({ timeout: 60_000 });
   await expect(page.getByTestId("hint")).toBeVisible({ timeout: 60_000 });
   await play(page, "e2e4");
 

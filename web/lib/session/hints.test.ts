@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
-import { hint1, hint2, hint3, isForcing } from "@/lib/session/hints";
+import { hint1, hint2, hint3, hintSquares, isForcing } from "@/lib/session/hints";
 
 const START = new Chess().fen();
 const IN_CHECK = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
@@ -34,13 +34,43 @@ describe("hint1", () => {
 });
 
 describe("hint2", () => {
-  it("names the piece on the from-square", () => {
-    expect(hint2(START, "b1c3")).toBe("What can your knight on b1 do?");
-    expect(hint2(START, "c1d2")).toBe("What can your bishop on c1 do?");
-    expect(hint2(START, "a1a2")).toBe("What can your rook on a1 do?");
-    expect(hint2(START, "d1d2")).toBe("What can your queen on d1 do?");
-    expect(hint2(START, "e1e2")).toBe("What can your king on e1 do?");
-    expect(hint2(START, "e2e4")).toBe("What can your pawn on e2 do?");
+  it("names the marked piece on the from-square", () => {
+    expect(hint2(START, "b1c3")).toBe("Your knight on b1 is marked. What can it do?");
+    expect(hint2(START, "c1d2")).toBe("Your bishop on c1 is marked. What can it do?");
+    expect(hint2(START, "a1a2")).toBe("Your rook on a1 is marked. What can it do?");
+    expect(hint2(START, "d1d2")).toBe("Your queen on d1 is marked. What can it do?");
+    expect(hint2(START, "e1e2")).toBe("Your king on e1 is marked. What can it do?");
+    expect(hint2(START, "e2e4")).toBe("Your pawn on e2 is marked. What can it do?");
+  });
+
+  it("names the threat square when there is a threat", () => {
+    expect(hint2(START, "g1f3", threat)).toBe(
+      "Your knight on g1 is marked. So is a1, where they threaten Ra1#. What can it do?",
+    );
+  });
+
+  it("says the threat once when it hits the marked piece", () => {
+    const onPiece = { uci: "a2g1", san: "Rxg1", mate: false };
+    expect(hint2(START, "g1f3", onPiece)).toBe(
+      "Your knight on g1 is marked. They threaten Rxg1. What can it do?",
+    );
+  });
+});
+
+describe("hintSquares", () => {
+  it("marks nothing before step 2", () => {
+    expect(hintSquares("g1f3", 0)).toEqual([]);
+    expect(hintSquares("g1f3", 1, threat)).toEqual([]);
+  });
+
+  it("marks the piece and the threat square at step 2", () => {
+    expect(hintSquares("g1f3", 2)).toEqual(["g1"]);
+    expect(hintSquares("g1f3", 2, threat)).toEqual(["g1", "a1"]);
+    expect(hintSquares("a1b1", 2, threat)).toEqual(["a1"]);
+  });
+
+  it("marks the move at step 3", () => {
+    expect(hintSquares("g1f3", 3, threat)).toEqual(["g1", "f3"]);
   });
 });
 

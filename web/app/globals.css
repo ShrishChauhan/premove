@@ -292,6 +292,11 @@
       linear-gradient(315deg, var(--pm-check-wedge) 17%, transparent 17%),
       linear-gradient(var(--pm-check-tint), var(--pm-check-tint));
   }
+  /* Hint step 2 and 3 marks: a static purple frame inside the square. No motion. */
+  .board-square[data-hint] {
+    outline: 3px solid var(--pm-accent-from);
+    outline-offset: -3px;
+  }
   .board-square[aria-pressed="true"] {
     background-image: linear-gradient(var(--pm-select-fill), var(--pm-select-fill));
     box-shadow:

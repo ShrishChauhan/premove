@@ -40,6 +40,7 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
 from premove.sessions.rating_map import lichess_scale
+from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
     Focus,
@@ -91,12 +92,13 @@ class RecentMoves:
 
 
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
-    """Reads everything the planner needs for one user, in seven queries.
+    """Reads everything the planner needs for one user, in eight queries.
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
     puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
     user's sessions of the 180 days before `day`. The focus is the one active on `day`.
+    Return items are those whose newest attempt reached hint step 3, per `due_returns`.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -110,6 +112,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     moves = (await recent_moves(conn, user_id)).moves
     attempts = await _rated_attempts(conn, user_id)
     solved, solved_moves = await _solved(conn, user_id)
+    returning = due_returns(await _step_3_attempts(conn, user_id), day)
     puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
     used_puzzles, used_moves = await _used(
         conn, user_id, puzzles_since, day - timedelta(days=USED_DAYS)
@@ -129,6 +132,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         puzzles=puzzles,
         attempts=attempts,
         solved=solved,
+        returning=returning,
         used_puzzle_ids=used_puzzles,
         focus=focus,
     )
@@ -366,6 +370,42 @@ async def _solved(
         if row.origin_game_id is not None:
             moves.add((row.origin_game_id, row.origin_ply))
     return tuple(solved), moves
+
+
+async def _step_3_attempts(conn: AsyncConnection, user_id: UUID) -> list[LastAttempt]:
+    """The user's newest attempt per item, kept only when it reached hint step 3."""
+    newest = (
+        select(Attempt.item_id, Attempt.hints_used, Attempt.skipped, Attempt.created_at)
+        .where(Attempt.user_id == user_id)
+        .ext(distinct_on(Attempt.item_id))
+        .order_by(Attempt.item_id, Attempt.created_at.desc(), Attempt.id.desc())
+        .subquery()
+    )
+    statement = (
+        select(
+            Item.id,
+            Item.source,
+            Item.epd,
+            Item.solution_uci,
+            newest.c.hints_used,
+            newest.c.skipped,
+            newest.c.created_at,
+        )
+        .join(newest, newest.c.item_id == Item.id)
+        .where(newest.c.hints_used == MOVE_STEP)
+    )
+    return [
+        LastAttempt(
+            item_id=row.id,
+            source=row.source,
+            epd=row.epd,
+            solution_uci=tuple(row.solution_uci),
+            hints_used=row.hints_used,
+            skipped=row.skipped,
+            created_at=row.created_at,
+        )
+        for row in await conn.execute(statement)
+    ]
 
 
 def _recent_entries(user_id: UUID, since: date) -> CTE:
