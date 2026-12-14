@@ -9,6 +9,7 @@ import pytest
 from premove_ml.contrast_pairs import (
     Candidate,
     Pair,
+    _first_moves,
     _pawn_reach,
     balanced,
     band,
@@ -16,10 +17,13 @@ from premove_ml.contrast_pairs import (
     claude_label,
     grade,
     material,
+    one_story,
+    pawn_ending,
     pick,
     quiet,
     same_material,
     score,
+    wide_reach,
     write_folder,
     write_sample,
 )
@@ -253,3 +257,77 @@ def test_each_quiet_check_names_its_failure(
     fen: str, cp: int | None, mate: int | None, reason: str
 ) -> None:
     assert quiet(chess.Board(fen), cp, mate) == reason
+
+
+def test_a_board_with_only_kings_and_pawns_is_a_pawn_ending() -> None:
+    assert pawn_ending(chess.Board("4k3/pp6/8/8/8/8/PP6/4K3 w - - 0 1"))
+    assert not pawn_ending(chess.Board("4k3/pp6/8/8/8/8/PP6/3NK3 w - - 0 1"))
+    assert not pawn_ending(chess.Board())
+
+
+def lines(board: chess.Board, *items: tuple[str, float]) -> list[tuple[chess.Move, float]]:
+    return [(chess.Move.from_uci(uci), value) for uci, value in items]
+
+
+def test_a_quiet_board_with_two_close_moves_tells_no_one_story() -> None:
+    board = chess.Board(IQP)
+    assert not one_story(board, lines(board, ("a2a3", 30), ("h2h3", 20)))
+    assert not one_story(board, lines(board, ("a2a3", 30), ("h2h3", -69)))
+
+
+@pytest.mark.parametrize(
+    ("fen", "best", "gap"),
+    [
+        (IQP, "a2a3", 100),  # One move beats the rest by 100 cp.
+        ("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a1a8", 0),  # The best move checks.
+        ("4k3/8/8/3n4/8/2B5/8/4K3 w - - 0 1", "c3d4", 0),  # Plain control: no story.
+        ("4k3/8/8/3n4/8/4N3/8/4K3 w - - 0 1", "e3d5", 0),  # The best move takes a knight.
+    ],
+)
+def test_one_story_fails_a_gap_a_check_or_a_piece_capture(fen: str, best: str, gap: int) -> None:
+    board = chess.Board(fen)
+    found = one_story(board, lines(board, (best, 50), ("e1d1", 50 - gap)))
+    assert found == (best != "c3d4")
+
+
+def test_a_pawn_capture_with_a_close_second_move_is_no_story() -> None:
+    board = chess.Board("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1")
+    assert not one_story(board, lines(board, ("e4d5", 40), ("e1d1", 0)))
+
+
+def test_one_legal_move_is_one_story() -> None:
+    board = chess.Board(IQP)
+    assert one_story(board, lines(board, ("a2a3", 0)))
+
+
+def test_castling_counts_as_a_first_move_for_file_reach() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1")
+    assert concepts_file_reach(board) is None
+    assert wide_reach(board, "open_file", "White open file d") == 2  # O-O, Rf1-d1.
+
+
+def test_illegal_castling_leaves_only_the_king_stepping_aside() -> None:
+    board = chess.Board("4k3/8/b7/8/8/8/5PPP/4K2R w K - 0 1")  # The a6 bishop hits f1.
+    moves = _first_moves(board, "open_file", "White open file d")
+    assert not any(board.is_castling(m) for m in moves)
+    assert {m.uci() for m in moves} == {"e1d1", "e1d2", "h2h3", "h2h4"}
+    assert wide_reach(board, "open_file", "White open file d") == 2  # Kd2, then Rd1.
+
+
+def test_an_own_blocker_that_steps_off_the_line_opens_the_route() -> None:
+    board = chess.Board("7k/8/8/4P1P1/5B2/4P1P1/8/K7 w - - 0 1")
+    assert wide_reach(board, "hole", "Black hole d6") == 2  # e5-e6, then Bd6.
+    assert wide_reach(board, "hole", "Black hole a6") is None
+
+
+def test_a_b_grade_with_a_wide_route_loses_its_grade() -> None:
+    board = chess.Board("r5k1/5ppp/8/8/8/8/5PPP/4K2R w K - 0 1")
+    found = {c.text: c for c in candidates(board)}
+    assert found["White open file d"].reach is None
+    assert found["White open file d"].grade == ""
+
+
+def concepts_file_reach(board: chess.Board) -> int | None:
+    from premove_chess import concepts
+
+    return concepts.file_reach(board, chess.WHITE, 3)

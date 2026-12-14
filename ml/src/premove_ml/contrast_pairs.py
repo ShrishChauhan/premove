@@ -2,15 +2,16 @@
 
 Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.md`. Round 2
 adds the quiet filter (`plans/g5h2-quiet-pairs.md`). G5i adds safe reach as an option
-(`plans/g5i-safe-reach.md`). Its gate failed, so the picker keeps plain reach.
+(`plans/g5i-safe-reach.md`). Its gate failed, so the picker keeps plain reach. Round 3 adds the
+one-story check, wide reach for board B and drops pawn endings (`plans/g5h3-pair-differential.md`).
 Position A holds a concept that matters. Position B holds the same kind of concept, and it
 does not matter. The split uses the label-round meaning pass and concept reach (G5f), not the
-G5g relevance probe, whose gate failed. No engine runs here.
+G5g relevance probe, whose gate failed. The engine runs only for the one-story check.
 
 Usage:
     uv run --package premove-ml python -m premove_ml.contrast_pairs --build --dump <dumps/positions-v2>
     uv run --package premove-ml python -m premove_ml.contrast_pairs --sample-audit
-    uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/contrast-pairs-v2/audit
+    uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/contrast-pairs-v3/audit
 """
 
 import argparse
@@ -18,6 +19,7 @@ import json
 import random
 import sys
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,11 +28,15 @@ import chess
 
 from premove_chess import concepts
 from premove_ml.audit_ui import HIDDEN
+from premove_ml.concept_relevance import search
 from premove_ml.label_rounds import SPACE, meaning, rule_findings, sample, sparse
 from premove_ml.paths import DATA_DIR
 from premove_ml.sts_agreement import SHEET_MONTH, _analysis, _read_csv, _write_csv
+from premove_ml.think_lines import ENGINE_JS, open_engine
 
-OUT_DIR = DATA_DIR / "contrast-pairs-v2"
+OUT_DIR = DATA_DIR / "contrast-pairs-v3"
+STORIES = "stories.json"
+"""Engine lines of the one-story check by FEN, cached so a rerun skips the engine."""
 REVIEW = "review.json"
 """Claude's reading of each pair's boards, kept in the output folder."""
 DUMP_DIR = DATA_DIR / "dumps" / "positions-v2"
@@ -45,10 +51,11 @@ NAMES = {
 }
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 MATERIAL_GAP, BAND, REACH_A = 3, 400, 2
-TOTAL, ROWS, SEED = 30, 3000, 1
-LEVEL_CP = 150
-QUIET_CHECKS = ("check", "capture", "pawn", "king", "eval")
-GATE_CLEAR = 0.85
+TOTAL, ROWS, SEED = 30, 3000, 2
+LEVEL_CP, GAP_CP, WORKERS = 150, 100, 2
+QUIET_CHECKS = ("check", "capture", "pawn", "king", "eval", "ending", "story")
+GATE_CLEAR, GATE_KINDS, MIN_POOL = 26, 3, 100
+QUANTILES = (("p25", 0.25), ("p50", 0.5), ("p75", 0.75), ("p90", 0.9))
 CHOICES = ["1", "2", "unclear"]
 PAIR_FIELDS = ["id", "kind", "band", "a_position", "a_fen", "a_text", "a_reach", "a_line"]
 PAIR_FIELDS += ["b_fen", "b_text", "b_reach", "b_line", "claude", "reason", "confidence"]
@@ -160,6 +167,47 @@ def quiet(board: chess.Board, cp: int | None, mate: int | None) -> str:
     return ""
 
 
+def pawn_ending(board: chess.Board) -> bool:
+    """No pieces besides kings and pawns. Every pawn counts there, so no concept stands alone."""
+    return not board.occupied & ~board.kings & ~board.pawns
+
+
+def one_story(board: chess.Board, lines: Sequence[tuple[chess.Move, float]]) -> bool:
+    """One forcing move dominates the board, so it tells one story bigger than any concept.
+
+    `lines` holds the engine's two best moves with values from the mover's view. The board
+    fails when the best beats the second by 100 cp or more, or the best checks or takes a piece
+    worth 3 or more. One legal move fails too.
+    """
+    if len(lines) < 2:
+        return True
+    (best, value), (_, second) = lines[0], lines[1]
+    taken = board.piece_type_at(best.to_square)
+    big = taken is not None and VALUES.get(taken, 0) >= 3
+    return value - second >= GAP_CP or board.gives_check(best) or big
+
+
+def story_lines(
+    fens: Sequence[str], js: Path = ENGINE_JS, workers: int = WORKERS
+) -> dict[str, list[tuple[str, float]]]:
+    """The two best moves of each board at depth 12, as (uci, value) from the mover's view."""
+
+    def work(chunk: Sequence[str]) -> dict[str, list[tuple[str, float]]]:
+        engine = open_engine(js=js)
+        try:
+            return {
+                fen: [(m.uci(), v) for m, v in search(engine, chess.Board(fen), 2)] for fen in chunk
+            }
+        finally:
+            engine.quit()
+
+    out: dict[str, list[tuple[str, float]]] = {}
+    with ThreadPoolExecutor(workers) as pool:
+        for part in pool.map(work, [fens[i::workers] for i in range(workers)]):
+            out |= part
+    return out
+
+
 def band(white_elo: int, black_elo: int) -> int:
     """The mean rating in 400-point bands."""
     return (white_elo + black_elo) // 2 // BAND
@@ -249,46 +297,96 @@ def _pawn_reach(
     return min(known) if known else None
 
 
+def _reacher(kind: str, text: str) -> chess.Color:
+    """The side whose pieces reach the finding: the enemy for holes and pawns."""
+    color = text.startswith("White")
+    return color if kind in ("outpost", "open_file", "half_open_file") else not color
+
+
+def plain_reach(board: chess.Board, kind: str, text: str, safe: bool = False) -> int | None:
+    """The finding's reach as G5f counts it. `safe` gives safe reach (G5i)."""
+    color, word = text.startswith("White"), text.split()
+    if kind in ("open_file", "half_open_file"):
+        return concepts.file_reach(board, color, chess.FILE_NAMES.index(word[-1]), safe)
+    if kind in ("isolated", "backward"):
+        return _pawn_reach(board, color, chess.parse_square(word[-1]), safe)
+    return concepts.square_reach(board, _reacher(kind, text), chess.parse_square(word[2]), safe)
+
+
+def _first_moves(board: chess.Board, kind: str, text: str) -> list[chess.Move]:
+    """Legal castling moves, and legal moves of an own piece in a reaching piece's line."""
+    color = _reacher(kind, text)
+    if kind in ("hole", "outpost"):
+        types = [chess.KNIGHT, chess.BISHOP]
+    elif kind in ("open_file", "half_open_file"):
+        types = [chess.ROOK, chess.QUEEN]
+    else:
+        types = [chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN]
+    lines = 0
+    for t in types:
+        for s in board.pieces(t, color):
+            lines |= concepts._moves(t, s, board.occupied)
+    blockers = lines & board.occupied_co[color]
+    mover = board.copy(stack=False)
+    mover.turn, mover.ep_square = color, None
+    return [
+        m
+        for m in mover.legal_moves
+        if mover.is_castling(m) or chess.BB_SQUARES[m.from_square] & blockers
+    ]
+
+
+def wide_reach(board: chess.Board, kind: str, text: str) -> int | None:
+    """Plain reach, or 1 plus plain reach after one first move, up to 3 (round 3, board B).
+
+    A first move is castling or an own blocker stepping off a reaching piece's line.
+    """
+    best = plain_reach(board, kind, text)
+    for move in _first_moves(board, kind, text):
+        after = board.copy(stack=False)
+        after.turn = _reacher(kind, text)
+        after.push(move)
+        reach = plain_reach(after, kind, text)
+        if reach is not None and reach < concepts.REACH_CAP and (best is None or reach + 1 < best):
+            best = reach + 1
+    return best
+
+
 def _found(board: chess.Board, safe: bool = False) -> list[tuple[str, str, int | None]]:
     """Every concept of the six kinds as (kind, text, reach). Raw lists, reach not applied.
 
     `safe` gives safe reach (G5i). Its gate failed, so the picker keeps plain reach.
     """
     sq, f = chess.square_name, chess.FILE_NAMES
-    out: list[tuple[str, str, int | None]] = []
-    for h in concepts.holes(board):
-        reach = concepts.square_reach(board, not h.color, h.square, safe)
-        out.append(("hole", f"{_side(h.color)} hole {sq(h.square)}", reach))
+    texts = [("hole", f"{_side(h.color)} hole {sq(h.square)}") for h in concepts.holes(board)]
     for o in concepts.outposts(board):
         held = f" with its {chess.piece_name(o.piece)}" if o.piece else ""
         rim = " on the rim" if o.rim else ""
-        text = f"{_side(o.color)} outpost {sq(o.square)}{held}{rim}"
-        out.append(("outpost", text, concepts.square_reach(board, o.color, o.square, safe)))
+        texts.append(("outpost", f"{_side(o.color)} outpost {sq(o.square)}{held}{rim}"))
     for half in concepts.half_open_files(board):
-        text = f"{_side(half.color)} half-open file {f[half.file]}"
-        reach = concepts.file_reach(board, half.color, half.file, safe)
-        out.append(("half_open_file", text, reach))
+        texts.append(("half_open_file", f"{_side(half.color)} half-open file {f[half.file]}"))
     for file in concepts.open_files(board):
-        for color in chess.COLORS[::-1]:
-            text = f"{_side(color)} open file {f[file]}"
-            out.append(("open_file", text, concepts.file_reach(board, color, file, safe)))
+        texts += [("open_file", f"{_side(c)} open file {f[file]}") for c in chess.COLORS[::-1]]
     for kind, pawns in (
         ("isolated", concepts.isolated_pawns(board)),
         ("backward", concepts.backward_pawns(board)),
     ):
-        for p in pawns:
-            text = f"{_side(p.color)} {NAMES[kind]} {sq(p.square)}"
-            out.append((kind, text, _pawn_reach(board, p.color, p.square, safe)))
-    return out
+        texts += [(kind, f"{_side(p.color)} {NAMES[kind]} {sq(p.square)}") for p in pawns]
+    return [(kind, text, plain_reach(board, kind, text, safe)) for kind, text in texts]
 
 
 def candidates(board: chess.Board) -> list[Candidate]:
-    """Every concept of the six kinds on the board, graded."""
-    fen = board.fen()
-    return [
-        Candidate(fen, kind, text, reach, *grade(board, kind, text, reach))
-        for kind, text, reach in _found(board)
-    ]
+    """Every concept of the six kinds on the board, graded.
+
+    A B grade that rests on "no piece gets there" needs `wide_reach` to agree (round 3).
+    """
+    fen, out = board.fen(), []
+    for kind, text, reach in _found(board):
+        mark, line = grade(board, kind, text, reach)
+        if mark == "B" and reach is None and wide_reach(board, kind, text) is not None:
+            mark, line = "", ""
+        out.append(Candidate(fen, kind, text, reach, mark, line))
+    return out
 
 
 def pick(
@@ -486,6 +584,25 @@ def load_positions(
     return out
 
 
+def _stories(path: Path, fens: Sequence[str], js: Path) -> dict[str, list[tuple[str, float]]]:
+    """Engine lines from the cache, searching only the boards it lacks."""
+    known = json.loads(path.read_text("utf-8")) if path.exists() else {}
+    missing = [f for f in fens if f not in known]
+    if missing:
+        known |= story_lines(missing, js)
+        _write_json(path, known)
+    return {f: [(m, float(v)) for m, v in known[f]] for f in fens}
+
+
+def _quartiles(values: Sequence[float]) -> dict[str, float | int]:
+    """The gap between the two best moves: quartiles, 90th percentile, and the count at 100 cp."""
+    if not values:
+        return {}
+    ranked = sorted(values)
+    at = {name: ranked[int(q * (len(ranked) - 1))] for name, q in QUANTILES}
+    return at | {"n": len(ranked), "at_gap": sum(v >= GAP_CP for v in ranked)}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Build the pairs, write the audit sample, or score it. Returns the exit code."""
     p = argparse.ArgumentParser(
@@ -499,17 +616,38 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=ROWS, help="Dump rows to read.")
     p.add_argument("--out", type=Path, default=OUT_DIR)
     p.add_argument("--seed", type=int, default=SEED)
+    p.add_argument("--engine", type=Path, default=ENGINE_JS, help="Product engine build (Node).")
     args = p.parse_args(argv)
     if args.build:
         positions = load_positions(args.dump, args.month, args.limit)
         dropped = dict.fromkeys(QUIET_CHECKS, 0)
-        pool = {}
+        bands = {}
         for fen, b, cp, mate in positions:
             board = chess.Board(fen)
-            if why := quiet(board, cp, mate):
+            why = quiet(board, cp, mate) or ("ending" if pawn_ending(board) else "")
+            if why:
                 dropped[why] += 1
             else:
+                bands[fen] = b
+        args.out.mkdir(parents=True, exist_ok=True)
+        lines = _stories(args.out / STORIES, sorted(bands), args.engine)
+        pool, gaps = {}, []
+        for fen, b in bands.items():
+            board = chess.Board(fen)
+            moves = [(chess.Move.from_uci(m), v) for m, v in lines[fen]]
+            gaps += [moves[0][1] - moves[1][1]] if len(moves) > 1 else []
+            if one_story(board, moves):
+                dropped["story"] += 1
+            else:
                 pool[fen] = (b, candidates(board))
+        result = {"positions": len(positions), "dropped": dropped, "quiet": len(pool)}
+        result["gaps"] = _quartiles(gaps)
+        if len(pool) < MIN_POOL:
+            result["gate"] = False
+            _write_json(args.out / "summary.json", result)
+            print(json.dumps(result))
+            print(f"Stop: fewer than {MIN_POOL} quiet positions survive.")
+            return 1
         pairs = pick(pool, args.seed)
         path = args.out / REVIEW
         review = json.loads(path.read_text("utf-8")) if path.exists() else {}
@@ -517,9 +655,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         rows = _read_csv(args.out / "pairs.csv")
         clear = sum(r["claude"] == "clear" for r in rows)
         kinds = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
-        result = {"positions": len(positions), "dropped": dropped, "quiet": len(pool)}
-        result |= {"pairs": len(rows), "clear": clear, "kinds": kinds}
-        result["gate"] = bool(rows) and len(rows) == TOTAL and clear / len(rows) >= GATE_CLEAR
+        result |= {"pairs": len(rows), "clear": clear, "kinds": kinds, "reviewed": bool(review)}
+        enough = len(rows) == TOTAL and sum(n > 0 for n in kinds.values()) >= GATE_KINDS
+        result["gate"] = bool(review) and enough and clear >= GATE_CLEAR
         _write_json(args.out / "summary.json", result)
         print(json.dumps(result))
     if args.sample_audit:
