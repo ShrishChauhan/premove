@@ -9,6 +9,7 @@ import { GuestUpload } from "@/app/guest-upload";
 import { Horizon } from "@/app/horizon";
 import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
+import { TodayFocus } from "@/app/today-focus";
 import { WeekJourney } from "@/app/week-journey";
 import { getLinkedAccounts } from "@/lib/auth/linked";
 import { getMe, signedInText } from "@/lib/auth/me";
@@ -79,6 +80,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       <GuestUpload />
       <AnalyzeOnOpen />
       <GameReceipt />
+      <TodayFocus />
       <FocusLink>
         <a className="btn-primary w-full" href="/session">
           Today&apos;s session
