@@ -9,3 +9,4 @@ Approved research plans waiting for the build loop. The research loop appends. T
 | research-c1-concept-relevance.md | Remove-the-concept relevance probe, offline AUC gate | After G5f | built: G5g offline gate fail, AUC 0.441 (51 meaningful, 29 not), 90% threshold removes 1 of 29. Reach kept alone |
 | research-c1-feed-forward.md | One next-time check per mistake answer | Next coach eval gate after G2f | queued |
 | research-c1-contrasting-cases.md | Concept lessons as contrasting pairs | After the relevance probe | built: G5h offline picker, gate fail, 24 of 30 clear (80%) by Claude's board reading, Shrish's 18-pair sample pending. Unclear pairs hold a bigger tactic on board A |
+| g5h2-quiet-pairs.md | Quiet-position filter for contrasting pairs (build loop follow-up) | After G5h | built: G5h round 2, gate fail, 24 of 30 clear (80%). Filter keeps 459 of 2891. Board A tactics fell from 6 to 3, reach gaps on board B |

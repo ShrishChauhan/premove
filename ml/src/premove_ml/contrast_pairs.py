@@ -1,6 +1,7 @@
 """Contrasting pairs of concept positions, picked offline, with a labelled check (G5h).
 
-Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.md`.
+Plan: `plans/g5h-contrast-pairs.md`, from `plans/research-c1-contrasting-cases.md`. Round 2
+adds the quiet filter (`plans/g5h2-quiet-pairs.md`).
 Position A holds a concept that matters. Position B holds the same kind of concept, and it
 does not matter. The split uses the label-round meaning pass and concept reach (G5f), not the
 G5g relevance probe, whose gate failed. No engine runs here.
@@ -8,7 +9,7 @@ G5g relevance probe, whose gate failed. No engine runs here.
 Usage:
     uv run --package premove-ml python -m premove_ml.contrast_pairs --build --dump <dumps/positions-v2>
     uv run --package premove-ml python -m premove_ml.contrast_pairs --sample-audit
-    uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/contrast-pairs-v1/audit
+    uv run --package premove-ml python -m premove_ml.audit_ui --dir ml/data/contrast-pairs-v2/audit
 """
 
 import argparse
@@ -28,7 +29,7 @@ from premove_ml.label_rounds import SPACE, meaning, rule_findings, sample, spars
 from premove_ml.paths import DATA_DIR
 from premove_ml.sts_agreement import SHEET_MONTH, _analysis, _read_csv, _write_csv
 
-OUT_DIR = DATA_DIR / "contrast-pairs-v1"
+OUT_DIR = DATA_DIR / "contrast-pairs-v2"
 REVIEW = "review.json"
 """Claude's reading of each pair's boards, kept in the output folder."""
 DUMP_DIR = DATA_DIR / "dumps" / "positions-v2"
@@ -44,6 +45,8 @@ NAMES = {
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 MATERIAL_GAP, BAND, REACH_A = 3, 400, 2
 TOTAL, ROWS, SEED = 30, 3000, 1
+LEVEL_CP = 150
+QUIET_CHECKS = ("check", "capture", "pawn", "king", "eval")
 GATE_CLEAR = 0.85
 CHOICES = ["1", "2", "unclear"]
 PAIR_FIELDS = ["id", "kind", "band", "a_position", "a_fen", "a_text", "a_reach", "a_line"]
@@ -106,6 +109,54 @@ def balanced(board: chess.Board) -> bool:
 def same_material(a: chess.Board, b: chess.Board) -> bool:
     """Within 3 points, and queens on in both or off in both."""
     return abs(material(a) - material(b)) <= MATERIAL_GAP and _queens(a) == _queens(b)
+
+
+def _hangs(board: chess.Board, square: chess.Square, color: chess.Color) -> bool:
+    """Attacked and undefended, or attacked by a cheaper piece. A simple stand-in for SEE."""
+    attackers = board.attackers(not color, square)
+    if not attackers:
+        return False
+    if not board.attackers(color, square):
+        return True
+    cheapest = min(VALUES.get(board.piece_type_at(s) or chess.KING, 99) for s in attackers)
+    return cheapest < VALUES[board.piece_type_at(square) or chess.PAWN]
+
+
+def _king_attacked(board: chess.Board, color: chess.Color) -> bool:
+    """The enemy queen plus one enemy knight, bishop or rook attack the king's zone."""
+    king = board.king(color)
+    if king is None:
+        return False
+    zone = chess.SquareSet(chess.BB_KING_ATTACKS[king] | chess.BB_SQUARES[king])
+    enemy = not color
+    hitters = {s for z in zone for s in board.attackers(enemy, z)}
+    types = [board.piece_type_at(s) for s in hitters]
+    return chess.QUEEN in types and any(
+        t in (chess.KNIGHT, chess.BISHOP, chess.ROOK) for t in types
+    )
+
+
+def quiet(board: chess.Board, cp: int | None, mate: int | None) -> str:
+    """The first failing quiet check, or an empty string when the board is quiet.
+
+    check: the side to move is in check. capture: a piece of either side hangs (`_hangs`).
+    pawn: a pawn stands on its 6th or 7th rank. king: `_king_attacked` for either king.
+    eval: the stored eval is a mate, missing, or more than 150 cp from level.
+    """
+    if board.is_check():
+        return "check"
+    pieces = board.piece_map()
+    if any(_hangs(board, s, p.color) for s, p in pieces.items() if p.piece_type != chess.KING):
+        return "capture"
+    far = (chess.BB_RANK_6 | chess.BB_RANK_7) & board.pieces_mask(chess.PAWN, chess.WHITE)
+    far |= (chess.BB_RANK_3 | chess.BB_RANK_2) & board.pieces_mask(chess.PAWN, chess.BLACK)
+    if far:
+        return "pawn"
+    if any(_king_attacked(board, c) for c in chess.COLORS):
+        return "king"
+    if mate is not None or cp is None or abs(cp) > LEVEL_CP:
+        return "eval"
+    return ""
 
 
 def band(white_elo: int, black_elo: int) -> int:
@@ -397,15 +448,21 @@ def _write_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", "utf-8", newline="\n")
 
 
-def load_positions(dump: Path, month: str, limit: int) -> list[tuple[str, int]]:
-    """FEN and rating band of dump positions: rapid, ply 16 on, one per game, md5 order."""
+def load_positions(
+    dump: Path, month: str, limit: int
+) -> list[tuple[str, int, int | None, int | None]]:
+    """FEN, rating band and stored eval (cp, mate) of dump positions.
+
+    Rapid, ply 16 on, one per game, md5 order.
+    """
     import duckdb
 
     source = (dump / month / "*.parquet").as_posix()
     con = duckdb.connect(config={"threads": 2, "memory_limit": "1GB"})
     try:
         rows = con.sql(
-            f"""SELECT game_id, fen_before, mover_elo, opp_elo FROM read_parquet('{source}')
+            f"""SELECT game_id, fen_before, mover_elo, opp_elo, eval_before_cp,
+                eval_before_mate FROM read_parquet('{source}')
                 WHERE speed = 'rapid' AND ply >= 16 AND hash(game_id) % 50 = 0
                 AND mover_elo IS NOT NULL AND opp_elo IS NOT NULL
                 ORDER BY md5(game_id || ':' || ply) LIMIT {int(limit)}"""
@@ -413,10 +470,10 @@ def load_positions(dump: Path, month: str, limit: int) -> list[tuple[str, int]]:
     finally:
         con.close()
     out, games = [], set()
-    for game_id, fen, mover, opp in rows:
+    for game_id, fen, mover, opp, cp, mate in rows:
         if game_id not in games:
             games.add(game_id)
-            out.append((fen, band(mover, opp)))
+            out.append((fen, band(mover, opp), cp, mate))
     return out
 
 
@@ -436,7 +493,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = p.parse_args(argv)
     if args.build:
         positions = load_positions(args.dump, args.month, args.limit)
-        pool = {fen: (b, candidates(chess.Board(fen))) for fen, b in positions}
+        dropped = dict.fromkeys(QUIET_CHECKS, 0)
+        pool = {}
+        for fen, b, cp, mate in positions:
+            board = chess.Board(fen)
+            if why := quiet(board, cp, mate):
+                dropped[why] += 1
+            else:
+                pool[fen] = (b, candidates(board))
         pairs = pick(pool, args.seed)
         path = args.out / REVIEW
         review = json.loads(path.read_text("utf-8")) if path.exists() else {}
@@ -444,7 +508,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         rows = _read_csv(args.out / "pairs.csv")
         clear = sum(r["claude"] == "clear" for r in rows)
         kinds = {k: sum(r["kind"] == k for r in rows) for k in KINDS}
-        result = {"positions": len(positions), "pairs": len(rows), "clear": clear, "kinds": kinds}
+        result = {"positions": len(positions), "dropped": dropped, "quiet": len(pool)}
+        result |= {"pairs": len(rows), "clear": clear, "kinds": kinds}
         result["gate"] = bool(rows) and len(rows) == TOTAL and clear / len(rows) >= GATE_CLEAR
         _write_json(args.out / "summary.json", result)
         print(json.dumps(result))

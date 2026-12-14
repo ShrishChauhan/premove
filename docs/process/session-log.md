@@ -153,3 +153,4 @@ One line per session, appended by /handoff. Format: `date | task | outcome | nex
 2026-12-13 | G5f part 3: levers | levers in both ports, route and lever finding kinds, rule check and guide, STS1 lift 21 for levers | Shrish audits levers in the next round
 2026-12-14 | G5g concept relevance | offline remove-the-concept probe, depth 12, AUC 0.441, gate fail, reach kept alone | research-c1-feed-forward or contrasting cases
 2026-12-14 | G5h contrasting pairs | offline picker, meaning plus reach split, 30 pairs, 24 clear (80%), gate fail, 18-pair audit for Shrish | Shrish audits the sample. A quiet-position filter needs a plan row
+2026-12-14 | G5h round 2: quiet pairs | quiet filter (check, capture, far pawn, king, eval), 459 of 2891 kept, 24 of 30 clear (80%), gate fail, no audit | Reach for castling and moving blockers, no pawn endings

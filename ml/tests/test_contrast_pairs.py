@@ -16,6 +16,7 @@ from premove_ml.contrast_pairs import (
     grade,
     material,
     pick,
+    quiet,
     same_material,
     score,
     write_folder,
@@ -205,3 +206,36 @@ def test_claude_s_board_reading_overrides_the_code_label(tmp_path: Path) -> None
     row = _read_csv(tmp_path / "pairs.csv")[0]
     assert (row["claude"], row["confidence"]) == ("unclear", "unsure")
     assert row["reason"] == "[Claude] a rook takes the pawn first"
+
+
+# A quiet middlegame: no check, nothing hangs, no far pawn, kings safe.
+QUIET = IQP
+
+
+def test_a_quiet_board_with_a_level_eval_passes() -> None:
+    assert quiet(chess.Board(QUIET), 30, None) == ""
+
+
+@pytest.mark.parametrize(
+    ("fen", "cp", "mate", "reason"),
+    [
+        ("4k3/8/8/8/8/8/4r3/4K3 w - - 0 1", 0, None, "check"),
+        ("4k3/8/8/3n4/8/4N3/8/4K3 w - - 0 1", 0, None, "capture"),
+        ("4k3/8/2p5/3n4/8/1B6/8/4K3 w - - 0 1", 0, None, ""),
+        ("4k3/8/2p5/3r4/8/1B6/8/4K3 w - - 0 1", 0, None, "capture"),
+        ("4k3/8/8/8/8/2p5/8/4K3 w - - 0 1", 0, None, "pawn"),
+        ("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1", 0, None, "pawn"),
+        ("4k3/8/8/8/8/8/6K1/5r2 b - - 0 1", 0, None, "capture"),
+        ("6k1/5ppp/8/8/8/8/5PPP/1q1r2K1 w - - 0 1", 0, None, "check"),
+        ("6k1/5ppp/8/8/3b3q/8/5PPP/6K1 w - - 0 1", 0, None, "king"),
+        ("6k1/5ppp/8/8/7q/8/5PPP/6K1 w - - 0 1", 0, None, ""),
+        (QUIET, 151, None, "eval"),
+        (QUIET, -151, None, "eval"),
+        (QUIET, None, 3, "eval"),
+        (QUIET, None, None, "eval"),
+    ],
+)
+def test_each_quiet_check_names_its_failure(
+    fen: str, cp: int | None, mate: int | None, reason: str
+) -> None:
+    assert quiet(chess.Board(fen), cp, mate) == reason
