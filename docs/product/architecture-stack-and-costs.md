@@ -81,7 +81,12 @@ Why this stack: React/TypeScript + Python/FastAPI + Postgres + Docker matches a 
   - Never show or quote the text in the product. Never commit it to the public repo.
   - Paid or copyrighted collections (books, commercial databases) stay out.
   - Residual risk: a model trained on the text is a derived work. An author or Lichess may object. Then retrain without that source.
-- **MATE dataset:** tagged MIT on Hugging Face. `plans/research-c6-external-labels.md` reads the full licence before any use.
+- **MATE dataset (checked 2026-12-14):** licence unconfirmed. Offline research only.
+  - The Hugging Face card (OutFlankShu/MATE_DATASET) carries an "mit" tag. The repo has no LICENSE file.
+  - The paper (arXiv 2411.06655) and the project site state no dataset licence. The site's CC BY-SA 4.0 covers the website only.
+  - Sources: positions from Lichess games and puzzles, moves scored by Stockfish, strategy text from about 20 phrasings per group.
+  - Shrish allowed the download for offline research only. The data stays out of anything shipped until the authors confirm a licence.
+  - G6a (`plans/g6a-mate-quality.md`) then dropped MATE on quality grounds. The text is a rule template.
 - **Check:** piece-set image licenses (some Lichess sets are non-commercial).
 - **Avoid copying:** Lichess lila (AGPL), chessground (GPL).
 - **Redis 8:** tri-licensed (AGPLv3/RSALv2/SSPL); fine for our own use; Valkey (BSD) avoids the question.
