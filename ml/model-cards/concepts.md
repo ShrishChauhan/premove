@@ -249,3 +249,10 @@ uv run --package premove-ml python -m premove_ml.label_rounds --sample-audit --s
 uv run --package premove-ml python -m premove_ml.concept_relevance --engine node_modules/stockfish/bin/stockfish-19-lite-single.js
 uv run --package premove-ml python -m premove_ml.contrast_pairs --build --sample-audit
 ```
+
+### Shrish's sample (round 1 pairs, 2026-12-14)
+- 18 pairs answered. Shrish matched Claude on 10 of 18 (56%), under the 90% rule. Round 1 pairs do not pass the human check.
+- Shrish picked a position in 7 pairs and marked 11 unclear. Claude marked 6 of the 18 unclear.
+- One disagreement on the answer: pair 2. Shrish sees a fast knight route to e5 in position 1 that the outpost rule did not list.
+- Main finding (Shrish): reach counts a piece that arrives only to be traded off at a loss. Bad trades then look like a concept that matters. Example: pair 27, where a queen takes a2 and a rook takes the queen back.
+- Next: a safe-reach test, queued at the top of `plans/research-queue.md`. The pair item waits for it.
