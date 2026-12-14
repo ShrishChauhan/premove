@@ -207,6 +207,23 @@ Read verdicts, 50 disagreements per kind. Fact: our fact is wrong or names a rel
 
 Decision: the themes do not become the second key, and the mapped labels do not join the combiner's training data. The fix list per fact is in `plans/g6b-puzzle-themes.md`. A rerun after the fixes can test the gate again.
 
+### Rerun after the G6c fixes (2026-12-14)
+- Plan: `plans/g6c-relation-fixes.md`. Same 2,000 puzzles, seed 7, same gate.
+- Fact fixes, both ports: `threatened` answers in check, forks and skewers that win nothing drop, a pawn counts as pinned only to its king.
+- Map fixes, checker only: overloaded leaves the table, discovered adds discoveredCheck, pin also fires when the move uses a pin that exists before it.
+
+| Fact | Tagged, any move | Tagged, first move | Untagged, any move | Untagged, first move |
+|---|---|---|---|---|
+| fork | 82.6% (299 of 362), was 57.5% | 44.5% | 5.1%, was 6.6% | 2.6% |
+| pin | 94.2% (322 of 342), was 64.6% | 67.5% | 27.0%, was 24.9% | 14.4% |
+| skewer | 91.5% (279 of 305), was 97.7% | 47.5% | 2.7%, was 15.1% | 1.1% |
+| discovered | 79.0% (286 of 362), was 48.7% | 55.8% | 2.1%, was 2.1% | 1.2% |
+
+- Gate: fail on pin untagged only. Fork and skewer pass both rates.
+- Pin split: the created-pin fact alone fires on 56.7% tagged (194) and 11.8% untagged (195). The used-pin rule lifts both. The rule was fixed before the rerun and is not tuned after it.
+- Puzzles with 1,000 plays or more agree: fork 80.7% and 5.6%, pin 93.8% and 28.8%, skewer 91.3% and 3.4%.
+- The G6b verdict file went with its worktree. This rerun reports rates only. No new read.
+
 ## Task (v1, E7)
 
 Measure how often the coach states false chess facts. Compare a raw LLM with the engine-grounded pipeline the product would run. The method copies ACT-Eval (arXiv 2608.04240) on our own positions. The ACT-Eval data is not public.

@@ -22,10 +22,10 @@ import chess
 import duckdb
 
 from premove_chess.coach_facts import _reasons
-from premove_chess.relations import hanging
+from premove_chess.relations import hanging, pins
 from premove_chess.themes import puzzle_start
 
-KINDS: dict[str, tuple[str, ...]] = {
+STRATA: dict[str, tuple[str, ...]] = {
     "fork": ("fork",),
     "pin": ("pin",),
     "skewer": ("skewer",),
@@ -33,7 +33,19 @@ KINDS: dict[str, tuple[str, ...]] = {
     "overloaded": ("deflection", "capturingDefender"),
     "hanging": ("hangingPiece",),
 }
-"""Our fact kind and the puzzle themes that name it. The data has no overloading theme."""
+"""The G6b sample strata. They stay fixed, so a rerun draws the same puzzles."""
+
+KINDS: dict[str, tuple[str, ...]] = {
+    "fork": ("fork",),
+    "pin": ("pin",),
+    "skewer": ("skewer",),
+    "discovered": ("discoveredAttack", "discoveredCheck"),
+    "hanging": ("hangingPiece",),
+}
+"""Our fact kind and the puzzle themes that name it (G6c map).
+
+No theme names overloaded. Deflection and capturing the defender remove a defender with one duty.
+"""
 
 BANDS = ("<1200", "1200-1599", "1600-1999", "2000+")
 _BAND_SQL = (
@@ -47,8 +59,6 @@ _TAGS: dict[str, str] = {
     "skewer": "skewer",
     "discoveredAttack": "discovered",
     "hangingPiece": "hanging",
-    "capturingDefender": "overloaded",
-    "deflection": "overloaded",
     "attraction": "overloaded",
     "kingsideAttack": "king_safety",
     "queensideAttack": "king_safety",
@@ -83,12 +93,40 @@ def solver_moves(fen: str, moves: str) -> list[tuple[chess.Board, chess.Move]]:
     return out
 
 
+def _used_pins(board: chess.Board, move: chess.Move) -> list[str]:
+    """Texts for enemy pins that exist before the move and that the move uses.
+
+    The move uses a pin when it takes the pinned piece or attacks it. It also uses one when it
+    lands on a square the pinned piece guards off its pin line, so the piece cannot take back.
+    """
+    after = board.copy(stack=False)
+    after.push(move)
+    to, out = move.to_square, []
+    for p in pins(board):
+        if p.color == board.turn:
+            continue
+        line = chess.SquareSet(chess.between(p.pinner, p.behind)) | {p.pinner}
+        guards = to in board.attacks(p.pinned) and to not in line
+        if to == p.pinned or p.pinned in after.attacks(to) or guards:
+            name = chess.piece_name(board.piece_type_at(p.pinned) or chess.PAWN)
+            out.append(
+                f"{board.san(move)} uses the pin of the {name} on {chess.square_name(p.pinned)}."
+            )
+    return out
+
+
 def move_facts(board: chess.Board, move: chess.Move) -> dict[str, list[str]]:
-    """Our fact kinds that fire for one move, each with its fact texts."""
+    """Our fact kinds that fire for one move, each with its fact texts.
+
+    Pin also fires when the move uses a pin that exists before it (G6c map). The fact graph
+    states only pins the move creates.
+    """
     out: dict[str, list[str]] = {}
     for item in _reasons(board, move, board.san(move)):
         if item[0] in KINDS:
             out.setdefault(item[0], []).append(item[1])
+    if used := _used_pins(board, move):
+        out.setdefault("pin", []).extend(used)
     taken = board.piece_type_at(move.to_square)
     if taken and move.to_square in {h.square for h in hanging(board)}:
         name = f"{chess.piece_name(taken)} on {chess.square_name(move.to_square)}"
@@ -148,7 +186,7 @@ def draw(
     seed: int,
     per: int,
     rest: int,
-    kinds: Mapping[str, tuple[str, ...]] = KINDS,
+    kinds: Mapping[str, tuple[str, ...]] = STRATA,
 ) -> list[dict[str, Any]]:
     """Stratified train-split sample: `per` per kind and band, then `rest` per band.
 
@@ -238,7 +276,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     report = {"n": len(rows), "n_plays_1000": len(played), "all": agreement(rows)}
     report["plays_1000"] = agreement(played)
     (args.out / "agreement.json").write_text(json.dumps(report, indent=1), newline="\n")
-    sheet, verdicts = ["# Read sheet (G6b)", ""], []
+    sheet, verdicts = ["# Read sheet (G6b, G6c map)", ""], []
     mixed = random.Random(args.seed).sample(rows, len(rows))
     for kind in KINDS:
         sheet.append(f"## {kind}\n")

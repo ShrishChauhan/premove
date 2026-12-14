@@ -248,3 +248,50 @@ def test_mirror_relation_map(fen: str) -> None:
         Overloaded(_m(o.square), tuple(sorted(_m(t) for t in o.targets)), not o.color)
         for o in overloaded(board)
     }
+
+
+# G6c: fixes from the G6b puzzle theme reads.
+
+CHECK_FORK = "8/6pk/8/5Q2/8/8/2r5/6K1 b - - 0 1"
+CHECK_FORK_SAVED = "8/6pk/4r3/5Q2/8/8/8/6K1 b - - 0 1"
+FORKER_TAKEN = "4k3/3q2p1/5N2/8/8/8/8/4K3 b - - 0 1"
+SKEWER_PAWN = "4k3/8/8/8/8/r2K1P2/8/8 w - - 0 1"
+SKEWER_GUARDED = "4k3/8/8/8/q3K2R/6P1/8/8 w - - 0 1"
+SKEWER_TAKEN = "4k3/8/8/8/8/1r1K3R/3N4/8 w - - 0 1"
+SKEWER_MATE = "R5kn/5ppp/8/8/8/8/8/6K1 b - - 0 1"
+PAWN_PIN = "4k3/8/8/4r3/8/2p5/8/B3K3 w - - 0 1"
+
+
+def test_threatened_in_check_counts_pieces_lost_after_every_reply() -> None:
+    board = chess.Board(CHECK_FORK)
+    assert [h.square for h in threatened(board, chess.BLACK)] == [sq("c2")]
+    assert forks(board) == [Fork(sq("f5"), (sq("c2"), sq("h7")), chess.WHITE)]
+
+
+def test_threatened_in_check_drops_a_piece_one_reply_saves() -> None:
+    board = chess.Board(CHECK_FORK_SAVED)
+    assert threatened(board, chess.BLACK) == []
+    assert forks(board) == []
+
+
+def test_threatened_after_mate_is_empty() -> None:
+    assert threatened(chess.Board(SKEWER_MATE), chess.BLACK) == []
+
+
+def test_fork_by_a_piece_taken_for_free_is_dropped() -> None:
+    assert forks(chess.Board(FORKER_TAKEN)) == []
+
+
+@pytest.mark.parametrize("fen", [SKEWER_PAWN, SKEWER_GUARDED, SKEWER_TAKEN, SKEWER_MATE])
+def test_skewer_that_wins_nothing_is_dropped(fen: str) -> None:
+    assert skewers(chess.Board(fen)) == []
+
+
+def test_skewer_of_a_loose_rook_stays() -> None:
+    board = chess.Board("4k3/8/8/8/q3K2R/8/8/8 w - - 0 1")
+    assert skewers(board) == [Skewer(sq("a4"), sq("e4"), sq("h4"), chess.WHITE)]
+
+
+def test_pawn_pins_only_to_its_king() -> None:
+    assert pins(chess.Board(PAWN_PIN)) == []
+    assert Pin(sq("h3"), sq("h7"), sq("h8"), chess.BLACK) in pins(chess.Board(CLAIM5))

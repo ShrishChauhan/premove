@@ -7,7 +7,7 @@ from premove_ml.coach_agreement import GATE, fact_verdicts, report
 
 MAP = [
     ("4k3/8/8/1r3q2/8/8/4N3/4K3 w - - 0 1", "e2d4"),
-    ("4k3/8/8/5r2/8/3q4/B7/4K3 w - - 0 1", "a2b1"),
+    ("4k3/8/8/5r2/8/3q4/B7/R3K3 w - - 0 1", "a2b1"),
     ("4k3/8/8/8/8/2B5/8/Q3K3 w - - 0 1", "c3b2"),
     ("4k3/3q4/8/1n3b2/8/8/8/1R2K2R w - - 0 1", "h1f1"),
     ("4k3/8/4p3/3n4/8/8/8/R3K3 w - - 0 1", "a1d1"),

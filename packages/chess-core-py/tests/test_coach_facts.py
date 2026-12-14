@@ -219,7 +219,7 @@ MAP_CASES = [
         ["After Nd4, the knight on d4 forks Black's rook on b5 and queen on f5."],
     ),
     (
-        "4k3/8/8/5r2/8/3q4/B7/4K3 w - - 0 1",
+        "4k3/8/8/5r2/8/3q4/B7/R3K3 w - - 0 1",
         "a2b1",
         "skewer",
         ["After Bb1, the bishop on b1 skewers Black's queen on d3 to the rook on f5."],

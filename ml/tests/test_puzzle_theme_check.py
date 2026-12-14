@@ -6,6 +6,8 @@ import chess
 import duckdb
 
 from premove_ml.puzzle_theme_check import (
+    KINDS,
+    STRATA,
     agreement,
     draw,
     move_facts,
@@ -19,6 +21,10 @@ FORK_FEN = "r3k3/7p/8/1N6/8/8/8/4K3 b - - 0 1"
 FORK_MOVES = "h7h6 b5c7 e8d7 c7a8"
 HANG_FEN = "4k3/7p/8/8/8/2n5/8/2R1K3 b - - 0 1"
 HANG_MOVES = "h7h6 c1c3 e8d7 c3c7"
+CHECK_FORK_FEN = "7k/6p1/8/8/8/8/2r5/5QK1 b - - 0 1"
+CHECK_FORK_MOVES = "h8h7 f1f5"
+USED_PIN_FEN = "4k3/7p/2n5/1B6/3P4/8/8/4K3 b - - 0 1"
+USED_PIN_MOVES = "h7h6 d4d5"
 
 
 def test_solver_moves_skip_the_opponent() -> None:
@@ -40,7 +46,8 @@ def test_capture_of_a_loose_piece_fires_hanging() -> None:
 
 def test_tags_map_themes_to_our_kinds() -> None:
     got = tags(["fork", "deflection", "mateIn2", "exposedKing", "promotion", "middlegame"])
-    assert got == ["fork", "king_safety", "mate", "overloaded", "passed_pawn"]
+    assert got == ["fork", "king_safety", "mate", "passed_pawn"]
+    assert tags(["capturingDefender", "attraction"]) == ["overloaded"]
     assert tags(["defensiveMove", "quietMove", "zugzwang"]) == ["gap", "quiet", "threat_stopped"]
 
 
@@ -101,3 +108,19 @@ def test_pick_reads_can_judge_the_first_move_only() -> None:
     rows = [{"themes": ["pin"], "facts": [{}, {"fork": ["x"]}]}]
     assert pick_reads(rows, "fork", 3, first=True) == []
     assert len(pick_reads(rows, "fork", 3)) == 1
+
+
+def test_checking_fork_fires_fork() -> None:
+    assert "fork" in puzzle_facts(CHECK_FORK_FEN, CHECK_FORK_MOVES)[0]
+
+
+def test_move_that_uses_an_old_pin_fires_pin() -> None:
+    board, move = solver_moves(USED_PIN_FEN, USED_PIN_MOVES)[0]
+    assert move_facts(board, move)["pin"] == ["d5 uses the pin of the knight on c6."]
+
+
+def test_map_fixes_keep_the_sample_strata() -> None:
+    assert "overloaded" not in KINDS
+    assert KINDS["discovered"] == ("discoveredAttack", "discoveredCheck")
+    assert STRATA["overloaded"] == ("deflection", "capturingDefender")
+    assert STRATA["discovered"] == ("discoveredAttack",)

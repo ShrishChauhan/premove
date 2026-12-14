@@ -370,14 +370,7 @@
    },
    "pins": [],
    "forks": [],
-   "skewers": [
-    {
-     "slider": "b5",
-     "front": "c6",
-     "behind": "d7",
-     "color": "b"
-    }
-   ],
+   "skewers": [],
    "batteries": [],
    "soleDefenders": [],
    "overloaded": []
@@ -625,7 +618,9 @@
    "hanging": [],
    "threatened": {
     "w": [],
-    "b": []
+    "b": [
+     "a8"
+    ]
    },
    "win": {},
    "pins": [],
@@ -943,6 +938,226 @@
    "overloaded": [],
    "discovered": [],
    "blocks": []
+  },
+  {
+   "name": "check-fork",
+   "fen": "8/6pk/8/5Q2/8/8/2r5/6K1 b - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": [
+     "c2"
+    ]
+   },
+   "win": {},
+   "pins": [],
+   "forks": [
+    {
+     "square": "f5",
+     "targets": [
+      "c2",
+      "h7"
+     ],
+     "color": "w"
+    }
+   ],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "check-fork-before",
+   "fen": "8/6pk/8/8/8/8/2r5/5QK1 w - - 0 1",
+   "move": "f1f5",
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": [],
+   "discovered": [],
+   "blocks": []
+  },
+  {
+   "name": "check-fork-saved",
+   "fen": "8/6pk/4r3/5Q2/8/8/8/6K1 b - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "forker-taken",
+   "fen": "4k3/3q2p1/5N2/8/8/8/8/4K3 b - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "f6",
+     "piece": "n",
+     "color": "w",
+     "gain": 3
+    }
+   ],
+   "threatened": {
+    "w": [
+     "f6"
+    ],
+    "b": []
+   },
+   "win": {
+    "f6": 3
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [
+    {
+     "defender": "e8",
+     "target": "d7",
+     "color": "b"
+    }
+   ],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-pawn",
+   "fen": "4k3/8/8/8/8/r2K1P2/8/8 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-guarded",
+   "fen": "4k3/8/8/8/q3K2R/6P1/8/8 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-loose",
+   "fen": "4k3/8/8/8/q3K2R/8/8/8 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [
+     "h4"
+    ],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [
+    {
+     "slider": "a4",
+     "front": "e4",
+     "behind": "h4",
+     "color": "w"
+    }
+   ],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-taken",
+   "fen": "4k3/8/8/8/8/1r1K3R/3N4/8 w - - 0 1",
+   "move": null,
+   "hanging": [
+    {
+     "square": "b3",
+     "piece": "r",
+     "color": "b",
+     "gain": 5
+    }
+   ],
+   "threatened": {
+    "w": [],
+    "b": [
+     "b3"
+    ]
+   },
+   "win": {
+    "b3": 5
+   },
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "skewer-mate",
+   "fen": "R5kn/5ppp/8/8/8/8/8/6K1 b - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
+  },
+  {
+   "name": "pawn-pin",
+   "fen": "4k3/8/8/4r3/8/2p5/8/B3K3 w - - 0 1",
+   "move": null,
+   "hanging": [],
+   "threatened": {
+    "w": [],
+    "b": []
+   },
+   "win": {},
+   "pins": [],
+   "forks": [],
+   "skewers": [],
+   "batteries": [],
+   "soleDefenders": [],
+   "overloaded": []
   }
  ]
 }
