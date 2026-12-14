@@ -1,6 +1,6 @@
 # Plan: G5m, explanation combiner PR 1 (finding model)
 
-- Status: building 2026-12-14. Self-reviewed, build thread, no Cowork step.
+- Status: built 2026-12-14. Gate fail. Self-reviewed, build thread, no Cowork step.
 - Source: `plans/research-c5-explanation-combiner.md`, PR 1 only. Branch `feat/explanation-combiner`.
 - Question: is a concept finding meaningful on this board? Output p(meaningful) from the signals that each failed alone.
 
@@ -71,3 +71,13 @@ About 220 lines of code and 100 of tests. One PR.
 
 ## Decisions for Shrish
 - None before the build. Training on Claude's round 2 labels teaches the model Claude's taste. The per-source report shows how far it carries to Shrish's G5d labels.
+
+## Result (2026-12-14)
+- Gate fail. Each source misses one check.
+- G5d (Shrish): AUC 0.866. Piece count alone 0.818, so the margin is 0.048, under 0.05. Slope 1.188, Brier 0.204 against 0.255, 18 of 29 removed.
+- Round 2 (Claude): AUC 0.831, piece count 0.655. Slope 1.311, over 1.2. Brier 0.169 against 0.252, 74 of 171 removed.
+- No leak: round 2 AUC is 0.035 below G5d. LightGBM loses (0.823 and 0.871).
+- Decision: concepts stay ungated. Combiner PR 2 does not start. Details: `ml/model-cards/concepts.md`, "Finding model (G5m)".
+
+## Decisions for Shrish (after the build)
+- Both misses are narrow. Option A (recommended): answer the round 2 sample first. Then rerun with his labels and a fresh gate, fixed before the run. Option B: close the combiner and state concepts as board facts only, as today.
