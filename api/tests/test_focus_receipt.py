@@ -58,6 +58,7 @@ def test_a_threatened_piece_moved_to_safety_is_held() -> None:
 
     assert found is not None
     assert (found.outcome, found.piece, found.square, found.san) == ("held", "knight", "f3", "Nd4")
+    assert found.took is None
     assert (found.color, found.move_number) == ("white", 14)
 
 
@@ -139,6 +140,31 @@ def test_in_check_a_piece_counts_only_when_every_reply_loses_it() -> None:
     # Bxd8 answers the check. The pinned knight on c6 is then only a trade for Bb5.
     epd = "r1bQk1nr/ppp1bppp/2n5/1B2p3/8/2N2N2/PP3PPP/R1B1K2R b KQkq -"
     assert moment(move(epd, "e7d8")) is None
+
+
+@pytest.mark.parametrize(
+    ("epd", "uci", "error"),
+    [
+        # D2c xZ9EPKTC-14: after c5, Bxa6 bxa6 Qxa6 wins only a pawn.
+        ("r2qkbnr/pp1bpppp/n1p5/8/Q1BP4/P3PN2/1P3PPP/RNB1K2R b KQkq -", "c6c5", "blunder"),
+        # D2c ByTpKur4-24: after Ne5, taking the knight wins only a pawn after the exchange.
+        ("r4r1k/pppqn1pp/2n1bp2/1Nbp4/5B2/PB1P1N2/1PP2PPP/R2QR1K1 b - -", "c6e5", "mistake"),
+    ],
+)
+def test_a_piece_that_loses_only_a_pawn_is_not_a_miss(epd: str, uci: str, error: str) -> None:
+    assert moment(move(epd, uci, cast(ErrorClass, error))) is None
+
+
+def test_a_held_move_that_takes_a_free_piece_names_it() -> None:
+    # The e4 pawn attacks the knight on f3. Nxh4 saves it and takes the free knight.
+    found = moment(move("4k3/8/8/8/4p2n/5N2/8/4K3 w - -", "f3h4"))
+
+    assert found is not None
+    assert (found.outcome, found.square, found.took) == ("held", "f3", "knight")
+    assert receipt_text(found) == (
+        "Move 14. Your knight on f3 was under attack."
+        " You played Nxh4, took a free knight and left no piece loose."
+    )
 
 
 # The 50 D2a audit receipts (plans/d2a-receipt-audit.md): EPD, move, grade, then the

@@ -62,9 +62,10 @@ def receipt_text(found: Moment) -> str:
     """The receipt line: the move, the loose piece and whether the cue held."""
     start = f"Move {found.move_number}."
     if found.outcome == "held":
+        took = f", took a free {found.took}" if found.took else ""
         return (
             f"{start} Your {found.piece} on {found.square} was under attack."
-            f" You played {found.san} and left no piece loose."
+            f" You played {found.san}{took} and left no piece loose."
         )
     return f"{start} After {found.san}, your {found.piece} on {found.square} was loose."
 
