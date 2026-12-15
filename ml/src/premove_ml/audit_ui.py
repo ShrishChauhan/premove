@@ -13,8 +13,11 @@ as before. Notes go to `audit-notes.json`. The server listens on 127.0.0.1 only.
 
 import argparse
 import csv
+import hmac
 import json
 import os
+import secrets
+import socket
 import sys
 import threading
 from collections.abc import Mapping
@@ -184,7 +187,7 @@ class Audit:
 PAGE = (Path(__file__).with_name("audit_ui.html")).read_text("utf-8")
 
 
-def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
+def make_handler(audit: Audit, token: str | None = None) -> type[BaseHTTPRequestHandler]:
     """A request handler bound to one audit folder."""
 
     class Handler(BaseHTTPRequestHandler):
@@ -203,7 +206,34 @@ def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
         def _json(self, code: int, data: Any) -> None:
             self._send(code, json.dumps(data), "application/json")
 
+        def _allowed(self) -> bool:
+            """True without a token, else only with the token cookie."""
+            if token is None:
+                return True
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                name, _, value = part.strip().partition("=")
+                if name == "audit" and hmac.compare_digest(value, token):
+                    return True
+            return False
+
         def do_GET(self) -> None:
+            if token is not None and self.path.startswith("/?k="):
+                if not hmac.compare_digest(self.path[4:], token):
+                    self._json(403, {"error": "Wrong link."})
+                    return
+                # The link's key becomes a cookie, so the page's own fetches carry it.
+                data = PAGE.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Set-Cookie", f"audit={token}; HttpOnly; SameSite=Strict; Path=/")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if not self._allowed():
+                self._json(403, {"error": "Open the link with its key."})
+                return
             if self.path == "/":
                 self._send(200, PAGE, "text/html")
             elif self.path == "/api/items":
@@ -212,6 +242,9 @@ def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
                 self._json(404, {"error": "Not found."})
 
         def do_POST(self) -> None:
+            if not self._allowed():
+                self._json(403, {"error": "Open the link with its key."})
+                return
             if self.path != "/api/answer":
                 self._json(404, {"error": "Not found."})
                 return
@@ -230,9 +263,21 @@ def make_handler(audit: Audit) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(folder: Path, port: int) -> ThreadingHTTPServer:
-    """Start the server on 127.0.0.1. Port 0 picks a free port."""
-    return ThreadingHTTPServer(("127.0.0.1", port), make_handler(Audit(folder)))
+def serve(
+    folder: Path, port: int, host: str = "127.0.0.1", token: str | None = None
+) -> ThreadingHTTPServer:
+    """Start the server. Port 0 picks a free port.
+
+    A token locks every path. Only the link with the token, then its cookie, opens the page.
+    """
+    return ThreadingHTTPServer((host, port), make_handler(Audit(folder), token))
+
+
+def lan_address() -> str:
+    """This machine's address on the local network, for a phone on the same Wi-Fi."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(("192.0.2.1", 9))  # No packet is sent. This only picks the route.
+        return str(probe.getsockname()[0])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -242,13 +287,23 @@ def main(argv: list[str] | None = None) -> int:
         "--dir", type=Path, required=True, help="audit folder from coach_eval audit"
     )
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--phone",
+        action="store_true",
+        help="listen on the local network behind a one-time key, for a phone on the same Wi-Fi",
+    )
     args = parser.parse_args(argv)
+    token = secrets.token_urlsafe(16) if args.phone else None
     try:
-        server = serve(args.dir, args.port)
+        server = serve(args.dir, args.port, "0.0.0.0" if args.phone else "127.0.0.1", token)
     except AuditError as err:
         print(f"error: {err}", file=sys.stderr)
         return 1
-    print(f"Audit page: http://127.0.0.1:{server.server_address[1]}/  (Ctrl+C stops it)")
+    port = server.server_address[1]
+    if token is None:
+        print(f"Audit page: http://127.0.0.1:{port}/  (Ctrl+C stops it)")
+    else:
+        print(f"Phone link: http://{lan_address()}:{port}/?k={token}  (Ctrl+C stops it)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
