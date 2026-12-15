@@ -126,7 +126,8 @@ async def solve(db: AsyncConnection, user_id: UUID, at: datetime, ply: int) -> N
     )
     item = await insert_game_item(db, game, ply)
     await tag_item(db, str(item), "center:open")
-    session = await insert_session(db, user_id, at.date(), [item])
+    # One session per day is allowed. The attempt time sets the solve day, not the session.
+    session = await insert_session(db, user_id, at.date() + timedelta(days=ply), [item])
     await db.execute(
         text(
             "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms,"
