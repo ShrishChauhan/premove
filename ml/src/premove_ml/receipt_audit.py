@@ -6,6 +6,7 @@ Plan: `plans/d2a-receipt-audit.md`. Run from the repo root:
     uv run --package premove-ml python -m premove_ml.receipt_audit --sample-audit --score
 
 D2c reran it on seed 2 into `receipt-audit-v2`, with `--exclude` naming the D2a labels.
+D2d reran it on seed 3 into `receipt-audit-v3`, with one `--exclude` per earlier round.
 
 `--build` grades dump moves from their Lichess evals with `premove_chess.error_class`. Then
 `premove.focus.receipt.build_receipt` runs on one side of one game, the code behind
@@ -148,6 +149,11 @@ def pick(
     return sorted(out, key=lambda r: (r["kind"], r["id"]))
 
 
+def played_games(paths: Sequence[Path]) -> frozenset[str]:
+    """The games of earlier rounds: every `game_id` in each labels file."""
+    return frozenset(r["game_id"] for path in paths for r in _read_csv(path))
+
+
 def load_rows(shard: Path, games: int, seed: int) -> list[dict[str, Any]]:
     """Every row of `games` seeded games of one dump shard, in game and ply order."""
     con = duckdb.connect()
@@ -212,18 +218,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--games", type=int, default=1500, help="Games to read from the shard.")
     p.add_argument("--out", type=Path, default=OUT_DIR)
     p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--exclude", type=Path, help="A labels.csv whose games to leave out.")
+    p.add_argument(
+        "--exclude", type=Path, action="append", default=[], help="A labels.csv to leave out."
+    )
     args = p.parse_args(argv)
     labels_csv = args.out / "labels.csv"
     if args.build:
         args.out.mkdir(parents=True, exist_ok=True)
         found = receipts(load_rows(args.shard, args.games, args.seed))
-        skip = (
-            frozenset(r["game_id"] for r in _read_csv(args.exclude))
-            if args.exclude
-            else frozenset()
-        )
-        picked = pick(found, PER_KIND, args.seed, skip)
+        picked = pick(found, PER_KIND, args.seed, played_games(args.exclude))
         _write_csv(labels_csv, LABEL_FIELDS, picked)
         kinds = Counter(r["kind"] for r in picked)
         print(f"{len(found)} receipts in {args.games} games. Kept {dict(kinds)}: {labels_csv}")

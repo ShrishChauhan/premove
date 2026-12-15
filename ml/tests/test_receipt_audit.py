@@ -3,7 +3,15 @@ import json
 from pathlib import Path
 
 from premove_ml.audit_ui import HIDDEN, Audit
-from premove_ml.receipt_audit import LABEL_FIELDS, grade, pick, receipts, summary, write_audit
+from premove_ml.receipt_audit import (
+    LABEL_FIELDS,
+    grade,
+    pick,
+    played_games,
+    receipts,
+    summary,
+    write_audit,
+)
 
 # White's knight on e5 is attacked by the pawn on d6. Kings stand apart.
 LOOSE = "4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1"
@@ -67,6 +75,17 @@ def test_pick_skips_the_games_of_an_earlier_round() -> None:
     found = receipts([_row("e1e2", -400, game=g, mover=g) for g in ("g1", "g2", "g3")])
     picked = pick(found, per_kind=5, seed=1, skip=frozenset({"g2"}))
     assert sorted(r["game_id"] for r in picked) == ["g1", "g3"]
+
+
+def test_played_games_reads_every_earlier_round(tmp_path: Path) -> None:
+    for name, games in (("v1.csv", ["g1", "g2"]), ("v2.csv", ["g3"])):
+        with (tmp_path / name).open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.DictWriter(fh, ["id", "game_id"])
+            writer.writeheader()
+            writer.writerows({"id": g, "game_id": g} for g in games)
+    found = played_games([tmp_path / "v1.csv", tmp_path / "v2.csv"])
+    assert found == frozenset({"g1", "g2", "g3"})
+    assert played_games([]) == frozenset()
 
 
 def _labels(n: int) -> list[dict[str, str]]:

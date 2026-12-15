@@ -3,10 +3,12 @@
 A move counts only when the engine grade and the board detector agree. Loose means the
 other side has a legal capture of the piece that wins material by SEE
 (`premove_chess.relations.hanging`), so pins and checks count. Held: a piece of the mover
-was loose before the move, none is loose after it, and the engine grades the move good.
+was loose before the move, none is loose after it, and the engine grades the move good. A
+Held move names a piece it captured when taking back wins nothing.
 Missed: the engine grades it an inaccuracy or worse, and the best capture of a loose piece
-after it wins more than the move took. A trade is not a miss. Every other move is not
-counted. Rules and audits: `plans/d2c-receipt-fix.md`.
+after it wins more than the move took and at least `MIN_GAIN` pawns. A trade is not a miss.
+Every other move is not counted. Rules and audits: `plans/d2c-receipt-fix.md` and
+`plans/d2d-receipt-margin.md`.
 """
 
 from collections.abc import Sequence
@@ -18,10 +20,13 @@ from uuid import UUID
 import chess
 
 from premove_chess import Color, ErrorClass
-from premove_chess.relations import VALUES, Hanging, hanging, threatened
+from premove_chess.relations import VALUES, Hanging, hanging, threatened, win
 
 type Outcome = Literal["held", "missed"]
 """Whether the cue held at that move."""
+
+MIN_GAIN = 2
+"""The least a missed piece must lose, in pawns. A 1-pawn margin reads as a trade (D2d)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +65,7 @@ class Moment:
         fen_after: The position after the move.
         color: The owner's side.
         move_number: The move number, as a score sheet counts it.
+        took: Held only: the piece the move captured, when taking back wins nothing.
     """
 
     move: ReceiptMove
@@ -70,6 +76,7 @@ class Moment:
     fen_after: str
     color: Color
     move_number: int
+    took: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,14 +104,21 @@ def moment(move: ReceiptMove) -> Moment | None:
     played = chess.Move.from_uci(move.move_uci)
     san = board.san(played)
     took = _took(board, played)
+    victim = board.piece_type_at(played.to_square) or (
+        chess.PAWN if board.is_en_passant(played) else None
+    )
     board.push(played)
     after = hanging(board)
-    if move.error != "good" and max((h.gain for h in after), default=0) > took:
+    lost = [h for h in after if h.gain >= MIN_GAIN]
+    free = None
+    if move.error != "good" and max((h.gain for h in lost), default=0) > took:
         outcome: Outcome = "missed"
-        piece, square = _most_valuable(after)
+        piece, square = _most_valuable(lost)
     elif move.error == "good" and before and not after:
         outcome = "held"
         piece, square = _most_valuable(before)
+        if victim and win(board, played.to_square) == 0:
+            free = chess.piece_name(victim)
     else:
         return None
     return Moment(
@@ -116,6 +130,7 @@ def moment(move: ReceiptMove) -> Moment | None:
         fen_after=board.fen(),
         color=color,
         move_number=(move.ply + 1) // 2,
+        took=free,
     )
 
 
