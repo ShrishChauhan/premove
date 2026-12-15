@@ -21,6 +21,12 @@ function card(key: string, fields: Partial<Card> = {}): Card {
     example_san: null,
     unlocked: false,
     first_met_at: null,
+    step: null,
+    reached: [],
+    solves: 0,
+    solve_days: 0,
+    game_step: false,
+    moments: [],
     ...fields,
   };
 }
@@ -33,7 +39,12 @@ const COLLECTION: Collection = {
     { category: "practical", unlocked: 0, available: 0 },
   ],
   cards: [
-    card("fork", { unlocked: true, example_san: ["Nc7+", "Kd8", "Nxa8"] }),
+    card("fork", {
+      unlocked: true,
+      example_san: ["Nc7+", "Kd8", "Nxa8"],
+      step: "met",
+      reached: ["met"],
+    }),
     card("pin"),
     card("open-center", { category: "middlegame" }),
   ],
@@ -57,12 +68,90 @@ test("shows unlocked over available per category and each card", async () => {
   expect(within(middlegame).getByRole("article", { name: "Title open-center" })).toBeTruthy();
 });
 
-test("a category with no cards says so", async () => {
+test("a category with no cards is hidden", async () => {
   vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: COLLECTION });
   render(<CollectionClient />);
-  const endgame = await screen.findByRole("region", { name: "Endgame" });
-  expect(within(endgame).getByText("0 / 0")).toBeTruthy();
-  expect(within(endgame).getByText("No cards yet")).toBeTruthy();
+  await screen.findByRole("region", { name: "Tactics" });
+  expect(screen.queryByRole("region", { name: "Endgame" })).toBeNull();
+  expect(screen.queryByText("No cards yet")).toBeNull();
+});
+
+const MOMENT = {
+  played_at: "2026-12-10T18:00:00Z",
+  speed: "blitz",
+  text: "Move 14. Your knight on f3 was under attack. You played Nd4 and left no piece loose.",
+};
+
+const LADDER: Collection = {
+  categories: [{ category: "tactics", unlocked: 3, available: 3 }],
+  cards: [
+    card("fork", { unlocked: true, step: "met", reached: ["met"], solves: 1, solve_days: 1 }),
+    card("pin", {
+      unlocked: true,
+      step: "practised",
+      reached: ["met", "practised"],
+      solves: 4,
+      solve_days: 2,
+    }),
+    card("hanging-piece", {
+      unlocked: true,
+      step: "seen",
+      reached: ["met", "seen"],
+      game_step: true,
+      moments: [MOMENT],
+    }),
+  ],
+};
+
+test("each met card leads with what it proves", async () => {
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: LADDER });
+  render(<CollectionClient />);
+  const fork = await screen.findByRole("article", { name: "Title fork" });
+  expect(within(fork).getByText("Met in a session.")).toBeTruthy();
+  const pin = screen.getByRole("article", { name: "Title pin" });
+  expect(within(pin).getByText("Practised: solved 4 times on 2 days.")).toBeTruthy();
+  const hanging = screen.getByRole("article", { name: "Title hanging-piece" });
+  expect(within(hanging).getByText("Seen in your games: held once in a rated game.")).toBeTruthy();
+  expect(screen.queryByText(/today/)).toBeNull();
+});
+
+test("only a card seen in your games gets the accent edge", async () => {
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: LADDER });
+  render(<CollectionClient />);
+  const hanging = await screen.findByRole("article", { name: "Title hanging-piece" });
+  expect(hanging.className).toBe("card-seen");
+  for (const name of ["Title fork", "Title pin"]) {
+    expect(screen.getByRole("article", { name }).className).toBe("");
+  }
+});
+
+test("the ladder marks each reached step and offers the top step only with a game rule", async () => {
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: LADDER });
+  render(<CollectionClient />);
+  const hanging = await screen.findByRole("article", { name: "Title hanging-piece" });
+  const steps = within(within(hanging).getByRole("list", { name: "Ladder" })).getAllByRole(
+    "listitem",
+  );
+  expect(steps.map((step) => step.textContent)).toEqual([
+    "Met, done",
+    "Practised",
+    "Seen in your games, done",
+  ]);
+  const pin = screen.getByRole("article", { name: "Title pin" });
+  const pinSteps = within(within(pin).getByRole("list", { name: "Ladder" })).getAllByRole(
+    "listitem",
+  );
+  expect(pinSteps.map((step) => step.textContent)).toEqual(["Met, done", "Practised, done"]);
+});
+
+test("a card seen in your games lists its game moments", async () => {
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: LADDER });
+  render(<CollectionClient />);
+  const hanging = await screen.findByRole("article", { name: "Title hanging-piece" });
+  expect(within(hanging).getByRole("heading", { name: "In your games" })).toBeTruthy();
+  expect(within(hanging).getByText(`Blitz · Dec 10. ${MOMENT.text}`)).toBeTruthy();
+  const fork = screen.getByRole("article", { name: "Title fork" });
+  expect(within(fork).queryByRole("heading", { name: "In your games" })).toBeNull();
 });
 
 test("a signed-out visitor gets the sign-in form", async () => {

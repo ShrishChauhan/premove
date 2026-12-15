@@ -154,7 +154,8 @@ export interface paths {
          * @description Return every card in the library, the user's unlocks and counts per category.
          *
          *     A card unlocks when the user plays an item that shows it. Endgame has no cards yet,
-         *     so it counts 0 of 0.
+         *     so it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only
+         *     held moments in rated games after the card was met reach the top step.
          */
         get: operations["get_concepts_concepts_get"];
         put?: never;
@@ -801,6 +802,23 @@ export interface components {
             time_ms: number;
         };
         /**
+         * CardMoment
+         * @description A certified held moment of the card in one of the user's rated games.
+         */
+        CardMoment: {
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /** Speed */
+            speed: string;
+            /** Text */
+            text: string;
+        };
+        /** @enum {string} */
+        CardStep: "met" | "practised" | "seen";
+        /**
          * CategoryCount
          * @description Unlocked over available cards in one category. Every library card is verified.
          */
@@ -953,8 +971,19 @@ export interface components {
             example_san: string[] | null;
             /** First Met At */
             first_met_at: string | null;
+            /** Game Step */
+            game_step: boolean;
             /** Key */
             key: string;
+            /** Moments */
+            moments: components["schemas"]["CardMoment"][];
+            /** Reached */
+            reached: components["schemas"]["CardStep"][];
+            /** Solve Days */
+            solve_days: number;
+            /** Solves */
+            solves: number;
+            step: components["schemas"]["CardStep"] | null;
             /** Summary */
             summary: string;
             /** Title */

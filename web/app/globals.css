@@ -113,6 +113,12 @@
     font: 700 17px var(--font-display);
     transition: transform 140ms;
   }
+  /* A Collection card seen in your games (D9). The only card with the accent edge. */
+  .card-seen {
+    border-left: 3px solid;
+    border-image: linear-gradient(180deg, var(--pm-accent-from), var(--pm-accent-to)) 1;
+    padding-left: 12px;
+  }
   .btn-secondary {
     display: inline-flex;
     height: 52px;

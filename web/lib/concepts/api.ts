@@ -6,6 +6,9 @@ export type Collection = components["schemas"]["ConceptCollection"];
 /** One library card with the user's unlock. */
 export type Card = components["schemas"]["ConceptCard"];
 
+/** A met card's ladder step: met, practised or seen in your games. */
+export type CardStep = components["schemas"]["CardStep"];
+
 /** One of the four card categories. */
 export type Category = components["schemas"]["ConceptCategory"];
 

@@ -2,31 +2,89 @@
 
 import { useEffect, useState } from "react";
 
+import { receiptHeader } from "@/app/game-receipt";
 import { Home } from "@/app/session/session-run";
 import { SignIn } from "@/app/sign-in";
 import {
   type Card,
+  type CardStep,
   CATEGORY_LABELS,
   type CollectionResult,
   getCollection,
 } from "@/lib/concepts/api";
 
-// One library card. A locked card still shows its text, marked Locked.
+const STEPS: { step: CardStep; label: string }[] = [
+  { step: "met", label: "Met" },
+  { step: "practised", label: "Practised" },
+  { step: "seen", label: "Seen in your games" },
+];
+
+function times(n: number): string {
+  return n === 1 ? "once" : `${n} times`;
+}
+
+/**
+ * What the card proves, as its first line (design row D9). Null while it is locked.
+ * @param card The card to describe.
+ */
+export function proofLine(card: Card): string | null {
+  if (card.step === "seen") {
+    const games = card.moments.length === 1 ? "a rated game" : "rated games";
+    return `Seen in your games: held ${times(card.moments.length)} in ${games}.`;
+  }
+  if (card.step === "practised") {
+    return `Practised: solved ${times(card.solves)} on ${card.solve_days} days.`;
+  }
+  if (card.step === "met") return "Met in a session.";
+  return null;
+}
+
+// One library card. A locked card still shows its text, marked Locked. A met card leads
+// with its proof, then its ladder. Only a card seen in your games gets the accent edge.
 function CardEntry({ card }: { card: Card }) {
   const id = `card-${card.key}`;
+  const steps = card.game_step ? STEPS : STEPS.slice(0, 2);
   return (
-    <article aria-labelledby={id}>
+    <article aria-labelledby={id} className={card.step === "seen" ? "card-seen" : undefined}>
       <h3 id={id}>{card.title}</h3>
       {!card.unlocked && <p>Locked</p>}
+      {card.step && (
+        <>
+          <p>{proofLine(card)}</p>
+          <ol aria-label="Ladder">
+            {steps.map(({ step, label }) => {
+              const done = card.reached.includes(step);
+              return (
+                <li key={step} className={done ? undefined : "text-muted-foreground"}>
+                  {label}
+                  {done && <span className="sr-only">, done</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
       <p>{card.summary}</p>
       {card.example_san && <p>{card.example_san.join(" ")}</p>}
+      {card.moments.length > 0 && (
+        <>
+          <h4>In your games</h4>
+          <ul>
+            {card.moments.map((found) => (
+              <li key={`${found.played_at}-${found.text}`}>
+                {receiptHeader(found)}. {found.text}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </article>
   );
 }
 
 /**
  * Loads the player's collection and lists it: per category its name and unlocked over
- * available, then its cards. A category with no cards says "No cards yet".
+ * available, then its cards. A category with no cards is hidden: the user cannot fill it yet.
  */
 export function CollectionClient() {
   const [result, setResult] = useState<CollectionResult | "loading">("loading");
@@ -70,22 +128,23 @@ export function CollectionClient() {
   return (
     <>
       <h1>Collection</h1>
-      {categories.map(({ category, unlocked, available }) => {
-        const id = `category-${category}`;
-        const inCategory = cards.filter((card) => card.category === category);
-        return (
-          <section key={category} aria-labelledby={id}>
-            <h2 id={id}>{CATEGORY_LABELS[category]}</h2>
-            <p>
-              {unlocked} / {available}
-            </p>
-            {inCategory.length === 0 && <p>No cards yet</p>}
-            {inCategory.map((card) => (
-              <CardEntry key={card.key} card={card} />
-            ))}
-          </section>
-        );
-      })}
+      {categories
+        .filter(({ available }) => available > 0)
+        .map(({ category, unlocked, available }) => {
+          const id = `category-${category}`;
+          const inCategory = cards.filter((card) => card.category === category);
+          return (
+            <section key={category} aria-labelledby={id}>
+              <h2 id={id}>{CATEGORY_LABELS[category]}</h2>
+              <p>
+                {unlocked} / {available}
+              </p>
+              {inCategory.map((card) => (
+                <CardEntry key={card.key} card={card} />
+              ))}
+            </section>
+          );
+        })}
       <Home />
     </>
   );

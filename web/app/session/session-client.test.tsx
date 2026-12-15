@@ -418,7 +418,15 @@ test("a guest end screen analyzes nothing", async () => {
 
 function card(key: string, unlocked: boolean): Card {
   const fields = { category: "tactics", summary: `Summary ${key}.`, example_san: null } as const;
-  return { key, title: `Title ${key}`, unlocked, first_met_at: null, ...fields };
+  const ladder = {
+    step: null,
+    reached: [],
+    solves: 0,
+    solve_days: 0,
+    game_step: false,
+    moments: [],
+  };
+  return { key, title: `Title ${key}`, unlocked, first_met_at: null, ...fields, ...ladder };
 }
 
 // The player knows open-center. Fork and pin are new.

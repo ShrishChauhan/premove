@@ -26,13 +26,14 @@ Smallest honest substitute: read `rated` from the stored export line through `Ga
 
 - `PRACTISE_SOLVES = 3`, `PRACTISE_DAYS = 2`.
 - `type CardStep = Literal["met", "practised", "seen"]`.
-- `card_step(met, solve_days, moments)`: None when not met. `seen` when met and at least one certified moment. `practised` when 3 or more solves fall on 2 or more local days. Else `met`.
+- `reached_steps(met, solve_days, moments)`: the steps reached, in ladder order. Empty when not met. `met` always. `practised` when 3 or more solves fall on 2 or more local days. `seen` when at least one certified moment. The top step is the last one.
 - Seen does not need practised first. A held moment in a rated game is the strongest proof the row names. Decision 1 below.
 - `GAME_CARDS = {"hanging-piece"}`: cards with a receipt rule. Other cards never offer the top step.
 
-## Moments (`focus.store`, `concepts.router`)
+## Moments (`focus.store`, `concepts.store`)
 
-- `card_moves(conn, user_id, after, limit)`: the owner's moves in the newest `limit` analyzed games played after `after`. It shares one query builder with `receipt_moves`, which keeps its first-completed-session bound.
+- `card_moves(conn, user_id, after, limit)`: the owner's good moves in the newest `limit` analyzed games played after `after`. A held move is graded good, so other moves are skipped. It shares one query builder with `receipt_moves`, which keeps its first-completed-session bound.
+- Cost: `moment()` takes about 0.5 ms per move on the dev laptop. 20 games of good moves stay well under half a second.
 - For `hanging-piece`, `after` is the card's `first_met_at`, so a moment counts only after the user met the idea. `LADDER_GAMES = 20`.
 - A moment counts when `moment()` says held and the game's line says rated. A Not yet moment never counts and is not listed.
 - The card lists its moments newest first: date, speed and `receipt_text`.
@@ -46,7 +47,8 @@ One query: the user's correct attempts joined to their items, with `created_at`.
 
 `ConceptCard` gains:
 
-- `step: CardStep | None`: null while locked.
+- `step: CardStep | None`: the top step, null while locked.
+- `reached: list[CardStep]`: every step reached. The web marks each one, so a seen card that is not practised does not show practised as done.
 - `solves: int` and `solve_days: int`: the practised count.
 - `game_step: bool`: the card has a receipt rule.
 - `moments: list[CardMoment]`: `played_at`, `speed`, `text`. Empty unless seen.
@@ -118,4 +120,6 @@ About 180 API lines and 90 web lines, tests and generated files extra. One PR.
 
 ## Status
 
-Planned.
+Built on `feat/card-ladder`. Local checks pass: ruff format and check, mypy on the API config, the pure ladder tests, web typecheck, lint, format and vitest on the touched files. DB route tests run in CI. The API client is regenerated. Docker stayed off. No screenshots: no local dev server.
+
+Changes from the plan: the DB reads live in a new `concepts/store.py`, not the router. The API also returns `reached`, so each ladder step shows its own proof. Two web test fixtures (`concept-card`, `session-client`) gained the new card fields.

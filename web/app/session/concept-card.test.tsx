@@ -15,6 +15,12 @@ function card(key: string, fields: Partial<Card> = {}): Card {
     example_san: null,
     unlocked: false,
     first_met_at: null,
+    step: null,
+    reached: [],
+    solves: 0,
+    solve_days: 0,
+    game_step: false,
+    moments: [],
     ...fields,
   };
 }

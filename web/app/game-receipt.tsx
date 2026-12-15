@@ -12,7 +12,7 @@ const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" })
  * The header line: the game's speed and its local day, such as "Blitz · Dec 10".
  * @param receipt The receipt to describe.
  */
-export function receiptHeader(receipt: Receipt): string {
+export function receiptHeader(receipt: Pick<Receipt, "speed" | "played_at">): string {
   const speed = receipt.speed.replace("_", " ");
   const day = DAY.format(new Date(receipt.played_at));
   return `${speed.charAt(0).toUpperCase()}${speed.slice(1)} · ${day}`;

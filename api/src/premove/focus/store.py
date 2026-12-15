@@ -281,16 +281,51 @@ async def receipt_moves(conn: AsyncConnection, user_id: UUID) -> list[ReceiptMov
         .where(TrainingSession.user_id == user_id, TrainingSession.status == "completed")
         .scalar_subquery()
     )
+    return await _owner_moves(conn, user_id, first, RECEIPT_GAMES)
+
+
+async def card_moves(
+    conn: AsyncConnection, user_id: UUID, after: datetime, limit: int
+) -> list[ReceiptMove]:
+    """The owner's good moves in the newest `limit` analyzed games played after `after`.
+
+    The card ladder reads only held moments, and a held move is graded good.
+    """
+    return await _owner_moves(conn, user_id, after, limit, good_only=True)
+
+
+async def game_keys(conn: AsyncConnection, user_id: UUID, game_ids: list[UUID]) -> dict[UUID, str]:
+    """The store key of each of the user's games in `game_ids`."""
+    statement = (
+        select(Game.id, Game.game_key)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(LinkedAccount.user_id == user_id, Game.id.in_(game_ids))
+    )
+    return {row.id: row.game_key for row in await conn.execute(statement)}
+
+
+async def _owner_moves(
+    conn: AsyncConnection,
+    user_id: UUID,
+    after: ColumnElement[datetime | None] | datetime,
+    limit: int,
+    *,
+    good_only: bool = False,
+) -> list[ReceiptMove]:
+    """The owner's moves in the newest `limit` analyzed games played after `after`.
+
+    Newest game first, in ply order.
+    """
     recent = (
         select(Game.id, Game.played_at, Game.speed, Game.color)
         .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
         .where(
             LinkedAccount.user_id == user_id,
             Game.analyzed_at.is_not(None),
-            Game.played_at > first,
+            Game.played_at > after,
         )
         .order_by(Game.played_at.desc(), Game.id)
-        .limit(RECEIPT_GAMES)
+        .limit(limit)
         .subquery()
     )
     statement = (
@@ -308,6 +343,8 @@ async def receipt_moves(conn: AsyncConnection, user_id: UUID) -> list[ReceiptMov
         .where(func.split_part(MoveAnalysis.epd, " ", 2) == func.left(recent.c.color, 1))
         .order_by(recent.c.played_at.desc(), recent.c.id, MoveAnalysis.ply)
     )
+    if good_only:
+        statement = statement.where(MoveAnalysis.classification == "good")
     return [
         ReceiptMove(
             game_id=row.game_id,
