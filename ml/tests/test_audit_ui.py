@@ -186,3 +186,38 @@ def test_a_pair_row_shows_a_second_board_and_its_own_answers(tmp_path: Path) -> 
 
 def test_a_plain_row_has_no_second_board(folder: Path) -> None:
     assert "board_b" not in Audit(folder).items()[0]
+
+
+@pytest.fixture
+def locked(folder: Path) -> Iterator[str]:
+    server = serve(folder, 0, token="s3cret")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+def status(url: str, cookie: str = "") -> int:
+    request = urllib.request.Request(url, headers={"Cookie": cookie} if cookie else {})
+    try:
+        with urllib.request.urlopen(request) as res:
+            return int(res.status)
+    except urllib.error.HTTPError as err:
+        return int(err.code)
+
+
+def test_a_token_locks_every_path_without_the_cookie(locked: str) -> None:
+    assert status(locked + "/") == 403
+    assert status(locked + "/api/items") == 403
+    assert status(locked + "/?k=wrong") == 403
+    assert post(locked + "/api/answer", {"key": "claim-2", "value": "correct"})[0] == 403
+
+
+def test_the_token_link_sets_a_cookie_that_opens_the_api(locked: str) -> None:
+    with urllib.request.urlopen(locked + "/?k=s3cret") as res:
+        cookie = res.headers["Set-Cookie"].split(";")[0]
+        assert "HttpOnly" in res.headers["Set-Cookie"]
+    assert cookie == "audit=s3cret"
+    assert status(locked + "/api/items", cookie) == 200
+    assert status(locked + "/", cookie) == 200
