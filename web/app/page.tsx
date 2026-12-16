@@ -92,6 +92,9 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       <a className="btn-secondary w-full" href="/collection">
         Collection
       </a>
+      <a className="btn-secondary w-full" href="/games">
+        Your games
+      </a>
       <div className="flex flex-wrap gap-x-5 gap-y-2 pt-2 text-sm">
         <a className="link" href="/setup">
           Training settings
