@@ -308,7 +308,7 @@ One row per tap on the reminder control or the fade ask (design row D14). The re
 Index `ix_reminder_choices_user_chosen` on `(user_id, chosen_at)` serves the latest choice read and the cue query.
 
 ### game_seams
-One row per seam of design row D22: a Not yet move in an old game and the later Held move in a rated game that mends it. Both are certified receipts of the hanging-pieces cue with the same piece kind. Rows are never updated, so a seam never fades.
+One row per seam of design row D22. A seam joins a Not yet move in an old game to the later Held move that mends it. Both are certified receipts of the hanging-pieces cue with the same piece kind. Rows are never updated, so a seam never fades.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key, default `uuidv7()` |
