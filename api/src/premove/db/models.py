@@ -549,6 +549,12 @@ class Attempt(Base):
         CheckConstraint("NOT (skipped AND correct)", name="skipped_not_correct"),
         # Design row D20: how sure the first try was. NULL outside the sure arm.
         CheckConstraint("confidence IN ('sure', 'guess')", name="confidence_known"),
+        # Row G4: the why check arm, set when the browser built a check. NULL otherwise.
+        CheckConstraint("why_arm IN ('on', 'off')", name="why_arm_known"),
+        # The pick is stored exactly when the arm is on.
+        CheckConstraint(
+            "(why_right IS NULL) = (why_arm IS DISTINCT FROM 'on')", name="why_right_on_arm"
+        ),
         # One row per item per session. A retry of the same save inserts nothing.
         UniqueConstraint("session_id", "item_id"),
     )
@@ -566,6 +572,10 @@ class Attempt(Base):
     skipped: Mapped[bool] = mapped_column(server_default=text("false"))
     # `sure` or `guess` in the D20 sure arm inside its trial, else NULL. The return rule reads it.
     confidence: Mapped[str | None]
+    # Row G4: `on` or `off` when the browser built a why check, else NULL.
+    why_arm: Mapped[str | None]
+    # Row G4: whether the on-arm pick named the true reason. NULL in the off arm.
+    why_right: Mapped[bool | None]
     created_at: Mapped[datetime] = created_at()
 
 

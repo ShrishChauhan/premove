@@ -84,6 +84,16 @@
             "title": "Time Ms",
             "type": "integer"
           },
+          "why_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhySent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "worked": {
             "anyOf": [
               {
@@ -2529,6 +2539,16 @@
             "title": "Themes",
             "type": "array"
           },
+          "why_arm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhyArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "worked": {
             "anyOf": [
               {
@@ -2911,6 +2931,21 @@
         ],
         "title": "WeekRhythm",
         "type": "object"
+      },
+      "WhyArm": {
+        "enum": [
+          "on",
+          "off"
+        ],
+        "type": "string"
+      },
+      "WhySent": {
+        "enum": [
+          "right",
+          "wrong",
+          "unpicked"
+        ],
+        "type": "string"
       },
       "WorkedExample": {
         "description": "Design row D23: the coach plays this item first, example arm only.",
@@ -4310,7 +4345,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example. The G4 why arm comes last, so worked items get none.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

@@ -622,3 +622,59 @@ describe("how sure", () => {
     expect(worse(second).hintsUsed).toBe(0);
   });
 });
+
+describe("why check before the answer (G4)", () => {
+  const check = {
+    answer: "mate" as const,
+    choices: ["promotes" as const, "mate" as const, "material" as const],
+  };
+  const armed = (arm: "on" | "off") =>
+    playing({ epd: BACK_RANK, solution_uci: ["a7a8"], why_arm: arm }, BACK_RANK_LINES);
+
+  it("waits for the check before the board takes moves, in both arms", () => {
+    expect(armed("on").phase).toEqual({ name: "reason-pending" });
+    expect(armed("off").phase).toEqual({ name: "reason-pending" });
+    expect(run(armed("on"), move("a7a8")).phase).toEqual({ name: "reason-pending" });
+  });
+
+  it("asks in the on arm, then opens the board and sends the pick", () => {
+    let state = run(armed("on"), { type: "why-ready", check });
+    expect(state.phase).toEqual({ name: "reason", check });
+    expect(run(state, { type: "skip" }).phase).toEqual({ name: "reason", check });
+    state = run(state, { type: "answer", fact: "material" });
+    expect(state.phase).toEqual({ name: "move" });
+    expect(attemptResult(state).why_check).toBe("wrong");
+    const right = run(armed("on"), { type: "why-ready", check }, { type: "answer", fact: "mate" });
+    expect(attemptResult(right).why_check).toBe("right");
+  });
+
+  it("ignores a pick that is not a choice", () => {
+    const state = run(armed("on"), { type: "why-ready", check });
+    expect(run(state, { type: "answer", fact: "stops-threat" })).toBe(state);
+  });
+
+  it("keeps the check unpicked in the off arm", () => {
+    const state = run(armed("off"), { type: "why-ready", check });
+    expect(state.phase).toEqual({ name: "move" });
+    expect(attemptResult(state).why_check).toBe("unpicked");
+  });
+
+  it("sends nothing when no check was built", () => {
+    const state = run(armed("on"), { type: "why-ready" });
+    expect(state.phase).toEqual({ name: "move" });
+    expect(attemptResult(state)).not.toHaveProperty("why_check");
+  });
+
+  it("skips the check after the solve once it asked before", () => {
+    const asked = run(armed("on"), { type: "why-ready", check }, { type: "answer", fact: "mate" });
+    expect(run(asked, move("a7a8")).phase).toEqual({ name: "done" });
+    const off = run(armed("off"), { type: "why-ready", check });
+    expect(run(off, move("a7a8")).phase).toEqual({ name: "why-pending" });
+  });
+
+  it("gives an item with no arm no check", () => {
+    expect(playing({ epd: BACK_RANK, solution_uci: ["a7a8"] }, BACK_RANK_LINES).phase).toEqual({
+      name: "move",
+    });
+  });
+});

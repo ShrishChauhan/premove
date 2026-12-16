@@ -13,6 +13,8 @@ import type { Fact, WhyCheck } from "@/lib/session/why";
 type TodayItem = components["schemas"]["TodayItem"];
 /** How sure the user was of the first try (design row D20). */
 export type Confidence = components["schemas"]["Confidence"];
+/** The why check result sent with the attempt (row G4). */
+export type WhySent = components["schemas"]["WhySent"];
 
 /** The item search: MultiPV lines in the item position, best first. */
 export type ItemSearch = {
@@ -42,6 +44,9 @@ export type Phase =
   | { name: "choose"; choices: Choice[]; wrong: string[] }
   | { name: "why-pending" }
   | { name: "why"; check: WhyCheck }
+  /** Row G4: both arms build the why check before the first try. The on arm asks it. */
+  | { name: "reason-pending" }
+  | { name: "reason"; check: WhyCheck }
   /** Design row D11: the game move shows as a ghost after a correct own-game solve. */
   | { name: "ghost" }
   | { name: "done" };
@@ -84,6 +89,8 @@ export type PlayerState = {
    * Unset in the plain arm.
    */
   confidence?: Confidence | null;
+  /** Row G4: the check built before the first try, and the on-arm pick. */
+  reason?: { check: WhyCheck; picked?: Fact };
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -115,6 +122,8 @@ export type AttemptResult = {
   punishments_found: number;
   /** Set in the D20 sure arm only, after a tap. */
   confidence?: Confidence;
+  /** Row G4: set when a why check was built before the first try. */
+  why_check?: WhySent;
 };
 
 const MAX_HINTS = 3;
@@ -195,10 +204,26 @@ function finish(state: PlayerState): PlayerState {
   return { ...state, phase: ghost ? { name: "ghost" } : DONE };
 }
 
-// The item ends solved with `played`. A correct critical solve goes to the why check first.
+// G4: an item with an arm builds the why check at the start, before the board takes moves.
+function withReason(state: PlayerState): PlayerState {
+  const ask = state.item.why_arm != null && state.phase.name === "move" && state.mode !== "pick";
+  return ask ? { ...state, phase: { name: "reason-pending" } } : state;
+}
+
+function onReasonReady(state: PlayerState, check: WhyCheck | undefined): PlayerState {
+  const move: Phase = { name: "move" };
+  if (!check) return { ...state, phase: move };
+  if (state.item.why_arm === "on")
+    return { ...state, reason: { check }, phase: { name: "reason", check } };
+  return { ...state, reason: { check }, phase: move };
+}
+
+// The item ends solved with `played`. A correct critical solve goes to the why check first,
+// unless the G4 check already asked before the first try.
 function solve(state: PlayerState, played?: string): PlayerState {
   const why =
     state.mode !== "pick" &&
+    state.reason?.picked === undefined &&
     attemptResult(state).correct &&
     criticality(state.startFen, state.lines) === "critical";
   const next = { ...state, played };
@@ -328,7 +353,14 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
   }
   switch (phase.name) {
     case "loading":
-      return action.type === "searched" ? onSearched(state, action.search) : state;
+      return action.type === "searched" ? withReason(onSearched(state, action.search)) : state;
+    case "reason-pending":
+      return action.type === "why-ready" ? onReasonReady(state, action.check) : state;
+    case "reason": {
+      if (action.type !== "answer" || !phase.check.choices.includes(action.fact)) return state;
+      const reason = { check: phase.check, picked: action.fact };
+      return { ...state, reason, phase: { name: "move" } };
+    }
     case "move":
       if (action.type === "move") return onMove(state, action.uci);
       return action.type === "hint" ? onHint(state) : state;
@@ -414,5 +446,11 @@ export function attemptResult(state: PlayerState): AttemptResult {
     refutations,
     punishments_found: punishmentsFound,
     ...(state.confidence && { confidence: state.confidence }),
+    ...(state.reason && { why_check: whySent(state.reason) }),
   };
+}
+
+function whySent({ check, picked }: NonNullable<PlayerState["reason"]>): WhySent {
+  if (picked === undefined) return "unpicked";
+  return picked === check.answer ? "right" : "wrong";
 }

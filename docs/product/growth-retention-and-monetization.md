@@ -723,6 +723,18 @@ GROUP BY 1, 2
 ORDER BY 1, 2;
 ```
 
+**Why check before the answer (G4):** each item gets an arm, on or off, from the user and the item. Which-blunder and worked items get none. Both arms build the check before the first try. `attempts.why_arm` holds the arm when a check was built, and `why_right` the on-arm pick. Solve rate per arm on those items: correct and not skipped. Read it after two weeks. Target: the on arm 3 or more points higher.
+
+```sql
+SELECT why_arm, count(*) AS attempts,
+       round(100.0 * count(*) FILTER (WHERE correct) / count(*), 1) AS solved_pct,
+       round(100.0 * count(*) FILTER (WHERE why_right) / count(*), 1) AS right_pick_pct
+FROM attempts
+WHERE why_arm IS NOT NULL AND NOT skipped
+GROUP BY 1
+ORDER BY 1;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

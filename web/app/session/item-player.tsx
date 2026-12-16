@@ -46,19 +46,27 @@ const CONFIDENCE: { value: Confidence; label: string }[] = [
   { value: "guess", label: "Play, guessing" },
 ];
 
-const FACT_TEXT: Record<Fact, string> = {
-  mate: "It gives mate",
-  promotes: "It promotes a pawn",
-  material: "It wins material",
-  "stops-threat": "It stops a threat",
+const FACT_VERB: Record<Fact, string> = {
+  mate: "gives mate",
+  promotes: "promotes a pawn",
+  material: "wins material",
+  "stops-threat": "stops a threat",
 };
+const factText = (fact: Fact) => `It ${FACT_VERB[fact]}`;
+
+// Row G4: the line after the pick. It names the true reason, then sends the user to the board.
+function reasonLine(answer: Fact, picked: Fact): string {
+  const start = picked === answer ? "Right." : "Not this one.";
+  return `${start} The best move ${FACT_VERB[answer]}. Now find it.`;
+}
 
 // The hint button names the next step of the ladder, by the step reached.
 const HINT_LABELS = ["Show a hint", "Mark the squares", "Show the move"];
 
-// The clock counts in these phases: from the first move the board accepts to the solve.
-const TIMED = ["move", "threat-pending", "checking", "refutation", "choose"];
-const SKIPPABLE = TIMED;
+// The clock counts in these phases: from the first move the board accepts to the solve. The
+// G4 pick counts too, as it is thinking about the move.
+const SKIPPABLE = ["move", "threat-pending", "checking", "refutation", "choose"];
+const TIMED = [...SKIPPABLE, "reason"];
 
 /**
  * Plays one session item on the session board, from the item search to the attempt body.
@@ -130,8 +138,10 @@ export function ItemPlayer(props: ItemPlayerProps) {
     };
   }, [engine, fen, checkingUci, attempt]);
 
+  // The D5 check after the solve and the G4 check before the first try share one build.
+  const building = phase.name === "why-pending" || phase.name === "reason-pending";
   useEffect(() => {
-    if (phase.name !== "why-pending") return;
+    if (!building) return;
     let live = true;
     const best = lines[0];
     const ask = async () => {
@@ -139,7 +149,15 @@ export function ItemPlayer(props: ItemPlayerProps) {
       // Rule 4: the threat after the best move matters only when a threat existed before.
       const threatAfter =
         threatBefore && best ? await engine.threatAfter(startFen, best) : undefined;
-      return whyCheck({ fen: startFen, lines, threatBefore, threatAfter, seed: item.item_id });
+      const solution = item.solution_uci;
+      return whyCheck({
+        fen: startFen,
+        lines,
+        threatBefore,
+        threatAfter,
+        solution,
+        seed: item.item_id,
+      });
     };
     ask().then(
       (check) => live && dispatch({ type: "why-ready", check }),
@@ -148,7 +166,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
     return () => {
       live = false;
     };
-  }, [engine, phase.name, startFen, lines, item.item_id]);
+  }, [engine, building, startFen, lines, item.item_id, item.solution_uci]);
 
   // The latest handler and clock reader, so the done effect runs once per item.
   const finish = useRef({ onDone, read });
@@ -231,9 +249,16 @@ export function ItemPlayer(props: ItemPlayerProps) {
       )}
       <div role="status" className="label-muted text-center">
         {state.lastReply && <p>Opponent played {state.lastReply}</p>}
-        {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
+        {(phase.name === "loading" || phase.name === "reason-pending") && !failed && (
+          <p>Analyzing the position</p>
+        )}
         {phase.name === "checking" && !failed && <p>Checking your move</p>}
         {phase.name === "threat-pending" && <p>Finding a hint</p>}
+        {state.reason?.picked && phase.name === "move" && (
+          <p data-testid="reason-line">
+            {reasonLine(state.reason.check.answer, state.reason.picked)}
+          </p>
+        )}
         {ghostView && <p data-testid="ghost-line">{ghostView.line}</p>}
         {phase.name === "refutation" && phase.found !== undefined && (
           <p data-testid="punish-result">
@@ -268,6 +293,21 @@ export function ItemPlayer(props: ItemPlayerProps) {
           })}
         </div>
       )}
+      {phase.name === "reason" && (
+        <div role="group" aria-label="Reason" className="flex flex-col gap-2">
+          <p className="font-display text-xl">What does the best move do?</p>
+          {phase.check.choices.map((fact) => (
+            <button
+              key={fact}
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => dispatch({ type: "answer", fact })}
+            >
+              {factText(fact)}
+            </button>
+          ))}
+        </div>
+      )}
       {phase.name === "why" && (
         <div role="group" aria-label="Why" className="flex flex-col gap-2">
           <p className="font-display text-xl">Why is this move best?</p>
@@ -278,7 +318,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
               className="btn-secondary w-full"
               onClick={() => dispatch({ type: "answer", fact })}
             >
-              {FACT_TEXT[fact]}
+              {factText(fact)}
             </button>
           ))}
         </div>

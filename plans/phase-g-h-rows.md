@@ -6,7 +6,7 @@ Order (Dec 9): G4, G5, G7, G6, G8, G9, G10, G3a to G3c, G11, G12, G13, G3d, with
 
 | Row | Branch | Scope | Done means | Deps | State |
 |---|---|---|---|---|---|
-| G4 | feat/why-check | A Why check lesson type. Before the answer, the user picks the reason from engine-built options. On or off is randomized per item and logged | Attempts store the arm. Playwright plays both arms | none | taken (Dec 16) |
+| G4 | feat/why-check | A Why check lesson type. Before the answer, the user picks the reason from engine-built options. On or off is randomized per item and logged | Attempts store the arm. Playwright plays both arms | none | PR open (Dec 16): per-item on or off arm, `attempts.why_arm` and `why_right`, the check before the answer in the on arm, Playwright plays both arms |
 | G5 | feat/concept-detectors | Concept detectors | Done (G5a to G5m) | none | done |
 | G6 | feat/concept-relevance | Compare detector output after the best move and the played move, with the eval loss. Concept facts in the coach, positional concepts in the weakness profile and concept cards | An audit of 30 outpost mistakes is recorded. Strategy cards unlock only for detected concepts | G5 | partly researched (G5g to G5m) |
 | G7 | feat/similarity-keys | Keys in Postgres (theme, structure class, material signature, phase, rating window). Sibling retrieval from the puzzle table, recurrence counts over the user's games, one coach memory line from stored facts | 30 sibling queries audited. The memory line has tests. No new dependency | G5 | part 1 PR open (Dec 16): keys, `puzzle_keys`, backfill. 30 sibling queries audited, 26 same idea, 4 same theme, 0 wrong. Part 2 planned: retrieval, recurrence, memory line |
