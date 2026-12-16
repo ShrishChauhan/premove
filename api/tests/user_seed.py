@@ -1,6 +1,6 @@
 """Users A and B with one row in every user table, for privacy and authorization tests."""
 
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 from uuid import UUID
 
 import httpx
@@ -13,6 +13,7 @@ from premove.db.models import (
     Attempt,
     AuthToken,
     Concept,
+    CueReminder,
     Event,
     FocusOffer,
     Game,
@@ -182,6 +183,16 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
             endpoint=f"https://push.test/{name}",
             p256dh=f"{name}-key",
             auth=f"{name}-auth",
+        )
+    )
+    await db.execute(
+        insert(CueReminder).values(
+            user_id=user_id,
+            day=date(2026, 12, 16),
+            arm="send",
+            message="plain",
+            body="Today's session is ready",
+            cue_at=datetime(2026, 12, 16, 14, tzinfo=UTC),
         )
     )
 
