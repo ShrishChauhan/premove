@@ -5,6 +5,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict
 
 from premove.focus.checkin import State
+from premove.focus.column import ColumnKind
 from premove.focus.proposal import FocusSource
 from premove.focus.receipt import Outcome
 from premove.focus.today import Arm
@@ -101,6 +102,31 @@ class ReceiptAnswer(BaseModel):
     """Answer of `GET /focus/receipt`. `receipt` is null when no game shows the cue yet."""
 
     receipt: GameReceipt | None
+
+
+class MondayColumn(BaseModel):
+    """The user's Monday column (design row D25): one held moment and the week around it.
+
+    `fen` is the position after the move, for a read-only board. `paragraph` and `watch`
+    come from templates filled with board and engine facts.
+    """
+
+    kind: ColumnKind
+    title: str
+    played_at: datetime
+    speed: str
+    color: Color
+    move_number: int
+    move_uci: str
+    fen: str
+    paragraph: str
+    watch: str
+
+
+class ColumnAnswer(BaseModel):
+    """Answer of `GET /focus/column`. `column` is null on other days or with no held moment."""
+
+    column: MondayColumn | None
 
 
 class ThinStart(BaseModel):

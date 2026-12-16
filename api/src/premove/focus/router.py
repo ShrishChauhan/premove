@@ -1,16 +1,22 @@
-"""Focus routes: home status, check-in, the agreed focus, today's focus, receipt and start."""
+"""Focus routes: home status, check-in, focus, today's focus, receipt, start and column."""
 
 from dataclasses import replace
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
+from sqlalchemy import insert
 
 from premove.auth.dependencies import CurrentUser
+from premove.db.models import Event
 from premove.db.session import Db
+from premove.focus import column as monday
 from premove.focus.checkin import check_in
+from premove.focus.column import COLUMN_EVENT, Column, column_arm, column_shown, week_bounds
+from premove.focus.column_store import column_logged, user_zone, week_column
 from premove.focus.proposal import evidence, source_for
 from premove.focus.receipt import Receipt, build_receipt
 from premove.focus.schemas import (
     CheckInAnswer,
+    ColumnAnswer,
     FocusActive,
     FocusBody,
     FocusChoice,
@@ -18,6 +24,7 @@ from premove.focus.schemas import (
     FocusSaved,
     FocusStatus,
     GameReceipt,
+    MondayColumn,
     ReceiptAnswer,
     StartAnswer,
     ThinStart,
@@ -47,7 +54,7 @@ from premove.focus.templates import LABELS, confirm_text, receipt_text, sample_t
 from premove.focus.today import assign_arm, in_trial, today_offer
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.router import Now
-from premove.sessions.store import recent_moves
+from premove.sessions.store import first_event_day, recent_moves
 from premove.sessions.today import SetupMissing, local_day
 
 router = APIRouter(prefix="/focus", tags=["focus"])
@@ -260,6 +267,54 @@ async def get_start(user: CurrentUser, db: Db) -> StartAnswer:
             bar=bar.text,
             moment=None if start is None else _receipt(start),
         )
+    )
+
+
+@router.get("/column")
+async def get_column(user: CurrentUser, db: Db, now: Now) -> ColumnAnswer:
+    """Return the user's Monday column (design row D25). Null on other local days.
+
+    The headline is last week's best certified held move in a rated game. A week without
+    one shows an earlier held moment. The first call of a local Monday logs
+    `monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.
+    """
+    zone = await user_zone(db, user.user_id)
+    day = local_day(zone, now)
+    bounds = week_bounds(day, zone)
+    if bounds is None:
+        return ColumnAnswer(column=None)
+    column, games, week = await week_column(db, user.user_id, *bounds)
+    arm = column_arm(user.user_id)
+    first = await first_event_day(db, user.user_id, COLUMN_EVENT)
+    shown = column is not None and column_shown(arm, first, day)
+    if not await column_logged(db, user.user_id, day):
+        props = {
+            "day": day.isoformat(),
+            "arm": arm,
+            "in_trial": monday.in_trial(first, day),
+            "shown": shown,
+            "kind": None if column is None else column.kind,
+            "games": games,
+            "came_up": len(week),
+            "held": sum(found.outcome == "held" for found in week),
+        }
+        await db.execute(insert(Event).values(user_id=user.user_id, name=COLUMN_EVENT, props=props))
+    return ColumnAnswer(column=_column(column) if shown and column is not None else None)
+
+
+def _column(column: Column) -> MondayColumn:
+    shown = column.moment
+    return MondayColumn(
+        kind=column.kind,
+        title=column.title,
+        played_at=shown.move.played_at,
+        speed=shown.move.speed,
+        color=shown.color,
+        move_number=shown.move_number,
+        move_uci=shown.move.move_uci,
+        fen=shown.fen_after,
+        paragraph=column.paragraph,
+        watch=column.watch,
     )
 
 

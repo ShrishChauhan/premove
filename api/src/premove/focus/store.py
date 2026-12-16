@@ -308,6 +308,26 @@ async def seam_moves(
     return await _owner_moves(conn, user_id, after, limit, grade="good" if good else "not_good")
 
 
+async def week_moves(
+    conn: AsyncConnection,
+    user_id: UUID,
+    after: datetime,
+    before: datetime,
+    limit: int,
+    *,
+    good: bool = False,
+) -> list[ReceiptMove]:
+    """The owner's moves in the newest `limit` analyzed games played in `[after, before)`.
+
+    The Monday column (design row D25) reads the week with every move, and the weeks
+    before it with good moves only. `after` is exclusive in the query, so it moves back
+    by one microsecond.
+    """
+    start = after - timedelta(microseconds=1)
+    grade: Literal["good"] | None = "good" if good else None
+    return await _owner_moves(conn, user_id, start, limit, grade=grade, before=before)
+
+
 async def imported_games(conn: AsyncConnection, user_id: UUID) -> int:
     """The user's imported games, analyzed or not, counted up to `THIN_GAMES`."""
     mine = (
@@ -379,10 +399,12 @@ async def _owner_moves(
     limit: int,
     *,
     grade: Literal["good", "not_good"] | None = None,
+    before: datetime | None = None,
 ) -> list[ReceiptMove]:
     """The owner's moves in the newest `limit` analyzed games played after `after`.
 
     Newest game first, in ply order. `grade` keeps only good or only not good moves.
+    `before` keeps only games played before it.
     """
     recent = (
         select(Game.id, Game.played_at, Game.speed, Game.color)
@@ -391,6 +413,7 @@ async def _owner_moves(
             LinkedAccount.user_id == user_id,
             Game.analyzed_at.is_not(None),
             Game.played_at > after,
+            true() if before is None else Game.played_at < before,
         )
         .order_by(Game.played_at.desc(), Game.id)
         .limit(limit)
