@@ -92,7 +92,7 @@ LIMIT 10
 5. Audit: 30 seeds, top sibling each, judged on the board. Result below.
 
 ## Size (part 1)
-- About 100 lines of key code, 95 of key tests, 90 of migration and model, 90 of backfill, 80 of DB tests. About 455 in all, near the limit. Docs extra.
+- Built: 315 lines of code (keys 95, migration and model 90, backfill 123, two small edits) and 216 of tests. Docs extra.
 
 ## Dependencies
 - None. python-chess, SQLAlchemy and asyncpg are in use.
@@ -117,7 +117,7 @@ LIMIT 10
 5. Security: part 1 adds no endpoint. Part 2's route uses `CurrentUser` and an owner filter. Pass.
 6. Tests: named above. Key tests come first. Pass.
 7. Done means: commands named. Pass.
-8. Size: split in two. Part 1 is near 400 with tests. Pass, flagged.
+8. Size: split in two. Part 1 is 315 code lines plus 216 test lines. Pass, flagged.
 9. No speculative code: the material and phase index serves the planned query. Pass.
 10. Plain language: pass. Decisions below.
 11. Docs: named. Pass.
@@ -128,3 +128,45 @@ LIMIT 10
 3. Phase from the board or from the Lichess phase label. Recommendation: the board. Own-game moves need the same rule, and the board agrees with the label on 96.6% of 20k puzzles (every endgame agrees).
 
 ## Audit (30 sibling queries, 2026-12-16)
+
+- Method: a stable 20k sample of the catalog (DuckDB, ordered by hash of the puzzle id), keyed with `puzzle_keys`. 30 seeds with a detector theme, picked by SHA-256 of `g7/<id>`. The retrieval rule above, in Python over the sample, with the seed rating as the target. Claude read each seed and its top sibling on the board with the solution in SAN. The script stays outside the repo.
+- Sample facts: 57.5% of puzzles have a detector theme, 10% a structure class, 345 material signatures. Phase: 47% middlegame, 47% endgame, 5% opening. The board phase agrees with the Lichess phase label on 96.6% of the 20k.
+- Candidates per seed: 13 to 1,223, median about 250. Top sibling score: 3 in 21 queries, 2 in 8, 0 in 1.
+- Verdicts. Same idea: the sibling trains the same pattern. Same theme: the detector theme matches, but the pattern differs. Wrong: no shared idea.
+
+| # | Seed | Sibling | Theme | Score | Verdict | Note |
+|---|---|---|---|---|---|---|
+| 1 | z5vnL | GO73U | pin, skewer | 2 | Same idea | Line attack through the king. Queens on against queens off |
+| 2 | zGKg7 | nUFhC | pin | 3 | Same idea | Heavy pieces pin on the king's file |
+| 3 | c5C7E | dfpYW | discovered attack, fork | 2 | Same idea | Knight check uncovers an attack, opening |
+| 4 | g4I1D | IN7Di | fork, pin | 3 | Same idea | Early queen check wins the h8 or e1 rook |
+| 5 | vwnu7 | cFB2e | mate in 2 | 2 | Same theme | Deflection and knight mate against a rook lift mate |
+| 6 | SUW6I | mJkMz | fork, hanging piece | 2 | Same idea | A check that also hits an undefended piece |
+| 7 | fh9zd | fyaPv | discovered attack, fork | 3 | Same idea | Minor piece check wins material behind it |
+| 8 | VxIg3 | vjNS1 | pin | 3 | Same idea | Bishop pins a rook to the king, rook and bishop ending |
+| 9 | ydg6T | W33mv | mate in 2 | 3 | Same idea | Queen check, then mate with bishop support |
+| 10 | guLxv | WsHmT | mate in 2, skewer | 2 | Same idea | Check, then mate on the back rank taking a rook |
+| 11 | ScJaj | EsWev | back-rank mate, mate in 2 | 2 | Same idea | Qh7+ and Qh8 mate, mirrored in the sibling |
+| 12 | LrfF6 | Rxqxe | discovered attack, fork | 3 | Same idea | A knight capture opens a line onto a big piece |
+| 13 | UnKFv | Vjsde | mate in 2 | 3 | Same idea | Queen mates with knight or pawn support |
+| 14 | RQCGn | NKuyg | pin | 3 | Same theme | Pawn attacks a pinned bishop against a deflection with a rank check |
+| 15 | mTMUj | c24mU | mate in 2 | 3 | Same idea | Check, then a rook mate on the edge |
+| 16 | Lq3yv | NxDfo | mate in 2 | 3 | Same theme | Pawn-supported queen mate against a back-rank queen mate |
+| 17 | KkjGl | 2UqaA | mate in 2 | 3 | Same idea | Opening king hunt, check then mate by another piece |
+| 18 | 1Bijz | 4a8pj | mate in 2 | 3 | Same idea | Queen check, then queen mate beside the king |
+| 19 | qnh7j | OqFhH | mate in 1 | 3 | Same idea | Queen mate in one |
+| 20 | OSytW | gfWPh | fork | 3 | Same idea | Knight check forks king and rook, rook and minor ending |
+| 21 | 5flat | Qdmwi | hanging piece | 3 | Same idea | Take the undefended piece |
+| 22 | BwmiZ | ARi6N | fork, skewer | 2 | Same theme | Rook skewer on the second rank against a knight fork with queens |
+| 23 | sHwn0 | VPyFV | discovered attack, hanging piece | 2 | Same idea | A pawn capture uncovers an attack |
+| 24 | NNpNf | Jz1oj | discovered attack | 3 | Same idea | Rook check, then the queen takes the queen |
+| 25 | 6VRjr | VTWwk | discovered attack | 3 | Same idea | Queen check, rook trade, queen wins a loose piece |
+| 26 | Hubuz | Zketk | fork, pin | 3 | Same idea | Queen trade, then a rook tactic wins material |
+| 27 | Hodb5 | RCKrL | back-rank mate | 0 | Same idea | Back-rank mate after a forced block. Theme sets differ |
+| 28 | lXv3N | CAPdS | mate in 1 | 3 | Same idea | Early queen mate with a capture |
+| 29 | Y7MBJ | 3coJj | hanging piece | 3 | Same idea | Win an undefended piece in the middlegame |
+| 30 | DLgEw | Cs8tU | fork | 3 | Same idea | Double attack on the queen and the back-rank rook |
+
+- Result: 26 same idea, 4 same theme with another pattern, 0 wrong. The keys pass the row's audit.
+- Seen: mate-in-2 seeds match on the theme alone, and the pattern varies (2 of the 4). A mating-piece key could fix it. Left for H6, which compares the keys with embeddings.
+- Seen: material often differs at score 2 (8 queries). The rating window and theme decide first. That is the intended order.
