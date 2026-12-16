@@ -8,6 +8,7 @@ The first completion of a daily session logs its D18 end card in `events`, insid
 user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial.
 In the D21 name arm, a played attempt does not unlock the asked card. A right name does.
 An attempt on the first item of a new tactics card, and on its later items, logs D23 `worked_item`.
+The user's first rated attempt at an item moves both Elo ratings (row G8).
 Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
@@ -35,7 +36,7 @@ from premove.concepts.rules import (
 from premove.concepts.store import practised_keys, rule_rows
 from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
-from premove.sessions import end_card, how_sure, why_check
+from premove.sessions import end_card, how_sure, item_rating, why_check
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
@@ -107,7 +108,8 @@ async def save_attempt(
     whose game move differs from the answer writes one `ghost_move` event with its D11 arm.
     A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
     confidence is stored only in the sure arm inside that trial. The G4 why arm and pick are
-    stored by the arm the server computes.
+    stored by the arm the server computes. The user's first rated attempt at an item moves
+    the user's and the item's Elo ratings (row G8).
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -169,6 +171,9 @@ async def save_attempt(
             .where(Item.id == body.item_id)
         )
     ).one()
+    if item_rating.is_rated(body.skipped, body.worked):
+        solved = body.correct and body.hints_used == 0
+        await item_rating.rate_attempt(conn, user_id, body.item_id, solved)
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
     if sure_arm is not None:
