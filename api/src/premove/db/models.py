@@ -782,3 +782,44 @@ class ReminderChoice(Base):
     choice: Mapped[str]
     source: Mapped[str]
     chosen_at: Mapped[datetime] = created_at()
+
+
+class GameSeam(Base):
+    """One seam of design row D22: a Not yet move mended by a later Held move.
+
+    Both moves are certified receipts of the hanging-pieces cue and name the same piece kind.
+    Rows are never updated, so a seam never fades. The lines are kept as they read when the
+    pair was found, so a later rule change never rewrites one.
+    """
+
+    __tablename__ = "game_seams"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["missed_game_id", "missed_ply"],
+            ["move_analysis.game_id", "move_analysis.ply"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["held_game_id", "held_ply"],
+            ["move_analysis.game_id", "move_analysis.ply"],
+            ondelete="CASCADE",
+        ),
+        # One to one: a move is in at most one seam, on either side.
+        UniqueConstraint("missed_game_id", "missed_ply"),
+        UniqueConstraint("held_game_id", "held_ply"),
+        CheckConstraint("piece IN ('knight', 'bishop', 'rook', 'queen')", name="piece_known"),
+        CheckConstraint("missed_game_id <> held_game_id", name="two_games"),
+        Index("ix_game_seams_user_id", "user_id"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    missed_game_id: Mapped[UUID]
+    missed_ply: Mapped[int]
+    held_game_id: Mapped[UUID]
+    held_ply: Mapped[int]
+    piece: Mapped[str]
+    # The receipt lines (`focus.templates.receipt_text`) when the pair was found.
+    missed_text: Mapped[str]
+    held_text: Mapped[str]
+    created_at: Mapped[datetime] = created_at()

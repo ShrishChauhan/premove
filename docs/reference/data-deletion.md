@@ -29,6 +29,7 @@ Every table is a user table or a shared table. `test_every_table_is_classified` 
 | `push_subscriptions` | User | `user_id` | Cascade | Yes, without `p256dh` and `auth` |
 | `cue_reminders` | User | `user_id` | Cascade | Yes |
 | `reminder_choices` | User | `user_id` | Cascade | Yes |
+| `game_seams` | User | `user_id` | Cascade | Yes |
 | `eval_cache` | Shared | none | Kept. Positions and evals only | No |
 | `lichess_puzzles` | Shared | none | Kept. Public Lichess puzzles | No |
 | `concepts` | Shared | none | Kept. Concept card text | No |

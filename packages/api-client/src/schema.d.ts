@@ -382,6 +382,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/games/strips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List games with their move tiles and seams
+         * @description Returns the user's newest analyzed games played before `before`, 20 per page, each with its moves as tiles. A tile names its seam when a later rated game mended it.
+         */
+        get: operations["list_strips_games_strips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/games/{game_id}/analysis": {
         parameters: {
             query?: never;
@@ -396,6 +416,26 @@ export interface paths {
          * @description Stores the browser's engine lines and move facts for the user's moves in one game, once. The server replays the stored game for position, move and clock.
          */
         post: operations["upload_analysis_games__game_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/games/{game_id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log that the user opened a game
+         * @description Logs one open of the user's analyzed game from the games list.
+         */
+        post: operations["open_game_games__game_id__open_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1402,6 +1442,36 @@ export interface components {
             text: string;
         };
         /**
+         * GameStrip
+         * @description One analyzed game with its strip of move tiles, in ply order.
+         */
+        GameStrip: {
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "white" | "black";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "win" | "loss" | "draw";
+            /** Speed */
+            speed: string;
+            /** Tiles */
+            tiles: components["schemas"]["MoveTile"][];
+        };
+        /**
          * GhostMove
          * @description The move the user played in the game at this position, and when (D11).
          */
@@ -1615,6 +1685,23 @@ export interface components {
         /** @enum {string} */
         Motif: "hangs-piece" | "missed-capture";
         /**
+         * MoveTile
+         * @description One analyzed owner move in a game strip (design row D22).
+         *
+         *     `seam` names the seam that mends this move, or is null. It stays null for every tile
+         *     while the user's arm shows plain tiles.
+         */
+        MoveTile: {
+            /** Move Number */
+            move_number: number;
+            /** Ply */
+            ply: number;
+            /** San */
+            san: string;
+            /** Seam */
+            seam: string | null;
+        };
+        /**
          * NameBody
          * @description Body of `POST /sessions/{session_id}/name`: the chip the user picked (D21).
          */
@@ -1769,6 +1856,49 @@ export interface components {
             text: string;
         };
         /**
+         * Seam
+         * @description A Not yet moment and the later Held moment in a rated game that mends it.
+         */
+        Seam: {
+            held: components["schemas"]["SeamMoment"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            missed: components["schemas"]["SeamMoment"];
+            /** Piece */
+            piece: string;
+        };
+        /**
+         * SeamMoment
+         * @description One side of a seam. `fen` is the position after the move, for a read-only board.
+         */
+        SeamMoment: {
+            /** Fen */
+            fen: string;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            /** Move Number */
+            move_number: number;
+            /** Move Uci */
+            move_uci: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /** Ply */
+            ply: number;
+            /** Speed */
+            speed: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * SearchSettings
          * @description The engine search behind every line. Only the fixed settings are accepted (ADR 0014).
          */
@@ -1812,6 +1942,21 @@ export interface components {
         State: "propose" | "ask";
         /** @enum {string} */
         StoredKind: "better_move" | "which_blunder" | "anything_here" | "conversion" | "puzzle";
+        /**
+         * StripsAnswer
+         * @description Answer of `GET /games/strips`.
+         *
+         *     `shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam
+         *     and `seams` is empty.
+         */
+        StripsAnswer: {
+            /** Games */
+            games: components["schemas"]["GameStrip"][];
+            /** Seams */
+            seams: components["schemas"]["Seam"][];
+            /** Shown */
+            shown: boolean;
+        };
         /** @enum {string} */
         TimeUse: "rushed-critical" | "slow-flexible";
         /**
@@ -2655,6 +2800,37 @@ export interface operations {
             };
         };
     };
+    list_strips_games_strips_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripsAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_analysis_games__game_id__analysis_post: {
         parameters: {
             query?: never;
@@ -2697,6 +2873,35 @@ export interface operations {
             };
             /** @description Stored game cannot be replayed */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_game_games__game_id__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

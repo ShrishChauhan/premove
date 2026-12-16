@@ -1161,6 +1161,59 @@
         "title": "GameReceipt",
         "type": "object"
       },
+      "GameStrip": {
+        "description": "One analyzed game with its strip of move tiles, in ply order.",
+        "properties": {
+          "color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "win",
+              "loss",
+              "draw"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "string"
+          },
+          "tiles": {
+            "items": {
+              "$ref": "#/components/schemas/MoveTile"
+            },
+            "title": "Tiles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "played_at",
+          "speed",
+          "color",
+          "result",
+          "tiles"
+        ],
+        "title": "GameStrip",
+        "type": "object"
+      },
       "GhostMove": {
         "description": "The move the user played in the game at this position, and when (D11).",
         "properties": {
@@ -1579,6 +1632,43 @@
         ],
         "type": "string"
       },
+      "MoveTile": {
+        "description": "One analyzed owner move in a game strip (design row D22).\n\n`seam` names the seam that mends this move, or is null. It stays null for every tile\nwhile the user's arm shows plain tiles.",
+        "properties": {
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "seam": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seam"
+          }
+        },
+        "required": [
+          "ply",
+          "move_number",
+          "san",
+          "seam"
+        ],
+        "title": "MoveTile",
+        "type": "object"
+      },
       "NameBody": {
         "description": "Body of `POST /sessions/{session_id}/name`: the chip the user picked (D21).",
         "properties": {
@@ -1887,6 +1977,85 @@
         "title": "RuleQuote",
         "type": "object"
       },
+      "Seam": {
+        "description": "A Not yet moment and the later Held moment in a rated game that mends it.",
+        "properties": {
+          "held": {
+            "$ref": "#/components/schemas/SeamMoment"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "missed": {
+            "$ref": "#/components/schemas/SeamMoment"
+          },
+          "piece": {
+            "title": "Piece",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "piece",
+          "missed",
+          "held"
+        ],
+        "title": "Seam",
+        "type": "object"
+      },
+      "SeamMoment": {
+        "description": "One side of a seam. `fen` is the position after the move, for a read-only board.",
+        "properties": {
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "move_uci": {
+            "title": "Move Uci",
+            "type": "string"
+          },
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "ply": {
+            "title": "Ply",
+            "type": "integer"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "played_at",
+          "speed",
+          "ply",
+          "move_number",
+          "move_uci",
+          "fen",
+          "text"
+        ],
+        "title": "SeamMoment",
+        "type": "object"
+      },
       "SearchSettings": {
         "additionalProperties": false,
         "description": "The engine search behind every line. Only the fixed settings are accepted (ADR 0014).",
@@ -1966,6 +2135,36 @@
           "puzzle"
         ],
         "type": "string"
+      },
+      "StripsAnswer": {
+        "description": "Answer of `GET /games/strips`.\n\n`shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam\nand `seams` is empty.",
+        "properties": {
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameStrip"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "seams": {
+            "items": {
+              "$ref": "#/components/schemas/Seam"
+            },
+            "title": "Seams",
+            "type": "array"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shown",
+          "games",
+          "seams"
+        ],
+        "title": "StripsAnswer",
+        "type": "object"
       },
       "TimeUse": {
         "enum": [
@@ -3276,6 +3475,57 @@
         ]
       }
     },
+    "/games/strips": {
+      "get": {
+        "description": "Returns the user's newest analyzed games played before `before`, 20 per page, each with its moves as tiles. A tile names its seam when a later rated game mended it.",
+        "operationId": "list_strips_games_strips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StripsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List games with their move tiles and seams",
+        "tags": [
+          "games"
+        ]
+      }
+    },
     "/games/{game_id}/analysis": {
       "post": {
         "description": "Stores the browser's engine lines and move facts for the user's moves in one game, once. The server replays the stored game for position, move and clock.",
@@ -3341,6 +3591,43 @@
           }
         },
         "summary": "Store the analysis of one game",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/games/{game_id}/open": {
+      "post": {
+        "description": "Logs one open of the user's analyzed game from the games list.",
+        "operationId": "open_game_games__game_id__open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Log that the user opened a game",
         "tags": [
           "games"
         ]

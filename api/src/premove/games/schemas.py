@@ -3,6 +3,7 @@
 Position, move and clock never come from here. The server replays the stored game for them.
 """
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -155,3 +156,63 @@ class ChesscomLink(_Strict):
     """A Chess.com username to link. The server checks only its format, not that it exists."""
 
     username: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{3,25}$")]
+
+
+class MoveTile(BaseModel):
+    """One analyzed owner move in a game strip (design row D22).
+
+    `seam` names the seam that mends this move, or is null. It stays null for every tile
+    while the user's arm shows plain tiles.
+    """
+
+    ply: int
+    move_number: int
+    san: str
+    seam: UUID | None
+
+
+class GameStrip(BaseModel):
+    """One analyzed game with its strip of move tiles, in ply order."""
+
+    id: UUID
+    played_at: datetime
+    speed: str
+    # The account owner's side and result.
+    color: Literal["white", "black"]
+    result: Literal["win", "loss", "draw"]
+    tiles: list[MoveTile]
+
+
+class SeamMoment(BaseModel):
+    """One side of a seam. `fen` is the position after the move, for a read-only board."""
+
+    game_id: UUID
+    played_at: datetime
+    speed: str
+    ply: int
+    move_number: int
+    move_uci: str
+    fen: str
+    # The receipt line, kept as it read when the seam was found.
+    text: str
+
+
+class Seam(BaseModel):
+    """A Not yet moment and the later Held moment in a rated game that mends it."""
+
+    id: UUID
+    piece: str
+    missed: SeamMoment
+    held: SeamMoment
+
+
+class StripsAnswer(BaseModel):
+    """Answer of `GET /games/strips`.
+
+    `shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam
+    and `seams` is empty.
+    """
+
+    shown: bool
+    games: list[GameStrip]
+    seams: list[Seam]

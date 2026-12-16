@@ -147,4 +147,16 @@ PR 1, API and storage: about 420 code lines (pure rule 110, store 140, routes an
 
 ## Status
 
-Planned 2026-12-16.
+PR 1 built 2026-12-16 on `feat/game-seams`. Local checks pass: ruff format and check, mypy on the CI config, the 21 pure seam tests, the D2 receipt pure tests and the table map test. Web typecheck passes on the regenerated client. DB tests (`test_game_strips_routes`, authz, no-Lichess, privacy, migrations) run in CI. Docker stayed off. No screenshots: PR 2 holds the screen.
+
+Changes from the plan:
+
+- The tables test seed (`api/tests/user_seed.py`) gains a seam row, and both its Lichess games get an analyzed move.
+- `concepts.store.rated_games` now holds the rated read that D9 kept inline, so seams share it.
+- `focus.store.seam_moves` reads good or not good owner moves through the D2 query builder.
+- `SeamMoment` carries `ply`, so a tile matches its seam exactly.
+- Pairs are found only on the first page. Older pages read stored seams.
+
+Size: PR 1 adds about 700 API and migration lines with docstrings, about 500 without them. That is over the 420 planned, mostly the seam read with both moments (`page_seams`). A further split would ship a table with no route to fill it, so PR 1 stays one PR. Tests add about 560 lines.
+
+PR 2 (web) is not built. It branches from main after PR 1 merges, as the Web section says.

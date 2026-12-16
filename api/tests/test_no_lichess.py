@@ -100,6 +100,8 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("POST", "/games/{game_id}/analysis"): Case(
         post(f"/games/{SOME_ID}/analysis", upload_body()), 404
     ),
+    ("GET", "/games/strips"): Case(get("/games/strips"), 200),
+    ("POST", "/games/{game_id}/open"): Case(post(f"/games/{SOME_ID}/open"), 404),
     # Lichess import needs a Lichess account.
     ("GET", "/games/import"): Case(get("/games/import"), 404),
     ("POST", "/games/import"): Case(post("/games/import", {"lines": []}), 404),

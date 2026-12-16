@@ -307,6 +307,20 @@ One row per tap on the reminder control or the fade ask (design row D14). The re
 
 Index `ix_reminder_choices_user_chosen` on `(user_id, chosen_at)` serves the latest choice read and the cue query.
 
+### game_seams
+One row per seam of design row D22: a Not yet move in an old game and the later Held move in a rated game that mends it. Both are certified receipts of the hanging-pieces cue with the same piece kind. Rows are never updated, so a seam never fades.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, default `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete. Indexed (`ix_game_seams_user_id`) |
+| missed_game_id, missed_ply | uuid, integer | The Not yet move. References `move_analysis`, cascade on delete. Unique together |
+| held_game_id, held_ply | uuid, integer | The Held move. References `move_analysis`, cascade on delete. Unique together |
+| piece | text | `knight`, `bishop`, `rook` or `queen` (`ck_game_seams_piece_known`) |
+| missed_text, held_text | text | The receipt lines when the pair was found |
+| created_at | timestamptz | Default `now()` |
+
+The two games differ (`ck_game_seams_two_games`).
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|
