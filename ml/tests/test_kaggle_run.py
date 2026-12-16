@@ -408,3 +408,20 @@ def test_data_traces_stages_the_input_file(data: Path, setup: Callable[..., Fake
 def test_data_refuses_the_dump_job(setup: Callable[..., FakeShell]) -> None:
     setup()
     assert main(["data", "--job", "dump", "--user", USER]) == 1
+
+
+# The Maia-2 ONNX job (H3)
+
+
+def test_push_maia_reuses_the_h4_dataset(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--job", "maia", "--user", USER, "--limit", "200"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.maia_onnx"
+    assert job["inputs"] == {"--mistakes": "h4-mistakes.parquet"}
+    assert job["no_deps"] == ["maia2==0.11.0"]
+    assert "apt" not in job
+    assert "onnxscript" in job["requirements"]
+    assert job["args"] == ["--limit", "200"]
+    meta = kernel_metadata(USER, "maia")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-human-optimal-v1"]

@@ -535,6 +535,19 @@ Plan: `plans/g6f-public-annotations.md`, from `plans/research-c7-public-annotati
 - Decision: no rows feed a model. The counts stand as G12 evidence. A larger collection needs more English teaching accounts. That is a new plan, not a rerun.
 - Reproduce: `uv run --package premove-ml python -I -m premove_ml.public_annotations --seeds <seeds.txt> --out <ml/data/public-annotations-v1>`, then `--draw`, Claude's `read.csv`, then `--score`. About 45 minutes for 85 accounts.
 
+## Pawn weakness contrast (G6c)
+Plan: `plans/g6c-pawn-weakness.md`. Code: `premove_chess.pawn_contrast`, `premove_ml.pawn_audit`. Offline only.
+- Question: when a move is a mistake, does a pawn weakness it creates explain it? The engine picks both lines. The detectors name the weakness.
+- Rule v1: the played move leaves the mover a new isolated, doubled or backward pawn that is not passed. The best line's first 4 plies leave none. The weakness still stands after the reply line's first 4 plies.
+- Tactic filters from the outpost rounds: no capture, check or promotion in 4 plies of either line, except a take-back on the played square. Nothing of the mover loose by SEE before the move. After it, the other side wins no more than the played move took. No ending.
+- Sample: dump positions v2, 2026-11, rapid, ply 16 on, bucket 10, seed 10, fresh games. Mover drop of 10 points or more. One row per game. Lines at depth 12 with the product engine, 2 engines.
+- Read: Claude reads each row on the board. Agree when the weakness is a real part of why the played move is worse.
+- Result: 8 of 30 agree. Gate (24 of 30) fails.
+- Misses: the pawn was weak before it moved (7, a rule flaw), levers and closed files (4), tactics and trapped pieces (3), king safety (3), piece activity (3), the wrong pawn named (2).
+- Dev-set check: with the moved-pawn fix and a reply-line use check, 7 of the 10 rows left agree. Under the gate on its own fitting rows.
+- Decision: no move tag, card or coach fact. The rule stays for offline audits.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.pawn_audit --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/pawn-audit-v1> --bucket 10 --seed 10`. About 3 minutes.
+
 ## Concept contrast (G6)
 Plan: `plans/g6-concept-relevance.md`. Code: `premove_chess.concept_contrast`, `premove_ml.outpost_audit`. Offline only.
 - Question: when a move is a mistake, does the best move's outpost explain it? The engine picks the move. The detector names the outpost.
