@@ -143,7 +143,7 @@ async def test_a_hinted_try_counts_as_a_miss(
     session_id, items = await started(api)
     body = attempt(items[0], correct=False, hints_used=1)
 
-    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 200
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 201
     assert (await ratings(db, user_id, items[0])).elo_offset < 0
 
 
