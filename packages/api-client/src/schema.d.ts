@@ -715,7 +715,7 @@ export interface paths {
          *     in a background task, which runs after `get_db` commits the row. Own-game items carry
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
          *     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
-         *     quote are read here too.
+         *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -823,6 +823,33 @@ export interface paths {
         get: operations["get_end_card_sessions__session_id__end_card_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{session_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Name Idea
+         * @description Save the idea the user named after a correct answer (design row D21).
+         *
+         *     A right name meets the asked card. A repeat for the item answers as the first did.
+         *
+         *     Raises:
+         *         HTTPException: 404 for a session that is not the user's. 409 for a card session,
+         *             the plain arm, after the trial, or an item with no correct attempt. 422 for an
+         *             item the session does not hold or a pick outside the chips.
+         */
+        post: operations["name_idea_sessions__session_id__name_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1587,6 +1614,41 @@ export interface components {
         };
         /** @enum {string} */
         Motif: "hangs-piece" | "missed-capture";
+        /**
+         * NameBody
+         * @description Body of `POST /sessions/{session_id}/name`: the chip the user picked (D21).
+         */
+        NameBody: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Picked */
+            picked: string;
+        };
+        /**
+         * NameQuiz
+         * @description Design row D21: "Which idea was it?" after a correct answer, name arm only.
+         */
+        NameQuiz: {
+            /** Answer */
+            answer: string;
+            /** Choices */
+            choices: string[];
+            /** Tell */
+            tell: string;
+        };
+        /**
+         * NameResult
+         * @description Answer of `POST /sessions/{session_id}/name`: whether the pick named the asked card.
+         */
+        NameResult: {
+            /** Concept Key */
+            concept_key: string;
+            /** Right */
+            right: boolean;
+        };
         /** @enum {string} */
         Outcome: "held" | "missed";
         /**
@@ -1799,6 +1861,7 @@ export interface components {
              */
             item_id: string;
             kind: components["schemas"]["StoredKind"];
+            name_quiz?: components["schemas"]["NameQuiz"] | null;
             punish_arm?: components["schemas"]["PunishArm"] | null;
             /** Rating */
             rating: number | null;
@@ -3243,6 +3306,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    name_idea_sessions__session_id__name_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameResult"];
+                };
+            };
+            /** @description No such session for this user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item asks for no name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The item or the pick does not fit the session */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

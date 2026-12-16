@@ -8,6 +8,7 @@ import { SignIn } from "@/app/sign-in";
 import {
   completeSession,
   fetchToday,
+  nameIdea,
   saveAttempt,
   startSession,
   type TodayResult,
@@ -162,6 +163,7 @@ export function SessionClient() {
         start: () => startSession(id),
         attempt: (body) => saveAttempt(id, body),
         complete: () => completeSession(id),
+        name: (body) => nameIdea(id, body),
       }}
       signedIn
       sessionId={id}

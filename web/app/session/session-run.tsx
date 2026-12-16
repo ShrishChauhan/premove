@@ -9,11 +9,13 @@ import { Horizon, litSquares } from "@/app/horizon";
 import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { EndCard } from "@/app/session/end-card";
 import { ItemPlayer } from "@/app/session/item-player";
+import { NameCard } from "@/app/session/name-card";
 import { PushPrompt } from "@/app/session/push-prompt";
 import { RulePrompt, RuleQuoteCard } from "@/app/session/rule-card";
 import { SignIn } from "@/app/sign-in";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { type Card, getCollection } from "@/lib/concepts/api";
+import { type NameStep, nameStep } from "@/lib/concepts/naming";
 import { type RuleStep, ruleStep } from "@/lib/concepts/rule";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
@@ -141,7 +143,9 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * A signed-in run reads the collection once. After a played item, it shows a card for each
  * concept new to the player. The end screen names the concepts met, once each. A guest or a
  * failed read shows no card. Before those cards, a played item may ask for the player's own
- * rule or quote one back (design row D17).
+ * rule or quote one back (design row D17). Before the rule, a correct answer in the D21 name
+ * arm asks which idea it was. The rule prompt shows the card title, so the name comes first.
+ * In that arm the asked card is met only when named right.
  *
  * @param props - The component props.
  * @param props.items - The items in play order.
@@ -173,6 +177,7 @@ export function SessionRun(props: SessionRunProps) {
   const [rule, setRule] = useState<RuleStep | undefined>();
   // Card keys asked for a rule in this run, so each card asks once.
   const asked = useRef(new Set<string>());
+  const [naming, setNaming] = useState<{ step: NameStep; itemId: string } | undefined>();
 
   useEffect(() => {
     if (!signedIn) return;
@@ -298,6 +303,22 @@ export function SessionRun(props: SessionRunProps) {
   }
 
   const item = items[index];
+  if (stage === "playing" && naming) {
+    const { step, itemId } = naming;
+    return (
+      <NameCard
+        key={itemId}
+        step={step}
+        onDone={(picked) => {
+          if (picked) sync.current?.name({ item_id: itemId, picked });
+          const fresh = picked === step.quiz.answer ? meet([step.quiz.answer]) : [];
+          setNaming(undefined);
+          if (fresh.length > 0) setShown((list) => [...list, ...fresh]);
+          if (!rule && shown.length === 0 && fresh.length === 0) advance();
+        }}
+      />
+    );
+  }
   if (stage === "playing" && rule) {
     // The concept-met cards wait behind the rule step.
     const next = () => {
@@ -340,12 +361,17 @@ export function SessionRun(props: SessionRunProps) {
             const { kind, role } = item;
             const { correct, skipped } = body;
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);
-            const fresh = skipped ? [] : meet(item.concepts);
+            // The D21 name arm holds back the asked card until a right name.
+            const held = item.name_quiz?.answer;
+            const fresh = skipped ? [] : meet(item.concepts.filter((key) => key !== held));
+            const titles = library && new Map([...library].map(([key, c]) => [key, c.title]));
+            const ask = skipped || dropped ? undefined : nameStep(item, correct, titles);
             const step = skipped || dropped ? undefined : ruleStep(item, correct, asked.current);
             if (step?.kind === "ask") asked.current.add(step.key);
+            if (ask) setNaming({ step: ask, itemId: item.item_id });
             if (step) setRule(step);
             if (fresh.length > 0) setShown(fresh);
-            if (!step && fresh.length === 0) advance();
+            if (!ask && !step && fresh.length === 0) advance();
           }}
         />
       </>

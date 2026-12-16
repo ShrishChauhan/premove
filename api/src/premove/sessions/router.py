@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 
 from premove.auth.dependencies import CurrentUser
+from premove.concepts import naming
 from premove.concepts.match import CARD_KEYS
 from premove.concepts.rules import open_keys, rule_arm, with_rules
 from premove.concepts.store import practised_keys, rule_rows
@@ -16,10 +17,12 @@ from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
 from premove.sessions.progress import (
     ItemNotInSession,
+    NotAChoice,
     SessionNotFound,
     WrongStatus,
     complete_session,
     save_attempt,
+    save_name,
     start_session,
 )
 from premove.sessions.punish import with_arms
@@ -28,11 +31,18 @@ from premove.sessions.schemas import (
     Calibration,
     CardBody,
     EndCard,
+    NameBody,
+    NameResult,
     SessionStatus,
     TodaySession,
     WeekRhythm,
 )
-from premove.sessions.store import calibration, first_how_sure_day, read_end_card
+from premove.sessions.store import (
+    calibration,
+    first_event_day,
+    first_how_sure_day,
+    read_end_card,
+)
 from premove.sessions.today import SetupMissing, card_session, local_day, today_session
 from premove.sessions.week import load_week
 
@@ -63,7 +73,7 @@ async def get_today(
     in a background task, which runs after `get_db` commits the row. Own-game items carry
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
-    quote are read here too.
+    quote are read here too. So is the D21 naming quiz, name arm inside the trial only.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
@@ -71,7 +81,7 @@ async def get_today(
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
         session = with_ghosts(with_arms(cached, user.user_id), user.user_id)
-        return await _with_rules(db, user.user_id, await _with_how_sure(db, session, user.user_id))
+        return await _with_extras(db, session, user.user_id)
     try:
         entry = await today_session(db, user.user_id, now)
     except SetupMissing as error:
@@ -79,7 +89,21 @@ async def get_today(
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
     session = with_ghosts(with_arms(entry, user.user_id), user.user_id)
-    return await _with_rules(db, user.user_id, await _with_how_sure(db, session, user.user_id))
+    return await _with_extras(db, session, user.user_id)
+
+
+async def _with_extras(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
+    """The daily session with its D20 arm, D21 quiz and D17 rule fields."""
+    session = await _with_names(db, await _with_how_sure(db, session, user_id), user_id)
+    return await _with_rules(db, user_id, session)
+
+
+async def _with_names(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
+    """Sets the D21 quiz on each item in the name arm, inside the user's 21-day trial."""
+    if session.status == "empty" or naming.name_arm(user_id) != "name":
+        return session
+    first = await first_event_day(db, user_id, naming.SEEN_EVENT)
+    return naming.with_names(session) if naming.in_trial(first, session.day) else session
 
 
 async def _with_how_sure(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
@@ -221,6 +245,30 @@ async def complete(
     return SessionStatus(session_id=session_id, status=result)
 
 
+@router.post(
+    "/{session_id}/name",
+    responses={
+        404: {"description": "No such session for this user"},
+        409: {"description": "The item asks for no name"},
+        422: {"description": "The item or the pick does not fit the session"},
+    },
+)
+async def name_idea(session_id: UUID, body: NameBody, user: CurrentUser, db: Db) -> NameResult:
+    """Save the idea the user named after a correct answer (design row D21).
+
+    A right name meets the asked card. A repeat for the item answers as the first did.
+
+    Raises:
+        HTTPException: 404 for a session that is not the user's. 409 for a card session,
+            the plain arm, after the trial, or an item with no correct attempt. 422 for an
+            item the session does not hold or a pick outside the chips.
+    """
+    try:
+        return await save_name(db, user.user_id, session_id, body)
+    except (SessionNotFound, WrongStatus, ItemNotInSession, NotAChoice) as error:
+        raise _http_error(error) from error
+
+
 @router.get("/{session_id}/end-card", responses={404: {"description": "No end card"}})
 async def get_end_card(session_id: UUID, user: CurrentUser, db: Db) -> EndCard:
     """Return the end card of a completed session (design row D18): the arm, tomorrow's position.
@@ -240,6 +288,6 @@ def _http_error(error: Exception) -> HTTPException:
     """Maps a progress error to its status code."""
     if isinstance(error, SessionNotFound):
         return HTTPException(status.HTTP_404_NOT_FOUND, str(error))
-    if isinstance(error, ItemNotInSession):
+    if isinstance(error, ItemNotInSession | NotAChoice):
         return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
     return HTTPException(status.HTTP_409_CONFLICT, str(error))

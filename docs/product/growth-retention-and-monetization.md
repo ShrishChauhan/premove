@@ -453,6 +453,61 @@ FROM timed
 GROUP BY arm;
 ```
 
+**Name the idea after a solve (D21):** each user gets one arm for 21 local days from their first `idea_seen` event, name or plain. Daily sessions only. Every new attempt on an item with a tactics card writes `idea_seen` with the asked card, the arm, `new` (the card was not met before), `correct` and `skipped`. Each pick in the name arm writes `idea_named` with `picked` and `right`. Run the trial for 3 weeks, then read the three queries.
+
+Re-test accuracy on new cards: the first `idea_seen` with `new` true per user and card, then the first unskipped `idea_seen` on that card 3 or more days later.
+
+```sql
+WITH first_seen AS (
+  SELECT DISTINCT ON (user_id, props->>'concept_key')
+         user_id, props->>'concept_key' AS card, props->>'arm' AS arm, created_at
+  FROM events
+  WHERE name = 'idea_seen' AND (props->>'new')::boolean
+  ORDER BY user_id, props->>'concept_key', created_at
+),
+retest AS (
+  SELECT DISTINCT ON (f.user_id, f.card) f.arm, (r.props->>'correct')::boolean AS correct
+  FROM first_seen f
+  JOIN events r ON r.user_id = f.user_id AND r.name = 'idea_seen'
+   AND r.props->>'concept_key' = f.card
+   AND NOT (r.props->>'skipped')::boolean
+   AND r.created_at >= f.created_at + interval '3 days'
+  ORDER BY f.user_id, f.card, r.created_at
+)
+SELECT arm, count(*) AS cards, round(100 * avg(correct::int), 1) AS retest_correct_pct
+FROM retest
+GROUP BY arm
+ORDER BY arm;
+```
+
+Completion and hint step-3 share: daily sessions scheduled inside each user's trial. Guard: the name arm completes at most 3 points fewer, and reaches step 3 on at most 3 points more unskipped attempts.
+
+```sql
+WITH trial AS (
+  SELECT user_id, min(props->>'arm') AS arm, min((props->>'day')::date) AS first_day
+  FROM events
+  WHERE name = 'idea_seen'
+  GROUP BY user_id
+),
+daily AS (
+  SELECT t.arm, s.id, s.status
+  FROM trial t
+  JOIN sessions s ON s.user_id = t.user_id
+   AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+   AND s.scheduled_for >= t.first_day AND s.scheduled_for < t.first_day + 21
+)
+SELECT d.arm,
+       count(DISTINCT d.id) AS sessions,
+       round(100.0 * count(DISTINCT d.id) FILTER (WHERE d.status = 'completed')
+             / count(DISTINCT d.id), 1) AS completed_pct,
+       round(100.0 * count(a.id) FILTER (WHERE a.hints_used = 3)
+             / nullif(count(a.id), 0), 1) AS step3_pct
+FROM daily d
+LEFT JOIN attempts a ON a.session_id = d.id AND NOT a.skipped
+GROUP BY d.arm
+ORDER BY d.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 
