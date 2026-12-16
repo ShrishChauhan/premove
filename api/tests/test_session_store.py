@@ -491,7 +491,7 @@ async def test_a_sure_miss_and_a_guessed_solve_return(db: AsyncConnection) -> No
     for item_id, days, correct, confidence in (
         (sure_miss, 8, False, "sure"),
         (guessed, 3, True, "guess"),
-        (sure_solve, 8, True, "sure"),
+        (sure_solve, 9, True, "sure"),
     ):
         session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
         await insert_attempt(
