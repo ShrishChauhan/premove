@@ -418,14 +418,12 @@ async def first_event_day(conn: AsyncConnection, user_id: UUID, name: str) -> da
 
 async def worked_log(conn: AsyncConnection, user_id: UUID) -> dict[str, tuple[date, int]]:
     """Each card with `worked_item` events (D23): the day of its first one, and how many."""
+    # Grouped by the label: a repeated `->>` expression binds a new parameter and fails.
+    card = Event.props["concept_key"].astext.label("card")
     statement = (
-        select(
-            Event.props["concept_key"].astext,
-            func.min(Event.props["day"].astext),
-            func.count(),
-        )
+        select(card, func.min(Event.props["day"].astext), func.count())
         .where(Event.user_id == user_id, Event.name == WORKED)
-        .group_by(Event.props["concept_key"].astext)
+        .group_by("card")
     )
     return {
         key: (date.fromisoformat(first), count)
