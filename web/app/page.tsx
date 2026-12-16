@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
+import { CalibrationLine } from "@/app/calibration-line";
 import { ClearDeviceData } from "@/app/clear-device-data";
 import { FocusLink } from "@/app/focus-link";
 import { GameReceipt } from "@/app/game-receipt";
@@ -87,6 +88,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
         </a>
       </FocusLink>
       <WeekJourney />
+      <CalibrationLine />
       <a className="btn-secondary w-full" href="/collection">
         Collection
       </a>

@@ -12,6 +12,8 @@ import { ghostLine, ghostPiece } from "@/lib/session/ghost";
 import { toSan } from "@/lib/session/line";
 import {
   attemptResult,
+  canSetConfidence,
+  type Confidence,
   hintText,
   initPlayer,
   markedSquares,
@@ -34,7 +36,15 @@ export type ItemPlayerProps = {
    * which-blunder item that no longer works. The end screen does not count it as a miss.
    */
   onDone: (body: AttemptBody, info: { dropped: boolean }) => void;
+  /** Design row D20: the sure arm asks "Play, sure" or "Play, guessing" before the first try. */
+  howSure?: boolean;
 };
+
+// The D20 toggle. "Play, sure" starts pressed, so the common path adds no tap.
+const CONFIDENCE: { value: Confidence; label: string }[] = [
+  { value: "sure", label: "Play, sure" },
+  { value: "guess", label: "Play, guessing" },
+];
 
 const FACT_TEXT: Record<Fact, string> = {
   mate: "It gives mate",
@@ -62,8 +72,8 @@ const SKIPPABLE = TIMED;
  * @returns The item player.
  */
 export function ItemPlayer(props: ItemPlayerProps) {
-  const { item, engine, onDone } = props;
-  const [state, dispatch] = useReducer(playerReducer, item, initPlayer);
+  const { item, engine, onDone, howSure = false } = props;
+  const [state, dispatch] = useReducer(playerReducer, item, (i) => initPlayer(i, howSure));
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { phase, fen, startFen, lines } = state;
@@ -203,6 +213,21 @@ export function ItemPlayer(props: ItemPlayerProps) {
           hinted={markedSquares(state)}
           onMove={phase.name === "move" ? (uci) => dispatch({ type: "move", uci }) : undefined}
         />
+      )}
+      {canSetConfidence(state) && (
+        <div role="group" aria-label="How sure?" className="flex gap-2">
+          {CONFIDENCE.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              className="btn-secondary flex-1 aria-pressed:border-[var(--pm-accent-from)] aria-pressed:font-semibold"
+              aria-pressed={state.confidence === value}
+              onClick={() => dispatch({ type: "confidence", value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       )}
       <div role="status" className="label-muted text-center">
         {state.lastReply && <p>Opponent played {state.lastReply}</p>}

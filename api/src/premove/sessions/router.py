@@ -11,6 +11,7 @@ from premove.concepts.match import CARD_KEYS
 from premove.concepts.rules import open_keys, rule_arm, with_rules
 from premove.concepts.store import practised_keys, rule_rows
 from premove.db.session import Db
+from premove.sessions import how_sure
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
 from premove.sessions.progress import (
@@ -24,13 +25,14 @@ from premove.sessions.progress import (
 from premove.sessions.punish import with_arms
 from premove.sessions.schemas import (
     AttemptBody,
+    Calibration,
     CardBody,
     EndCard,
     SessionStatus,
     TodaySession,
     WeekRhythm,
 )
-from premove.sessions.store import read_end_card
+from premove.sessions.store import calibration, first_how_sure_day, read_end_card
 from premove.sessions.today import SetupMissing, card_session, local_day, today_session
 from premove.sessions.week import load_week
 
@@ -60,25 +62,33 @@ async def get_today(
     case is not cached, so the next open after an import builds. The entry is stored
     in a background task, which runs after `get_db` commits the row. Own-game items carry
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
-    none-arm items. The D17 rule ask and quote are read here too.
+    none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
+    quote are read here too.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
     """
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
-        return await _with_rules(
-            db, user.user_id, with_ghosts(with_arms(cached, user.user_id), user.user_id)
-        )
+        session = with_ghosts(with_arms(cached, user.user_id), user.user_id)
+        return await _with_rules(db, user.user_id, await _with_how_sure(db, session, user.user_id))
     try:
         entry = await today_session(db, user.user_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
-    return await _with_rules(
-        db, user.user_id, with_ghosts(with_arms(entry, user.user_id), user.user_id)
-    )
+    session = with_ghosts(with_arms(entry, user.user_id), user.user_id)
+    return await _with_rules(db, user.user_id, await _with_how_sure(db, session, user.user_id))
+
+
+async def _with_how_sure(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
+    """Sets the D20 arm on a daily session with items, inside the user's 21-day trial."""
+    if session.status == "empty" or not how_sure.in_trial(
+        await first_how_sure_day(db, user_id), session.day
+    ):
+        return session
+    return session.model_copy(update={"how_sure": how_sure.how_sure_arm(user_id)})
 
 
 @router.post(
@@ -132,6 +142,15 @@ async def get_week(user: CurrentUser, db: Db, now: Now) -> WeekRhythm:
         return await load_week(db, user.user_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@router.get("/calibration")
+async def get_calibration(user: CurrentUser, db: Db) -> Calibration:
+    """Return the user's How sure? answers (design row D20): all, sure, and sure and right.
+
+    Only unskipped attempts with a confidence count. The web shows the line after 20.
+    """
+    return await calibration(db, user.user_id)
 
 
 @router.post("/{session_id}/start", responses=PROGRESS_ERRORS)

@@ -5,7 +5,7 @@ so skipping cannot fill the Collection. A new attempt on an own-game item logs i
 in `events`. A new correct attempt on an item with a game move to show logs its D11 arm.
 A new correct attempt on a practised card offers its D17 rule prompt once, in either arm.
 The first completion of a daily session logs its D18 end card in `events`, inside the
-user's 14-day trial. Each function runs inside the caller's transaction. Every query filters by
+user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial. Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
 """
@@ -31,12 +31,12 @@ from premove.concepts.rules import (
 from premove.concepts.store import practised_keys, rule_rows
 from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
-from premove.sessions import end_card
+from premove.sessions import end_card, how_sure
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.schemas import AttemptBody
-from premove.sessions.store import fresh_moves, save_own_item
+from premove.sessions.store import first_how_sure_day, fresh_moves, save_own_item
 
 _LOGGED_ONLY = {"refutations", "punishments_found"}
 """Body fields that go to the `punish_first` event, not to `attempts`."""
@@ -88,6 +88,8 @@ async def save_attempt(
     already has keeps its first item and time. A new attempt on an own-game item writes one
     `punish_first` event with the arm the server computes. A new correct attempt on an item
     whose game move differs from the answer writes one `ghost_move` event with its D11 arm.
+    A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
+    confidence is stored only in the sure arm inside that trial.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -98,20 +100,26 @@ async def save_attempt(
         ItemNotInSession: The session does not hold `body.item_id`.
     """
     holds = literal(body.item_id, Uuid) == any_(Session.item_ids)
-    statement = select(Session.status, holds).where(
+    daily = and_(Session.guest_upload_id.is_(None), Session.concept_key.is_(None))
+    statement = select(Session.status, holds, Session.scheduled_for, daily).where(
         Session.id == session_id, Session.user_id == user_id
     )
     row = (await conn.execute(statement)).one_or_none()
     if row is None:
         raise SessionNotFound("Session not found")
-    status, holds_item = row
+    status, holds_item, day, is_daily = row
     if status != "started":
         raise WrongStatus(f"A {status} session takes no attempts.")
     if not holds_item:
         raise ItemNotInSession("The item is not in this session.")
+    sure_arm = None
+    if is_daily and how_sure.in_trial(await first_how_sure_day(conn, user_id), day):
+        sure_arm = how_sure.how_sure_arm(user_id)
+    values = body.model_dump(exclude=_LOGGED_ONLY)
+    values["confidence"] = body.confidence if sure_arm == "sure" else None
     saved = await conn.execute(
         insert(Attempt)
-        .values(user_id=user_id, session_id=session_id, **body.model_dump(exclude=_LOGGED_ONLY))
+        .values(user_id=user_id, session_id=session_id, **values)
         .on_conflict_do_nothing(index_elements=[Attempt.session_id, Attempt.item_id])
         .returning(Attempt.id)
     )
@@ -140,6 +148,11 @@ async def save_attempt(
     ).one()
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
+    if sure_arm is not None:
+        props = how_sure.how_sure_props(
+            sure_arm, session_id, body.item_id, day, values["confidence"]
+        )
+        await conn.execute(insert(Event).values(user_id=user_id, name=how_sure.EVENT, props=props))
     if body.correct and has_ghost(item.source, item.move_uci, item.solution_uci):
         arm = ghost_arm(user_id, body.item_id)
         props = ghost_props(arm, session_id, body.item_id)

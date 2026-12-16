@@ -291,3 +291,34 @@ test("a solve after a wrong move shows no ghost", async () => {
   expect(screen.queryByTestId("ghost-line")).toBeNull();
   expect(document.querySelector("[data-ghost]")).toBeNull();
 });
+
+test("the sure arm shows the How sure? toggle with Play, sure pressed", async () => {
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={() => {}} howSure />);
+  const group = await screen.findByRole("group", { name: "How sure?" });
+  const sure = within(group).getByRole("button", { name: "Play, sure" });
+  const guess = within(group).getByRole("button", { name: "Play, guessing" });
+  expect(sure.getAttribute("aria-pressed")).toBe("true");
+  expect(guess.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(guess);
+  expect(guess.getAttribute("aria-pressed")).toBe("true");
+  expect(sure.getAttribute("aria-pressed")).toBe("false");
+});
+
+test("the plain arm shows no toggle", async () => {
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={() => {}} />);
+  await screen.findByRole("button", { name: "Show a hint" });
+  expect(screen.queryByRole("group", { name: "How sure?" })).toBeNull();
+});
+
+test("a guessed move sends guess, and the toggle closes once the item ends", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={onDone} howSure />);
+  fireEvent.click(await screen.findByRole("button", { name: "Play, guessing" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ correct: true, confidence: "guess" }),
+    { dropped: false },
+  );
+  expect(screen.queryByRole("group", { name: "How sure?" })).toBeNull();
+});

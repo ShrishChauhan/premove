@@ -4,7 +4,7 @@ Add the user's own rule for a met card to `user_concepts` (design row D17): its 
 it was saved, and when the prompt was first offered.
 
 Revision ID: d17a4c2e9b51
-Revises: c6d1f9a2e847
+Revises: d2a7e4c9b815
 Create Date: 2026-12-16 23:00:00.000000
 
 """
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d17a4c2e9b51"
-down_revision: str | Sequence[str] | None = "c6d1f9a2e847"
+down_revision: str | Sequence[str] | None = "d2a7e4c9b815"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

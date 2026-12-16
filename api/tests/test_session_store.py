@@ -214,12 +214,14 @@ async def insert_attempt(
     created_at: datetime,
     skipped: bool = False,
     hints_used: int = 0,
+    confidence: str | None = None,
 ) -> None:
     await db.execute(
         text(
             "INSERT INTO attempts (user_id, session_id, item_id, correct, hints_used, time_ms,"
-            " skipped, created_at)"
-            " VALUES (:user_id, :session_id, :item_id, :correct, :hints, 1000, :skipped, :at)"
+            " skipped, created_at, confidence)"
+            " VALUES (:user_id, :session_id, :item_id, :correct, :hints, 1000, :skipped, :at,"
+            " :confidence)"
         ),
         {
             "user_id": user_id,
@@ -229,6 +231,7 @@ async def insert_attempt(
             "hints": hints_used,
             "skipped": skipped,
             "at": created_at,
+            "confidence": confidence,
         },
     )
 
@@ -478,6 +481,32 @@ async def test_an_item_solved_at_step_3_returns_after_3_days(db: AsyncConnection
         hours_ago(96),
     )
     assert (item.epd, item.solution_uci) == (EPD_AFTER_E4, ("e7e5",))
+
+
+async def test_a_sure_miss_and_a_guessed_solve_return(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    sure_miss = await insert_puzzle_item(db, "p0001")
+    guessed = await insert_puzzle_item(db, "p0002")
+    sure_solve = await insert_puzzle_item(db, "p0003")
+    for item_id, days, correct, confidence in (
+        (sure_miss, 8, False, "sure"),
+        (guessed, 3, True, "guess"),
+        (sure_solve, 9, True, "sure"),
+    ):
+        session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
+        await insert_attempt(
+            db,
+            user_id,
+            session_id,
+            item_id,
+            correct=correct,
+            created_at=hours_ago(24 * days),
+            confidence=confidence,
+        )
+
+    returning = (await load_inputs(db, user_id, DAY)).returning
+
+    assert [item.item_id for item in returning] == [sure_miss, guessed]
 
 
 async def test_another_users_step_3_attempt_does_not_return(db: AsyncConnection) -> None:
