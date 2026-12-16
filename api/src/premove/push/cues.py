@@ -105,7 +105,8 @@ async def due_reminders(conn: AsyncConnection, tick: datetime) -> list[Due]:
     """Subscriptions whose cue lies in `(tick - 30 min, tick]` and that still need a reminder.
 
     Skips inactive users, users who turned the reminder off, users who completed the
-    session of the cue day, and rows already claimed for that day.
+    session of the cue day, and rows already claimed for that day. A card session (design
+    row D10) does not stand in for the day's session.
     """
     statement = text(
         _CUES
@@ -121,6 +122,7 @@ WHERE c.cue_at > CAST(:start AS timestamptz)
   AND NOT EXISTS (
       SELECT 1 FROM sessions s
       WHERE s.user_id = c.user_id AND s.scheduled_for = c.day AND s.status = 'completed'
+        AND s.concept_key IS NULL
   )
 ORDER BY p.id
 """

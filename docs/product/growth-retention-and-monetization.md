@@ -51,8 +51,11 @@ Critics say Duolingo users maintain streaks instead of learning and mistake the 
 
 **Guard for the weekly knight journey (D4):** each completed session is one hop, so a hop could reward rushing. Watch the weekly share of short sessions. A short session is a completed session with under 3 minutes of item time. `attempts.time_ms` already holds each item's time, so nothing new is logged. Compare 4 weeks before and after D4 ships. The guard fails when the share rises past its pre-release week-to-week range. Then a hop needs a minimum, such as one solved item.
 
+Card sessions (D10) hold 4 positions, so they are short by design. The query splits them out.
+
 ```sql
 SELECT date_trunc('week', s.completed_at) AS week,
+       s.concept_key IS NOT NULL AS card,
        count(*) AS sessions,
        round(avg((t.ms < 180000)::int), 3) AS short_share
 FROM sessions s
@@ -60,8 +63,8 @@ CROSS JOIN LATERAL (
   SELECT coalesce(sum(a.time_ms), 0) AS ms FROM attempts a WHERE a.session_id = s.id
 ) t
 WHERE s.status = 'completed'
-GROUP BY 1
-ORDER BY 1;
+GROUP BY 1, 2
+ORDER BY 1, 2;
 ```
 
 **Choice against assigned for today's focus (D13):** each user gets one arm for 14 days from their first offer. `focus_offers.arm` logs it on every offered day. Completion is the share of offered days with a completed daily session. Next-week return is the share of users with a completed session in the 7 days after their 14-day window. Only users whose return week has ended count. The row sets no gate, so this table informs the choice of arm.
@@ -77,7 +80,7 @@ done AS (
   SELECT o.user_id, count(*) AS completed_days
   FROM focus_offers o
   JOIN sessions s ON s.user_id = o.user_id AND s.scheduled_for = o.day
-   AND s.guest_upload_id IS NULL AND s.status = 'completed'
+   AND s.guest_upload_id IS NULL AND s.concept_key IS NULL AND s.status = 'completed'
   GROUP BY o.user_id
 )
 SELECT e.arm,
@@ -87,7 +90,7 @@ SELECT e.arm,
        round(avg((EXISTS (
          SELECT 1 FROM sessions s
          WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL
-           AND s.status = 'completed'
+           AND s.concept_key IS NULL AND s.status = 'completed'
            AND s.scheduled_for >= e.first_day + 14
            AND s.scheduled_for < e.first_day + 21
        ))::int), 3) AS next_week_return
@@ -136,6 +139,7 @@ WITH days AS (
              FROM attempts a WHERE a.session_id = s.id
            ) f
            WHERE s.user_id = r.user_id AND s.guest_upload_id IS NULL
+             AND s.concept_key IS NULL
              AND s.scheduled_for BETWEEN r.day AND r.day + 1
              AND f.started >= r.cue_at AND f.started < r.cue_at + interval '2 hours'
          ) AS near
@@ -203,7 +207,7 @@ days AS (
 starts AS (
   SELECT s.user_id, min(a.created_at - a.time_ms * interval '1 millisecond') AS started
   FROM sessions s JOIN attempts a ON a.session_id = s.id
-  WHERE s.guest_upload_id IS NULL
+  WHERE s.guest_upload_id IS NULL AND s.concept_key IS NULL
   GROUP BY s.id, s.user_id
 ),
 near AS (
@@ -238,7 +242,7 @@ CROSS JOIN LATERAL (
   FROM attempts t
   WHERE t.session_id = s.id AND t.item_id = s.item_ids[cardinality(s.item_ids)]
 ) a
-WHERE s.status = 'completed' AND s.guest_upload_id IS NULL
+WHERE s.status = 'completed' AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
 GROUP BY 1
 ORDER BY 1;
 ```
@@ -248,12 +252,14 @@ SELECT e.props->>'arm' AS arm,
        count(*) AS end_cards,
        round(avg((EXISTS (
          SELECT 1 FROM sessions s
-         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.status = 'completed'
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.status = 'completed'
            AND s.scheduled_for = (e.props->>'day')::date + 1
        ))::int), 3) AS next_day_return,
        round(avg((EXISTS (
          SELECT 1 FROM sessions s
-         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.status = 'completed'
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.status = 'completed'
            AND s.scheduled_for > (e.props->>'day')::date
            AND s.scheduled_for <= (e.props->>'day')::date + 7
        ))::int), 3) AS seven_day_return
@@ -264,6 +270,40 @@ ORDER BY 1;
 ```
 
 The row also asks that the end-of-session rating does not fall. No such rating exists: nothing asks the user to rate a session. That check has no data until a rating ships.
+
+**Train a card (D10):** a met card's "Train this, 3 minutes" builds a card session of 4 positions. The row sets `sessions.concept_key`, so card sessions are told apart from daily rows. A daily row has `guest_upload_id IS NULL AND concept_key IS NULL`. Every daily query above reads that way. Guard: the daily completion rate does not fall. A daily row exists once the user opens the app that day. The rate is completed daily rows over all daily rows. Compare 4 weeks before and after D10 ships. Then compare each card user's rate in the 14 days before and after their first card session. The card day is left out. Only users whose 14 days after have passed count. The guard fails when the weekly rate falls past its pre-release week-to-week range, or the per-user rate falls by more than 5 points. Then card sessions may be replacing daily ones.
+
+```sql
+SELECT date_trunc('week', s.scheduled_for) AS week,
+       count(*) AS daily_rows,
+       round(avg((s.status = 'completed')::int), 3) AS daily_completion,
+       (SELECT count(*) FROM sessions c
+        WHERE c.concept_key IS NOT NULL AND c.status = 'completed'
+          AND date_trunc('week', c.scheduled_for) = date_trunc('week', s.scheduled_for)
+       ) AS card_sessions
+FROM sessions s
+WHERE s.guest_upload_id IS NULL AND s.concept_key IS NULL
+GROUP BY 1
+ORDER BY 1;
+```
+
+```sql
+WITH first_card AS (
+  SELECT user_id, min(scheduled_for) AS day
+  FROM sessions
+  WHERE concept_key IS NOT NULL
+  GROUP BY user_id
+  HAVING min(scheduled_for) + 14 < current_date
+)
+SELECT count(DISTINCT f.user_id) AS users,
+       round(avg((s.status = 'completed')::int) FILTER (WHERE s.scheduled_for < f.day), 3)
+         AS rate_before,
+       round(avg((s.status = 'completed')::int) FILTER (WHERE s.scheduled_for > f.day), 3)
+         AS rate_after
+FROM first_card f
+JOIN sessions s ON s.user_id = f.user_id
+ AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+ AND s.scheduled_for BETWEEN f.day - 14 AND f.day + 14;
 
 **Ghost of your past move (D11):** after a correct answer on an own-game item, the ghost arm shows the move the user played in the game as a faint piece with the game's date. The none arm shows nothing. The arm hangs on the user and the item, salted apart from D3. Every correct attempt on an item whose game move differs from the answer writes one `ghost_move` event with its arm, in both arms. Arms mix inside a session. Within sessions with the same number of events, the number of ghosts is random. So the query groups sessions by events (1, 2, 3 or more) and compares sessions with one or more ghosts against sessions with none. Outcome: a session with an attempt on the next local day. Guard: the skip share of own-game items in the user's next session, the re-tests of game positions. Read a rise of 2 points or more in any group as a fail.
 
@@ -281,6 +321,7 @@ per_session AS (
          EXISTS (
            SELECT 1 FROM sessions n JOIN attempts a ON a.session_id = n.id
            WHERE n.user_id = s.user_id AND n.guest_upload_id IS NULL
+             AND n.concept_key IS NULL
              AND n.scheduled_for = s.scheduled_for + 1
          ) AS returned,
          nx.skip_share
@@ -292,6 +333,7 @@ per_session AS (
     WHERE i.source = 'user_game' AND a.session_id = (
       SELECT n.id FROM sessions n
       WHERE n.user_id = s.user_id AND n.guest_upload_id IS NULL
+        AND n.concept_key IS NULL
         AND n.scheduled_for > s.scheduled_for
       ORDER BY n.scheduled_for
       LIMIT 1

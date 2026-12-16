@@ -39,6 +39,33 @@ export async function fetchToday(
   }
 }
 
+/**
+ * Calls `POST /sessions/card` (design row D10): today's session of one card, built on the first
+ * call. Status `empty` means fewer than 4 positions of the idea exist.
+ *
+ * @param conceptKey - The card key.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @param baseUrl - API base URL. The `/api` rewrite by default.
+ * @returns The card session, `"signed-out"` for a 401, `"setup"` for a 409, or `"error"`.
+ */
+export async function startCardSession(
+  conceptKey: string,
+  fetch?: typeof globalThis.fetch,
+  baseUrl = "/api",
+): Promise<TodayResult> {
+  const client = createApiClient(baseUrl, fetch);
+  try {
+    const { data, response } = await client.POST("/sessions/card", {
+      body: { concept_key: conceptKey },
+    });
+    if (data) return { ok: true, session: data };
+    if (response.status === 401) return "signed-out";
+    return response.status === 409 ? "setup" : "error";
+  } catch {
+    return "error";
+  }
+}
+
 // Maps a post's status to its outcome. A thrown fetch never reaches here.
 function outcome(status: number): CallOutcome {
   if (status === 200 || status === 201) return "ok";

@@ -193,18 +193,19 @@ One browser that accepted web push reminders. The browser's push service gives t
 | created_at | timestamptz | Default `now()` |
 
 ### sessions
-One daily session, built when the user opens the app, or one converted guest session. The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
+One daily session, built when the user opens the app, one converted guest session, or one card session (design row D10). The model class is `TrainingSession`, so it never clashes with SQLAlchemy's `Session`.
 | Column | Type | Rule |
 |---|---|---|
 | id | uuid | Primary key. Unique together with `user_id`, the target of the `attempts` FK |
 | user_id | uuid | References `users`, cascade on delete |
 | plan_id | uuid, nullable | References `plans`. Set to NULL when the plan is deleted. Indexed. NULL before the first plan exists |
-| scheduled_for | date | The user's local date. Unique together with `user_id` and `guest_upload_id`, with NULLS NOT DISTINCT: one daily row per day, and a guest row may share its day |
+| scheduled_for | date | The user's local date. Unique together with `user_id`, `guest_upload_id` and `concept_key`, with NULLS NOT DISTINCT: one daily row per day. A guest row and one row per card may share its day |
 | status | text | `scheduled`, `started`, `completed` or `missed` |
 | item_ids | uuid[] | Items in order. At least one. No FK on array elements |
 | item_roles | text[] | The role of each item, in the same order: `warm_up`, `core`, `stretch` or `close`. Same length as `item_ids` |
 | completed_at | timestamptz, nullable | Set exactly when `status` is `completed` |
 | guest_upload_id | uuid, nullable | References `guest_uploads`, cascade on delete. Unique. Set on a converted guest session. NULL on daily sessions |
+| concept_key | text, nullable | The card of a card session, an extra session. NULL on daily and guest sessions. No FK, so a deleted card never turns the row daily. Check `one_kind`: never set together with `guest_upload_id` |
 | created_at | timestamptz | Default `now()` |
 
 ### attempts

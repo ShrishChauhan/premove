@@ -624,6 +624,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Card
+         * @description Return today's session of one card, 4 positions of its idea (design row D10).
+         *
+         *     The first call of the local day builds it: own-game positions first, then puzzles. A
+         *     repeat returns the same row in any status. `empty` means fewer than 4 positions. It is
+         *     an extra session: start, attempts and complete use the routes below. Its completion is
+         *     one knight hop and writes no end card. Today's daily session does not change.
+         *
+         *     Raises:
+         *         HTTPException: 404 for an unknown card, 409 when the user has not finished setup.
+         */
+        post: operations["post_card_sessions_card_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/today": {
         parameters: {
             query?: never;
@@ -861,6 +889,14 @@ export interface components {
             skipped: boolean;
             /** Time Ms */
             time_ms: number;
+        };
+        /**
+         * CardBody
+         * @description Body of `POST /sessions/card`: the card to train (design row D10).
+         */
+        CardBody: {
+            /** Concept Key */
+            concept_key: string;
         };
         /**
          * CardMoment
@@ -2778,6 +2814,53 @@ export interface operations {
                 content?: never;
             };
             /** @description Too many devices */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_card_sessions_card_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodaySession"];
+                };
+            };
+            /** @description No such card */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Setup not done */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -198,7 +198,11 @@ def _covering_focus(user_id: UUID, day: date) -> Select[str]:
 
 
 async def save_session(
-    conn: AsyncConnection, user_id: UUID, day: date, items: Sequence[PlannedItem]
+    conn: AsyncConnection,
+    user_id: UUID,
+    day: date,
+    items: Sequence[PlannedItem],
+    concept_key: str | None = None,
 ) -> UUID:
     """Stores a planned session and its items, in play order.
 
@@ -210,14 +214,15 @@ async def save_session(
         conn: A connection in a transaction. The caller commits or rolls back.
         user_id: The user.
         day: The session date, the user's local today.
-        items: The planned items, as `compose` returns them.
+        items: The planned items, as `compose` or `card_items` returns them.
+        concept_key: The card of a card session (design row D10). None for the daily one.
 
     Returns:
         The new session's id.
 
     Raises:
         ValueError: `items` is empty, or a review item has no `item_id`.
-        SessionExists: The user already has a session for `day`. The caller rolls back,
+        SessionExists: The user already has a session of this kind for `day`. The caller rolls back,
             which removes the item rows this call added.
     """
     if not items:
@@ -242,10 +247,16 @@ async def save_session(
             status="scheduled",
             item_ids=item_ids,
             item_roles=[item.role for item in items],
+            concept_key=concept_key,
         )
-        # NULLS NOT DISTINCT: a second daily row conflicts. A guest row on the day does not.
+        # NULLS NOT DISTINCT: a second daily row or card row conflicts. A guest row does not.
         .on_conflict_do_nothing(
-            index_elements=[Session.user_id, Session.scheduled_for, Session.guest_upload_id]
+            index_elements=[
+                Session.user_id,
+                Session.scheduled_for,
+                Session.guest_upload_id,
+                Session.concept_key,
+            ]
         )
         .returning(Session.id)
     )
@@ -253,6 +264,44 @@ async def save_session(
     if session_id is None:
         raise SessionExists(f"The user already has a session on {day}.")
     return session_id
+
+
+# Card session query (design row D10)
+
+CARD_POOL = 20
+"""Puzzles with the card's theme nearest the core target."""
+
+
+async def card_puzzles(
+    conn: AsyncConnection, user_id: UUID, theme: str, day: date
+) -> tuple[float, tuple[PuzzleRow, ...]]:
+    """The core target, and the puzzles with `theme` nearest it, in three queries.
+
+    A puzzle in one of the user's sessions of the 180 days before `day` stays out. The
+    `themes` GIN index serves the read.
+    """
+    estimate = rating_estimate(
+        await _game_ratings(conn, user_id), await _rated_attempts(conn, user_id)
+    )
+    target = targets(estimate).core
+    recent = _recent_entries(user_id, day - timedelta(days=USED_PUZZLE_DAYS))
+    fresh = _fresh_puzzle(recent)
+    statement = (
+        _pool_part(fresh, LichessPuzzle.themes.contains([theme]))
+        .order_by(func.abs(LichessPuzzle.rating - target), LichessPuzzle.puzzle_id)
+        .limit(CARD_POOL)
+    )
+    puzzles = tuple(
+        PuzzleRow(
+            puzzle_id=row.puzzle_id,
+            fen=row.fen,
+            moves=tuple(row.moves),
+            rating=row.rating,
+            themes=tuple(row.themes),
+        )
+        for row in await conn.execute(statement)
+    )
+    return target, puzzles
 
 
 # End card queries (design row D18)
@@ -578,12 +627,7 @@ async def _pool(
     on how many puzzles the user used.
     """
     goal = targets(estimate)
-    fresh = ~exists(
-        select(1)
-        .select_from(recent)
-        .join(Item, Item.id == recent.c.item_id)
-        .where(Item.puzzle_id == LichessPuzzle.puzzle_id)
-    )
+    fresh = _fresh_puzzle(recent)
     parts: list[_PoolSelect] = []
     for target in (goal.warm_up, goal.core, goal.stretch, goal.close):
         distance = func.abs(LichessPuzzle.rating - target)
@@ -618,6 +662,16 @@ async def _pool(
         for row in rows
     }
     return tuple(pool[puzzle_id] for puzzle_id in sorted(pool))
+
+
+def _fresh_puzzle(recent: CTE) -> ColumnElement[bool]:
+    """The puzzle is in none of the `recent` session entries."""
+    return ~exists(
+        select(1)
+        .select_from(recent)
+        .join(Item, Item.id == recent.c.item_id)
+        .where(Item.puzzle_id == LichessPuzzle.puzzle_id)
+    )
 
 
 def _pool_part(*conditions: ColumnElement[bool]) -> _PoolSelect:

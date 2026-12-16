@@ -84,6 +84,21 @@
         "title": "AttemptBody",
         "type": "object"
       },
+      "CardBody": {
+        "description": "Body of `POST /sessions/card`: the card to train (design row D10).",
+        "properties": {
+          "concept_key": {
+            "maxLength": 64,
+            "title": "Concept Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_key"
+        ],
+        "title": "CardBody",
+        "type": "object"
+      },
       "CardMoment": {
         "description": "A certified held moment of the card in one of the user's rated games.",
         "properties": {
@@ -3384,6 +3399,54 @@
           }
         },
         "summary": "Put Push Subscription"
+      }
+    },
+    "/sessions/card": {
+      "post": {
+        "description": "Return today's session of one card, 4 positions of its idea (design row D10).\n\nThe first call of the local day builds it: own-game positions first, then puzzles. A\nrepeat returns the same row in any status. `empty` means fewer than 4 positions. It is\nan extra session: start, attempts and complete use the routes below. Its completion is\none knight hop and writes no end card. Today's daily session does not change.\n\nRaises:\n    HTTPException: 404 for an unknown card, 409 when the user has not finished setup.",
+        "operationId": "post_card_sessions_card_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodaySession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such card"
+          },
+          "409": {
+            "description": "Setup not done"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Card",
+        "tags": [
+          "sessions"
+        ]
       }
     },
     "/sessions/today": {

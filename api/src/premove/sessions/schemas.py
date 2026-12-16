@@ -74,6 +74,12 @@ class TodaySession(BaseModel):
     left_off: LeftOff | None = None
 
 
+class CardBody(BaseModel):
+    """Body of `POST /sessions/card`: the card to train (design row D10)."""
+
+    concept_key: str = Field(max_length=64)
+
+
 class TodayEntry(TodaySession):
     """Today's session plus the timezone that chose its day. The cache stores this.
 

@@ -1,4 +1,4 @@
-"""Session routes: today's training session for the signed-in user, its progress, and the week."""
+"""Session routes: today's training session, card sessions, their progress, and the week."""
 
 from datetime import UTC, datetime
 from typing import Annotated
@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 
 from premove.auth.dependencies import CurrentUser
+from premove.concepts.match import CARD_KEYS
 from premove.db.session import Db
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
@@ -21,13 +22,14 @@ from premove.sessions.progress import (
 from premove.sessions.punish import with_arms
 from premove.sessions.schemas import (
     AttemptBody,
+    CardBody,
     EndCard,
     SessionStatus,
     TodaySession,
     WeekRhythm,
 )
 from premove.sessions.store import read_end_card
-from premove.sessions.today import SetupMissing, local_day, today_session
+from premove.sessions.today import SetupMissing, card_session, local_day, today_session
 from premove.sessions.week import load_week
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -71,6 +73,30 @@ async def get_today(
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
     return with_ghosts(with_arms(entry, user.user_id), user.user_id)
+
+
+@router.post(
+    "/card",
+    responses={404: {"description": "No such card"}, 409: {"description": "Setup not done"}},
+)
+async def post_card(body: CardBody, user: CurrentUser, db: Db, now: Now) -> TodaySession:
+    """Return today's session of one card, 4 positions of its idea (design row D10).
+
+    The first call of the local day builds it: own-game positions first, then puzzles. A
+    repeat returns the same row in any status. `empty` means fewer than 4 positions. It is
+    an extra session: start, attempts and complete use the routes below. Its completion is
+    one knight hop and writes no end card. Today's daily session does not change.
+
+    Raises:
+        HTTPException: 404 for an unknown card, 409 when the user has not finished setup.
+    """
+    if body.concept_key not in CARD_KEYS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such card")
+    try:
+        session = await card_session(db, user.user_id, body.concept_key, now)
+    except SetupMissing as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return with_arms(session, user.user_id)
 
 
 @router.get("/week", responses={409: {"description": "Setup not done"}})
