@@ -60,7 +60,10 @@ class User(Base):
     """A person with an account."""
 
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("elo_attempts >= 0", name="elo_attempts_not_negative"),
+    )
 
     id: Mapped[UUID] = uuidv7_pk()
     # Google's email for a Google sign-in. NULL when another user already holds it.
@@ -73,6 +76,10 @@ class User(Base):
     timezone: Mapped[str] = mapped_column(server_default="Etc/UTC")
     # First time the user ticked "I am 18 or older" at sign-in. Never moved later.
     age_confirmed_at: Mapped[datetime | None]
+    # Row G8: the user's rating is the game-rating prior plus this offset, in Elo points.
+    elo_offset: Mapped[float] = mapped_column(server_default=text("0"))
+    # Row G8: rated attempts behind the offset. The Elo step shrinks with it.
+    elo_attempts: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = created_at()
 
 
@@ -346,6 +353,9 @@ class Item(Base):
             f"array_to_string(solution_uci, ' ') ~ '^{UCI_MOVE}( {UCI_MOVE})*$'",
             name="solution_uci_line",
         ),
+        # Row G8: an item has an Elo rating exactly when a rated attempt moved it.
+        CheckConstraint("(elo IS NULL) = (elo_attempts = 0)", name="elo_matches_attempts"),
+        CheckConstraint("elo_attempts >= 0", name="elo_attempts_not_negative"),
         # Two sessions that offer the same move share one row, so its attempts add up.
         Index(
             "ix_items_user_game_move",
@@ -373,8 +383,12 @@ class Item(Base):
     puzzle_id: Mapped[str | None] = mapped_column(
         ForeignKey("lichess_puzzles.puzzle_id"), unique=True
     )
-    # The puzzle rating. The rating estimate reads it from attempts.
+    # The puzzle rating. The rating estimate reads it from attempts. Row G8's item prior.
     rating: Mapped[int | None] = mapped_column(SmallInteger)
+    # Row G8: the item's Elo rating after rated attempts. NULL means the prior still holds.
+    elo: Mapped[float | None]
+    # Row G8: rated attempts behind `elo`. The Elo step shrinks with it.
+    elo_attempts: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = created_at()
 
 
