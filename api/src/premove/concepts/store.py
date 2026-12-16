@@ -75,11 +75,7 @@ async def rule_rows(conn: AsyncConnection, user_id: UUID, keys: set[str]) -> dic
 
 
 async def rated_held_moments(conn: AsyncConnection, user_id: UUID, after: datetime) -> list[Moment]:
-    """Held moments in the user's rated games played after `after`, newest first.
-
-    `games` stores no rated flag, so it comes from the stored export line. A line
-    without `"rated": true` does not count.
-    """
+    """Held moments in the user's rated games played after `after`, newest first."""
     held = [
         found
         for found in map(moment, await card_moves(conn, user_id, after, LADDER_GAMES))
@@ -87,10 +83,21 @@ async def rated_held_moments(conn: AsyncConnection, user_id: UUID, after: dateti
     ]
     if not held:
         return []
-    keys = await game_keys(conn, user_id, list({found.move.game_id for found in held}))
-    lines = await PostgresGameStore(conn).get_many(list(keys.values()))
-    rated = {game_id for game_id, key in keys.items() if _rated(lines.get(key))}
+    rated = await rated_games(conn, user_id, {found.move.game_id for found in held})
     return [found for found in held if found.move.game_id in rated]
+
+
+async def rated_games(conn: AsyncConnection, user_id: UUID, game_ids: set[UUID]) -> set[UUID]:
+    """The user's games among `game_ids` whose stored export line says rated.
+
+    `games` stores no rated flag, so it comes from the stored export line. A line
+    without `"rated": true` does not count.
+    """
+    if not game_ids:
+        return set()
+    keys = await game_keys(conn, user_id, list(game_ids))
+    lines = await PostgresGameStore(conn).get_many(list(keys.values()))
+    return {game_id for game_id, key in keys.items() if _rated(lines.get(key))}
 
 
 def _rated(line: str | None) -> bool:

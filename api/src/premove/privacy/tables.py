@@ -20,6 +20,7 @@ from premove.db.models import (
     FocusOffer,
     Game,
     GameExport,
+    GameSeam,
     GuestUpload,
     Item,
     LinkedAccount,
@@ -114,6 +115,7 @@ USER_TABLES: dict[str, OwnerFilter] = {
     "push_subscriptions": _by_user_id(PushSubscription),
     "cue_reminders": _by_user_id(CueReminder),
     "reminder_choices": _by_user_id(ReminderChoice),
+    "game_seams": _by_user_id(GameSeam),
 }
 """Tables that hold a user's rows, each with its owner filter."""
 

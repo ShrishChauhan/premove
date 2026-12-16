@@ -148,6 +148,10 @@ def b_game_analysis(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Res
     return api.post(f"/games/{world.b_game}/analysis", json=upload_body(), headers=APP_ORIGIN)
 
 
+def b_game_open(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
+    return api.post(f"/games/{world.b_game}/open", headers=APP_ORIGIN)
+
+
 GUEST_UPLOAD = {
     "client_id": "6f1c9c2e-8a5b-4f7e-9d3a-2b1c0e4f5a6d",
     "report": {"username": "Alice", "sample": {"games": 50}},
@@ -192,6 +196,8 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ],
     ("GET", "/games/pending"): [Case("own games", get("/games/pending"), 200)],
     ("POST", "/games/{game_id}/analysis"): [Case("B's game id", b_game_analysis, 404)],
+    ("GET", "/games/strips"): [Case("own games", get("/games/strips"), 200)],
+    ("POST", "/games/{game_id}/open"): [Case("B's game id", b_game_open, 404)],
     ("GET", "/games/import"): [Case("own account", get("/games/import"), 200)],
     ("POST", "/games/import"): [Case("own account", post("/games/import", {"lines": []}), 201)],
     # A has a Chess.com link too (user_seed). The routes reach only A's own.

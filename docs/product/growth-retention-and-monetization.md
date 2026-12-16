@@ -538,6 +538,77 @@ GROUP BY d.arm
 ORDER BY d.arm;
 ```
 
+**Seams on old games (D22):** each user gets one arm for 28 local days from their first `games_listed` event, seams or plain. The first list page of a local day writes `games_listed` with the arm, `shown` and the seams on the page. Each open of a game writes `game_opened` with `age_days` and the seams on that game. Seams are stored in both arms. Run the trial for 4 weeks, then read the three queries.
+
+Opens of games older than a week, per user inside the trial. Target: the seams arm opens more.
+
+```sql
+WITH trial AS (
+  SELECT user_id, min(props->>'arm') AS arm, min((props->>'day')::date) AS first_day
+  FROM events
+  WHERE name = 'games_listed'
+  GROUP BY user_id
+),
+opens AS (
+  SELECT t.user_id, t.arm, count(e.id) AS old_opens
+  FROM trial t
+  LEFT JOIN events e ON e.user_id = t.user_id AND e.name = 'game_opened'
+   AND (e.props->>'age_days')::int >= 7
+   AND (e.props->>'day')::date < t.first_day + 28
+  GROUP BY t.user_id, t.arm
+)
+SELECT arm, count(*) AS users, round(avg(old_opens), 2) AS old_opens_per_user,
+       round(100.0 * count(*) FILTER (WHERE old_opens > 0) / count(*), 1) AS any_old_open_pct
+FROM opens
+GROUP BY arm
+ORDER BY arm;
+```
+
+4-week retention: the share of users with a completed daily session on days 21 to 27 after their first `games_listed` day. Count only users whose first day is 28 or more days ago.
+
+```sql
+WITH trial AS (
+  SELECT e.user_id, min(e.props->>'arm') AS arm, min((e.props->>'day')::date) AS first_day
+  FROM events e
+  WHERE e.name = 'games_listed'
+  GROUP BY e.user_id
+  HAVING min((e.props->>'day')::date) <= current_date - 28
+)
+SELECT t.arm, count(*) AS users,
+       round(100.0 * count(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = t.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN t.first_day + 21 AND t.first_day + 27
+       )) / count(*), 1) AS week4_retained_pct
+FROM trial t
+GROUP BY t.arm
+ORDER BY t.arm;
+```
+
+Imports do not drop: games stored per user inside the trial. Guard: the seams arm stores at most 10% fewer games per user.
+
+```sql
+WITH trial AS (
+  SELECT user_id, min(props->>'arm') AS arm, min((props->>'day')::date) AS first_day
+  FROM events
+  WHERE name = 'games_listed'
+  GROUP BY user_id
+),
+stored AS (
+  SELECT t.user_id, t.arm, count(g.id) AS games
+  FROM trial t
+  LEFT JOIN linked_accounts a ON a.user_id = t.user_id
+  LEFT JOIN games g ON g.linked_account_id = a.id
+   AND g.created_at >= t.first_day AND g.created_at < t.first_day + 28
+  GROUP BY t.user_id, t.arm
+)
+SELECT arm, count(*) AS users, round(avg(games), 1) AS games_per_user
+FROM stored
+GROUP BY arm
+ORDER BY arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 
