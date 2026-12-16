@@ -304,6 +304,7 @@ FROM first_card f
 JOIN sessions s ON s.user_id = f.user_id
  AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
  AND s.scheduled_for BETWEEN f.day - 14 AND f.day + 14;
+```
 
 **Ghost of your past move (D11):** after a correct answer on an own-game item, the ghost arm shows the move the user played in the game as a faint piece with the game's date. The none arm shows nothing. The arm hangs on the user and the item, salted apart from D3. Every correct attempt on an item whose game move differs from the answer writes one `ghost_move` event with its arm, in both arms. Arms mix inside a session. Within sessions with the same number of events, the number of ghosts is random. So the query groups sessions by events (1, 2, 3 or more) and compares sessions with one or more ghosts against sessions with none. Outcome: a session with an attempt on the next local day. Guard: the skip share of own-game items in the user's next session, the re-tests of game positions. Read a rise of 2 points or more in any group as a fail.
 
@@ -395,6 +396,61 @@ CROSS JOIN LATERAL (
 ) t
 GROUP BY e.arm
 ORDER BY e.arm;
+```
+
+**Your rule in your words (D17):** after a correct answer on a practised card, the prompt arm asks "In one line, what is the rule?". The none arm asks nothing. The arm hangs on the user and the card, salted apart from D3 and D11. Each card is offered once per user, in either arm. The offer writes one `rule_prompt` event with its arm and sets `user_concepts.rule_offered_at`. Every later attempt on an item that shows an offered card writes `rule_retest` with `correct` and `skipped`. A skip counts as not correct. Run the trial for 3 weeks, then read both queries.
+
+Re-test accuracy: the first `rule_retest` 3 or more days after each offer. The arm rows are the randomized read. The saved split inside the prompt arm is descriptive only, since users choose to save. Beta target: the prompt arm 5+ points higher.
+
+```sql
+WITH offers AS (
+  SELECT user_id, props->>'concept_key' AS card, props->>'arm' AS arm, created_at AS offered_at
+  FROM events
+  WHERE name = 'rule_prompt'
+),
+first_retest AS (
+  SELECT DISTINCT ON (o.user_id, o.card)
+         o.user_id, o.card, o.arm, (r.props->>'correct')::boolean AS correct
+  FROM offers o
+  JOIN events r ON r.user_id = o.user_id AND r.name = 'rule_retest'
+   AND r.props->>'concept_key' = o.card
+   AND r.created_at >= o.offered_at + interval '3 days'
+  ORDER BY o.user_id, o.card, r.created_at
+)
+SELECT f.arm,
+       (u.rule_text IS NOT NULL) AS saved,
+       count(*) AS cards,
+       round(avg(f.correct::int), 3) AS retest_accuracy
+FROM first_retest f
+JOIN user_concepts u ON u.user_id = f.user_id AND u.concept_key = f.card
+GROUP BY GROUPING SETS ((f.arm), (f.arm, saved))
+ORDER BY f.arm, saved NULLS FIRST;
+```
+
+Session time: wall time from the first attempt's start to `completed_at`, for daily sessions with exactly one offer. Pass when the prompt arm's median is under 45 s above the none arm's.
+
+```sql
+WITH one_offer AS (
+  SELECT (props->>'session_id')::uuid AS session_id, min(props->>'arm') AS arm
+  FROM events
+  WHERE name = 'rule_prompt'
+  GROUP BY 1
+  HAVING count(*) = 1
+),
+timed AS (
+  SELECT o.arm,
+         extract(epoch FROM s.completed_at
+           - min(a.created_at - a.time_ms * interval '1 millisecond')) AS seconds
+  FROM one_offer o
+  JOIN sessions s ON s.id = o.session_id AND s.status = 'completed'
+   AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+  JOIN attempts a ON a.session_id = s.id
+  GROUP BY o.arm, s.id, s.completed_at
+)
+SELECT arm, count(*) AS sessions,
+       round(percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds)::numeric, 1) AS median_seconds
+FROM timed
+GROUP BY arm;
 ```
 
 ## Validation before building the full app

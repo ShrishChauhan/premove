@@ -163,6 +163,9 @@ CASES: dict[tuple[str, str], list[Case]] = {
         Case("no user data", post("/coach/explain", coach_body()), 200, setup=fake_coach)
     ],
     ("GET", "/concepts"): [Case("own concepts", get("/concepts"), 200)],
+    ("PUT", "/concepts/{key}/rule"): [
+        Case("own cards only", put("/concepts/no-such-card/rule", {"text": "x"}), 404)
+    ],
     ("GET", "/focus"): [Case("own focus", get("/focus"), 200)],
     ("GET", "/focus/check-in"): [Case("own check-in", get("/focus/check-in"), 200)],
     ("GET", "/focus/receipt"): [Case("own games", get("/focus/receipt"), 200)],

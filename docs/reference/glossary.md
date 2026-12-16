@@ -42,6 +42,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Return item | An item solved at hint step 3. It comes back as a core item 3 or more days later, one per session | `due_returns`, `returning` |
 | Punishment | The opponent's best reply to a wrong move: the first move of the engine line after it. In the D3 predict arm the user plays it before the refutation shows | `punish_arm`, `punishments_found`, `punish_first` |
 | Ghost move | The move the user played in the game at an own-game item. In the D11 ghost arm it shows as a faint piece after a correct answer, with the game's date | `ghost`, `ghost_arm`, `ghost_move` |
+| Card rule | The user's own one-line rule for a practised card, in their words. Never graded. The D17 prompt arm asks for it once per card. Collection shows it, and the session quotes it back after the card's items | `rule_text`, `rule_arm`, `rule_prompt`, `rule_retest` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |

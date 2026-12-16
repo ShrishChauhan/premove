@@ -12,8 +12,10 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.concepts.ladder import reached_steps
 from premove.concepts.match import concepts_for
-from premove.db.models import Attempt, Item, User
+from premove.concepts.rules import RuleRow
+from premove.db.models import Attempt, Item, User, UserConcept
 from premove.focus.receipt import Moment, moment
 from premove.focus.store import card_moves, game_keys
 from premove.importer.store import PostgresGameStore
@@ -22,10 +24,13 @@ LADDER_GAMES = 20
 """Held moments come from this many of the newest analyzed games after the card was met."""
 
 
-async def solve_days(conn: AsyncConnection, user_id: UUID) -> dict[str, list[date]]:
+async def solve_days(
+    conn: AsyncConnection, user_id: UUID, before_session: UUID | None = None
+) -> dict[str, list[date]]:
     """The local day of each solve, per card the solved item shows.
 
     A solve is a correct attempt: no hint and no skip. Days use `users.timezone`.
+    `before_session` leaves out that session's attempts (design row D17).
     """
     timezone = ZoneInfo(
         (await conn.execute(select(User.timezone).where(User.id == user_id))).scalar_one()
@@ -35,6 +40,8 @@ async def solve_days(conn: AsyncConnection, user_id: UUID) -> dict[str, list[dat
         .join(Item, Item.id == Attempt.item_id)
         .where(Attempt.user_id == user_id, Attempt.correct)
     )
+    if before_session is not None:
+        statement = statement.where(Attempt.session_id != before_session)
     shown: dict[UUID, list[str]] = {}
     days: dict[str, list[date]] = defaultdict(list)
     for row in await conn.execute(statement):
@@ -43,6 +50,28 @@ async def solve_days(conn: AsyncConnection, user_id: UUID) -> dict[str, list[dat
         for key in shown[row.id]:
             days[key].append(row.created_at.astimezone(timezone).date())
     return days
+
+
+async def practised_keys(conn: AsyncConnection, user_id: UUID, before_session: UUID) -> set[str]:
+    """Cards practised from solves before this session, so load and save read the same state."""
+    days = await solve_days(conn, user_id, before_session)
+    return {key for key, solved in days.items() if "practised" in reached_steps(True, solved, 0)}
+
+
+async def rule_rows(conn: AsyncConnection, user_id: UUID, keys: set[str]) -> dict[str, RuleRow]:
+    """The rule columns of the user's met cards among `keys` (design row D17)."""
+    if not keys:
+        return {}
+    statement = select(
+        UserConcept.concept_key,
+        UserConcept.rule_text,
+        UserConcept.rule_saved_at,
+        UserConcept.rule_offered_at,
+    ).where(UserConcept.user_id == user_id, UserConcept.concept_key.in_(keys))
+    return {
+        row.concept_key: RuleRow(row.rule_text, row.rule_saved_at, row.rule_offered_at)
+        for row in await conn.execute(statement)
+    }
 
 
 async def rated_held_moments(conn: AsyncConnection, user_id: UUID, after: datetime) -> list[Moment]:

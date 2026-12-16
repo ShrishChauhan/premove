@@ -243,6 +243,9 @@ The concept cards a user has met. A played attempt adds them. A skip adds nothin
 | concept_key | text | References `concepts` |
 | item_id | uuid, nullable | The item that unlocked the card. References `items`, set NULL on delete. Indexed |
 | first_met_at | timestamptz | Default `now()` |
+| rule_text | text, nullable | The user's own one-line rule for the card (design row D17). Check `rule_length`: 1 to 140 characters |
+| rule_saved_at | timestamptz, nullable | When the rule was saved. Check `rule_dated`: set exactly when `rule_text` is set |
+| rule_offered_at | timestamptz, nullable | When a correct attempt first offered the rule prompt, in either arm |
 
 ### user_focus
 The training focus a user agreed to for 7 local days. A change mid-week adds a row. The newest row by `agreed_at` that covers a day is that day's focus. Old rows stay as history for the transfer check.

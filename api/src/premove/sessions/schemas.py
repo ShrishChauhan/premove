@@ -37,6 +37,14 @@ class GhostMove(BaseModel):
     played_at: datetime
 
 
+class RuleQuote(BaseModel):
+    """The user's own rule for one of the item's cards, quoted back after the item (D17)."""
+
+    concept_key: str
+    text: str
+    saved_at: datetime
+
+
 class TodayItem(BaseModel):
     """One item of today's session, in play order."""
 
@@ -57,6 +65,10 @@ class TodayItem(BaseModel):
     punish_arm: PunishArm | None = None
     # The D11 game move, own-game items in the ghost arm only. The route clears the none arm.
     ghost: GhostMove | None = None
+    # D17: the practised card to ask a rule for, prompt arm only, and a saved rule to quote.
+    # The route fills both, so cached entries get fresh values.
+    rule_ask: str | None = None
+    rule_quote: RuleQuote | None = None
 
 
 class LeftOff(BaseModel):

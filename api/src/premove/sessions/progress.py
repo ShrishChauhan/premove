@@ -3,6 +3,7 @@
 A played attempt, solved or not, unlocks the item's concept cards. A skip unlocks nothing,
 so skipping cannot fill the Collection. A new attempt on an own-game item logs its D3 arm
 in `events`. A new correct attempt on an item with a game move to show logs its D11 arm.
+A new correct attempt on a practised card offers its D17 rule prompt once, in either arm.
 The first completion of a daily session logs its D18 end card in `events`, inside the
 user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial. Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
@@ -18,6 +19,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
+from premove.concepts.rules import (
+    PROMPT_EVENT,
+    RETEST_EVENT,
+    open_keys,
+    retest_card,
+    rule_arm,
+    rule_card,
+    rule_props,
+)
+from premove.concepts.store import practised_keys, rule_rows
 from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
 from premove.sessions import end_card, how_sure
@@ -146,10 +157,39 @@ async def save_attempt(
         arm = ghost_arm(user_id, body.item_id)
         props = ghost_props(arm, session_id, body.item_id)
         await conn.execute(insert(Event).values(user_id=user_id, name=GHOST_EVENT, props=props))
+    keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
     if not body.skipped:
-        keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
         await _unlock_concepts(conn, user_id, body.item_id, keys)
+    await _log_rule(conn, user_id, session_id, body, keys)
     return True
+
+
+async def _log_rule(
+    conn: AsyncConnection, user_id: UUID, session_id: UUID, body: AttemptBody, keys: list[str]
+) -> None:
+    """Logs a D17 re-test of an offered card, then offers the rule card once, in either arm.
+
+    The offer needs a correct attempt and a met card that is practised from earlier sessions
+    and was never offered. It sets `rule_offered_at` and writes `rule_prompt` with the arm.
+    """
+    rows = await rule_rows(conn, user_id, set(keys))
+    retest = retest_card(keys, rows)
+    if retest is not None:
+        props = rule_props(rule_arm(user_id, retest), session_id, body.item_id, retest)
+        props |= {"correct": body.correct, "skipped": body.skipped}
+        await conn.execute(insert(Event).values(user_id=user_id, name=RETEST_EVENT, props=props))
+    if not body.correct or not open_keys(rows):
+        return
+    card = rule_card(keys, rows, await practised_keys(conn, user_id, session_id))
+    if card is None or rows[card].offered_at is not None:
+        return
+    await conn.execute(
+        update(UserConcept)
+        .where(UserConcept.user_id == user_id, UserConcept.concept_key == card)
+        .values(rule_offered_at=func.now())
+    )
+    props = rule_props(rule_arm(user_id, card), session_id, body.item_id, card)
+    await conn.execute(insert(Event).values(user_id=user_id, name=PROMPT_EVENT, props=props))
 
 
 async def _log_arm(

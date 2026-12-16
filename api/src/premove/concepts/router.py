@@ -4,26 +4,30 @@ from collections.abc import Sequence
 from datetime import date, datetime
 from typing import get_args
 
-from fastapi import APIRouter
-from sqlalchemy import and_, select
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import and_, func, select, update
 
 from premove.auth.dependencies import CurrentUser
 from premove.concepts.ladder import GAME_CARDS, reached_steps
 from premove.concepts.match import CARD_KEYS
+from premove.concepts.rules import rule_arm
 from premove.concepts.schemas import (
     CardMoment,
+    CardRule,
     CategoryCount,
     ConceptCard,
     ConceptCategory,
     ConceptCollection,
+    RuleBody,
 )
 from premove.concepts.store import rated_held_moments, solve_days
 from premove.db.models import Concept, UserConcept
 from premove.db.session import Db
 from premove.focus.templates import receipt_text
+from premove.profile.router import LimitedBodyRoute
 from premove_chess.themes import puzzle_start
 
-router = APIRouter()
+router = APIRouter(route_class=LimitedBodyRoute)
 
 CATEGORIES: tuple[ConceptCategory, ...] = get_args(ConceptCategory.__value__)
 """Category order on the Collection page."""
@@ -45,6 +49,8 @@ async def get_concepts(user: CurrentUser, db: Db) -> ConceptCollection:
         Concept.example_fen,
         Concept.example_uci,
         UserConcept.first_met_at,
+        UserConcept.rule_text,
+        UserConcept.rule_saved_at,
     ).outerjoin(
         UserConcept,
         and_(UserConcept.concept_key == Concept.key, UserConcept.user_id == user.user_id),
@@ -74,6 +80,7 @@ async def get_concepts(user: CurrentUser, db: Db) -> ConceptCollection:
                     "unlocked": row.first_met_at is not None,
                     "first_met_at": row.first_met_at,
                     **_ladder(row.key, row.first_met_at, days, moments),
+                    "rule": _rule(row.rule_text, row.rule_saved_at),
                 }
             )
             for row in rows
@@ -89,6 +96,40 @@ async def get_concepts(user: CurrentUser, db: Db) -> ConceptCollection:
         for category in CATEGORIES
     ]
     return ConceptCollection(categories=categories, cards=cards)
+
+
+@router.put(
+    "/concepts/{key}/rule",
+    responses={
+        404: {"description": "The user has not met this card"},
+        409: {"description": "This card asks for no rule"},
+    },
+)
+async def put_rule(key: str, body: RuleBody, user: CurrentUser, db: Db) -> CardRule:
+    """Save the user's own one-line rule for a met card (design row D17). Never graded.
+
+    The text is one plain line of 1 to 140 characters. A second save replaces the first.
+
+    Raises:
+        HTTPException: 404 when the user has not met the card, 409 in the arm with no prompt.
+    """
+    mine = and_(UserConcept.user_id == user.user_id, UserConcept.concept_key == key)
+    if (await db.execute(select(UserConcept.concept_key).where(mine))).first() is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such card")
+    if rule_arm(user.user_id, key) != "prompt":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This card asks for no rule")
+    statement = (
+        update(UserConcept)
+        .where(mine)
+        .values(rule_text=body.text, rule_saved_at=func.now())
+        .returning(UserConcept.rule_text, UserConcept.rule_saved_at)
+    )
+    row = (await db.execute(statement)).one()
+    return CardRule(text=row.rule_text, saved_at=row.rule_saved_at)
+
+
+def _rule(text: str | None, saved_at: datetime | None) -> CardRule | None:
+    return CardRule(text=text, saved_at=saved_at) if text and saved_at else None
 
 
 def _example_san(fen: str | None, moves: Sequence[str] | None) -> list[str] | None:

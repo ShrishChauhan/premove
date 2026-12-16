@@ -158,6 +158,26 @@
         "title": "CardMoment",
         "type": "object"
       },
+      "CardRule": {
+        "description": "The user's own one-line rule for a card, and when it was saved (design row D17).",
+        "properties": {
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "saved_at"
+        ],
+        "title": "CardRule",
+        "type": "object"
+      },
       "CardStep": {
         "enum": [
           "met",
@@ -615,6 +635,16 @@
             },
             "title": "Reached",
             "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "solve_days": {
             "title": "Solve Days",
@@ -1750,6 +1780,46 @@
         ],
         "type": "string"
       },
+      "RuleBody": {
+        "description": "Body of `PUT /concepts/{key}/rule`. The text is cleaned to one plain line.",
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RuleBody",
+        "type": "object"
+      },
+      "RuleQuote": {
+        "description": "The user's own rule for one of the item's cards, quoted back after the item (D17).",
+        "properties": {
+          "concept_key": {
+            "title": "Concept Key",
+            "type": "string"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_key",
+          "text",
+          "saved_at"
+        ],
+        "title": "RuleQuote",
+        "type": "object"
+      },
       "SearchSettings": {
         "additionalProperties": false,
         "description": "The engine search behind every line. Only the fixed settings are accepted (ADR 0014).",
@@ -1956,6 +2026,27 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "rule_ask": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Ask"
+          },
+          "rule_quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "solution_uci": {
             "items": {
@@ -2663,6 +2754,62 @@
           }
         },
         "summary": "Get Concepts"
+      }
+    },
+    "/concepts/{key}/rule": {
+      "put": {
+        "description": "Save the user's own one-line rule for a met card (design row D17). Never graded.\n\nThe text is one plain line of 1 to 140 characters. A second save replaces the first.\n\nRaises:\n    HTTPException: 404 when the user has not met the card, 409 in the arm with no prompt.",
+        "operationId": "put_rule_concepts__key__rule_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardRule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "The user has not met this card"
+          },
+          "409": {
+            "description": "This card asks for no rule"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rule"
       }
     },
     "/focus": {
@@ -3531,7 +3678,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

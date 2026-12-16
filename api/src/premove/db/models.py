@@ -569,9 +569,18 @@ class Concept(Base):
 
 
 class UserConcept(Base):
-    """A concept card a user has met in a played attempt. One row per user and card."""
+    """A concept card a user has met in a played attempt. One row per user and card.
+
+    The rule columns hold the user's own one-line rule for the card (design row D17).
+    """
 
     __tablename__ = "user_concepts"
+    __table_args__ = (
+        CheckConstraint(
+            "rule_text IS NULL OR char_length(rule_text) BETWEEN 1 AND 140", name="rule_length"
+        ),
+        CheckConstraint("(rule_text IS NULL) = (rule_saved_at IS NULL)", name="rule_dated"),
+    )
 
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -582,6 +591,11 @@ class UserConcept(Base):
         ForeignKey("items.id", ondelete="SET NULL"), index=True
     )
     first_met_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Plain text, cleaned by `concepts.rules.clean_rule`. Never graded.
+    rule_text: Mapped[str | None]
+    rule_saved_at: Mapped[datetime | None]
+    # When a correct attempt first offered the rule prompt, in either arm.
+    rule_offered_at: Mapped[datetime | None]
 
 
 class UserFocus(Base):
