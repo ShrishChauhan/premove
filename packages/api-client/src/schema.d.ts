@@ -728,6 +728,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/end-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get End Card
+         * @description Return the end card of a completed session (design row D18): the arm, tomorrow's position.
+         *
+         *     The first completion inside the user's 14-day trial writes it.
+         *
+         *     Raises:
+         *         HTTPException: 404 when the session is not the user's or has no end card.
+         */
+        get: operations["get_end_card_sessions__session_id__end_card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/start": {
         parameters: {
             query?: never;
@@ -1054,6 +1079,18 @@ export interface components {
         };
         /** @enum {string} */
         Criticality: "critical" | "obvious" | "normal" | "flexible" | "forced";
+        /** @enum {string} */
+        EndArm: "card" | "plain";
+        /**
+         * EndCard
+         * @description Answer of `GET /sessions/{session_id}/end-card` (design row D18).
+         *
+         *     The card arm has tomorrow's position when the user's games gave one. The plain arm never.
+         */
+        EndCard: {
+            arm: components["schemas"]["EndArm"];
+            tomorrow: components["schemas"]["TomorrowCard"] | null;
+        };
         /**
          * EngineLine
          * @description One engine line before the move: its eval and principal variation in UCI.
@@ -1380,6 +1417,19 @@ export interface components {
             task_id: string;
         };
         /**
+         * LeftOff
+         * @description The first item is the position the last end card showed (design row D18).
+         */
+        LeftOff: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Question */
+            question: string;
+        };
+        /**
          * LinkedAccountOut
          * @description One site account linked to the user.
          */
@@ -1635,12 +1685,23 @@ export interface components {
             day: string;
             /** Items */
             items: components["schemas"]["TodayItem"][];
+            left_off?: components["schemas"]["LeftOff"] | null;
             /** Session Id */
             session_id: string | null;
             status: components["schemas"]["TodayStatus"];
         };
         /** @enum {string} */
         TodayStatus: "scheduled" | "started" | "completed" | "missed" | "empty";
+        /**
+         * TomorrowCard
+         * @description Tomorrow's first position, shown blurred, and its coach question.
+         */
+        TomorrowCard: {
+            /** Epd */
+            epd: string;
+            /** Question */
+            question: string;
+        };
         /**
          * TrainingSettingsBody
          * @description Body of `PUT /training-settings` and answer of both routes.
@@ -2873,6 +2934,44 @@ export interface operations {
             };
             /** @description The session status does not allow the call */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_end_card_sessions__session_id__end_card_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndCard"];
+                };
+            };
+            /** @description No end card */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
