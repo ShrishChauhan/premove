@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { receiptHeader } from "@/app/game-receipt";
@@ -41,6 +42,7 @@ export function proofLine(card: Card): string | null {
 
 // One library card. A locked card still shows its text, marked Locked. A met card leads
 // with its proof, then its ladder. Only a card seen in your games gets the accent edge.
+// A met card links to its card session (design row D10).
 function CardEntry({ card }: { card: Card }) {
   const id = `card-${card.key}`;
   const steps = card.game_step ? STEPS : STEPS.slice(0, 2);
@@ -66,6 +68,11 @@ function CardEntry({ card }: { card: Card }) {
       )}
       <p>{card.summary}</p>
       {card.example_san && <p>{card.example_san.join(" ")}</p>}
+      {card.unlocked && (
+        <Link className="link" href={`/train?card=${encodeURIComponent(card.key)}`}>
+          Train this, 3 minutes
+        </Link>
+      )}
       {card.moments.length > 0 && (
         <>
           <h4>In your games</h4>

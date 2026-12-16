@@ -99,6 +99,8 @@ export type SessionRunProps = {
   sessionId?: string;
   /** Set when the first item is the position the last end card showed. */
   leftOff?: LeftOff | null;
+  /** The intro heading. Today's session and its item count by default. */
+  heading?: string;
 };
 
 /**
@@ -144,9 +146,10 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * @param props.guestSite - The guest report site.
  * @param props.sessionId - The signed-in session id, for the end card.
  * @param props.leftOff - The last end card's position, when it opens this session.
+ * @param props.heading - The intro heading, for a card session (design row D10).
  */
 export function SessionRun(props: SessionRunProps) {
-  const { items, started, calls, signedIn, guestSite, sessionId, leftOff } = props;
+  const { items, started, calls, signedIn, guestSite, sessionId, leftOff, heading } = props;
   const [engine, setEngine] = useState<EngineState>({ status: "loading" });
   const [engineTry, setEngineTry] = useState(0);
   const [stage, setStage] = useState<Stage>("intro");
@@ -325,7 +328,7 @@ export function SessionRun(props: SessionRunProps) {
     <>
       <Segments total={items.length} done={0} playing={false} />
       <h1 className="font-display mt-6 text-[32px] leading-tight tracking-[-0.01em]">
-        Today&apos;s session: {items.length} {items.length === 1 ? "item" : "items"}
+        {heading ?? `Today's session: ${items.length} ${items.length === 1 ? "item" : "items"}`}
       </h1>
       {leftOff && leftOff.item_id === items[0]?.item_id && (
         <div className="card mt-4 flex flex-col gap-1" data-testid="left-off">

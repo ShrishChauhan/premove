@@ -71,13 +71,14 @@ async def insert_session(db: AsyncConnection, user_id: UUID, **overrides: Any) -
         "item_roles": ["core"],
         "completed_at": None,
         "guest_upload_id": None,
+        "concept_key": None,
     } | overrides
     result = await db.execute(
         text(
             "INSERT INTO sessions (user_id, plan_id, scheduled_for, status, item_ids,"
-            " item_roles, completed_at, guest_upload_id)"
+            " item_roles, completed_at, guest_upload_id, concept_key)"
             " VALUES (:user_id, :plan_id, :scheduled_for, :status, :item_ids, :item_roles,"
-            " :completed_at, :guest_upload_id) RETURNING id"
+            " :completed_at, :guest_upload_id, :concept_key) RETURNING id"
         ),
         row,
     )
@@ -176,6 +177,24 @@ async def test_guest_session_shares_the_day_of_the_daily_session(db: AsyncConnec
 
     result = await db.execute(text("SELECT count(*) FROM sessions"))
     assert result.scalar_one() == 3
+
+
+async def test_card_sessions_share_the_day_once_per_card(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await insert_session(db, user_id)
+    await insert_session(db, user_id, concept_key="fork")
+    await insert_session(db, user_id, concept_key="pin")
+
+    with pytest.raises(IntegrityError, match="uq_sessions_user_id_scheduled_for_guest_upload_id"):
+        await insert_session(db, user_id, concept_key="fork")
+
+
+async def test_a_session_is_never_guest_and_card_at_once(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    upload_id = await insert_guest_upload(db, user_id)
+
+    with pytest.raises(IntegrityError, match="ck_sessions_one_kind"):
+        await insert_session(db, user_id, guest_upload_id=upload_id, concept_key="fork")
 
 
 async def test_one_session_per_guest_upload(db: AsyncConnection) -> None:

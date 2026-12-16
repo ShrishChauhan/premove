@@ -251,6 +251,7 @@ async def session_started(conn: AsyncConnection, user_id: UUID, day: date) -> bo
             TrainingSession.user_id == user_id,
             TrainingSession.scheduled_for == day,
             TrainingSession.guest_upload_id.is_(None),
+            TrainingSession.concept_key.is_(None),
             ~unstarted(),
         )
     )

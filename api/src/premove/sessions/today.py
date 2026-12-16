@@ -4,6 +4,8 @@ A saved row goes stale when one of the user's games was analyzed after the build
 user agreed to a focus after it, or chose the day's theme after it (design row D13), and
 the row is still `scheduled` with no attempts. The
 next open deletes it and builds again. A started row never changes.
+
+`card_session` reads or builds the extra session of one card (design row D10).
 """
 
 import hashlib
@@ -27,9 +29,18 @@ from premove.db.models import (
     UserFocus,
 )
 from premove.db.models import TrainingSession as Session
+from premove.sessions.card import CARD_THEMES, card_items
 from premove.sessions.compose import compose
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
-from premove.sessions.store import SessionExists, load_inputs, pending_left_off, save_session
+from premove.sessions.store import (
+    SessionExists,
+    card_puzzles,
+    fresh_moves,
+    load_inputs,
+    pending_left_off,
+    save_session,
+)
+from premove.sessions.types import PuzzleRow
 
 BUILD_TRIES = 3
 """Builds per call. A parallel open that wins makes this call read its row and try again."""
@@ -89,8 +100,10 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
             conn,
             Session.user_id == user_id,
             Session.scheduled_for == day,
-            # A converted guest session may share the day. Today is the daily row.
+            # A converted guest session or a card session may share the day. Today is the
+            # daily row.
             Session.guest_upload_id.is_(None),
+            Session.concept_key.is_(None),
         )
         if saved is not None and not saved.stale:
             session = await _answer(conn, day, saved)
@@ -105,6 +118,46 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
             session.left_off = LeftOff(item_id=first, question=left.question)
         return TodayEntry(**dict(session), timezone=timezone)
     raise RuntimeError(f"Could not build or read the session of {day}.")
+
+
+async def card_session(
+    conn: AsyncConnection, user_id: UUID, key: str, now: datetime
+) -> TodaySession:
+    """Returns the user's session of one card for their local today. Builds it on first call.
+
+    A saved card row comes back as stored, in any status, so one card trains once a day.
+    With fewer than 4 matching positions the answer is `empty` and nothing is saved. A
+    parallel build that wins is read back.
+
+    Raises:
+        SetupMissing: The user has no training settings.
+    """
+    timezone, _ = await _settings(conn, user_id)
+    day = local_day(timezone, now)
+    mine = (Session.user_id == user_id, Session.scheduled_for == day, Session.concept_key == key)
+    for _ in range(BUILD_TRIES):
+        saved = await _read(conn, *mine)
+        if saved is not None:
+            return await _answer(conn, day, saved)
+        moves = await fresh_moves(conn, user_id, day)
+        target: float = 0
+        puzzles: tuple[PuzzleRow, ...] = ()
+        if key in CARD_THEMES:
+            target, puzzles = await card_puzzles(conn, user_id, CARD_THEMES[key], day)
+        items = card_items(key, moves, puzzles, target)
+        if not items:
+            return TodaySession(day=day, session_id=None, status="empty", items=[])
+        savepoint = await conn.begin_nested()
+        try:
+            await save_session(conn, user_id, day, items, concept_key=key)
+        except SessionExists:
+            await savepoint.rollback()
+            continue
+        except BaseException:
+            await savepoint.rollback()
+            raise
+        await savepoint.commit()
+    raise RuntimeError(f"Could not build or read the {key} session of {day}.")
 
 
 async def _settings(conn: AsyncConnection, user_id: UUID) -> tuple[str, int]:

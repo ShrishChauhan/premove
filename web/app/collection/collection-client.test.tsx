@@ -68,6 +68,17 @@ test("shows unlocked over available per category and each card", async () => {
   expect(within(middlegame).getByRole("article", { name: "Title open-center" })).toBeTruthy();
 });
 
+test("only a met card offers its card session", async () => {
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: COLLECTION });
+  render(<CollectionClient />);
+
+  const fork = await screen.findByRole("article", { name: "Title fork" });
+  const train = within(fork).getByRole("link", { name: "Train this, 3 minutes" });
+  expect(train.getAttribute("href")).toBe("/train?card=fork");
+  const pin = screen.getByRole("article", { name: "Title pin" });
+  expect(within(pin).queryByRole("link")).toBeNull();
+});
+
 test("a category with no cards is hidden", async () => {
   vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: COLLECTION });
   render(<CollectionClient />);

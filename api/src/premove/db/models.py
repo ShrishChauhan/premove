@@ -446,17 +446,24 @@ class TrainingSettings(Base):
 
 
 class TrainingSession(Base):
-    """One daily training session, built when the user opens the app, or a converted guest session.
+    """One training session: daily, a converted guest session, or a card session (design row D10).
 
-    Named to avoid a clash with SQLAlchemy's `Session`.
+    Named to avoid a clash with SQLAlchemy's `Session`. A daily row has neither
+    `guest_upload_id` nor `concept_key`.
     """
 
     __tablename__ = "sessions"
     __table_args__ = (
-        # One daily row per day. A guest row may share its day. Also serves the history range.
+        # One daily row per day. A guest row and one row per card may share its day. Also
+        # serves the history range.
         UniqueConstraint(
-            "user_id", "scheduled_for", "guest_upload_id", postgresql_nulls_not_distinct=True
+            "user_id",
+            "scheduled_for",
+            "guest_upload_id",
+            "concept_key",
+            postgresql_nulls_not_distinct=True,
         ),
+        CheckConstraint("guest_upload_id IS NULL OR concept_key IS NULL", name="one_kind"),
         # Target of the attempts FK, so an attempt's user matches its session's user.
         UniqueConstraint("id", "user_id"),
         CheckConstraint(
@@ -493,6 +500,9 @@ class TrainingSession(Base):
     guest_upload_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("guest_uploads.id", ondelete="CASCADE"), unique=True
     )
+    # Set on a card session, an extra session of one card's idea. No FK: a deleted card must
+    # not turn the row into a daily one.
+    concept_key: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
 
 

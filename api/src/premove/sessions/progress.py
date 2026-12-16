@@ -153,7 +153,8 @@ async def complete_session(
     """Moves a `started` session with a result for every item to `completed` at `now`.
 
     A completed session stays as it is. The first completion of a daily session writes its
-    end card event (design row D18). A repeat call writes nothing.
+    end card event (design row D18). Guest and card sessions write none. A repeat call
+    writes nothing.
 
     Raises:
         SessionNotFound: The session is missing or another user's.
@@ -176,11 +177,11 @@ async def complete_session(
             attempts == func.cardinality(Session.item_ids),
         )
         .values(status="completed", completed_at=now)
-        .returning(Session.scheduled_for, Session.guest_upload_id)
+        .returning(Session.scheduled_for, Session.guest_upload_id, Session.concept_key)
     )
     done = (await conn.execute(statement)).one_or_none()
     if done is not None:
-        if done.guest_upload_id is None:
+        if done.guest_upload_id is None and done.concept_key is None:
             await _log_end_card(conn, user_id, session_id, done.scheduled_for)
         return "completed"
     current = await _status(conn, user_id, session_id)

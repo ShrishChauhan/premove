@@ -53,11 +53,12 @@ _USER = text(
     " FROM users u LEFT JOIN training_settings ts ON ts.user_id = u.id WHERE u.id = :user_id"
 )
 
-# A session starts at its first attempt, as in the D7 metric. Guest sessions do not count.
+# A session starts at its first attempt, as in the D7 metric. Guest and card sessions do not count.
 _STARTS = text(
     "SELECT min(a.created_at - a.time_ms * interval '1 millisecond') AS started"
     " FROM sessions s JOIN attempts a ON a.session_id = s.id"
-    " WHERE s.user_id = :user_id AND s.guest_upload_id IS NULL AND s.scheduled_for >= :since"
+    " WHERE s.user_id = :user_id AND s.guest_upload_id IS NULL"
+    " AND s.concept_key IS NULL AND s.scheduled_for >= :since"
     " GROUP BY s.id"
 )
 
