@@ -70,6 +70,39 @@
         "title": "AttemptBody",
         "type": "object"
       },
+      "CardMoment": {
+        "description": "A certified held moment of the card in one of the user's rated games.",
+        "properties": {
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "played_at",
+          "speed",
+          "text"
+        ],
+        "title": "CardMoment",
+        "type": "object"
+      },
+      "CardStep": {
+        "enum": [
+          "met",
+          "practised",
+          "seen"
+        ],
+        "type": "string"
+      },
       "CategoryCount": {
         "description": "Unlocked over available cards in one category. Every library card is verified.",
         "properties": {
@@ -498,9 +531,45 @@
             ],
             "title": "First Met At"
           },
+          "game_step": {
+            "title": "Game Step",
+            "type": "boolean"
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/CardMoment"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
+          "reached": {
+            "items": {
+              "$ref": "#/components/schemas/CardStep"
+            },
+            "title": "Reached",
+            "type": "array"
+          },
+          "solve_days": {
+            "title": "Solve Days",
+            "type": "integer"
+          },
+          "solves": {
+            "title": "Solves",
+            "type": "integer"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "summary": {
             "title": "Summary",
@@ -522,7 +591,13 @@
           "summary",
           "example_san",
           "unlocked",
-          "first_met_at"
+          "first_met_at",
+          "step",
+          "reached",
+          "solves",
+          "solve_days",
+          "game_step",
+          "moments"
         ],
         "title": "ConceptCard",
         "type": "object"
@@ -2311,7 +2386,7 @@
     },
     "/concepts": {
       "get": {
-        "description": "Return every card in the library, the user's unlocks and counts per category.\n\nA card unlocks when the user plays an item that shows it. Endgame has no cards yet,\nso it counts 0 of 0.",
+        "description": "Return every card in the library, the user's unlocks and counts per category.\n\nA card unlocks when the user plays an item that shows it. Endgame has no cards yet,\nso it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only\nheld moments in rated games after the card was met reach the top step.",
         "operationId": "get_concepts_concepts_get",
         "responses": {
           "200": {
