@@ -119,8 +119,8 @@ USER_TABLES: dict[str, OwnerFilter] = {
 }
 """Tables that hold a user's rows, each with its owner filter."""
 
-SHARED_TABLES = frozenset({"eval_cache", "lichess_puzzles", "concepts"})
-"""Tables with no personal data: positions, puzzles and concept cards. Deletion keeps them."""
+SHARED_TABLES = frozenset({"eval_cache", "lichess_puzzles", "puzzle_keys", "concepts"})
+"""Tables with no personal data: positions, puzzles, puzzle keys, cards. Deletion keeps them."""
 
 EXPORT_LEAVES_OUT = frozenset({"move_analysis", "game_exports"})
 """Engine output and raw Lichess and Chess.com lines. The export keeps the game ids instead."""

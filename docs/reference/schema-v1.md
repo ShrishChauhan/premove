@@ -159,6 +159,19 @@ The filtered Lichess puzzle catalog (D4). `premove.puzzles.load` fills it from t
 
 The load upserts by `puzzle_id` and never deletes, because later `items` rows refer to puzzles.
 
+### puzzle_keys
+The similarity keys of each catalog puzzle (G7), from `premove_chess.similarity`. `premove.puzzles.keys` fills it after a load. No personal data.
+| Column | Type | Rule |
+|---|---|---|
+| puzzle_id | text | Primary key. References `lichess_puzzles`, cascade on delete |
+| themes | text[] | Our detector themes on the solution, sorted. Lichess labels never set them. GIN index `ix_puzzle_keys_themes` |
+| structures | text[] | Pawn structure classes as `<kind>:own` or `<kind>:enemy`, from the solver's side |
+| material | text | Queens, rooks and minors per side, the solver first, such as `QRRMMvQRRMM`. Check `material_shape` |
+| phase | text | `opening`, `middlegame` or `endgame`, from the board (`phase_known`) |
+| version | smallint | `KEYS_VERSION` of the rules. At least 1 (`version_positive`). The backfill recomputes older rows |
+
+Index `ix_puzzle_keys_material_phase` on `(material, phase)` serves sibling retrieval.
+
 ### plans
 The weekly hidden plan.
 | Column | Type | Rule |

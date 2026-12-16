@@ -404,6 +404,34 @@ class LichessPuzzle(Base):
     themes: Mapped[list[str]] = mapped_column(ARRAY(Text))
 
 
+class PuzzleKeys(Base):
+    """Similarity keys of one catalog puzzle (G7), from `premove_chess.similarity`.
+
+    `premove.puzzles.keys` fills the table after a catalog load. Sibling retrieval reads it.
+    """
+
+    __tablename__ = "puzzle_keys"
+    __table_args__ = (
+        CheckConstraint("material ~ '^Q*R*M*vQ*R*M*$'", name="material_shape"),
+        CheckConstraint("phase IN ('opening', 'middlegame', 'endgame')", name="phase_known"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        Index("ix_puzzle_keys_themes", "themes", postgresql_using="gin"),
+        Index("ix_puzzle_keys_material_phase", "material", "phase"),
+    )
+
+    puzzle_id: Mapped[str] = mapped_column(
+        ForeignKey("lichess_puzzles.puzzle_id", ondelete="CASCADE"), primary_key=True
+    )
+    # Detector themes, sorted. Lichess labels never set them.
+    themes: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # "<kind>:own" or "<kind>:enemy", from the solver's side.
+    structures: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    material: Mapped[str]
+    phase: Mapped[str]
+    # `KEYS_VERSION` of the rules that wrote the row. The backfill recomputes older rows.
+    version: Mapped[int] = mapped_column(SmallInteger)
+
+
 class Plan(Base):
     """The weekly hidden plan. `week_start` is a Monday in the user's timezone."""
 

@@ -4,7 +4,8 @@ Run from the repo root:
 
     uv run --package premove-api python -m premove.puzzles.load <file> [--sample N]
 
-Local dev loads `--sample 50000`. The full load runs once at deploy.
+Local dev loads `--sample 50000`. The full load runs once at deploy. Then run
+`premove.puzzles.keys` to key the new puzzles.
 """
 
 import argparse
