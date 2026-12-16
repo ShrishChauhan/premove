@@ -5,6 +5,7 @@ drop. The product engine build gives the best line and the reply to the played m
 
 Run: `uv run --package premove-ml python -m premove_ml.outpost_audit --dump <positions-v2>
 --engine <stockfish-19-lite-single.js> --out <ml/data/outpost-audit-v1> --limit 30`.
+Rule v3 reads the reply line too, so each candidate costs two searches.
 """
 
 import argparse
@@ -93,13 +94,13 @@ def _read(engine: chess.engine.SimpleEngine, row: Row) -> dict[str, Any] | None:
     board = chess.Board(fen)
     limit = chess.engine.Limit(depth=DEPTH)
     pv = engine.analyse(board, limit, game=object()).get("pv", [])
-    found = missed_outpost(fen, [m.uci() for m in pv], uci)
-    if found is None:
-        return None
     after = board.copy(stack=False)
     played = chess.Move.from_uci(uci)
     after.push(played)
     reply = engine.analyse(after, limit, game=object()).get("pv", [])
+    found = missed_outpost(fen, [m.uci() for m in pv], uci, [m.uci() for m in reply])
+    if found is None:
+        return None
     return {
         "game_id": game,
         "ply": ply,
