@@ -1,6 +1,6 @@
 # Plan: H3, Maia-2 in the browser (part 1: export and parity)
 
-- Status: in progress 2026-12-16. Part 1 builds here. Part 2 waits for phones.
+- Status: part 1 built 2026-12-17. Part 2 waits for phones.
 - Session: H3 (Phase H), own worktree.
 - Branch: `feat/maia-browser`
 - Date: 2026-12-16
@@ -26,19 +26,25 @@
 ## Method (`ml/src/premove_ml/maia_onnx.py`, new)
 1. Kaggle loads Maia-2 rapid (maia2 0.11.0) and encodes each position with maia2's own `preprocessing`. The browser encoder is part 2.
 2. Export: a wrapper returns the move logits and the value logit. Inputs: `boards` float32 [N, 18, 8, 8], `elo_self` and `elo_oppo` int64 [N]. Opset 17, dynamic batch. The TorchScript exporter first, the dynamo exporter if that fails.
-3. fp16: `onnxconverter_common.float16` with float32 inputs and outputs kept. int8: `onnxruntime.quantization.quantize_dynamic`, int8 weights.
+3. fp16: `onnxruntime.transformers.float16` with float32 inputs and outputs kept. int8: `onnxruntime.quantization.quantize_dynamic`, int8 weights per channel.
 4. Parity on all positions, batch 256, onnxruntime CPU:
    - ONNX fp32 against torch: the export check.
    - fp16 and int8 against ONNX fp32: top-1 legal move agreement with a 95% Wilson interval, top-3 set agreement, mean total variation of the legal-move odds, and the largest value difference.
 5. Timing, one child process per precision, 1 thread, batch 1, 1,000 positions: session load time, p50 and p95 latency, peak memory.
-6. Output folder `maia-onnx-v1`: the three ONNX files, `report.json`, `manifest.json`, `vocab.json` (move list and rating bins) and `fixtures.json` (200 encoded positions with the fp32 top move, for the WASM check and the part 2 encoder tests). `fetch` places them under `ml/data/maia/`, which git ignores.
+6. Output folder `maia-onnx-v1`: the ONNX files, `report.json`, `manifest.json`, `vocab.json` (move list and rating bins) and `fixtures.json` (200 encoded positions with the fp32 top move, for the WASM check and the part 2 encoder tests). `fetch` places them under `ml/data/maia/`, which git ignores.
 7. Laptop WASM timing: `ml/experiments/maia-wasm/time.mjs` runs onnxruntime-web 1.31.1 in Node 24. Node uses the same WASM build as the browser. It reads `fixtures.json`, times load and latency, and checks top-1 against fp32. onnxruntime-web installs in a scratch folder, not the repo. Free RAM is about 0.9 GB, so the run uses 200 positions and skips any model when free RAM is under 600 MB.
 
 ## Gates
 Part 1 (set before the run):
 - Export check: ONNX fp32 matches torch on 99.9% or more of top-1 moves.
 - Parity: top-1 agreement of 99% or more against fp32 for each precision kept.
-- A precision that fails is dropped. If both fail, fp32 is the shipped file.
+- A precision that fails is dropped. The smallest passing file is the part 2 candidate, else fp32.
+
+## Change after the 200-position sample (Dec 16)
+- int8 kept only 81.5% of top-1 moves. fp16 kept 100%.
+- Two more int8 files join the full run, reported beside int8. The gates stay the same.
+  - `int8-matmul`: dynamic int8 on MatMul only, convolutions stay fp32, reduced range.
+  - `int8-weight`: `MatMulNBits` 8-bit weights, block 32, fp32 compute. It needs `onnx_ir`, which comes with onnxscript on Kaggle.
 
 Part 2 (proposed now, measured on phones):
 - p95 latency at batch 1 under 150 ms on a budget phone, under 50 ms on the test phone.
@@ -56,7 +62,7 @@ Part 2 (proposed now, measured on phones):
    - `masked_softmax` gives zero to illegal moves and sums to 1.
    - `compare` counts top-1 and top-3 agreement, total variation and the value gap. It is 1.0 on equal input and catches one flipped top move.
    - `latency_summary` gives p50 and p95 on known lists.
-   - `gates` passes at 99% and fails at 98.9%.
+   - `gates` passes at 99%, fails at 98.9% and picks the smallest passing file.
    - `fixtures` keeps the on squares, the legal moves and the top move.
 2. The module: the Kaggle run (`run`), the timing child (`time` subcommand), `log_manifest`.
 3. `kaggle_run`: the `maia` job. Test in `test_kaggle_run.py`.
