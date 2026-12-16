@@ -539,6 +539,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/items/{item_id}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Item Memory
+         * @description How often the user missed the item's idea in their newest 50 analyzed games.
+         *
+         *     The idea is a detector theme of the item's line. A miss is a mistake or blunder whose
+         *     first engine line has the theme. The item's own move does not count.
+         *
+         *     Raises:
+         *         HTTPException: 404 unless one of the user's sessions holds the item.
+         */
+        get: operations["get_item_memory_items__item_id__memory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/ping": {
         parameters: {
             query?: never;
@@ -1721,6 +1747,14 @@ export interface components {
         ImportUpload: {
             /** Lines */
             lines: string[];
+        };
+        /**
+         * ItemMemory
+         * @description The coach memory line of an item. None when the user never missed its idea.
+         */
+        ItemMemory: {
+            /** Line */
+            line: string | null;
         };
         /**
          * JobQueued
@@ -3200,6 +3234,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthStatus"];
+                };
+            };
+        };
+    };
+    get_item_memory_items__item_id__memory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemMemory"];
+                };
+            };
+            /** @description Not the user's item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
