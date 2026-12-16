@@ -36,7 +36,7 @@ from premove.concepts.rules import (
 from premove.concepts.store import practised_keys, rule_rows
 from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
-from premove.sessions import end_card, how_sure, item_rating, why_check
+from premove.sessions import end_card, how_sure, item_rating, success_target, why_check
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
@@ -109,7 +109,8 @@ async def save_attempt(
     A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
     confidence is stored only in the sure arm inside that trial. The G4 why arm and pick are
     stored by the arm the server computes. The user's first rated attempt at an item moves
-    the user's and the item's Elo ratings (row G8).
+    the user's and the item's Elo ratings (row G8). In a daily session it writes one
+    `success_target` event with the user's arm and the predicted success before the update.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -172,7 +173,13 @@ async def save_attempt(
         )
     ).one()
     if item_rating.is_rated(body.skipped, body.worked):
-        await item_rating.rate_attempt(conn, user_id, body.item_id, body.correct)
+        chance = await item_rating.rate_attempt(conn, user_id, body.item_id, body.correct)
+        if is_daily and chance is not None:
+            props = success_target.success_props(
+                user_id, session_id, body.item_id, day, chance, body.correct
+            )
+            event = insert(Event).values(user_id=user_id, name=success_target.EVENT, props=props)
+            await conn.execute(event)
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
     if sure_arm is not None:

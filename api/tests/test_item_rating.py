@@ -1,4 +1,4 @@
-"""Item Elo store (row G8 part 1): which attempts move the ratings, and by how much."""
+"""Item Elo store (row G8): which attempts move the ratings, by how much, and the event."""
 
 from datetime import date
 from typing import Any
@@ -16,6 +16,7 @@ from test_sessions_today import NOW, ready_user
 
 from premove.sessions.item_rating import is_rated, item_prior, rate_attempt
 from premove.sessions.router import utc_now
+from premove.sessions.success_target import success_target
 from premove_chess.item_elo import K_ITEM, K_USER
 
 pytestmark = pytest.mark.anyio
@@ -68,7 +69,8 @@ def test_skips_and_watched_examples_are_not_rated(skipped: bool, worked: Any, ra
 async def test_a_solve_raises_the_user_and_lowers_the_item(db: AsyncConnection) -> None:
     user_id, item_id = await first_try(db)
 
-    assert await rate_attempt(db, user_id, item_id, solved=True)
+    # Equal ratings predict an even chance before the update.
+    assert await rate_attempt(db, user_id, item_id, solved=True) == pytest.approx(0.5)
 
     row = await ratings(db, user_id, item_id)
     assert row.elo_offset == pytest.approx(K_USER / 2)
@@ -91,7 +93,7 @@ async def test_a_second_attempt_at_the_item_moves_nothing(db: AsyncConnection) -
     later = await insert_session(db, user_id, item_ids=[item_id], scheduled_for=date(2026, 10, 20))
     await insert_attempt(db, user_id, later, item_id)
 
-    assert not await rate_attempt(db, user_id, item_id, solved=True)
+    assert await rate_attempt(db, user_id, item_id, solved=True) is None
 
     row = await ratings(db, user_id, item_id)
     assert (row.elo_offset, row.elo, row.elo_attempts) == (0, None, 0)
@@ -171,3 +173,39 @@ async def test_an_own_game_item_moves_nothing(
 
     row = await ratings(db, user_id, items[0])
     assert (row.elo_attempts, row.elo) == (0, None)
+
+
+async def success_events(db: AsyncConnection, user_id: UUID) -> list[Any]:
+    result = await db.execute(
+        text("SELECT props FROM events WHERE user_id = :id AND name = 'success_target'"),
+        {"id": user_id},
+    )
+    return list(result.scalars())
+
+
+async def test_a_rated_daily_try_logs_the_arm_and_the_chance(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    (props,) = await success_events(db, user_id)
+    assert props["arm"] == round(100 * success_target(user_id))
+    assert (props["session_id"], props["item_id"]) == (str(session_id), str(items[0]))
+    assert props["solved"] is True
+    assert 0 < props["chance"] < 1
+
+
+async def test_a_skip_logs_no_success_target(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    body = attempt(items[0], correct=False, skipped=True)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=body)
+
+    assert await success_events(db, user_id) == []

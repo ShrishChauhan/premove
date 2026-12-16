@@ -735,6 +735,32 @@ GROUP BY 1
 ORDER BY 1;
 ```
 
+**Success target (G8):** each user gets one arm from SHA-256 of `g8/<user>`. Core puzzles aim at 70, 80 or 90% predicted success. The arm holds while the rule runs, with no trial window. Every rated first try in a daily session writes one `success_target` event with `day`, `arm`, `chance` and `solved`. `chance` is the predicted success before the rating update. Per arm: the solve rate, the mean predicted success and next-day return. Next-day return is the share of training days followed by a completed daily session the next local day. Read it after 3 weeks. Target: pick the arm with the best next-day return whose solve rate stays within 5 points of its arm.
+
+```sql
+WITH days AS (
+  SELECT user_id, props->>'arm' AS arm, (props->>'day')::date AS day,
+         count(*) AS tries,
+         count(*) FILTER (WHERE (props->>'solved')::boolean) AS solved,
+         sum((props->>'chance')::float) AS chance
+  FROM events
+  WHERE name = 'success_target' AND (props->>'day')::date + 1 < current_date
+  GROUP BY 1, 2, 3
+)
+SELECT arm, count(DISTINCT user_id) AS users, sum(tries) AS tries,
+       round(100.0 * sum(solved) / sum(tries), 1) AS solved_pct,
+       round(100.0 * sum(chance) / sum(tries), 1) AS predicted_pct,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = d.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for = d.day + 1
+       ))::int), 1) AS next_day_return_pct
+FROM days d
+GROUP BY arm
+ORDER BY arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

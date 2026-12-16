@@ -5,7 +5,7 @@ from uuid import UUID
 
 import chess
 
-from premove.sessions.types import MoveRow, PuzzleRow, RatedAttempt
+from premove.sessions.types import MoveRow, PuzzleRow
 from premove_chess import Cp, ErrorClass, Eval
 
 T0 = datetime(2026, 11, 1, tzinfo=UTC)
@@ -61,10 +61,6 @@ def row(
         error=error,
         tags=tags,
     )
-
-
-def attempt(rating: int, correct: bool, minutes: int) -> RatedAttempt:
-    return RatedAttempt(rating=rating, correct=correct, created_at=at(minutes))
 
 
 def puzzle_pool(ratings: list[int]) -> tuple[PuzzleRow, ...]:

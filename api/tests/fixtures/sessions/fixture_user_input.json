@@ -15,7 +15,7 @@
   ],
   "game_ratings": [1640, 1610, 1655, 1590, 1620, 1630, 1600, 1645, 1615, 1625, 1580, 1660, 1605, 1635, 1620, 1595, 1650, 1610, 1640, 1585, 1400, 1420, 1380, 1410, 1390],
   "puzzles": [
-    {"puzzle_id": "Fx000", "fen": "r1b1kbnr/p1pp1ppp/4p3/1p4q1/4PB2/n2P1N2/PPP1QPPP/R3KBR1 w Qkq - 2 8", "moves": ["g1h1", "g5g6", "f4g5"], "rating": 1212, "themes": ["hangingPiece", "short"]},
+    {"puzzle_id": "Fx000", "fen": "r1b1kbnr/p1pp1ppp/4p3/1p4q1/4PB2/n2P1N2/PPP1QPPP/R3KBR1 w Qkq - 2 8", "moves": ["g1h1", "g5g6", "f4g5"], "rating": 1212, "elo": 1420.0, "themes": ["hangingPiece", "short"]},
     {"puzzle_id": "Fx001", "fen": "rnbqk2r/p1pp1p1p/Bp2p2b/Q5p1/5P2/2P1P1n1/PP1P2PP/RNB1K1NR b KQkq - 1 8", "moves": ["g3f1", "a6f1", "g5g4", "e1e2"], "rating": 1292, "themes": ["fork", "middlegame"]},
     {"puzzle_id": "Fx002", "fen": "rnbqkb1r/ppp1pppp/3p1n2/4P2P/8/1RN4N/PPPP1PP1/R1BQKB2 w Qkq - 1 9", "moves": ["h3f4", "c8f5", "c3b5"], "rating": 1322, "themes": ["endgame", "rookEndgame"]},
     {"puzzle_id": "Fx003", "fen": "rnb1kb1r/2qpppp1/1p5n/p1p1N2p/7P/1PN1P3/PBPP1PP1/RQ2KBR1 b Qq - 2 9", "moves": ["b8c6", "c3d1", "e7e6", "d2d4"], "rating": 1352, "themes": ["mateIn2", "short"]},
@@ -31,30 +31,8 @@
     {"puzzle_id": "Fx013", "fen": "rn1qkbnr/2p1pppp/p3Q3/1p1p2B1/6b1/3P1P2/PPP1P1PP/RN2KBNR b KQkq - 5 8", "moves": ["a6a5", "e2e3", "b8a6", "g5f6"], "rating": 652, "themes": ["fork", "middlegame"]},
     {"puzzle_id": "Fx014", "fen": "rnbqkb1r/p3pp2/1pp3pp/3p4/P2P4/2N1n1P1/1PP1PP1P/R1BQKBNR w KQkq - 0 9", "moves": ["c3d5", "c8a6", "e1d2"], "rating": 2254, "themes": ["endgame", "rookEndgame"]}
   ],
-  "attempts": [
-    {"rating": 1300, "correct": true, "minutes": 3000},
-    {"rating": 1320, "correct": true, "minutes": 3060},
-    {"rating": 1340, "correct": false, "minutes": 3120},
-    {"rating": 1360, "correct": true, "minutes": 3180},
-    {"rating": 1380, "correct": true, "minutes": 3240},
-    {"rating": 1400, "correct": false, "minutes": 3300},
-    {"rating": 1420, "correct": true, "minutes": 3360},
-    {"rating": 1440, "correct": true, "minutes": 3420},
-    {"rating": 1460, "correct": false, "minutes": 3480},
-    {"rating": 1480, "correct": true, "minutes": 3540},
-    {"rating": 1500, "correct": true, "minutes": 3600},
-    {"rating": 1520, "correct": false, "minutes": 3660},
-    {"rating": 1540, "correct": true, "minutes": 3720},
-    {"rating": 1560, "correct": true, "minutes": 3780},
-    {"rating": 1580, "correct": false, "minutes": 3840},
-    {"rating": 1600, "correct": true, "minutes": 3900},
-    {"rating": 1620, "correct": true, "minutes": 3960},
-    {"rating": 1640, "correct": false, "minutes": 4020},
-    {"rating": 1660, "correct": true, "minutes": 4080},
-    {"rating": 1680, "correct": true, "minutes": 4140},
-    {"rating": 1700, "correct": false, "minutes": 4200},
-    {"rating": 1720, "correct": true, "minutes": 4260}
-  ],
+  "elo_offset": 34.0,
+  "success": 0.8,
   "solved": [
     {"item_id": "00000000-0000-0000-0000-000000000100", "source": "user_game", "epd": "rnb1kbnr/pp3pp1/2qpp2p/2p5/P4P2/4P2P/1PPP2P1/RNBQKBNR w KQkq -", "solution_uci": ["a1a2"], "minutes": 900},
     {"item_id": "00000000-0000-0000-0000-000000000101", "source": "lichess_puzzle", "epd": "rnb1k2r/pp1p1pp1/3b3p/2p1p3/2P3n1/2Qq1PPB/PP1PP2P/RNB1K1NR w KQkq -", "solution_uci": ["a2a3"], "minutes": 400}
