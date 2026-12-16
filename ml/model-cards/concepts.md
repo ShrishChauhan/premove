@@ -553,6 +553,7 @@ Plan: `plans/g6-concept-relevance.md`. Code: `premove_chess.concept_contrast`, `
 - Question: when a move is a mistake, does the best move's outpost explain it? The engine picks the move. The detector names the outpost.
 - Rule v1: the best move puts a knight or bishop on a non-rim own outpost, the played move puts none on one, and the best line's first 4 plies hold no capture, check or promotion.
 - Rule v2 adds: no piece of the mover can be taken for a gain by SEE, before the move or after the played move, and no ending (`few_pieces` for either side).
+- Rule v3 adds: the outpost piece still stands on its square after the best line's first 4 plies, and the reply line after the played move holds no capture in its first 4 plies.
 - Sample: dump positions v2, 2026-11, rapid, ply 16 on, mover drop of 10 points or more from the stored evals. One row per game. Best and reply lines at depth 12 with the product engine, 2 engines.
 - Read: Claude reads each row on the board. Agree when the outpost is a real part of why the best move is better.
 
@@ -560,8 +561,11 @@ Plan: `plans/g6-concept-relevance.md`. Code: `premove_chess.concept_contrast`, `
 |---|---|---|---|---|
 | 1 | v1 | bucket 6, seed 6 | 13 of 30 | fail |
 | 2 | v2 | bucket 7, seed 7, fresh games | 18 of 30 | fail |
+| 3 | v3 | buckets 8 and 9, seed 8, fresh games | 17 of 30 | fail |
 
 - Round 1 misses: the played move hangs material or walks into a tactic (7), the best move rescues an attacked piece (4), endings with a passed pawn (4), prophylaxis (2).
 - Round 2 misses: a tactic after the played move that SEE does not see (4), defence of an entry square (3), passed pawns with 3 pieces a side (3), the outpost piece traded off at once (2).
-- Decision: no move tag, card or coach fact. The rule stays for offline audits.
-- Reproduce: `uv run --package premove-ml python -m premove_ml.outpost_audit --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/outpost-audit-v2> --seed 7 --bucket 7`. About 8 minutes.
+- Round 3 misses: tactics with checks or a 2-ply best line (5), defence or prophylaxis (4), a played move that weakens the king while the outpost move follows anyway (2), endings with queens or one rook (2).
+- In bucket 8, rule v3 fires on 17 of 855 candidates. Precision did not rise.
+- Decision: no move tag, card or coach fact. The rule stays for offline audits. Next: pawn weaknesses the played move creates (option C).
+- Reproduce: `uv run --package premove-ml python -m premove_ml.outpost_audit --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/outpost-audit-v2> --seed 7 --bucket 7`. About 8 minutes. Round 3 uses `--seed 8 --bucket 8`, then `--bucket 9 --limit 13`. About 12 minutes in all.

@@ -91,3 +91,31 @@ def test_an_empty_best_line_misses_nothing() -> None:
 def test_an_illegal_move_raises() -> None:
     with pytest.raises(ValueError):
         missed_outpost(KNIGHTS, ["f4d5"], "e4e6")
+
+
+def test_an_outpost_piece_that_leaves_within_four_plies_misses_nothing() -> None:
+    assert missed_outpost(KNIGHTS, ["f4d5", "h7h6", "d5e3", "a7a6"], "h2h3") is None
+
+
+def test_an_outpost_piece_that_leaves_after_four_plies_still_counts() -> None:
+    line = ["f4d5", "h7h6", "h2h3", "a7a6", "d5e3"]
+
+    assert missed_outpost(KNIGHTS, line, "g2g3") == D5
+
+
+def test_a_capture_in_the_reply_line_is_a_bigger_story() -> None:
+    # After h2h3, the fourth reply ply b4xa6 takes a pawn.
+    reply = ["h7h6", "g2g3", "a7a6", "b4a6"]
+
+    assert missed_outpost(KNIGHTS, ["f4d5"], "h2h3", reply) is None
+
+
+def test_a_capture_after_four_reply_plies_still_counts() -> None:
+    reply = ["h7h6", "g2g3", "a7a6", "g3g4", "b4a6"]
+
+    assert missed_outpost(KNIGHTS, ["f4d5"], "h2h3", reply) == D5
+
+
+def test_an_illegal_reply_move_raises() -> None:
+    with pytest.raises(ValueError):
+        missed_outpost(KNIGHTS, ["f4d5"], "h2h3", ["h7h5", "h3h4", "h5h4"])
