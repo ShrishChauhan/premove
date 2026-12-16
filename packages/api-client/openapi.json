@@ -592,6 +592,33 @@
         ],
         "type": "string"
       },
+      "ColumnAnswer": {
+        "description": "Answer of `GET /focus/column`. `column` is null on other days or with no held moment.",
+        "properties": {
+          "column": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MondayColumn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "column"
+        ],
+        "title": "ColumnAnswer",
+        "type": "object"
+      },
+      "ColumnKind": {
+        "enum": [
+          "headline",
+          "quiet"
+        ],
+        "type": "string"
+      },
       "ConceptCard": {
         "description": "One card of the library, with the user's unlock.",
         "properties": {
@@ -1671,6 +1698,64 @@
           "email"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "MondayColumn": {
+        "description": "The user's Monday column (design row D25): one held moment and the week around it.\n\n`fen` is the position after the move, for a read-only board. `paragraph` and `watch`\ncome from templates filled with board and engine facts.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/Color"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ColumnKind"
+          },
+          "move_number": {
+            "title": "Move Number",
+            "type": "integer"
+          },
+          "move_uci": {
+            "title": "Move Uci",
+            "type": "string"
+          },
+          "paragraph": {
+            "title": "Paragraph",
+            "type": "string"
+          },
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "speed": {
+            "title": "Speed",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "watch": {
+            "title": "Watch",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "played_at",
+          "speed",
+          "color",
+          "move_number",
+          "move_uci",
+          "fen",
+          "paragraph",
+          "watch"
+        ],
+        "title": "MondayColumn",
         "type": "object"
       },
       "Motif": {
@@ -3325,6 +3410,28 @@
           }
         },
         "summary": "Get Check In",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/focus/column": {
+      "get": {
+        "description": "Return the user's Monday column (design row D25). Null on other local days.\n\nThe headline is last week's best certified held move in a rated game. A week without\none shows an earlier held moment. The first call of a local Monday logs\n`monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.",
+        "operationId": "get_column_focus_column_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ColumnAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Column",
         "tags": [
           "focus"
         ]

@@ -253,6 +253,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/focus/column": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Column
+         * @description Return the user's Monday column (design row D25). Null on other local days.
+         *
+         *     The headline is last week's best certified held move in a rated game. A week without
+         *     one shows an earlier held moment. The first call of a local Monday logs
+         *     `monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.
+         */
+        get: operations["get_column_focus_column_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus/receipt": {
         parameters: {
             query?: never;
@@ -1253,6 +1277,15 @@ export interface components {
         /** @enum {string} */
         Color: "white" | "black";
         /**
+         * ColumnAnswer
+         * @description Answer of `GET /focus/column`. `column` is null on other days or with no held moment.
+         */
+        ColumnAnswer: {
+            column: components["schemas"]["MondayColumn"] | null;
+        };
+        /** @enum {string} */
+        ColumnKind: "headline" | "quiet";
+        /**
          * ConceptCard
          * @description One card of the library, with the user's unlock.
          */
@@ -1750,6 +1783,36 @@ export interface components {
             user_id: string;
             /** Username */
             username: string | null;
+        };
+        /**
+         * MondayColumn
+         * @description The user's Monday column (design row D25): one held moment and the week around it.
+         *
+         *     `fen` is the position after the move, for a read-only board. `paragraph` and `watch`
+         *     come from templates filled with board and engine facts.
+         */
+        MondayColumn: {
+            color: components["schemas"]["Color"];
+            /** Fen */
+            fen: string;
+            kind: components["schemas"]["ColumnKind"];
+            /** Move Number */
+            move_number: number;
+            /** Move Uci */
+            move_uci: string;
+            /** Paragraph */
+            paragraph: string;
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /** Speed */
+            speed: string;
+            /** Title */
+            title: string;
+            /** Watch */
+            watch: string;
         };
         /** @enum {string} */
         Motif: "hangs-piece" | "missed-capture";
@@ -2617,6 +2680,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_column_focus_column_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ColumnAnswer"];
+                };
             };
         };
     };

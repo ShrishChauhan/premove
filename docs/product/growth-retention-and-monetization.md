@@ -685,6 +685,44 @@ GROUP BY 1
 ORDER BY 1;
 ```
 
+**Monday column (D25):** on Monday in the user's timezone, Today opens with last week's best certified held move in a rated game. A week without one shows an earlier held moment. Each user gets one arm for 28 local days from their first `monday_column` event, column or plain. The first column call of a local Monday writes `monday_column` with `day`, `arm`, `in_trial`, `shown`, `kind` (`headline`, `quiet` or null), `games`, `came_up` and `held`. Both arms are logged, and the column is built in both, so `kind` says what the plain arm would have seen. Run the trial for 4 weeks, then read both queries. Read them on all logged Mondays and on those with a `kind`.
+
+Monday starts: the share of logged Mondays with a daily session started that local day. Target: the column arm starts more.
+
+```sql
+SELECT e.props->>'arm' AS arm, e.props->>'kind' IS NOT NULL AS has_column,
+       count(*) AS mondays,
+       round(100.0 * count(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for = (e.props->>'day')::date
+           AND (s.status IN ('started', 'completed')
+                OR EXISTS (SELECT 1 FROM attempts a WHERE a.session_id = s.id))
+       )) / count(*), 1) AS monday_start_pct
+FROM events e
+WHERE e.name = 'monday_column' AND (e.props->>'in_trial')::boolean
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```
+
+Weeks with 3 or more sessions: the share of logged Mondays whose local week, Monday to Sunday, has 3 or more completed daily sessions. Count only weeks that have ended. Target: the column arm keeps more weeks.
+
+```sql
+SELECT e.props->>'arm' AS arm, e.props->>'kind' IS NOT NULL AS has_column,
+       count(*) AS weeks,
+       round(100.0 * count(*) FILTER (WHERE (
+         SELECT count(*) FROM sessions s
+         WHERE s.user_id = e.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN (e.props->>'day')::date AND (e.props->>'day')::date + 6
+       ) >= 3) / count(*), 1) AS weeks_3plus_pct
+FROM events e
+WHERE e.name = 'monday_column' AND (e.props->>'in_trial')::boolean
+  AND (e.props->>'day')::date + 7 <= current_date
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 
