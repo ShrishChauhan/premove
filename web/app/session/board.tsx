@@ -3,6 +3,8 @@
 import { Chess, type PieceSymbol, type Square } from "chess.js";
 import { useMemo, useState } from "react";
 
+import type { Ghost } from "@/lib/session/ghost";
+
 const PIECE_NAMES: Record<PieceSymbol, string> = {
   p: "pawn",
   n: "knight",
@@ -33,6 +35,8 @@ export type BoardProps = {
   lastMove?: string;
   /** Squares a hint marks. Their labels end in ", marked". */
   hinted?: readonly string[];
+  /** A faint piece for the game move (design row D11). Its label joins the square's label. */
+  ghost?: Ghost;
   /** Called with a legal move in UCI, with the promotion letter when there is one. No handler makes the board read-only. */
   onMove?: (uci: string) => void;
 };
@@ -117,7 +121,7 @@ function checkedKing(chess: Chess): Square | null {
  * @returns The board.
  */
 export function Board(props: BoardProps) {
-  const { fen, orientation, disabled, lastMove, hinted = [], onMove } = props;
+  const { fen, orientation, disabled, lastMove, hinted = [], ghost, onMove } = props;
   const chess = useMemo(() => new Chess(fen), [fen]);
   // The selection belongs to one position. A new fen clears it without an effect.
   const [picked, setPicked] = useState<{ fen: string; from: Square } | null>(null);
@@ -158,12 +162,14 @@ export function Board(props: BoardProps) {
         {all.map((cell) => {
           const dark = isDark(cell.square);
           const side = cell.text === cell.text.toUpperCase() ? "w" : "b";
+          const ghostHere = ghost?.square === cell.square ? ghost : undefined;
+          const label = hinted.includes(cell.square) ? `${cell.label}, marked` : cell.label;
           return (
             <button
               key={cell.square}
               type="button"
               className={`board-square ${dark ? "bg-board-dark" : "bg-board-light"}`}
-              aria-label={hinted.includes(cell.square) ? `${cell.label}, marked` : cell.label}
+              aria-label={ghostHere ? `${label}, ${ghostHere.label}` : label}
               aria-pressed={cell.square === from}
               data-shade={dark ? "dark" : "light"}
               data-piece={cell.text || undefined}
@@ -171,6 +177,7 @@ export function Board(props: BoardProps) {
               data-hint={hinted.includes(cell.square) ? "true" : undefined}
               data-target={targets.get(cell.square)}
               data-check={cell.square === check ? "true" : undefined}
+              data-ghost={ghostHere ? "true" : undefined}
               disabled={readOnly}
               onClick={() => tap(cell.square)}
             >
@@ -181,6 +188,15 @@ export function Board(props: BoardProps) {
                   src={`/pieces/${side}${cell.text.toUpperCase()}.svg`}
                   alt=""
                   className="board-piece"
+                  draggable={false}
+                />
+              )}
+              {ghostHere && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/pieces/${ghostHere.side}${ghostHere.letter}.svg`}
+                  alt=""
+                  className="board-piece board-ghost"
                   draggable={false}
                 />
               )}

@@ -10,6 +10,7 @@ from premove.auth.dependencies import CurrentUser
 from premove.concepts.match import CARD_KEYS
 from premove.db.session import Db
 from premove.sessions.cache import TodayCacheDep
+from premove.sessions.ghost import with_ghosts
 from premove.sessions.progress import (
     ItemNotInSession,
     SessionNotFound,
@@ -56,21 +57,22 @@ async def get_today(
     A cached entry for the same local day answers with no session query. The empty
     case is not cached, so the next open after an import builds. The entry is stored
     in a background task, which runs after `get_db` commits the row. Own-game items carry
-    their D3 arm, set here so cached entries get it too.
+    their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
+    none-arm items.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
     """
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
-        return with_arms(cached, user.user_id)
+        return with_ghosts(with_arms(cached, user.user_id), user.user_id)
     try:
         entry = await today_session(db, user.user_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
-    return with_arms(entry, user.user_id)
+    return with_ghosts(with_arms(entry, user.user_id), user.user_id)
 
 
 @router.post(

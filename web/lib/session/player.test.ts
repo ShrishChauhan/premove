@@ -455,6 +455,77 @@ describe("which blunder", () => {
   });
 });
 
+describe("ghost of your past move", () => {
+  const GHOST = { uci: "d2d4", played_at: "2026-12-02T18:30:00Z" };
+  const NEXT: PlayerAction = { type: "next" };
+
+  it("shows the ghost after a correct solve, then ends on Next", () => {
+    let state = run(playing({ ghost: GHOST }, START_LINES), move("e2e4"));
+    expect(state.phase).toEqual({ name: "ghost" });
+    expect(state.played).toBe("e2e4");
+    expect(run(state, move("d2d4"), HINT, { type: "skip" })).toBe(state);
+    state = run(state, NEXT);
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("keeps the move the user played when another move is correct", () => {
+    const state = run(
+      playing({ ghost: GHOST }, START_LINES),
+      move("g1f3"),
+      after(START_FEN, "g1f3", [line(cp(28), ["d7d5"])]),
+    );
+    expect(state.phase).toEqual({ name: "ghost" });
+    expect(state.played).toBe("g1f3");
+  });
+
+  it("never shows the ghost after a wrong move", () => {
+    const state = run(
+      playing({ ghost: GHOST }, START_LINES),
+      move("f2f3"),
+      after(START_FEN, "f2f3", [line(cp(-300), ["e7e5", "g2g4"])]),
+      { type: "retry" },
+      move("e2e4"),
+    );
+    expect(state.phase).toEqual({ name: "done" });
+  });
+
+  it("never shows the ghost after a hint", () => {
+    const state = run(
+      playing({ ghost: GHOST }, START_LINES),
+      HINT,
+      { type: "threat-searched" },
+      move("e2e4"),
+    );
+    expect(state.hintsUsed).toBe(1);
+    expect(state.phase).toEqual({ name: "done" });
+  });
+
+  it("shows nothing without a ghost, as in the none arm", () => {
+    const state = run(playing({ ghost: null }, START_LINES), move("e2e4"));
+    expect(state.phase).toEqual({ name: "done" });
+  });
+
+  it("shows nothing on a puzzle", () => {
+    const fields = { kind: "puzzle" as const, epd: PUZZLE, solution_uci: PUZZLE_LINE };
+    const state = run(playing({ ...fields, ghost: GHOST }, []), move("e2e8"), move("e1e8"));
+    expect(state.phase.name).not.toBe("ghost");
+  });
+
+  it("comes after the why check", () => {
+    const check = { answer: "mate" as const, choices: ["mate" as const, "promotes" as const] };
+    const state = run(
+      playing({ epd: BACK_RANK, solution_uci: ["a7a8"], ghost: GHOST }, BACK_RANK_LINES),
+      move("a7a8"),
+    );
+    expect(state.phase).toEqual({ name: "why-pending" });
+    expect(
+      run(state, { type: "why-ready", check }, { type: "answer", fact: "mate" }).phase,
+    ).toEqual({ name: "ghost" });
+    expect(run(state, { type: "why-ready" }).phase).toEqual({ name: "ghost" });
+  });
+});
+
 describe("why check", () => {
   it("ends on an answer and changes no result field", () => {
     const check = { answer: "mate" as const, choices: ["mate" as const, "promotes" as const] };

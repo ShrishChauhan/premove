@@ -1,6 +1,6 @@
 """Request and response bodies of the session routes."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -17,8 +17,18 @@ type TodayStatus = Literal["scheduled", "started", "completed", "missed", "empty
 type PunishArm = Literal["predict", "show"]
 """Design row D3: predict asks for the punishment before the refutation, show does not."""
 
+type GhostArm = Literal["ghost", "none"]
+"""Design row D11: ghost shows the game move after a correct answer, none does not."""
+
 type EndArm = Literal["card", "plain"]
 """Design row D18: card shows the knight hop and tomorrow's position, plain does not."""
+
+
+class GhostMove(BaseModel):
+    """The move the user played in the game at this position, and when (D11)."""
+
+    uci: str
+    played_at: datetime
 
 
 class TodayItem(BaseModel):
@@ -39,6 +49,8 @@ class TodayItem(BaseModel):
     concepts: list[str] = []
     # The D3 arm, own-game items only. The route fills it, so cached entries get it too.
     punish_arm: PunishArm | None = None
+    # The D11 game move, own-game items in the ghost arm only. The route clears the none arm.
+    ghost: GhostMove | None = None
 
 
 class LeftOff(BaseModel):

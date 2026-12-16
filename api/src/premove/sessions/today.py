@@ -11,6 +11,7 @@ next open deletes it and builds again. A started row never changes.
 import hashlib
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,7 @@ from premove.db.models import (
     Game,
     Item,
     LinkedAccount,
+    MoveAnalysis,
     TrainingSettings,
     User,
     UserFocus,
@@ -31,6 +33,7 @@ from premove.db.models import (
 from premove.db.models import TrainingSession as Session
 from premove.sessions.card import CARD_THEMES, card_items
 from premove.sessions.compose import compose
+from premove.sessions.ghost import has_ghost
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
 from premove.sessions.store import (
     SessionExists,
@@ -263,17 +266,32 @@ async def _build(
 async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySession:
     """Reads the session's items in one query and returns them in play order.
 
-    Each item carries its concept cards. Our detector and the item's tags decide them.
+    Each item carries its concept cards. Our detector and the item's tags decide them. An
+    own-game item also carries its game move and date when the move differs from the answer
+    (D11). The route clears it on none-arm items.
     """
-    statement = select(
-        Item.id,
-        Item.kind,
-        Item.source,
-        Item.epd,
-        Item.solution_uci,
-        Item.themes,
-        Item.rating,
-    ).where(Item.id.in_(saved.item_ids))
+    statement = (
+        select(
+            Item.id,
+            Item.kind,
+            Item.source,
+            Item.epd,
+            Item.solution_uci,
+            Item.themes,
+            Item.rating,
+            MoveAnalysis.move_uci,
+            Game.played_at,
+        )
+        .outerjoin(
+            MoveAnalysis,
+            and_(
+                MoveAnalysis.game_id == Item.origin_game_id,
+                MoveAnalysis.ply == Item.origin_ply,
+            ),
+        )
+        .outerjoin(Game, Game.id == Item.origin_game_id)
+        .where(Item.id.in_(saved.item_ids))
+    )
     rows = {row.id: row for row in await conn.execute(statement)}
     items = [
         TodayItem.model_validate(
@@ -292,6 +310,12 @@ async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySessi
                     rows[item_id].themes,
                     rows[item_id].kind,
                 ),
+                "ghost": _ghost(
+                    rows[item_id].source,
+                    rows[item_id].move_uci,
+                    rows[item_id].solution_uci,
+                    rows[item_id].played_at,
+                ),
             }
         )
         for item_id, role in zip(saved.item_ids, saved.item_roles, strict=True)
@@ -299,3 +323,12 @@ async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySessi
     return TodaySession.model_validate(
         {"day": day, "session_id": saved.id, "status": saved.status, "items": items}
     )
+
+
+def _ghost(
+    source: str, move_uci: str | None, solution: list[str], played_at: datetime | None
+) -> dict[str, Any] | None:
+    """The item's game move and date, or None when there is nothing to show."""
+    if not has_ghost(source, move_uci, solution):
+        return None
+    return {"uci": move_uci, "played_at": played_at}

@@ -261,6 +261,15 @@
     height: 100%;
     pointer-events: none;
   }
+  /* D11: the game move as a faint piece. It fades in only when motion is allowed. */
+  .board-ghost {
+    opacity: 0.35;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .board-ghost {
+      animation: board-ghost-in 300ms ease-out backwards;
+    }
+  }
   .board-rank,
   .board-file {
     position: absolute;
@@ -445,5 +454,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .tomorrow-blur {
     animation: hz-in 400ms ease-out 300ms backwards;
+  }
+}
+
+/* Session board ghost (board.tsx, design row D11). */
+@keyframes board-ghost-in {
+  from {
+    opacity: 0;
   }
 }

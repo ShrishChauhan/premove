@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from test_games import account_of, add_game, upload_body
 from test_sessions_today import NOW, age_session, ready_user
 
+from premove.sessions.ghost import ghost_arm, ghost_props
 from premove.sessions.punish import punish_arm, punish_props
 from premove.sessions.router import utc_now
 
@@ -575,3 +576,108 @@ async def test_a_cached_today_still_carries_the_arm(
     cached = (await api.get("/sessions/today")).json()["items"]
 
     assert cached[0]["punish_arm"] == punish_arm(user_id, UUID(first[0]["item_id"]))
+
+
+# Ghost of your past move (D11)
+
+
+async def add_game_move(db: AsyncConnection, item_id: str, move_uci: str) -> None:
+    """Stores the game move at the item's origin ply."""
+    await db.execute(
+        text(
+            "INSERT INTO move_analysis (game_id, ply, epd, move_uci, best_move_uci, eval_cp,"
+            " classification, lines)"
+            " SELECT origin_game_id, origin_ply, epd, :move, solution_uci[1], 0, 'mistake',"
+            " '[]'::jsonb FROM items WHERE id = :id"
+        ),
+        {"move": move_uci, "id": item_id},
+    )
+
+
+async def other_move(db: AsyncConnection, item_id: str) -> str:
+    """A move unlike the item's answer. The format check is all the row needs."""
+    answer = (
+        await db.execute(text("SELECT solution_uci[1] FROM items WHERE id = :id"), {"id": item_id})
+    ).scalar_one()
+    return "a1a2" if answer != "a1a2" else "a2a3"
+
+
+async def ghost_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text(
+            "SELECT props FROM events WHERE user_id = :id AND name = 'ghost_move'"
+            " ORDER BY created_at"
+        ),
+        {"id": user_id},
+    )
+    return [row.props for row in result]
+
+
+async def test_a_correct_attempt_with_a_game_move_logs_its_ghost_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    await add_game_move(db, items[0], await other_move(db, items[0]))
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    arm = ghost_arm(user_id, UUID(items[0]))
+    assert await ghost_events(db, user_id) == [ghost_props(arm, UUID(session_id), UUID(items[0]))]
+
+
+async def test_a_wrong_attempt_logs_no_ghost_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    await add_game_move(db, items[0], await other_move(db, items[0]))
+
+    await api.post(
+        f"/sessions/{session_id}/attempts", json=attempt(items[0], correct=False, refutations=1)
+    )
+
+    assert await ghost_events(db, user_id) == []
+
+
+async def test_a_game_move_equal_to_the_answer_logs_no_ghost_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    answer = (
+        await db.execute(text("SELECT solution_uci[1] FROM items WHERE id = :id"), {"id": items[0]})
+    ).scalar_one()
+    await add_game_move(db, items[0], answer)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert await ghost_events(db, user_id) == []
+
+
+async def test_today_sends_the_game_move_in_the_ghost_arm_only(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await api.get("/sessions/today")).json()["items"]
+    assert all(item["ghost"] is None for item in first)
+    item_id = first[0]["item_id"]
+    await make_own_game(db, user_id, item_id)
+    move = await other_move(db, item_id)
+    await add_game_move(db, item_id, move)
+    today_cache.entries.clear()
+
+    items = (await api.get("/sessions/today")).json()["items"]
+
+    stored = today_cache.entries[user_id].items[0].ghost
+    assert stored is not None and stored.uci == move
+    if ghost_arm(user_id, UUID(item_id)) == "ghost":
+        assert items[0]["ghost"]["uci"] == move
+        assert items[0]["ghost"]["played_at"].startswith("2026-11-22")
+    else:
+        assert items[0]["ghost"] is None
+    assert all(item["ghost"] is None for item in items[1:])

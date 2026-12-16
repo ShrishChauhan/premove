@@ -304,6 +304,50 @@ FROM first_card f
 JOIN sessions s ON s.user_id = f.user_id
  AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
  AND s.scheduled_for BETWEEN f.day - 14 AND f.day + 14;
+
+**Ghost of your past move (D11):** after a correct answer on an own-game item, the ghost arm shows the move the user played in the game as a faint piece with the game's date. The none arm shows nothing. The arm hangs on the user and the item, salted apart from D3. Every correct attempt on an item whose game move differs from the answer writes one `ghost_move` event with its arm, in both arms. Arms mix inside a session. Within sessions with the same number of events, the number of ghosts is random. So the query groups sessions by events (1, 2, 3 or more) and compares sessions with one or more ghosts against sessions with none. Outcome: a session with an attempt on the next local day. Guard: the skip share of own-game items in the user's next session, the re-tests of game positions. Read a rise of 2 points or more in any group as a fail.
+
+```sql
+WITH exposed AS (
+  SELECT (e.props->>'session_id')::uuid AS session_id,
+         least(count(*), 3) AS stratum,
+         bool_or(e.props->>'arm' = 'ghost') AS any_ghost
+  FROM events e
+  WHERE e.name = 'ghost_move'
+  GROUP BY 1
+),
+per_session AS (
+  SELECT x.stratum, x.any_ghost,
+         EXISTS (
+           SELECT 1 FROM sessions n JOIN attempts a ON a.session_id = n.id
+           WHERE n.user_id = s.user_id AND n.guest_upload_id IS NULL
+             AND n.concept_key IS NULL
+             AND n.scheduled_for = s.scheduled_for + 1
+         ) AS returned,
+         nx.skip_share
+  FROM exposed x
+  JOIN sessions s ON s.id = x.session_id
+  LEFT JOIN LATERAL (
+    SELECT avg(a.skipped::int) AS skip_share
+    FROM attempts a JOIN items i ON i.id = a.item_id
+    WHERE i.source = 'user_game' AND a.session_id = (
+      SELECT n.id FROM sessions n
+      WHERE n.user_id = s.user_id AND n.guest_upload_id IS NULL
+        AND n.concept_key IS NULL
+        AND n.scheduled_for > s.scheduled_for
+      ORDER BY n.scheduled_for
+      LIMIT 1
+    )
+  ) nx ON true
+  WHERE s.scheduled_for < current_date - 1
+)
+SELECT stratum, any_ghost,
+       count(*) AS sessions,
+       round(avg(returned::int), 3) AS next_day_return,
+       round(avg(skip_share), 3) AS next_session_skip_share
+FROM per_session
+GROUP BY stratum, any_ghost
+ORDER BY stratum, any_ghost;
 ```
 
 ## Validation before building the full app
