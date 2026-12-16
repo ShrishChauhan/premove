@@ -45,6 +45,30 @@ class RuleQuote(BaseModel):
     saved_at: datetime
 
 
+class NameQuiz(BaseModel):
+    """Design row D21: "Which idea was it?" after a correct answer, name arm only."""
+
+    # The asked card, then the three chips in display order. The answer is one of them.
+    answer: str
+    choices: list[str]
+    # What the detector found, then what each wrong chip needs.
+    tell: str
+
+
+class NameBody(BaseModel):
+    """Body of `POST /sessions/{session_id}/name`: the chip the user picked (D21)."""
+
+    item_id: UUID
+    picked: str = Field(max_length=64)
+
+
+class NameResult(BaseModel):
+    """Answer of `POST /sessions/{session_id}/name`: whether the pick named the asked card."""
+
+    right: bool
+    concept_key: str
+
+
 class TodayItem(BaseModel):
     """One item of today's session, in play order."""
 
@@ -69,6 +93,8 @@ class TodayItem(BaseModel):
     # The route fills both, so cached entries get fresh values.
     rule_ask: str | None = None
     rule_quote: RuleQuote | None = None
+    # D21: the naming quiz, name arm inside the trial only. The route fills it.
+    name_quiz: NameQuiz | None = None
 
 
 class LeftOff(BaseModel):

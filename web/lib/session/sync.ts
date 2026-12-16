@@ -1,4 +1,4 @@
-import type { AttemptBody, CallOutcome } from "@/lib/session/api";
+import type { AttemptBody, CallOutcome, NameBody } from "@/lib/session/api";
 
 /** Waits before each retry of a failed call. After the last one the queue pauses. */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000];
@@ -14,6 +14,8 @@ export type SyncCalls = {
   start: () => Promise<CallOutcome>;
   attempt: (body: AttemptBody) => Promise<CallOutcome>;
   complete: () => Promise<CallOutcome>;
+  /** Design row D21: the idea named after a correct answer. Daily signed-in sessions only. */
+  name?: (body: NameBody) => Promise<CallOutcome>;
 };
 
 /** Options for `createSync`. */
@@ -29,6 +31,8 @@ export type Sync = {
   start: () => void;
   attempt: (body: AttemptBody) => void;
   complete: () => void;
+  /** Queues the named idea after its attempt. Does nothing without a `name` call. */
+  name: (body: NameBody) => void;
   /** Runs the failed call again, then the rest of the queue. Does nothing unless `failed`. */
   retry: () => void;
 };
@@ -101,6 +105,15 @@ export function createSync(calls: SyncCalls, options: SyncOptions = {}): Sync {
     start: () => add(calls.start),
     attempt: (body) => add(() => calls.attempt(body)),
     complete: () => add(calls.complete),
+    // The pick is optional, so a refused one is dropped and never stops the queue.
+    name: (body) => {
+      const call = calls.name;
+      if (!call) return;
+      add(async () => {
+        const result = await call(body);
+        return result === "refused" ? "ok" : result;
+      });
+    },
     retry: () => {
       if (state === "failed" && !running) void run();
     },

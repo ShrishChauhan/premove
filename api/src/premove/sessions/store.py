@@ -386,10 +386,15 @@ async def read_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID) 
 
 async def first_how_sure_day(conn: AsyncConnection, user_id: UUID) -> date | None:
     """The day of the user's first How sure? event (D20), the start of the trial."""
+    return await first_event_day(conn, user_id, HOW_SURE)
+
+
+async def first_event_day(conn: AsyncConnection, user_id: UUID, name: str) -> date | None:
+    """The `day` prop of the user's first event with this name. A trial starts there."""
     first = (
         await conn.execute(
             select(func.min(Event.props["day"].astext)).where(
-                Event.user_id == user_id, Event.name == HOW_SURE
+                Event.user_id == user_id, Event.name == name
             )
         )
     ).scalar_one()

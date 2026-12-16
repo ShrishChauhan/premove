@@ -6,6 +6,9 @@ export type TodaySession = components["schemas"]["TodaySession"];
 /** The result of one item, as `POST /sessions/{id}/attempts` takes it. */
 export type AttemptBody = components["schemas"]["AttemptBody"];
 
+/** The idea a user named after a correct answer, as `POST /sessions/{id}/name` takes it. */
+export type NameBody = components["schemas"]["NameBody"];
+
 /**
  * Today's session, or why there is none. `setup` means the user has not finished setup (409).
  */
@@ -115,6 +118,33 @@ export async function saveAttempt(
   const client = createApiClient(baseUrl, fetch);
   try {
     const { response } = await client.POST("/sessions/{session_id}/attempts", {
+      params: { path: { session_id: sessionId } },
+      body,
+    });
+    return outcome(response.status);
+  } catch {
+    return "error";
+  }
+}
+
+/**
+ * Calls `POST /sessions/{session_id}/name` (design row D21). A repeat answers as the first did.
+ *
+ * @param sessionId - The id from today's session.
+ * @param body - The item and the picked card.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @param baseUrl - API base URL. The `/api` rewrite by default.
+ * @returns The outcome. Never throws.
+ */
+export async function nameIdea(
+  sessionId: string,
+  body: NameBody,
+  fetch?: typeof globalThis.fetch,
+  baseUrl = "/api",
+): Promise<CallOutcome> {
+  const client = createApiClient(baseUrl, fetch);
+  try {
+    const { response } = await client.POST("/sessions/{session_id}/name", {
       params: { path: { session_id: sessionId } },
       body,
     });

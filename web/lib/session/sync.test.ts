@@ -71,6 +71,36 @@ describe("createSync", () => {
     expect(states).toEqual(["saving", "saved"]);
   });
 
+  it("runs a named idea after its attempt, and a refused one never stops the queue", async () => {
+    const { calls, log } = fakeCalls();
+    const name = vi.fn(async (): Promise<CallOutcome> => {
+      log.push("name");
+      return "refused";
+    });
+    const { sync, states } = setup({ ...calls, name } as typeof calls);
+
+    sync.start();
+    sync.attempt(body(1));
+    sync.name({ item_id: "item-1", picked: "fork" });
+    sync.attempt(body(2));
+    sync.complete();
+
+    await vi.waitFor(() => expect(last(states)).toBe("saved"));
+    expect(name).toHaveBeenCalledOnce();
+    expect(log).toEqual(["start", "attempt item-1", "name", "attempt item-2", "complete"]);
+  });
+
+  it("ignores a named idea without a name call", async () => {
+    const { calls, log } = fakeCalls();
+    const { sync, states } = setup(calls);
+
+    sync.start();
+    sync.name({ item_id: "item-1", picked: "fork" });
+
+    await vi.waitFor(() => expect(last(states)).toBe("saved"));
+    expect(log).toEqual(["start"]);
+  });
+
   it("runs one task at a time and never waits on a save", async () => {
     let finishStart: (outcome: CallOutcome) => void = () => {};
     const { calls, log } = fakeCalls();

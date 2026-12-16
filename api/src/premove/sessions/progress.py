@@ -5,7 +5,9 @@ so skipping cannot fill the Collection. A new attempt on an own-game item logs i
 in `events`. A new correct attempt on an item with a game move to show logs its D11 arm.
 A new correct attempt on a practised card offers its D17 rule prompt once, in either arm.
 The first completion of a daily session logs its D18 end card in `events`, inside the
-user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial. Each function runs inside the caller's transaction. Every query filters by
+user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial.
+In the D21 name arm, a played attempt does not unlock the asked card. A right name does.
+Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
 """
@@ -18,6 +20,7 @@ from sqlalchemy import Uuid, and_, any_, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.concepts import naming
 from premove.concepts.match import concepts_for
 from premove.concepts.rules import (
     PROMPT_EVENT,
@@ -35,8 +38,13 @@ from premove.sessions import end_card, how_sure
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
-from premove.sessions.schemas import AttemptBody
-from premove.sessions.store import first_how_sure_day, fresh_moves, save_own_item
+from premove.sessions.schemas import AttemptBody, NameBody, NameResult
+from premove.sessions.store import (
+    first_event_day,
+    first_how_sure_day,
+    fresh_moves,
+    save_own_item,
+)
 
 _LOGGED_ONLY = {"refutations", "punishments_found"}
 """Body fields that go to the `punish_first` event, not to `attempts`."""
@@ -52,6 +60,10 @@ class WrongStatus(Exception):
 
 class ItemNotInSession(Exception):
     """The attempt names an item the session does not hold."""
+
+
+class NotAChoice(Exception):
+    """The pick is not one of the item's D21 chips."""
 
 
 async def start_session(
@@ -158,10 +170,113 @@ async def save_attempt(
         props = ghost_props(arm, session_id, body.item_id)
         await conn.execute(insert(Event).values(user_id=user_id, name=GHOST_EVENT, props=props))
     keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
+    target = naming.name_target(keys)
+    name_arm = await _name_arm(conn, user_id, day) if is_daily and target else None
+    if name_arm is not None and target is not None:
+        await _log_seen(conn, user_id, session_id, body, day, name_arm, target)
     if not body.skipped:
-        await _unlock_concepts(conn, user_id, body.item_id, keys)
+        held = naming.held_back(name_arm, keys)
+        await _unlock_concepts(conn, user_id, body.item_id, [k for k in keys if k != held])
     await _log_rule(conn, user_id, session_id, body, keys)
     return True
+
+
+async def _name_arm(conn: AsyncConnection, user_id: UUID, day: date) -> naming.NameArm | None:
+    """The user's D21 arm on this local day, or None after the 21-day trial."""
+    first = await first_event_day(conn, user_id, naming.SEEN_EVENT)
+    return naming.name_arm(user_id) if naming.in_trial(first, day) else None
+
+
+async def _log_seen(
+    conn: AsyncConnection,
+    user_id: UUID,
+    session_id: UUID,
+    body: AttemptBody,
+    day: date,
+    arm: naming.NameArm,
+    key: str,
+) -> None:
+    """Writes `idea_seen`: the asked card, whether it was new to the user, and the result."""
+    met = await conn.execute(
+        select(UserConcept.concept_key).where(
+            UserConcept.user_id == user_id, UserConcept.concept_key == key
+        )
+    )
+    props = naming.name_props(arm, session_id, body.item_id, day, key)
+    props |= {"new": met.first() is None, "correct": body.correct, "skipped": body.skipped}
+    await conn.execute(insert(Event).values(user_id=user_id, name=naming.SEEN_EVENT, props=props))
+
+
+async def save_name(
+    conn: AsyncConnection, user_id: UUID, session_id: UUID, body: NameBody
+) -> NameResult:
+    """Saves the pick of a D21 quiz and logs `idea_named`. A right name meets the asked card.
+
+    The server works out the arm, the asked card and the chips again, so a client cannot meet
+    a card it did not name. A repeat for the item answers as the first did and logs nothing.
+
+    Raises:
+        SessionNotFound: The session is missing or another user's.
+        ItemNotInSession: The session does not hold `body.item_id`.
+        WrongStatus: A card session, the plain arm, after the trial, or no correct attempt.
+        NotAChoice: The pick is not one of the item's chips.
+    """
+    holds = literal(body.item_id, Uuid) == any_(Session.item_ids)
+    daily = and_(Session.guest_upload_id.is_(None), Session.concept_key.is_(None))
+    row = (
+        await conn.execute(
+            select(holds, Session.scheduled_for, daily).where(
+                Session.id == session_id, Session.user_id == user_id
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise SessionNotFound("Session not found")
+    holds_item, day, is_daily = row
+    if not holds_item:
+        raise ItemNotInSession("The item is not in this session.")
+    if not is_daily or await _name_arm(conn, user_id, day) != "name":
+        raise WrongStatus("This session does not ask for the idea.")
+    correct = (
+        await conn.execute(
+            select(Attempt.correct).where(
+                Attempt.session_id == session_id,
+                Attempt.item_id == body.item_id,
+                Attempt.user_id == user_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if not correct:
+        raise WrongStatus("Only a solved item asks for its idea.")
+    item = (
+        await conn.execute(
+            select(Item.epd, Item.solution_uci, Item.themes, Item.kind).where(
+                Item.id == body.item_id
+            )
+        )
+    ).one()
+    quiz = naming.quiz_of(body.item_id, concepts_for(*item))
+    if quiz is None or body.picked not in quiz.choices:
+        raise NotAChoice("The pick is not one of the chips.")
+    prior = (
+        await conn.execute(
+            select(Event.props["right"].as_boolean()).where(
+                Event.user_id == user_id,
+                Event.name == naming.NAMED_EVENT,
+                Event.props["session_id"].astext == str(session_id),
+                Event.props["item_id"].astext == str(body.item_id),
+            )
+        )
+    ).first()
+    if prior is not None:
+        return NameResult(right=bool(prior[0]), concept_key=quiz.answer)
+    right = body.picked == quiz.answer
+    props = naming.name_props("name", session_id, body.item_id, day, quiz.answer)
+    props |= {"picked": body.picked, "right": right}
+    await conn.execute(insert(Event).values(user_id=user_id, name=naming.NAMED_EVENT, props=props))
+    if right:
+        await _unlock_concepts(conn, user_id, body.item_id, [quiz.answer])
+    return NameResult(right=right, concept_key=quiz.answer)
 
 
 async def _log_rule(

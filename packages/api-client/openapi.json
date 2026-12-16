@@ -1579,6 +1579,73 @@
         ],
         "type": "string"
       },
+      "NameBody": {
+        "description": "Body of `POST /sessions/{session_id}/name`: the chip the user picked (D21).",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "picked": {
+            "maxLength": 64,
+            "title": "Picked",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "picked"
+        ],
+        "title": "NameBody",
+        "type": "object"
+      },
+      "NameQuiz": {
+        "description": "Design row D21: \"Which idea was it?\" after a correct answer, name arm only.",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "tell": {
+            "title": "Tell",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "choices",
+          "tell"
+        ],
+        "title": "NameQuiz",
+        "type": "object"
+      },
+      "NameResult": {
+        "description": "Answer of `POST /sessions/{session_id}/name`: whether the pick named the asked card.",
+        "properties": {
+          "concept_key": {
+            "title": "Concept Key",
+            "type": "string"
+          },
+          "right": {
+            "title": "Right",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "right",
+          "concept_key"
+        ],
+        "title": "NameResult",
+        "type": "object"
+      },
       "Outcome": {
         "enum": [
           "held",
@@ -2002,6 +2069,16 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StoredKind"
+          },
+          "name_quiz": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameQuiz"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "punish_arm": {
             "anyOf": [
@@ -3678,7 +3755,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {
@@ -3881,6 +3958,59 @@
           }
         },
         "summary": "Get End Card",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/name": {
+      "post": {
+        "description": "Save the idea the user named after a correct answer (design row D21).\n\nA right name meets the asked card. A repeat for the item answers as the first did.\n\nRaises:\n    HTTPException: 404 for a session that is not the user's. 409 for a card session,\n        the plain arm, after the trial, or an item with no correct attempt. 422 for an\n        item the session does not hold or a pick outside the chips.",
+        "operationId": "name_idea_sessions__session_id__name_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such session for this user"
+          },
+          "409": {
+            "description": "The item asks for no name"
+          },
+          "422": {
+            "description": "The item or the pick does not fit the session"
+          }
+        },
+        "summary": "Name Idea",
         "tags": [
           "sessions"
         ]
