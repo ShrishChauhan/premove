@@ -382,6 +382,22 @@ async def test_attempt_skipped_is_not_correct(db: AsyncConnection) -> None:
         await insert_attempt(db, user_id, session_id, item_id, skipped=True)
 
 
+async def test_attempt_confidence_is_sure_or_guess(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match="ck_attempts_confidence_known"):
+        await db.execute(
+            text(
+                "INSERT INTO attempts"
+                " (user_id, session_id, item_id, correct, hints_used, time_ms, confidence)"
+                " VALUES (:user_id, :session_id, :item_id, true, 0, 1000, 'certain')"
+            ),
+            {"user_id": user_id, "session_id": session_id, "item_id": item_id},
+        )
+
+
 async def test_attempt_skipped_defaults_to_false(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
     session_id = await insert_session(db, user_id)

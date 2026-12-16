@@ -34,6 +34,16 @@
       "AttemptBody": {
         "description": "The result of one item, sent when the item ends (solved or skipped).\n\n`correct` means the user solved the item with no wrong move and no hint, as Lichess\ncounts a hint as a failure. A skip is never correct.",
         "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "correct": {
             "title": "Correct",
             "type": "boolean"
@@ -82,6 +92,30 @@
           "time_ms"
         ],
         "title": "AttemptBody",
+        "type": "object"
+      },
+      "Calibration": {
+        "description": "Answer of `GET /sessions/calibration` (D20): unskipped answers with a confidence.",
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "sure": {
+            "title": "Sure",
+            "type": "integer"
+          },
+          "sure_right": {
+            "title": "Sure Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answers",
+          "sure",
+          "sure_right"
+        ],
+        "title": "Calibration",
         "type": "object"
       },
       "CardBody": {
@@ -664,6 +698,13 @@
         ],
         "title": "ConceptCollection",
         "type": "object"
+      },
+      "Confidence": {
+        "enum": [
+          "sure",
+          "guess"
+        ],
+        "type": "string"
       },
       "CpEval": {
         "additionalProperties": false,
@@ -1307,6 +1348,13 @@
         "title": "HealthStatus",
         "type": "object"
       },
+      "HowSureArm": {
+        "enum": [
+          "sure",
+          "plain"
+        ],
+        "type": "string"
+      },
       "ImportPlan": {
         "description": "What the browser asks Lichess or Chess.com for before an import upload.",
         "properties": {
@@ -1947,6 +1995,16 @@
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "how_sure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HowSureArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "items": {
             "items": {
@@ -3401,6 +3459,28 @@
         "summary": "Put Push Subscription"
       }
     },
+    "/sessions/calibration": {
+      "get": {
+        "description": "Return the user's How sure? answers (design row D20): all, sure, and sure and right.\n\nOnly unskipped attempts with a confidence count. The web shows the line after 20.",
+        "operationId": "get_calibration_sessions_calibration_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calibration"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Calibration",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
     "/sessions/card": {
       "post": {
         "description": "Return today's session of one card, 4 positions of its idea (design row D10).\n\nThe first call of the local day builds it: own-game positions first, then puzzles. A\nrepeat returns the same row in any status. `empty` means fewer than 4 positions. It is\nan extra session: start, attempts and complete use the routes below. Its completion is\none knight hop and writes no end card. Today's daily session does not change.\n\nRaises:\n    HTTPException: 404 for an unknown card, 409 when the user has not finished setup.",
@@ -3451,7 +3531,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

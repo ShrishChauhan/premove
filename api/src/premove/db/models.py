@@ -519,6 +519,8 @@ class Attempt(Base):
         CheckConstraint("time_ms >= 0", name="time_not_negative"),
         # A skip is never a solve.
         CheckConstraint("NOT (skipped AND correct)", name="skipped_not_correct"),
+        # Design row D20: how sure the first try was. NULL outside the sure arm.
+        CheckConstraint("confidence IN ('sure', 'guess')", name="confidence_known"),
         # One row per item per session. A retry of the same save inserts nothing.
         UniqueConstraint("session_id", "item_id"),
     )
@@ -534,6 +536,8 @@ class Attempt(Base):
     time_ms: Mapped[int]
     # The user chose to skip the item. A skip is left out of the rating estimate.
     skipped: Mapped[bool] = mapped_column(server_default=text("false"))
+    # `sure` or `guess` in the D20 sure arm inside its trial, else NULL. The return rule reads it.
+    confidence: Mapped[str | None]
     created_at: Mapped[datetime] = created_at()
 
 

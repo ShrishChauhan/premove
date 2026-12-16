@@ -101,6 +101,8 @@ export type SessionRunProps = {
   leftOff?: LeftOff | null;
   /** The intro heading. Today's session and its item count by default. */
   heading?: string;
+  /** Design row D20: the sure arm asks how sure each first try is. */
+  howSure?: boolean;
 };
 
 /**
@@ -147,9 +149,11 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * @param props.sessionId - The signed-in session id, for the end card.
  * @param props.leftOff - The last end card's position, when it opens this session.
  * @param props.heading - The intro heading, for a card session (design row D10).
+ * @param props.howSure - True in the D20 sure arm.
  */
 export function SessionRun(props: SessionRunProps) {
-  const { items, started, calls, signedIn, guestSite, sessionId, leftOff, heading } = props;
+  const { items, started, calls, signedIn, guestSite, sessionId, leftOff, heading, howSure } =
+    props;
   const [engine, setEngine] = useState<EngineState>({ status: "loading" });
   const [engineTry, setEngineTry] = useState(0);
   const [stage, setStage] = useState<Stage>("intro");
@@ -310,6 +314,7 @@ export function SessionRun(props: SessionRunProps) {
           key={item.item_id}
           item={item}
           engine={engine.engine}
+          howSure={howSure}
           onDone={(body, { dropped }) => {
             sync.current?.attempt(body);
             const { kind, role } = item;

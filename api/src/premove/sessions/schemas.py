@@ -23,6 +23,12 @@ type GhostArm = Literal["ghost", "none"]
 type EndArm = Literal["card", "plain"]
 """Design row D18: card shows the knight hop and tomorrow's position, plain does not."""
 
+type HowSureArm = Literal["sure", "plain"]
+"""Design row D20: sure asks "Play, sure" or "Play, guessing" before a first try."""
+
+type Confidence = Literal["sure", "guess"]
+"""How sure the user was of the first try of an item (D20)."""
+
 
 class GhostMove(BaseModel):
     """The move the user played in the game at this position, and when (D11)."""
@@ -72,6 +78,8 @@ class TodaySession(BaseModel):
     items: list[TodayItem]
     # Set while the first item is the last end card's position and still unplayed.
     left_off: LeftOff | None = None
+    # The D20 arm inside the user's 21-day trial. None outside it. The route sets it.
+    how_sure: HowSureArm | None = None
 
 
 class CardBody(BaseModel):
@@ -127,6 +135,8 @@ class AttemptBody(BaseModel):
     # Refutations shown after wrong moves, and punishments the user found first (D3).
     refutations: int = Field(default=0, ge=0, le=MAX_REFUTATIONS)
     punishments_found: int = Field(default=0, ge=0, le=MAX_REFUTATIONS)
+    # D20: how sure the first try was. Stored only in the sure arm inside the trial.
+    confidence: Confidence | None = None
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
@@ -134,6 +144,14 @@ class AttemptBody(BaseModel):
         if self.punishments_found > self.refutations:
             raise ValueError("Found punishments cannot outnumber refutations.")
         return self
+
+
+class Calibration(BaseModel):
+    """Answer of `GET /sessions/calibration` (D20): unskipped answers with a confidence."""
+
+    answers: int
+    sure: int
+    sure_right: int
 
 
 class SessionStatus(BaseModel):

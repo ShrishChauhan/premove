@@ -1,7 +1,8 @@
 from datetime import UTC, date, datetime
 from uuid import UUID
 
-from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
+from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns, return_after
+from premove.sessions.schemas import Confidence
 from premove.sessions.types import SolvedItem
 
 DAY = date(2026, 12, 14)
@@ -9,7 +10,14 @@ EPD = "8/8/8/8/8/1k6/8/1K6 w - -"
 
 
 def last(
-    n: int, day: int, *, hints_used: int = MOVE_STEP, skipped: bool = False, hour: int = 12
+    n: int,
+    day: int,
+    *,
+    hints_used: int = MOVE_STEP,
+    skipped: bool = False,
+    hour: int = 12,
+    correct: bool = False,
+    confidence: Confidence | None = None,
 ) -> LastAttempt:
     return LastAttempt(
         item_id=UUID(int=n),
@@ -19,6 +27,8 @@ def last(
         hints_used=hints_used,
         skipped=skipped,
         created_at=datetime(2026, 12, day, hour, tzinfo=UTC),
+        correct=correct,
+        confidence=confidence,
     )
 
 
@@ -49,3 +59,44 @@ def test_a_skip_does_not_return() -> None:
 def test_the_oldest_attempt_comes_first_ties_by_item_id() -> None:
     attempts = [last(3, 10), last(2, 8), last(4, 8), last(1, 11)]
     assert ids(due_returns(attempts, DAY)) == [2, 4, 3, 1]
+
+
+# Design row D20: confidence moves the return.
+
+
+def test_a_sure_miss_returns_7_days_later() -> None:
+    sure_miss = last(1, 7, hints_used=0, confidence="sure")
+    assert return_after(sure_miss) == 7
+    assert ids(due_returns([sure_miss], DAY)) == [1]
+    assert due_returns([last(1, 8, hints_used=0, confidence="sure")], DAY) == ()
+
+
+def test_a_sure_miss_at_step_3_still_waits_a_week() -> None:
+    assert return_after(last(1, 7, confidence="sure")) == 7
+
+
+def test_a_guessed_solve_returns_2_days_later() -> None:
+    guessed = last(1, 12, hints_used=0, correct=True, confidence="guess")
+    assert return_after(guessed) == 2
+    assert ids(due_returns([guessed], DAY)) == [1]
+    later = last(1, 13, hints_used=0, correct=True, confidence="guess")
+    assert due_returns([later], DAY) == ()
+
+
+def test_a_sure_solve_and_a_guessed_miss_do_not_return() -> None:
+    assert return_after(last(1, 1, hints_used=0, correct=True, confidence="sure")) is None
+    assert return_after(last(1, 1, hints_used=0, confidence="guess")) is None
+
+
+def test_a_skipped_sure_item_does_not_return() -> None:
+    assert return_after(last(1, 1, hints_used=0, skipped=True, confidence="sure")) is None
+
+
+def test_the_earliest_due_day_comes_first() -> None:
+    # Due on Dec 9 (sure miss on Dec 2), Dec 11 (step 3 on Dec 8), Dec 12 (guess on Dec 10).
+    attempts = [
+        last(3, 10, hints_used=0, correct=True, confidence="guess"),
+        last(2, 8),
+        last(1, 2, hints_used=0, confidence="sure"),
+    ]
+    assert ids(due_returns(attempts, DAY)) == [1, 2, 3]

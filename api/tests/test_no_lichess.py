@@ -122,6 +122,7 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ),
     ("GET", "/sessions/today"): Case(get("/sessions/today"), 200),
     ("GET", "/sessions/week"): Case(get("/sessions/week"), 200),
+    ("GET", "/sessions/calibration"): Case(get("/sessions/calibration"), 200),
     ("POST", "/sessions/card"): Case(post("/sessions/card", {"concept_key": "fork"}), 200),
     ("POST", "/sessions/{session_id}/start"): Case(post(f"/sessions/{SOME_ID}/start"), 404),
     ("POST", "/sessions/{session_id}/attempts"): Case(

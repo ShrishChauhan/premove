@@ -11,6 +11,8 @@ import { playUci, toFen } from "@/lib/session/position";
 import type { Fact, WhyCheck } from "@/lib/session/why";
 
 type TodayItem = components["schemas"]["TodayItem"];
+/** How sure the user was of the first try (design row D20). */
+export type Confidence = components["schemas"]["Confidence"];
 
 /** The item search: MultiPV lines in the item position, best first. */
 export type ItemSearch = {
@@ -77,6 +79,8 @@ export type PlayerState = {
   dropped: boolean;
   /** The move that solved an own-game item. The ghost phase shows it beside the game move. */
   played?: string;
+  /** D20 sure arm only: how sure the first try is. Unset in the plain arm. */
+  confidence?: Confidence;
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -93,7 +97,9 @@ export type PlayerAction =
   | { type: "pick"; uci: string }
   | { type: "why-ready"; check?: WhyCheck }
   | { type: "answer"; fact: Fact }
-  | { type: "next" };
+  | { type: "next" }
+  /** D20: "Play, sure" or "Play, guessing", before the first try. */
+  | { type: "confidence"; value: Confidence };
 
 /** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
 export type AttemptResult = {
@@ -104,6 +110,8 @@ export type AttemptResult = {
   dropped: boolean;
   refutations: number;
   punishments_found: number;
+  /** Set in the D20 sure arm only. */
+  confidence?: Confidence;
 };
 
 const MAX_HINTS = 3;
@@ -113,9 +121,10 @@ const DONE: Phase = { name: "done" };
  * Starts an item. It waits in `loading` for the item search.
  *
  * @param item - The item from today's session.
+ * @param howSure - True in the D20 sure arm. Which-blunder picks get no confidence.
  * @returns The state before any move.
  */
-export function initPlayer(item: TodayItem): PlayerState {
+export function initPlayer(item: TodayItem, howSure = false): PlayerState {
   const fen = toFen(item.epd);
   const mode: Mode =
     item.kind === "puzzle" ? "puzzle" : item.kind === "which_blunder" ? "pick" : "own";
@@ -134,6 +143,7 @@ export function initPlayer(item: TodayItem): PlayerState {
     punishmentsFound: 0,
     skipped: false,
     dropped: false,
+    ...(howSure && mode !== "pick" && { confidence: "sure" as const }),
   };
 }
 
@@ -216,8 +226,11 @@ function wrongMove(state: PlayerState, fen: string, lines: Line[]): PlayerState 
   const pv = best ? (best.pv ?? [best.uci]) : [];
   // Rule 11: on the close item, a wrong move counts as one hint.
   const close = state.item.role === "close";
-  const hintsUsed = close ? Math.min(MAX_HINTS, state.hintsUsed + 1) : state.hintsUsed;
+  let hintsUsed = close ? Math.min(MAX_HINTS, state.hintsUsed + 1) : state.hintsUsed;
   const wrongTries = state.wrongTries + 1;
+  // D20: a sure first miss asks the coach question, hint step 1, before the next try.
+  const sureMiss = state.confidence === "sure" && state.wrongTries === 0;
+  if (sureMiss) hintsUsed = Math.max(1, hintsUsed);
   // A wrong move that reaches step 2 starts the step 3 lock again.
   const stepTries = hintsUsed === 2 && state.hintsUsed !== 2 ? wrongTries : state.stepTries;
   // D3: the predict arm asks for the opponent's best reply before the line shows.
@@ -267,6 +280,21 @@ function onHint(state: PlayerState): PlayerState {
   return { ...state, hintsUsed, stepTries };
 }
 
+/**
+ * Tells whether the D20 toggle is open: sure arm, move phase, at the start, no try yet.
+ *
+ * @param state - The item now.
+ * @returns True while "Play, sure" and "Play, guessing" can change.
+ */
+export function canSetConfidence(state: PlayerState): boolean {
+  return (
+    state.confidence !== undefined &&
+    state.phase.name === "move" &&
+    state.wrongTries === 0 &&
+    state.fen === state.startFen
+  );
+}
+
 type Choose = Extract<Phase, { name: "choose" }>;
 
 function onPick(state: PlayerState, phase: Choose, uci: string): PlayerState {
@@ -286,6 +314,9 @@ function onPick(state: PlayerState, phase: Choose, uci: string): PlayerState {
  */
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
   const { phase } = state;
+  if (action.type === "confidence") {
+    return canSetConfidence(state) ? { ...state, confidence: action.value } : state;
+  }
   if (action.type === "skip") {
     const open = ["move", "threat-pending", "checking", "refutation", "choose"];
     if (state.item.role === "close" || !open.includes(phase.name)) return state;
@@ -378,5 +409,6 @@ export function attemptResult(state: PlayerState): AttemptResult {
     dropped,
     refutations,
     punishments_found: punishmentsFound,
+    ...(state.confidence && { confidence: state.confidence }),
   };
 }

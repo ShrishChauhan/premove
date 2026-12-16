@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   attemptResult,
+  canSetConfidence,
   hintText,
   initPlayer,
   markedSquares,
@@ -546,3 +547,58 @@ describe("why check", () => {
 function toOther(fen: string): string {
   return fen.replace(" w ", " b ");
 }
+
+describe("how sure", () => {
+  const sure = (fields: Partial<TodayItem>, lines: Line[]) =>
+    run(initPlayer(item(fields), true), searched(lines));
+  const GUESS: PlayerAction = { type: "confidence", value: "guess" };
+  const worse = (state: PlayerState) =>
+    run(state, move("f2f3"), after(START_FEN, "f2f3", [line(cp(-300), ["e7e5", "g2g4"])]));
+
+  it("starts on sure in the sure arm and on nothing in the plain arm", () => {
+    expect(sure({}, START_LINES).confidence).toBe("sure");
+    expect(playing({}, START_LINES).confidence).toBeUndefined();
+    expect(canSetConfidence(playing({}, START_LINES))).toBe(false);
+    expect(run(playing({}, START_LINES), GUESS).confidence).toBeUndefined();
+  });
+
+  it("gives a which-blunder pick no toggle", () => {
+    const state = sure({ kind: "which_blunder", solution_uci: ["g1f3"] }, START_LINES);
+    expect(state.confidence).toBeUndefined();
+  });
+
+  it("takes a guess before the first try and carries it in the result", () => {
+    const state = run(sure({}, START_LINES), GUESS);
+    expect(canSetConfidence(state)).toBe(true);
+    const done = run(state, move("e2e4"));
+    expect(attemptResult(done)).toMatchObject({ correct: true, confidence: "guess" });
+  });
+
+  it("closes the toggle after the first try", () => {
+    const state = worse(sure({}, START_LINES));
+    expect(canSetConfidence(state)).toBe(false);
+    expect(run(state, GUESS)).toBe(state);
+    expect(attemptResult(state).confidence).toBe("sure");
+  });
+
+  it("closes the toggle after a right first move of a puzzle", () => {
+    const state = run(
+      sure({ kind: "puzzle", epd: PUZZLE, solution_uci: PUZZLE_LINE }, []),
+      move("e2e8"),
+    );
+    expect(state.phase).toEqual({ name: "move" });
+    expect(canSetConfidence(state)).toBe(false);
+  });
+
+  it("asks the coach question after a sure first miss", () => {
+    const state = worse(sure({}, START_LINES));
+    expect(state.hintsUsed).toBe(1);
+    expect(run(state, { type: "retry" }).phase).toEqual({ name: "threat-pending" });
+  });
+
+  it("gives a guessed miss no question, on any try", () => {
+    expect(worse(run(sure({}, START_LINES), GUESS)).hintsUsed).toBe(0);
+    const second = run(worse(run(sure({}, START_LINES), GUESS)), { type: "retry" });
+    expect(worse(second).hintsUsed).toBe(0);
+  });
+});
