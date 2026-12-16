@@ -226,8 +226,10 @@ export function SessionRun(props: SessionRunProps) {
   }
 
   // Records the concepts of a played item and returns its new cards. A skip meets nothing.
-  function meet(keys: string[]): Card[] {
+  // `held` is the D21 asked card, met only when named right. Guest items carry no keys.
+  function meet(all: string[], held?: string): Card[] {
     if (!library) return [];
+    const keys = all.filter((key) => key !== held);
     const fresh = newCards(keys, library, known.current);
     for (const card of fresh) known.current.add(card.key);
     setMet((list) => [...new Set([...list, ...keys.filter((key) => library.has(key))])]);
@@ -362,8 +364,7 @@ export function SessionRun(props: SessionRunProps) {
             const { correct, skipped } = body;
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);
             // The D21 name arm holds back the asked card until a right name.
-            const held = item.name_quiz?.answer;
-            const fresh = skipped ? [] : meet(item.concepts.filter((key) => key !== held));
+            const fresh = skipped ? [] : meet(item.concepts, item.name_quiz?.answer);
             const titles = library && new Map([...library].map(([key, c]) => [key, c.title]));
             const ask = skipped || dropped ? undefined : nameStep(item, correct, titles);
             const step = skipped || dropped ? undefined : ruleStep(item, correct, asked.current);
