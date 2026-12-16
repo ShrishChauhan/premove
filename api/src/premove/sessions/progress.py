@@ -40,6 +40,7 @@ from premove.sessions import end_card, how_sure, item_rating, success_target, wh
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
+from premove.sessions.retest_store import record_try
 from premove.sessions.schemas import AttemptBody, EndRating, NameBody, NameResult
 from premove.sessions.store import (
     first_event_day,
@@ -111,6 +112,7 @@ async def save_attempt(
     stored by the arm the server computes. The user's first rated attempt at an item moves
     the user's and the item's Elo ratings (row G8). In a daily session it writes one
     `success_target` event with the user's arm and the predicted success before the update.
+    The same first rated try opens or reviews the retest cards of its themes (row G9).
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -174,6 +176,7 @@ async def save_attempt(
     ).one()
     if item_rating.is_rated(body.skipped, body.worked):
         chance = await item_rating.rate_attempt(conn, user_id, body.item_id, body.correct)
+        await record_try(conn, user_id, body.item_id, body.correct, body.time_ms, day)
         if is_daily and chance is not None:
             props = success_target.success_props(
                 user_id, session_id, body.item_id, day, chance, body.correct

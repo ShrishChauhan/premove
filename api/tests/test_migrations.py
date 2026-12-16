@@ -44,6 +44,7 @@ TABLES = {
     "reminder_choices",
     "game_seams",
     "puzzle_keys",
+    "retest_cards",
 }
 
 
