@@ -444,7 +444,10 @@ function card(key: string, unlocked: boolean): Card {
 // The player knows open-center. Fork and pin are new.
 function library() {
   const cards = [card("open-center", true), card("fork", false), card("pin", false)];
-  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection: { categories: [], cards } });
+  vi.mocked(getCollection).mockResolvedValue({
+    ok: true,
+    collection: { categories: [], cards, lead: null },
+  });
 }
 
 function conceptToday(first: string[], second: string[]) {

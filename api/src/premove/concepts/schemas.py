@@ -80,3 +80,5 @@ class ConceptCollection(BaseModel):
 
     categories: list[CategoryCount]
     cards: list[ConceptCard]
+    # The card of Today's start moment, shown first (design row D24). Null at 5 or more games.
+    lead: str | None

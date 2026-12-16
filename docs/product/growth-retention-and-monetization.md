@@ -609,6 +609,32 @@ GROUP BY arm
 ORDER BY arm;
 ```
 
+**Thin data feels like a start (D24):** with under 5 imported games, Today leads with one certified moment, the bank positions and a 5-step bar. The first start writes one `thin_start` event with `games`. The first start with a moment writes one more with `concept_key`. A user with any `thin_start` row is in the cohort. No arm: the row asks for logging only. Compare the cohort with users who never saw the start. Count only users whose first completed daily session is 8 or more days old. Second-session rate: the share with 2 or more completed daily sessions. First-week return: the share with a completed daily session 1 to 7 days after the first.
+
+```sql
+WITH firsts AS (
+  SELECT user_id, min(scheduled_for) AS first_day, count(*) AS sessions
+  FROM sessions
+  WHERE status = 'completed' AND guest_upload_id IS NULL AND concept_key IS NULL
+  GROUP BY user_id
+  HAVING min(scheduled_for) + 8 <= current_date
+)
+SELECT EXISTS (
+         SELECT 1 FROM events e WHERE e.user_id = f.user_id AND e.name = 'thin_start'
+       ) AS thin,
+       count(*) AS users,
+       round(avg((f.sessions >= 2)::int), 3) AS second_session,
+       round(avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN f.first_day + 1 AND f.first_day + 7
+       ))::int), 3) AS first_week_return
+FROM firsts f
+GROUP BY 1
+ORDER BY 1;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

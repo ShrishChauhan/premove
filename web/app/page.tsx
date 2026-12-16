@@ -10,6 +10,7 @@ import { GuestUpload } from "@/app/guest-upload";
 import { Horizon } from "@/app/horizon";
 import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
+import { ThinStart } from "@/app/thin-start";
 import { TodayFocus } from "@/app/today-focus";
 import { WeekJourney } from "@/app/week-journey";
 import { getLinkedAccounts } from "@/lib/auth/linked";
@@ -80,6 +81,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       )}
       <GuestUpload />
       <AnalyzeOnOpen />
+      <ThinStart />
       <GameReceipt />
       <TodayFocus />
       <FocusLink>

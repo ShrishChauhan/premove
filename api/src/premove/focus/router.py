@@ -1,4 +1,4 @@
-"""Focus routes: home status, check-in turns, the agreed focus, today's focus and the receipt."""
+"""Focus routes: home status, check-in, the agreed focus, today's focus, receipt and start."""
 
 from dataclasses import replace
 
@@ -8,7 +8,7 @@ from premove.auth.dependencies import CurrentUser
 from premove.db.session import Db
 from premove.focus.checkin import check_in
 from premove.focus.proposal import evidence, source_for
-from premove.focus.receipt import build_receipt
+from premove.focus.receipt import Receipt, build_receipt
 from premove.focus.schemas import (
     CheckInAnswer,
     FocusActive,
@@ -19,9 +19,12 @@ from premove.focus.schemas import (
     FocusStatus,
     GameReceipt,
     ReceiptAnswer,
+    StartAnswer,
+    ThinStart,
     TodayFocus,
     TodayFocusAnswer,
 )
+from premove.focus.start import START_CARD, start_bar, start_moment
 from premove.focus.store import (
     FocusRow,
     OfferRow,
@@ -30,11 +33,15 @@ from premove.focus.store import (
     day_offer,
     first_offer_day,
     focus_status,
+    imported_games,
     insert_focus,
     insert_offer,
+    log_start,
+    meet_start_card,
     read_timezone,
     receipt_moves,
     session_started,
+    start_moves,
 )
 from premove.focus.templates import LABELS, confirm_text, receipt_text, sample_text
 from premove.focus.today import assign_arm, in_trial, today_offer
@@ -227,21 +234,47 @@ async def get_receipt(user: CurrentUser, db: Db) -> ReceiptAnswer:
     when none of them has a moment. Needs no setup: no local day is involved.
     """
     receipt = build_receipt(await receipt_moves(db, user.user_id))
-    if receipt is None:
-        return ReceiptAnswer(receipt=None)
-    shown = receipt.shown
-    return ReceiptAnswer(
-        receipt=GameReceipt(
-            played_at=shown.move.played_at,
-            speed=shown.move.speed,
-            color=shown.color,
-            outcome=shown.outcome,
-            move_number=shown.move_number,
-            move_uci=shown.move.move_uci,
-            fen=shown.fen_after,
-            text=receipt_text(shown),
-            sample=sample_text(receipt.games, receipt.came_up, receipt.held),
+    return ReceiptAnswer(receipt=None if receipt is None else _receipt(receipt))
+
+
+@router.get("/start")
+async def get_start(user: CurrentUser, db: Db) -> StartAnswer:
+    """Return Today's start for a user with under 5 imported games (design row D24).
+
+    Null at 5 or more games. Else the bar and the certified moment Today leads with, from
+    the newest analyzed games. A shown moment meets its card in Collection. The first start
+    logs `thin_start`, and so does the first one with a moment. Needs no setup.
+    """
+    games = await imported_games(db, user.user_id)
+    bar = start_bar(games)
+    if bar is None:
+        return StartAnswer(start=None)
+    start = start_moment(await start_moves(db, user.user_id))
+    if start is not None:
+        await meet_start_card(db, user.user_id)
+    await log_start(db, user.user_id, games, None if start is None else START_CARD)
+    return StartAnswer(
+        start=ThinStart(
+            games=bar.games,
+            left=bar.left,
+            bar=bar.text,
+            moment=None if start is None else _receipt(start),
         )
+    )
+
+
+def _receipt(receipt: Receipt) -> GameReceipt:
+    shown = receipt.shown
+    return GameReceipt(
+        played_at=shown.move.played_at,
+        speed=shown.move.speed,
+        color=shown.color,
+        outcome=shown.outcome,
+        move_number=shown.move_number,
+        move_uci=shown.move.move_uci,
+        fen=shown.fen_after,
+        text=receipt_text(shown),
+        sample=sample_text(receipt.games, receipt.came_up, receipt.held),
     )
 
 

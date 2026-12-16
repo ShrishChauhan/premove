@@ -23,6 +23,7 @@ from premove.concepts.schemas import (
 from premove.concepts.store import rated_held_moments, solve_days
 from premove.db.models import Concept, UserConcept
 from premove.db.session import Db
+from premove.focus.store import start_lead
 from premove.focus.templates import receipt_text
 from premove.profile.router import LimitedBodyRoute
 from premove_chess.themes import puzzle_start
@@ -39,7 +40,8 @@ async def get_concepts(user: CurrentUser, db: Db) -> ConceptCollection:
 
     A card unlocks when the user plays an item that shows it. Endgame has no cards yet,
     so it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only
-    held moments in rated games after the card was met reach the top step.
+    held moments in rated games after the card was met reach the top step. `lead` names the
+    card of Today's start moment while the user has under 5 games (design row D24).
     """
     statement = select(
         Concept.key,
@@ -95,7 +97,8 @@ async def get_concepts(user: CurrentUser, db: Db) -> ConceptCollection:
         )
         for category in CATEGORIES
     ]
-    return ConceptCollection(categories=categories, cards=cards)
+    lead = await start_lead(db, user.user_id)
+    return ConceptCollection(categories=categories, cards=cards, lead=lead)
 
 
 @router.put(
