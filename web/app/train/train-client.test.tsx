@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getCollection).mockResolvedValue({
     ok: true,
-    collection: { categories: [], cards: [FORK] },
+    collection: { categories: [], cards: [FORK], lead: null },
   });
 });
 

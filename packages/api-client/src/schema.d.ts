@@ -155,7 +155,8 @@ export interface paths {
          *
          *     A card unlocks when the user plays an item that shows it. Endgame has no cards yet,
          *     so it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only
-         *     held moments in rated games after the card was met reach the top step.
+         *     held moments in rated games after the card was met reach the top step. `lead` names the
+         *     card of Today's start moment while the user has under 5 games (design row D24).
          */
         get: operations["get_concepts_concepts_get"];
         put?: never;
@@ -267,6 +268,30 @@ export interface paths {
          *     when none of them has a moment. Needs no setup: no local day is involved.
          */
         get: operations["get_receipt_focus_receipt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/focus/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Start
+         * @description Return Today's start for a user with under 5 imported games (design row D24).
+         *
+         *     Null at 5 or more games. Else the bar and the certified moment Today leads with, from
+         *     the newest analyzed games. A shown moment meets its card in Collection. The first start
+         *     logs `thin_start`, and so does the first one with a moment. Needs no setup.
+         */
+        get: operations["get_start_focus_start_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1269,6 +1294,8 @@ export interface components {
             cards: components["schemas"]["ConceptCard"][];
             /** Categories */
             categories: components["schemas"]["CategoryCount"][];
+            /** Lead */
+            lead: string | null;
         };
         /** @enum {string} */
         Confidence: "sure" | "guess";
@@ -1980,6 +2007,13 @@ export interface components {
         /** @enum {string} */
         Source: "user_game" | "lichess_puzzle";
         SquareName: string;
+        /**
+         * StartAnswer
+         * @description Answer of `GET /focus/start`. `start` is null at 5 or more imported games.
+         */
+        StartAnswer: {
+            start: components["schemas"]["ThinStart"] | null;
+        };
         /** @enum {string} */
         State: "propose" | "ask";
         /** @enum {string} */
@@ -1998,6 +2032,22 @@ export interface components {
             seams: components["schemas"]["Seam"][];
             /** Shown */
             shown: boolean;
+        };
+        /**
+         * ThinStart
+         * @description Today for a user with under 5 imported games (design row D24).
+         *
+         *     `moment` is the certified moment Today leads with, null when no game shows one yet.
+         *     `bar` is the line under the 5-step bar, such as "3 more games and they lead every session."
+         */
+        ThinStart: {
+            /** Bar */
+            bar: string;
+            /** Games */
+            games: number;
+            /** Left */
+            left: number;
+            moment: components["schemas"]["GameReceipt"] | null;
         };
         /** @enum {string} */
         TimeUse: "rushed-critical" | "slow-flexible";
@@ -2586,6 +2636,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptAnswer"];
+                };
+            };
+        };
+    };
+    get_start_focus_start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartAnswer"];
                 };
             };
         };

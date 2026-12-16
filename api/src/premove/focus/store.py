@@ -1,11 +1,11 @@
-"""The focus store: home status, timezone, agreed focus rows, today's offer and receipt moves.
+"""The focus store: home status, timezone, focus rows, today's offer, receipt moves and the start.
 
 Each function runs inside the caller's transaction. The active rule matches
 `sessions.store.active_focus`: the newest agreed row that covers the day.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal, cast
 from uuid import UUID
 
@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import (
+    Event,
     FocusOffer,
     Game,
     LinkedAccount,
@@ -34,11 +35,13 @@ from premove.db.models import (
     TrainingSession,
     TrainingSettings,
     User,
+    UserConcept,
     UserFocus,
 )
 from premove.focus.proposal import FocusSource
 from premove.focus.receipt import ReceiptMove
 from premove.focus.schemas import FocusActive, FocusStatus
+from premove.focus.start import START_CARD, START_EVENT, THIN_GAMES
 from premove.focus.templates import LABELS
 from premove.focus.today import Arm, TodayOffer
 from premove.sessions.today import SetupMissing, unstarted
@@ -303,6 +306,60 @@ async def seam_moves(
     Seams (design row D22) read Held moments from good moves and Not yet moments from the rest.
     """
     return await _owner_moves(conn, user_id, after, limit, grade="good" if good else "not_good")
+
+
+async def imported_games(conn: AsyncConnection, user_id: UUID) -> int:
+    """The user's imported games, analyzed or not, counted up to `THIN_GAMES`."""
+    mine = (
+        select(Game.id)
+        .join(LinkedAccount, LinkedAccount.id == Game.linked_account_id)
+        .where(LinkedAccount.user_id == user_id)
+        .limit(THIN_GAMES)
+        .subquery()
+    )
+    games: int = (await conn.execute(select(func.count()).select_from(mine))).scalar_one()
+    return games
+
+
+async def start_moves(conn: AsyncConnection, user_id: UUID) -> list[ReceiptMove]:
+    """The owner's moves in the newest analyzed games, for the start (design row D24)."""
+    return await _owner_moves(conn, user_id, datetime(1970, 1, 1, tzinfo=UTC), THIN_GAMES)
+
+
+async def meet_start_card(conn: AsyncConnection, user_id: UUID) -> None:
+    """Records the start moment's card as met. A known card stays as it is."""
+    await conn.execute(
+        pg_insert(UserConcept)
+        .values(user_id=user_id, concept_key=START_CARD, item_id=None)
+        .on_conflict_do_nothing(index_elements=[UserConcept.user_id, UserConcept.concept_key])
+    )
+
+
+async def log_start(
+    conn: AsyncConnection, user_id: UUID, games: int, concept_key: str | None
+) -> None:
+    """Writes `thin_start` once per user and card key. No key marks the first start."""
+    key = Event.props["concept_key"].astext
+    known = exists().where(
+        Event.user_id == user_id,
+        Event.name == START_EVENT,
+        key.is_(None) if concept_key is None else key == concept_key,
+    )
+    props = {"games": games, "concept_key": concept_key}
+    if not (await conn.execute(select(known))).scalar_one():
+        await conn.execute(insert(Event).values(user_id=user_id, name=START_EVENT, props=props))
+
+
+async def start_lead(conn: AsyncConnection, user_id: UUID) -> str | None:
+    """The Collection lead card: the start moment's card while the user has under 5 games."""
+    shown = exists().where(
+        Event.user_id == user_id,
+        Event.name == START_EVENT,
+        Event.props["concept_key"].astext == START_CARD,
+    )
+    if not (await conn.execute(select(shown))).scalar_one():
+        return None
+    return START_CARD if await imported_games(conn, user_id) < THIN_GAMES else None
 
 
 async def game_keys(conn: AsyncConnection, user_id: UUID, game_ids: list[UUID]) -> dict[UUID, str]:

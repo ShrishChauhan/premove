@@ -28,8 +28,9 @@ function times(n: number): string {
 /**
  * What the card proves, as its first line (design row D9). Null while it is locked.
  * @param card The card to describe.
+ * @param lead The card leads Collection: Today's start met it in a game (design row D24).
  */
-export function proofLine(card: Card): string | null {
+export function proofLine(card: Card, lead = false): string | null {
   if (card.step === "seen") {
     const games = card.moments.length === 1 ? "a rated game" : "rated games";
     return `Seen in your games: held ${times(card.moments.length)} in ${games}.`;
@@ -37,7 +38,7 @@ export function proofLine(card: Card): string | null {
   if (card.step === "practised") {
     return `Practised: solved ${times(card.solves)} on ${card.solve_days} days.`;
   }
-  if (card.step === "met") return "Met in a session.";
+  if (card.step === "met") return lead ? "Met in your games." : "Met in a session.";
   return null;
 }
 
@@ -45,7 +46,7 @@ export function proofLine(card: Card): string | null {
 // with its proof, then its ladder. Only a card seen in your games gets the accent edge.
 // A met card links to its card session (design row D10). A saved rule shows as the
 // player's own words, with its date (design row D17).
-function CardEntry({ card }: { card: Card }) {
+function CardEntry({ card, lead = false }: { card: Card; lead?: boolean }) {
   const id = `card-${card.key}`;
   const steps = card.game_step ? STEPS : STEPS.slice(0, 2);
   return (
@@ -54,7 +55,7 @@ function CardEntry({ card }: { card: Card }) {
       {!card.unlocked && <p>Locked</p>}
       {card.step && (
         <>
-          <p>{proofLine(card)}</p>
+          <p>{proofLine(card, lead)}</p>
           <ol aria-label="Ladder">
             {steps.map(({ step, label }) => {
               const done = card.reached.includes(step);
@@ -99,6 +100,8 @@ function CardEntry({ card }: { card: Card }) {
 /**
  * Loads the player's collection and lists it: per category its name and unlocked over
  * available, then its cards. A category with no cards is hidden: the user cannot fill it yet.
+ * Under 5 games, the card of Today's start moment comes first, under "From your games", and
+ * leaves its category list (design row D24).
  */
 export function CollectionClient() {
   const [result, setResult] = useState<CollectionResult | "loading">("loading");
@@ -138,15 +141,24 @@ export function CollectionClient() {
     );
   }
 
-  const { categories, cards } = result.collection;
+  const { categories, cards, lead } = result.collection;
+  const leadCard = cards.find((card) => card.key === lead && card.unlocked);
   return (
     <>
       <h1>Collection</h1>
+      {leadCard && (
+        <section aria-labelledby="lead-card">
+          <h2 id="lead-card">From your games</h2>
+          <CardEntry card={leadCard} lead />
+        </section>
+      )}
       {categories
         .filter(({ available }) => available > 0)
         .map(({ category, unlocked, available }) => {
           const id = `category-${category}`;
-          const inCategory = cards.filter((card) => card.category === category);
+          const inCategory = cards.filter(
+            (card) => card.category === category && card !== leadCard,
+          );
           return (
             <section key={category} aria-labelledby={id}>
               <h2 id={id}>{CATEGORY_LABELS[category]}</h2>

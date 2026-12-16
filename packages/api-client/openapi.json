@@ -730,11 +730,23 @@
             },
             "title": "Categories",
             "type": "array"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead"
           }
         },
         "required": [
           "categories",
-          "cards"
+          "cards",
+          "lead"
         ],
         "title": "ConceptCollection",
         "type": "object"
@@ -2155,6 +2167,26 @@
         "pattern": "^[a-h][1-8]$",
         "type": "string"
       },
+      "StartAnswer": {
+        "description": "Answer of `GET /focus/start`. `start` is null at 5 or more imported games.",
+        "properties": {
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThinStart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "title": "StartAnswer",
+        "type": "object"
+      },
       "State": {
         "enum": [
           "propose",
@@ -2200,6 +2232,41 @@
           "seams"
         ],
         "title": "StripsAnswer",
+        "type": "object"
+      },
+      "ThinStart": {
+        "description": "Today for a user with under 5 imported games (design row D24).\n\n`moment` is the certified moment Today leads with, null when no game shows one yet.\n`bar` is the line under the 5-step bar, such as \"3 more games and they lead every session.\"",
+        "properties": {
+          "bar": {
+            "title": "Bar",
+            "type": "string"
+          },
+          "games": {
+            "title": "Games",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "games",
+          "left",
+          "bar",
+          "moment"
+        ],
+        "title": "ThinStart",
         "type": "object"
       },
       "TimeUse": {
@@ -3087,7 +3154,7 @@
     },
     "/concepts": {
       "get": {
-        "description": "Return every card in the library, the user's unlocks and counts per category.\n\nA card unlocks when the user plays an item that shows it. Endgame has no cards yet,\nso it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only\nheld moments in rated games after the card was met reach the top step.",
+        "description": "Return every card in the library, the user's unlocks and counts per category.\n\nA card unlocks when the user plays an item that shows it. Endgame has no cards yet,\nso it counts 0 of 0. Each met card carries its ladder step (`concepts.ladder`). Only\nheld moments in rated games after the card was met reach the top step. `lead` names the\ncard of Today's start moment while the user has under 5 games (design row D24).",
         "operationId": "get_concepts_concepts_get",
         "responses": {
           "200": {
@@ -3280,6 +3347,28 @@
           }
         },
         "summary": "Get Receipt",
+        "tags": [
+          "focus"
+        ]
+      }
+    },
+    "/focus/start": {
+      "get": {
+        "description": "Return Today's start for a user with under 5 imported games (design row D24).\n\nNull at 5 or more games. Else the bar and the certified moment Today leads with, from\nthe newest analyzed games. A shown moment meets its card in Collection. The first start\nlogs `thin_start`, and so does the first one with a moment. Needs no setup.",
+        "operationId": "get_start_focus_start_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Start",
         "tags": [
           "focus"
         ]

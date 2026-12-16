@@ -48,6 +48,7 @@ const COLLECTION: Collection = {
     card("pin"),
     card("open-center", { category: "middlegame" }),
   ],
+  lead: null,
 };
 
 test("shows unlocked over available per category and each card", async () => {
@@ -94,6 +95,7 @@ const MOMENT = {
 };
 
 const LADDER: Collection = {
+  lead: null,
   categories: [{ category: "tactics", unlocked: 3, available: 3 }],
   cards: [
     card("fork", { unlocked: true, step: "met", reached: ["met"], solves: 1, solve_days: 1 }),
@@ -197,4 +199,24 @@ test("a failed load offers a retry", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("region", { name: "Tactics" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Home" }).getAttribute("href")).toBe("/");
+});
+
+test("under 5 games the start moment's card comes first, met in your games", async () => {
+  const hanging = card("hanging-piece", {
+    unlocked: true,
+    step: "met",
+    reached: ["met"],
+    game_step: true,
+  });
+  const collection = { ...COLLECTION, cards: [...COLLECTION.cards, hanging], lead: hanging.key };
+  vi.mocked(getCollection).mockResolvedValue({ ok: true, collection });
+  render(<CollectionClient />);
+
+  const lead = await screen.findByRole("region", { name: "From your games" });
+  const first = screen.getAllByRole("article")[0];
+  expect(first?.getAttribute("aria-labelledby")).toBe("card-hanging-piece");
+  expect(within(lead).getByText("Met in your games.")).toBeTruthy();
+  const tactics = screen.getByRole("region", { name: "Tactics" });
+  expect(within(tactics).queryByRole("article", { name: "Title hanging-piece" })).toBeNull();
+  expect(document.body.textContent).not.toMatch(/enough/i);
 });
