@@ -638,7 +638,8 @@ export interface paths {
          *     A cached entry for the same local day answers with no session query. The empty
          *     case is not cached, so the next open after an import builds. The entry is stored
          *     in a background task, which runs after `get_db` commits the row. Own-game items carry
-         *     their D3 arm, set here so cached entries get it too.
+         *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
+         *     none-arm items.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -1261,6 +1262,19 @@ export interface components {
             text: string;
         };
         /**
+         * GhostMove
+         * @description The move the user played in the game at this position, and when (D11).
+         */
+        GhostMove: {
+            /**
+             * Played At
+             * Format: date-time
+             */
+            played_at: string;
+            /** Uci */
+            uci: string;
+        };
+        /**
          * GuestAttempt
          * @description One try at one item of the guest's first session. Built in the browser.
          *
@@ -1640,6 +1654,7 @@ export interface components {
             concepts: string[];
             /** Epd */
             epd: string;
+            ghost?: components["schemas"]["GhostMove"] | null;
             /**
              * Item Id
              * Format: uuid

@@ -2,8 +2,9 @@
 
 A played attempt, solved or not, unlocks the item's concept cards. A skip unlocks nothing,
 so skipping cannot fill the Collection. A new attempt on an own-game item logs its D3 arm
-in `events`. The first completion of a daily session logs its D18 end card in `events`,
-inside the user's 14-day trial. Each function runs inside the caller's transaction. Every query filters by
+in `events`. A new correct attempt on an item with a game move to show logs its D11 arm.
+The first completion of a daily session logs its D18 end card in `events`, inside the
+user's 14-day trial. Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
 """
@@ -12,14 +13,16 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import Uuid, any_, func, literal, select, update
+from sqlalchemy import Uuid, and_, any_, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
-from premove.db.models import Attempt, Event, Item, UserConcept
+from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
 from premove.sessions import end_card
+from premove.sessions.ghost import EVENT as GHOST_EVENT
+from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.schemas import AttemptBody
 from premove.sessions.store import fresh_moves, save_own_item
@@ -72,7 +75,8 @@ async def save_attempt(
 
     A new attempt that is not skipped also unlocks the item's concept cards. A card the user
     already has keeps its first item and time. A new attempt on an own-game item writes one
-    `punish_first` event with the arm the server computes.
+    `punish_first` event with the arm the server computes. A new correct attempt on an item
+    whose game move differs from the answer writes one `ghost_move` event with its D11 arm.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -105,13 +109,30 @@ async def save_attempt(
         return False
     item = (
         await conn.execute(
-            select(Item.source, Item.epd, Item.solution_uci, Item.themes, Item.kind).where(
-                Item.id == body.item_id
+            select(
+                Item.source,
+                Item.epd,
+                Item.solution_uci,
+                Item.themes,
+                Item.kind,
+                MoveAnalysis.move_uci,
             )
+            .outerjoin(
+                MoveAnalysis,
+                and_(
+                    MoveAnalysis.game_id == Item.origin_game_id,
+                    MoveAnalysis.ply == Item.origin_ply,
+                ),
+            )
+            .where(Item.id == body.item_id)
         )
     ).one()
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
+    if body.correct and has_ghost(item.source, item.move_uci, item.solution_uci):
+        arm = ghost_arm(user_id, body.item_id)
+        props = ghost_props(arm, session_id, body.item_id)
+        await conn.execute(insert(Event).values(user_id=user_id, name=GHOST_EVENT, props=props))
     if not body.skipped:
         keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
         await _unlock_concepts(conn, user_id, body.item_id, keys)

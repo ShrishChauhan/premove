@@ -1,12 +1,14 @@
 "use client";
 
 import type { components } from "@premove/api-client";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { Chess } from "chess.js";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { Board } from "@/app/session/board";
 import { Refutation } from "@/app/session/refutation";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
+import { ghostLine, ghostPiece } from "@/lib/session/ghost";
 import { toSan } from "@/lib/session/line";
 import {
   attemptResult,
@@ -16,7 +18,7 @@ import {
   moveLocked,
   playerReducer,
 } from "@/lib/session/player";
-import { sideToMove } from "@/lib/session/position";
+import { playUci, sideToMove } from "@/lib/session/position";
 import { type Fact, whyCheck } from "@/lib/session/why";
 
 type TodayItem = components["schemas"]["TodayItem"];
@@ -67,6 +69,20 @@ export function ItemPlayer(props: ItemPlayerProps) {
   const { phase, fen, startFen, lines } = state;
   const { display, read } = useItemClock(TIMED.includes(phase.name));
   const checkingUci = phase.name === "checking" ? phase.uci : undefined;
+  // Read once per item, so the ghost's date line stays put.
+  const [now] = useState(() => new Date());
+  const ghostView = useMemo(() => {
+    const ghost = item.ghost;
+    if (phase.name !== "ghost" || !ghost || !state.played) return undefined;
+    const chess = new Chess(startFen);
+    playUci(chess, state.played);
+    return {
+      fen: chess.fen(),
+      played: state.played,
+      piece: ghostPiece(startFen, ghost.uci),
+      line: ghostLine(ghost.played_at, now),
+    };
+  }, [phase.name, item.ghost, state.played, startFen, now]);
 
   useEffect(() => {
     if (phase.name !== "loading") return;
@@ -173,6 +189,13 @@ export function ItemPlayer(props: ItemPlayerProps) {
           ask={phase.ask}
           onPunish={(uci) => dispatch({ type: "punish", uci })}
         />
+      ) : ghostView ? (
+        <Board
+          fen={ghostView.fen}
+          orientation={orientation}
+          lastMove={ghostView.played}
+          ghost={ghostView.piece}
+        />
       ) : (
         <Board
           fen={fen}
@@ -186,6 +209,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
         {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
         {phase.name === "checking" && !failed && <p>Checking your move</p>}
         {phase.name === "threat-pending" && <p>Finding a hint</p>}
+        {ghostView && <p data-testid="ghost-line">{ghostView.line}</p>}
         {phase.name === "refutation" && phase.found !== undefined && (
           <p data-testid="punish-result">
             {phase.found
@@ -233,6 +257,15 @@ export function ItemPlayer(props: ItemPlayerProps) {
             </button>
           ))}
         </div>
+      )}
+      {phase.name === "ghost" && (
+        <button
+          type="button"
+          className="btn-primary mt-auto w-full"
+          onClick={() => dispatch({ type: "next" })}
+        >
+          Next
+        </button>
       )}
       {canHint && locked && (
         <p id="hint-lock" className="label-muted text-center">

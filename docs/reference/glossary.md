@@ -41,6 +41,7 @@ Code names are in code font. A term marked "Phase C" or later is planned and not
 | Hint ladder | Three hint steps on an item: a coach question from engine facts, marked squares, then the move. The move unlocks after one wrong try. `hints_used` stores the step reached | `hintsUsed`, `moveLocked`, `hints_used` |
 | Return item | An item solved at hint step 3. It comes back as a core item 3 or more days later, one per session | `due_returns`, `returning` |
 | Punishment | The opponent's best reply to a wrong move: the first move of the engine line after it. In the D3 predict arm the user plays it before the refutation shows | `punish_arm`, `punishments_found`, `punish_first` |
+| Ghost move | The move the user played in the game at an own-game item. In the D11 ghost arm it shows as a faint piece after a correct answer, with the game's date | `ghost`, `ghost_arm`, `ghost_move` |
 | Skill | A chess ability that training can improve, for example "spot hanging pieces" | `skill_key` |
 | Skill mastery | A user's score for one skill | `SkillMastery`, `skill_mastery` |
 | Plan | The hidden weekly plan that picks the focus skills | `Plan`, `plans` |
