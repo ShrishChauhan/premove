@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.sessions import SessionExists, compose, load_inputs, save_session, targets
 from premove.sessions.candidates import is_conversion_miss
-from premove.sessions.difficulty import rating_estimate
 from premove.sessions.store import (
     POOL_ABOVE,
     POOL_BELOW,
@@ -21,6 +20,7 @@ from premove.sessions.store import (
     active_focus,
     recent_moves,
 )
+from premove.sessions.success_target import success_target
 from premove.sessions.types import PlannedItem, PuzzleRow, Role
 from premove_chess import Cp, Mate, mover_drop
 
@@ -386,48 +386,32 @@ async def test_a_solved_move_stays_out_at_any_age(db: AsyncConnection) -> None:
     assert [move.ply for move in inputs.moves] == [3]
 
 
-async def test_rated_attempts_are_the_newest_20_on_rated_items(db: AsyncConnection) -> None:
-    user_id, account_id = await insert_user(db)
-    game_id = await insert_game(db, account_id, NOON)
-    puzzles = [await insert_puzzle_item(db, f"p{n:04}", rating=1700 + n) for n in range(22)]
-    game_item = await insert_game_item(db, game_id, 1)
-    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [*puzzles, game_item])
-    for hours, item_id in enumerate(puzzles):
-        await insert_attempt(
-            db, user_id, session_id, item_id, correct=hours % 2 == 0, created_at=hours_ago(hours)
-        )
-    await insert_attempt(db, user_id, session_id, game_item, correct=True, created_at=NOON)
-
-    attempts = (await load_inputs(db, user_id, DAY)).attempts
-
-    assert [(a.rating, a.correct, a.created_at) for a in attempts] == [
-        (1700 + hours, hours % 2 == 0, hours_ago(hours)) for hours in range(20)
-    ]
-
-
-async def test_a_skipped_attempt_is_not_rated(db: AsyncConnection) -> None:
+async def test_inputs_carry_the_stored_offset_and_the_arm(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
-    item_id = await insert_puzzle_item(db, "p0001", rating=1700)
-    session_id = await insert_session(db, user_id, DAY - timedelta(days=1), [item_id])
-    await insert_attempt(
-        db, user_id, session_id, item_id, correct=False, skipped=True, created_at=hours_ago(5)
+    await db.execute(
+        text("UPDATE users SET elo_offset = -42.5, elo_attempts = 3 WHERE id = :id"),
+        {"id": user_id},
     )
 
-    assert (await load_inputs(db, user_id, DAY)).attempts == ()
+    inputs = await load_inputs(db, user_id, DAY)
+
+    assert (inputs.elo_offset, inputs.success) == (-42.5, success_target(user_id))
 
 
-async def test_only_the_first_attempt_on_an_item_is_rated(db: AsyncConnection) -> None:
+async def test_pool_carries_the_stored_item_rating(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
-    item_id = await insert_puzzle_item(db, "p0001", rating=1700)
-    for days, correct in ((3, False), (2, True), (1, True)):
-        session_id = await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
-        at = hours_ago(24 * days)
-        await insert_attempt(db, user_id, session_id, item_id, correct=correct, created_at=at)
+    core = round(targets(1500, success_target(user_id)).core)
+    rated = await insert_puzzle_item(db, "rated", rating=core)
+    await db.execute(
+        text("UPDATE items SET elo = :elo, elo_attempts = 1 WHERE id = :id"),
+        {"elo": core - 25.5, "id": rated},
+    )
+    await insert_puzzles(db, [puzzle("plain", core)])
 
-    attempts = (await load_inputs(db, user_id, DAY)).attempts
+    pool = {p.puzzle_id: p for p in (await load_inputs(db, user_id, DAY)).puzzles}
 
-    # The close item's repeat solves do not raise the estimate.
-    assert [(a.rating, a.correct, a.created_at) for a in attempts] == [(1700, False, hours_ago(72))]
+    assert (pool["rated"].elo, pool["rated"].strength) == (core - 25.5, core - 25.5)
+    assert (pool["plain"].elo, pool["plain"].strength) == (None, core)
 
 
 async def test_solved_items_keep_the_newest_correct_attempt(db: AsyncConnection) -> None:
@@ -524,7 +508,7 @@ async def test_another_users_step_3_attempt_does_not_return(db: AsyncConnection)
 async def test_used_puzzles_come_from_the_last_180_days(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     other_id, _ = await insert_user(db, "hikaru")
-    core = round(targets(rating_estimate((), ())).core)
+    core = round(targets(1500, success_target(user_id)).core)
     for puzzle_id, days in (("old01", 181), ("mid01", 100), ("new01", 1)):
         item_id = await insert_puzzle_item(db, puzzle_id, rating=core)
         await insert_session(db, user_id, DAY - timedelta(days=days), [item_id])
@@ -547,7 +531,7 @@ async def test_another_users_history_on_a_shared_item_does_not_count(db: AsyncCo
     inputs = await load_inputs(db, user_id, DAY)
 
     assert inputs.solved == ()
-    assert inputs.attempts == ()
+    assert inputs.elo_offset == 0
     assert inputs.used_puzzle_ids == frozenset()
     assert "p0001" in {p.puzzle_id for p in inputs.puzzles}
 
@@ -555,7 +539,7 @@ async def test_another_users_history_on_a_shared_item_does_not_count(db: AsyncCo
 async def test_pool_holds_the_puzzles_nearest_each_target(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     await insert_puzzles(db, [puzzle(f"g{rating:04d}", rating) for rating in range(400, 2400, 2)])
-    goal = targets(rating_estimate((), ()))
+    goal = targets(1500, success_target(user_id))
     goals = (goal.warm_up, goal.core, goal.stretch, goal.close)
 
     pool = (await load_inputs(db, user_id, DAY)).puzzles
@@ -571,7 +555,7 @@ async def test_pool_holds_the_puzzles_nearest_each_target(db: AsyncConnection) -
 
 async def test_pool_leaves_out_used_puzzles(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
-    core = round(targets(rating_estimate((), ())).core)
+    core = round(targets(1500, success_target(user_id)).core)
     used = await insert_puzzle_item(db, "used1", rating=core)
     await insert_session(db, user_id, DAY - timedelta(days=100), [used])
     await insert_puzzles(db, [puzzle("fresh", core)])
@@ -585,7 +569,7 @@ async def test_pool_leaves_out_used_puzzles(db: AsyncConnection) -> None:
 async def test_pool_ignores_another_users_used_puzzles(db: AsyncConnection) -> None:
     user_id, _ = await insert_user(db)
     other_id, _ = await insert_user(db, "hikaru")
-    core = round(targets(rating_estimate((), ())).core)
+    core = round(targets(1500, success_target(user_id)).core)
     await insert_session(db, other_id, DAY, [await insert_puzzle_item(db, "their1", rating=core)])
 
     pool_ids = {p.puzzle_id for p in (await load_inputs(db, user_id, DAY)).puzzles}
@@ -614,7 +598,7 @@ async def test_pool_adds_themed_puzzles_beyond_the_nearest(db: AsyncConnection) 
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON)
     await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
-    core = round(targets(rating_estimate((), ())).core)
+    core = round(targets(1500, success_target(user_id)).core)
     # Dense plain puzzles fill the nearest slots of the core and stretch targets.
     await insert_puzzles(db, [puzzle(f"g{r:04d}", r) for r in range(core - 80, 1601)])
     await insert_puzzles(

@@ -13,7 +13,7 @@ from premove.sessions.candidates import (
     puzzle_item,
     which_blunders,
 )
-from premove.sessions.difficulty import pick_puzzle, rating_estimate, target_rating
+from premove.sessions.difficulty import pick_puzzle, target_rating, user_rating
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import Kind, PlannedItem, PlannerInput, Role, SolvedItem
 
@@ -22,9 +22,6 @@ CORE_COUNT = {10: 5, 5: 2}
 
 OWN_GAME_MAX = {10: 3, 5: 1}
 """Own-game core items per session length. Puzzles fill the rest."""
-
-CORE_SUCCESS = 0.85
-"""Core puzzles aim at this success chance."""
 
 STRETCH_SUCCESS = 0.5
 """The stretch puzzle aims at this success chance."""
@@ -49,22 +46,23 @@ class Targets:
     close: float
 
 
-def targets(estimate: float) -> Targets:
-    """Gives the puzzle target ratings that `compose` uses for a rating estimate.
+def targets(user: float, success: float) -> Targets:
+    """Gives the puzzle target ratings that `compose` uses for a user rating.
 
     The store fetches its puzzle pool near these targets.
 
     Args:
-        estimate: The user's rating estimate.
+        user: The user's rating.
+        success: The core success target, the user's G8 arm.
 
     Returns:
-        The targets. Core aims at 85 % success, stretch at 50 %.
+        The targets. Core aims at `success`, stretch at 50 %.
     """
-    core = target_rating(estimate, CORE_SUCCESS)
+    core = target_rating(user, success)
     return Targets(
         warm_up=core - WARM_UP_EASIER,
         core=core,
-        stretch=target_rating(estimate, STRETCH_SUCCESS),
+        stretch=target_rating(user, STRETCH_SUCCESS),
         close=core - CLOSE_EASIER,
     )
 
@@ -80,6 +78,7 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     due to return after hint step 3 takes one core slot ahead of the puzzles. A left-off
     item from the last end card opens the session (design row D18). With no close item, the
     likeliest core puzzle moves to the end, so the session still ends on a likely solve.
+    Each puzzle is the one whose predicted success is nearest its role's target (row G8).
 
     Args:
         inputs: The user's planner inputs.
@@ -94,9 +93,9 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     """
     if minutes not in CORE_COUNT:
         raise ValueError(f"Session length must be 5 or 10 minutes, not {minutes}.")
-    plan = _Planner(inputs, random.Random(seed))
-    estimate = rating_estimate(inputs.game_ratings, inputs.attempts)
-    target = targets(estimate)
+    estimate = user_rating(inputs.game_ratings, inputs.elo_offset)
+    plan = _Planner(inputs, estimate, random.Random(seed))
+    target = targets(estimate, inputs.success)
     themes = puzzle_themes(inputs.moves, inputs.focus)
 
     warm_up = plan.claim(inputs.left_off)
@@ -174,8 +173,9 @@ def _end_on_likely_solve(items: list[PlannedItem], estimate: float) -> list[Plan
 class _Planner:
     """Holds the seeded random source and what the session already uses."""
 
-    def __init__(self, inputs: PlannerInput, rng: random.Random) -> None:
+    def __init__(self, inputs: PlannerInput, user: float, rng: random.Random) -> None:
         self.inputs = inputs
+        self.user = user
         self.rng = rng
         self.used_puzzles = set(inputs.used_puzzle_ids)
         self.used_epds: set[str] = set()
@@ -190,7 +190,9 @@ class _Planner:
     def puzzle(self, target: float, themes: Sequence[str]) -> PlannedItem | None:
         """Takes the next unused puzzle near the target, or None when the pool runs out."""
         while True:
-            row = pick_puzzle(self.inputs.puzzles, target, themes, self.used_puzzles, self.rng)
+            row = pick_puzzle(
+                self.inputs.puzzles, self.user, target, themes, self.used_puzzles, self.rng
+            )
             if row is None:
                 return None
             self.used_puzzles.add(row.puzzle_id)

@@ -15,7 +15,6 @@ from premove.sessions.types import (
     PlannedItem,
     PlannerInput,
     PuzzleRow,
-    RatedAttempt,
     SolvedItem,
 )
 
@@ -25,7 +24,6 @@ __all__ = [
     "PlannedItem",
     "PlannerInput",
     "PuzzleRow",
-    "RatedAttempt",
     "SessionExists",
     "SetupMissing",
     "SolvedItem",

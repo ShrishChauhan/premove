@@ -43,18 +43,20 @@ from premove.db.models import (
     LinkedAccount,
     MoveAnalysis,
     PuzzleKeys,
+    User,
     UserConcept,
     UserFocus,
 )
 from premove.db.models import TrainingSession as Session
 from premove.sessions import end_card
-from premove.sessions.compose import targets
-from premove.sessions.difficulty import WINDOW, rating_estimate
+from premove.sessions.compose import Targets, targets
+from premove.sessions.difficulty import WINDOW, user_rating
 from premove.sessions.end_card import EVENT as END_CARD
 from premove.sessions.how_sure import EVENT as HOW_SURE
 from premove.sessions.rating_map import lichess_scale
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
 from premove.sessions.schemas import Calibration, EndCard, TomorrowCard
+from premove.sessions.success_target import success_target
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
     Focus,
@@ -62,7 +64,6 @@ from premove.sessions.types import (
     PlannedItem,
     PlannerInput,
     PuzzleRow,
-    RatedAttempt,
     SolvedItem,
 )
 from premove_chess import Cp, Eval, Mate
@@ -87,7 +88,7 @@ POOL_THEMED = 20
 POOL_THEMED_WITHIN = 100
 
 
-type _PoolSelect = Select[str, str, list[str], int, list[str]]
+type _PoolSelect = Select[str, str, list[str], int, list[str], float | None]
 """Puzzle id, FEN, moves, rating and themes."""
 
 
@@ -124,6 +125,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     else the theme the user chose or was assigned for `day` (design row D13).
     Return items follow `due_returns`: hint step 3, a sure miss or a guessed solve.
     The left-off item is the last end card's position, while unplayed (design row D18).
+    The user's rating is the game-rating prior plus `users.elo_offset`. The core target is
+    the user's G8 success arm.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -135,7 +138,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     """
     ratings = await _game_ratings(conn, user_id)
     moves = (await recent_moves(conn, user_id)).moves
-    attempts = await _rated_attempts(conn, user_id)
+    offset = await _elo_offset(conn, user_id)
+    success = success_target(user_id)
     solved, solved_moves = await _solved(conn, user_id)
     returning = due_returns(await _return_attempts(conn, user_id), day)
     puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
@@ -148,7 +152,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     left_off = await pending_left_off(conn, user_id)
     puzzles = await _pool(
         conn,
-        rating_estimate(ratings, attempts),
+        targets(user_rating(ratings, offset), success),
         puzzle_themes(moves, focus),
         _recent_entries(user_id, puzzles_since),
     )
@@ -156,7 +160,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         moves=moves,
         game_ratings=ratings,
         puzzles=puzzles,
-        attempts=attempts,
+        elo_offset=offset,
+        success=success,
         solved=solved,
         returning=returning,
         used_puzzle_ids=used_puzzles,
@@ -289,10 +294,8 @@ async def card_puzzles(
     A puzzle in one of the user's sessions of the 180 days before `day` stays out. The
     `themes` GIN index serves the read.
     """
-    estimate = rating_estimate(
-        await _game_ratings(conn, user_id), await _rated_attempts(conn, user_id)
-    )
-    target = targets(estimate).core
+    rating = user_rating(await _game_ratings(conn, user_id), await _elo_offset(conn, user_id))
+    target = targets(rating, success_target(user_id)).core
     recent = _recent_entries(user_id, day - timedelta(days=USED_PUZZLE_DAYS))
     fresh = _fresh_puzzle(recent)
     statement = (
@@ -622,30 +625,10 @@ async def recent_moves(conn: AsyncConnection, user_id: UUID) -> RecentMoves:
     return RecentMoves(games=games, moves=tuple(moves))
 
 
-async def _rated_attempts(conn: AsyncConnection, user_id: UUID) -> tuple[RatedAttempt, ...]:
-    """The newest 20 of the user's first attempts on rated items. Skips are left out.
-
-    Only the first attempt per item counts. The close item replays a solved item, and a
-    repeat solve of a known answer must not raise the estimate. A skip says the user chose
-    not to try, so it must not lower it.
-    """
-    first = (
-        select(Item.rating, Attempt.correct, Attempt.created_at, Attempt.id)
-        .join(Item, Item.id == Attempt.item_id)
-        .where(Attempt.user_id == user_id, Item.rating.is_not(None), Attempt.skipped.is_(false()))
-        .ext(distinct_on(Attempt.item_id))
-        .order_by(Attempt.item_id, Attempt.created_at, Attempt.id)
-        .subquery()
-    )
-    statement = (
-        select(first.c.rating, first.c.correct, first.c.created_at)
-        .order_by(first.c.created_at.desc(), first.c.id.desc())
-        .limit(WINDOW)
-    )
-    return tuple(
-        RatedAttempt(rating=row.rating, correct=row.correct, created_at=row.created_at)
-        for row in await conn.execute(statement)
-    )
+async def _elo_offset(conn: AsyncConnection, user_id: UUID) -> float:
+    """What the user's rated attempts taught on top of the game-rating prior (row G8)."""
+    statement = select(User.elo_offset).where(User.id == user_id)
+    return float((await conn.execute(statement)).scalar_one())
 
 
 async def _solved(
@@ -775,16 +758,18 @@ async def _used(
 
 
 async def _pool(
-    conn: AsyncConnection, estimate: float, themes: Sequence[str], recent: CTE
+    conn: AsyncConnection, goal: Targets, themes: Sequence[str], recent: CTE
 ) -> tuple[PuzzleRow, ...]:
     """Puzzles near each target, in one query. At most 80 per target.
+
+    The query finds puzzles by puzzle rating. Each row carries the stored item rating, which
+    the planner reads first (row G8).
 
     Per target: the 30 nearest at or above it, the 30 nearest below it, and the 20 nearest
     with a preferred theme within 100. The `rating` btree and the `themes` GIN index serve it.
     A puzzle in one of the `recent` session entries stays out. The SQL text does not depend
     on how many puzzles the user used.
     """
-    goal = targets(estimate)
     fresh = _fresh_puzzle(recent)
     parts: list[_PoolSelect] = []
     for target in (goal.warm_up, goal.core, goal.stretch, goal.close):
@@ -816,6 +801,7 @@ async def _pool(
             moves=tuple(row.moves),
             rating=row.rating,
             themes=tuple(row.themes),
+            elo=row.elo,
         )
         for row in rows
     }
@@ -833,12 +819,15 @@ def _fresh_puzzle(recent: CTE) -> ColumnElement[bool]:
 
 
 def _pool_part(*conditions: ColumnElement[bool]) -> _PoolSelect:
+    # The `items.puzzle_id` unique index serves the stored item rating.
+    elo = select(Item.elo).where(Item.puzzle_id == LichessPuzzle.puzzle_id).scalar_subquery()
     return select(
         LichessPuzzle.puzzle_id,
         LichessPuzzle.fen,
         LichessPuzzle.moves,
         LichessPuzzle.rating,
         LichessPuzzle.themes,
+        elo.label("elo"),
     ).where(and_(*conditions))
 
 

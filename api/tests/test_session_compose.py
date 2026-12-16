@@ -22,13 +22,13 @@ from session_builders import (
 
 from premove.sessions.compose import compose, predicted_success, targets
 from premove.sessions.difficulty import target_rating
+from premove.sessions.success_target import SUCCESS_TARGETS
 from premove.sessions.types import (
     Focus,
     MoveRow,
     PlannedItem,
     PlannerInput,
     PuzzleRow,
-    RatedAttempt,
     SolvedItem,
 )
 from premove_chess import Cp, Eval, Mate
@@ -36,7 +36,7 @@ from premove_chess import Cp, Eval, Mate
 FIXTURES = Path(__file__).parent / "fixtures" / "sessions"
 SEED = 20261124
 
-# Estimate 1500. Targets: core 1199, stretch 1500, warm-up puzzle 999, close puzzle 899.
+# Rating 1500, middle arm 80 %. Targets: core 1259, stretch 1500, warm-up 1059, close 959.
 POOL = puzzle_pool([900] * 3 + [1000] * 3 + [1200] * 8 + [1500] * 3)
 
 # Game A is the newest. The warm-up is its conversion miss at ply 5 (forcing, highest drop).
@@ -168,7 +168,8 @@ def test_without_puzzles_own_game_items_fill_the_core() -> None:
 
 def test_without_solved_items_the_close_is_an_easy_puzzle() -> None:
     close = compose(planner_input(solved=()), 10, SEED)[-1]
-    assert (close.role, close.kind, close.rating) == ("close", "puzzle", 900)
+    # 1000 and 900 are both within 100 of 959. 1000 is nearer in predicted success.
+    assert (close.role, close.kind, close.rating) == ("close", "puzzle", 1000)
 
 
 def test_with_nothing_the_session_is_empty() -> None:
@@ -261,7 +262,7 @@ def test_focus_keeps_the_warm_up_and_the_close(focus: Focus) -> None:
 
 
 def test_targets_match_the_session_rules() -> None:
-    got = targets(1500)
+    got = targets(1500, 0.85)
     core_target = target_rating(1500, 0.85)
     assert got.core == pytest.approx(core_target)
     assert got.stretch == pytest.approx(1500)
@@ -269,9 +270,36 @@ def test_targets_match_the_session_rules() -> None:
     assert got.close == pytest.approx(core_target - 300)
 
 
+# Success target arms (row G8 part 2)
+
+WIDE_POOL = puzzle_pool(list(range(1000, 1600, 30)))
+
+
+def core_puzzle_ratings(**overrides: Any) -> list[int]:
+    items = compose(planner_input(moves=(), puzzles=WIDE_POOL, **overrides), 10, SEED)
+    return [item.rating for item in items if item.role == "core" and item.rating is not None]
+
+
+def test_a_higher_success_target_picks_easier_core_puzzles() -> None:
+    easy = core_puzzle_ratings(success=0.9)
+    hard = core_puzzle_ratings(success=0.7)
+    assert len(easy) == len(hard) == 4
+    assert max(easy) < min(hard)
+
+
+@pytest.mark.parametrize(("offset", "success"), [(0.0, 0.8), (150.0, 0.9), (-100.0, 0.7)])
+def test_core_puzzles_sit_near_the_target_of_the_stored_rating(
+    offset: float, success: float
+) -> None:
+    target = target_rating(1500 + offset, success)
+    ratings = core_puzzle_ratings(elo_offset=offset, success=success)
+    assert all(abs(rating - target) <= 100 for rating in ratings)
+
+
 # Golden session. Fixture user: 3 synthetic games, all as White. Game 1 is the newest.
-# Estimate: median of the newest 20 ratings is 1620. The newest 20 of 22 attempts raise it
-# to 1654. Core target 1352 (85 %), stretch target 1654 (50 %).
+# Rating: median of the newest 20 ratings is 1620, plus the stored offset 34, so 1654.
+# Arm 80 %: core target 1413. Stretch target 1654 (50 %). Fx000 has a stored item rating
+# of 1420, so the planner reads it as 1420, not its puzzle rating 1212.
 # Focus themes from errors: hangingPiece 4, endgame 2, then defensiveMove, mateIn1, mateIn2.
 # Hand check of each expected item, in order:
 # 1. warm_up, better_move, game 1 ply 15. Game 1 errors with a forcing best move are
@@ -280,9 +308,10 @@ def test_targets_match_the_session_rules() -> None:
 #    is the first source. Game 2 sorts before game 3 ply 9. Solution: best d5b6.
 # 3. core, better_move, game 2 ply 13. Mistake, forcing best a3b4. Game 1 ply 15 is the
 #    warm-up, so the source skips it.
-# 4. stretch, puzzle Fx008 (1574). Within 100 of 1654 and themed hangingPiece. Index 2.
+# 4. stretch, puzzle Fx008 (1574, 61 %). Within 100 of 1654 and themed hangingPiece. Index 2.
 # 5. core, which_blunder, game 1 ply 19. The first blunder. Solution: the played a2a4.
-# 6. core, puzzle Fx004 (1372). Within 100 of 1352 and themed hangingPiece. Fx003 is used.
+# 6. core, puzzle Fx006 (1442, 77 %). Themed and within 100 of 1413: Fx000 (79 %), Fx006,
+#    Fx004 (84 %), Fx002 (87 %) and Fx007 (69 %). Fx003 is used. The seed picks among the 5.
 #    Own-game items stop at 3, so one puzzle fills the 4 regular core items.
 #    No two core neighbors share a kind, so the first order stands.
 # 7. close, review, item ...0101. Its last solve (minute 400) is older than ...0100 (900).
@@ -318,12 +347,18 @@ def load_input(raw: dict[str, Any]) -> PlannerInput:
         moves=tuple(load_move(move) for move in raw["moves"]),
         game_ratings=tuple(raw["game_ratings"]),
         puzzles=tuple(
-            PuzzleRow(p["puzzle_id"], p["fen"], tuple(p["moves"]), p["rating"], tuple(p["themes"]))
+            PuzzleRow(
+                p["puzzle_id"],
+                p["fen"],
+                tuple(p["moves"]),
+                p["rating"],
+                tuple(p["themes"]),
+                p.get("elo"),
+            )
             for p in raw["puzzles"]
         ),
-        attempts=tuple(
-            RatedAttempt(a["rating"], a["correct"], at(a["minutes"])) for a in raw["attempts"]
-        ),
+        elo_offset=raw["elo_offset"],
+        success=raw["success"],
         solved=tuple(
             SolvedItem(
                 UUID(s["item_id"]),
@@ -412,8 +447,9 @@ def test_a_left_off_item_opens_the_session_with_its_kind_and_id() -> None:
     assert sum(item.epd == LEFT_OFF.epd for item in items) == 1
 
 
-def test_the_close_puzzle_is_a_likely_solve() -> None:
-    close = targets(1500).close
+@pytest.mark.parametrize("success", SUCCESS_TARGETS)
+def test_the_close_puzzle_is_a_likely_solve(success: float) -> None:
+    close = targets(1500, success).close
 
     chance = predicted_success(puzzle_item_at(close), 1500)
 
@@ -421,14 +457,14 @@ def test_the_close_puzzle_is_a_likely_solve() -> None:
 
 
 def test_without_a_close_item_the_likeliest_puzzle_ends_the_session() -> None:
-    # Nothing near the close target 899, so no close item.
-    pool = puzzle_pool([1300] * 4 + [1500] * 3)
+    # Nothing within 400 of the close target 959, so no close item.
+    pool = puzzle_pool([1400] * 4 + [1500] * 3)
 
     items = compose(planner_input(solved=(), puzzles=pool), 10, SEED)
 
     assert items[0].role == "warm_up"
     assert "close" not in roles(items)
-    assert (items[-1].role, items[-1].kind, items[-1].rating) == ("core", "puzzle", 1300)
+    assert (items[-1].role, items[-1].kind, items[-1].rating) == ("core", "puzzle", 1400)
 
 
 def test_without_a_close_item_or_a_rating_the_order_stays() -> None:

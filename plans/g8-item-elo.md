@@ -1,8 +1,8 @@
 # Plan: G8, item Elo
 
-- Status: part 1 PR open (2026-12-17). Part 2 waits for part 1 to merge.
+- Status: part 1 merged (PR 241). Part 2 PR open (2026-12-17).
 - Session: G8 (Phase G), build loop worktree.
-- Branch: `feat/item-elo` (part 1). Part 2 branches from main after part 1 merges.
+- Branch: `feat/item-elo` (part 1). `feat/item-elo-planner` (part 2), from main after part 1 merged.
 - Date: 2026-12-17
 
 ## Goal
@@ -91,3 +91,26 @@
 9. No speculative code: the seam is one function with one caller. Pass.
 10. Plain language, with decisions and recommendations. Pass.
 11. Docs: listed. Pass.
+
+## Part 2 build notes (2026-12-17)
+- Accepted choices: only the first try counts. No trial window. The update runs in `save_attempt`.
+- User rating: `user_rating(game_ratings, offset)` in `difficulty.py`. The median of the newest 20 game ratings, else 1500, plus `users.elo_offset`. It replaces `rating_estimate`, its K 32 window and `PlannerInput.attempts`. The offset now learns what that window learned.
+- Item rating: the pool query reads `items.elo` per puzzle as `PuzzleRow.elo`. `PuzzleRow.strength` is `elo`, else the puzzle rating.
+- `pick_puzzle(pool, user, target, ...)` keeps the 100, 200 and 400 windows on strength. It ranks by the distance of predicted success from the target's success, then puzzle id. The seeded pick among the closest 5 stays.
+- `PlannerInput.success` holds the arm. `targets(user, success)` gives the core rating. Card sessions use the same arm.
+- `rate_attempt` returns the predicted success before the update, or None when nothing is rated. `save_attempt` logs `success_target` in daily sessions with day, arm (70, 80 or 90), chance and solved.
+- Golden session: the fixture drops `attempts` and adds `elo_offset` 34 and `success` 0.8. One puzzle gets a stored `elo`. The expected session is regenerated and hand-checked in the test comment.
+- Tests first: `test_success_target.py` (arm and props), `test_session_difficulty.py` (user rating, pick by predicted success, stored elo), `test_session_compose.py` (arm moves the core puzzle). Postgres tests in CI: pool reads `items.elo`, inputs carry offset and arm, the route writes one event.
+
+## Part 2 self-review (docs/process/review-checklist.md)
+1. Scope: G8 part 2 only. No screen change. The guest planner and Maia-2 priors stay out. Pass.
+2. Fixed decisions: Python API and Postgres. No client database access. Pass.
+3. Dependencies: none. `hashlib` is standard library. Pass.
+4. License: formulas only. Pass.
+5. Security: no new endpoint. The attempts route keeps its auth check. No secrets. Pass.
+6. Tests: named above. Pure tests come first. Pass.
+7. Done means: pure tests and ruff, mypy locally. Postgres tests and the golden session in CI. Pass.
+8. Size: about 200 lines of code, plus tests. Under 400. Pass.
+9. No speculative code: one arm function, one props function, one event. Pass.
+10. Plain language. The open choices were accepted as recommended. Pass.
+11. Docs: growth doc metric query, `design-notes.md`, `session-log.md`, row G8. No migration and no schema change, so no API client change. Pass.

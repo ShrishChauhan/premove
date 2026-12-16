@@ -53,22 +53,22 @@ class MoveRow:
 
 @dataclass(frozen=True, slots=True)
 class PuzzleRow:
-    """A Lichess puzzle. `fen` is before the opponent's move, which is `moves[0]`."""
+    """A Lichess puzzle. `fen` is before the opponent's move, which is `moves[0]`.
+
+    `elo` is the stored item rating (row G8), None until a user's first try rated it.
+    """
 
     puzzle_id: str
     fen: str
     moves: tuple[str, ...]
     rating: int
     themes: tuple[str, ...] = ()
+    elo: float | None = None
 
-
-@dataclass(frozen=True, slots=True)
-class RatedAttempt:
-    """One attempt on a rated item (a puzzle)."""
-
-    rating: int
-    correct: bool
-    created_at: datetime
+    @property
+    def strength(self) -> float:
+        """The rating the planner uses: the stored item rating, else the puzzle rating."""
+        return float(self.rating) if self.elo is None else self.elo
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +90,8 @@ class PlannerInput:
         moves: The user's analyzed moves.
         game_ratings: The user's game ratings, newest game first.
         puzzles: A puzzle pool the store fetched near the target ratings.
-        attempts: The user's attempts on rated items.
+        elo_offset: What rated attempts taught on top of the game-rating prior (row G8).
+        success: The core success target, the user's G8 arm. The default is the middle arm.
         solved: Items the user solved before.
         returning: Items solved at hint step 3 and due to return, oldest first.
         used_puzzle_ids: Puzzles the user already saw. The planner skips them.
@@ -101,7 +102,8 @@ class PlannerInput:
     moves: tuple[MoveRow, ...] = ()
     game_ratings: tuple[int, ...] = ()
     puzzles: tuple[PuzzleRow, ...] = ()
-    attempts: tuple[RatedAttempt, ...] = ()
+    elo_offset: float = 0.0
+    success: float = 0.8
     solved: tuple[SolvedItem, ...] = ()
     returning: tuple[SolvedItem, ...] = ()
     used_puzzle_ids: frozenset[str] = frozenset()
