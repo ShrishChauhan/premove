@@ -77,7 +77,9 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     which blunder, anything here. With a focus, the focus source takes those slots first
     and core puzzles prefer the focus themes. Puzzles fill the rest of the core. When
     puzzles run out, own-game items fill. When both run out, the session is shorter. An item
-    due to return after hint step 3 takes one core slot ahead of the puzzles.
+    due to return after hint step 3 takes one core slot ahead of the puzzles. A left-off
+    item from the last end card opens the session (design row D18). With no close item, the
+    likeliest core puzzle moves to the end, so the session still ends on a likely solve.
 
     Args:
         inputs: The user's planner inputs.
@@ -93,10 +95,13 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     if minutes not in CORE_COUNT:
         raise ValueError(f"Session length must be 5 or 10 minutes, not {minutes}.")
     plan = _Planner(inputs, random.Random(seed))
-    target = targets(rating_estimate(inputs.game_ratings, inputs.attempts))
+    estimate = rating_estimate(inputs.game_ratings, inputs.attempts)
+    target = targets(estimate)
     themes = puzzle_themes(inputs.moves, inputs.focus)
 
-    warm_up = plan.claim(last_game_moment(inputs.moves))
+    warm_up = plan.claim(inputs.left_off)
+    if warm_up is None:
+        warm_up = plan.claim(last_game_moment(inputs.moves))
     if warm_up is None:
         warm_up = plan.puzzle(target.warm_up, ())
 
@@ -139,7 +144,31 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
         *_arrange(regular, _with_role(stretch, "stretch")),
         _with_role(close, "close"),
     ]
-    return [item for item in session if item is not None]
+    items = [item for item in session if item is not None]
+    return items if close is not None else _end_on_likely_solve(items, estimate)
+
+
+def predicted_success(item: PlannedItem, estimate: float) -> float | None:
+    """The Elo chance that the user solves the item. None without a rating, as own-game items."""
+    if item.rating is None:
+        return None
+    return 1 / (1 + 10 ** ((item.rating - estimate) / 400))
+
+
+def _end_on_likely_solve(items: list[PlannedItem], estimate: float) -> list[PlannedItem]:
+    """With no close item, moves the core item the user most likely solves to the end (D18).
+
+    The warm-up and the stretch item stay. With no known chance the order stays.
+    """
+    known = [
+        (chance, -index)
+        for index, item in enumerate(items)
+        if item.role == "core" and (chance := predicted_success(item, estimate)) is not None
+    ]
+    if not known:
+        return items
+    index = -max(known)[1]
+    return [*items[:index], *items[index + 1 :], items[index]]
 
 
 class _Planner:

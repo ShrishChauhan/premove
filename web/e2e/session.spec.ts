@@ -130,6 +130,7 @@ async function mockApi(page: Page, today: unknown) {
   await page.route("**/api/sessions/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/today")) return json(route, 200, today);
+    if (path.endsWith("/end-card")) return json(route, 200, { arm: "plain", tomorrow: null });
     if (path.endsWith("/start")) {
       events.push({ call: "start" });
       return json(route, 200, { session_id: SESSION_ID, status: "started" });

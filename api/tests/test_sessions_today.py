@@ -209,6 +209,7 @@ async def test_empty_inputs_give_an_empty_session(
         "session_id": None,
         "status": "empty",
         "items": [],
+        "left_off": None,
     }
     assert await session_rows(db, user_id) == []
 

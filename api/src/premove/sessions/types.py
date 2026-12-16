@@ -95,6 +95,7 @@ class PlannerInput:
         returning: Items solved at hint step 3 and due to return, oldest first.
         used_puzzle_ids: Puzzles the user already saw. The planner skips them.
         focus: The agreed training focus, or None. It steers the core items.
+        left_off: Tomorrow's item from the last end card (design row D18). It opens the session.
     """
 
     moves: tuple[MoveRow, ...] = ()
@@ -105,6 +106,7 @@ class PlannerInput:
     returning: tuple[SolvedItem, ...] = ()
     used_puzzle_ids: frozenset[str] = frozenset()
     focus: Focus | None = None
+    left_off: "PlannedItem | None" = None
 
 
 @dataclass(frozen=True, slots=True)

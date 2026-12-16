@@ -436,3 +436,14 @@
     transform: var(--wk-from);
   }
 }
+
+/* Tomorrow's first position on the end card (design row D18). The blur is static. The fade
+   in runs only without reduced motion. */
+.tomorrow-blur {
+  filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tomorrow-blur {
+    animation: hz-in 400ms ease-out 300ms backwards;
+  }
+}

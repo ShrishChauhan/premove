@@ -17,6 +17,9 @@ type TodayStatus = Literal["scheduled", "started", "completed", "missed", "empty
 type PunishArm = Literal["predict", "show"]
 """Design row D3: predict asks for the punishment before the refutation, show does not."""
 
+type EndArm = Literal["card", "plain"]
+"""Design row D18: card shows the knight hop and tomorrow's position, plain does not."""
+
 
 class TodayItem(BaseModel):
     """One item of today's session, in play order."""
@@ -38,6 +41,13 @@ class TodayItem(BaseModel):
     punish_arm: PunishArm | None = None
 
 
+class LeftOff(BaseModel):
+    """The first item is the position the last end card showed (design row D18)."""
+
+    item_id: UUID
+    question: str
+
+
 class TodaySession(BaseModel):
     """Answer of `GET /sessions/today`.
 
@@ -48,6 +58,8 @@ class TodaySession(BaseModel):
     session_id: UUID | None
     status: TodayStatus
     items: list[TodayItem]
+    # Set while the first item is the last end card's position and still unplayed.
+    left_off: LeftOff | None = None
 
 
 class TodayEntry(TodaySession):
@@ -132,3 +144,20 @@ class WeekRhythm(BaseModel):
     fresh_start: bool
     # Positions solved this week: correct, not skipped, before the hint shows the move (D4b).
     solved: int
+
+
+class TomorrowCard(BaseModel):
+    """Tomorrow's first position, shown blurred, and its coach question."""
+
+    epd: str
+    question: str
+
+
+class EndCard(BaseModel):
+    """Answer of `GET /sessions/{session_id}/end-card` (design row D18).
+
+    The card arm has tomorrow's position when the user's games gave one. The plain arm never.
+    """
+
+    arm: EndArm
+    tomorrow: TomorrowCard | None

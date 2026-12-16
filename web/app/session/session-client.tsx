@@ -164,6 +164,8 @@ export function SessionClient() {
         complete: () => completeSession(id),
       }}
       signedIn
+      sessionId={id}
+      leftOff={session.left_off}
     />
   );
 }
