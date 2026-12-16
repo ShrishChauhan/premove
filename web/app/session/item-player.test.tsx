@@ -156,7 +156,15 @@ test("a dropped which-blunder ends at once with time_ms 0", async () => {
   render(<ItemPlayer item={blunder} engine={fakeEngine()} onDone={onDone} />);
   await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   expect(onDone).toHaveBeenCalledWith(
-    { item_id: blunder.item_id, correct: false, hints_used: 0, skipped: true, time_ms: 0 },
+    {
+      item_id: blunder.item_id,
+      correct: false,
+      hints_used: 0,
+      skipped: true,
+      time_ms: 0,
+      refutations: 0,
+      punishments_found: 0,
+    },
     { dropped: true },
   );
 });
@@ -196,4 +204,56 @@ test("item status lines sit in a status region that stays mounted", async () => 
   await play("a2a3");
   expect(await within(status).findByText("Checking your move")).toBeTruthy();
   expect(screen.getByRole("status")).toBe(status);
+});
+
+// Design row D3: find the punishment first.
+
+test("the predict arm asks for the punishment, then logs it as found", async () => {
+  const onDone = vi.fn();
+  render(
+    <ItemPlayer item={item({ punish_arm: "predict" })} engine={fakeEngine()} onDone={onDone} />,
+  );
+  await play("a2a3");
+  expect(await screen.findByRole("heading", { name: "Find the punishment" })).toBeTruthy();
+  await play("e7e5");
+  expect((await screen.findByTestId("punish-result")).textContent).toBe("You found it.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ correct: false, refutations: 1, punishments_found: 1 }),
+    { dropped: false },
+  );
+});
+
+test("Show it names the punishment and logs it as not found", async () => {
+  const onDone = vi.fn();
+  render(
+    <ItemPlayer item={item({ punish_arm: "predict" })} engine={fakeEngine()} onDone={onDone} />,
+  );
+  await play("a2a3");
+  fireEvent.click(await screen.findByRole("button", { name: "Show it" }));
+  expect(screen.getByTestId("punish-result").textContent).toBe("The punishment: e5.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ refutations: 1, punishments_found: 0 }),
+    { dropped: false },
+  );
+});
+
+test("the show arm goes straight to the line and still counts it", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({ punish_arm: "show" })} engine={fakeEngine()} onDone={onDone} />);
+  await play("a2a3");
+  expect(await screen.findByRole("heading", { name: "Why not my move" })).toBeTruthy();
+  expect(screen.queryByTestId("punish-result")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ refutations: 1, punishments_found: 0 }),
+    { dropped: false },
+  );
 });

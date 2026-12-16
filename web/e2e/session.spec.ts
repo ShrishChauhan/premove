@@ -70,12 +70,14 @@ const ITEMS = [
   },
 ];
 
+// No item gets a wrong move, so no refutation shows (design row D3 counts).
+const NONE = { refutations: 0, punishments_found: 0 };
 const EXPECTED = [
-  { item_id: id(1), correct: true, hints_used: 0, skipped: false },
-  { item_id: id(2), correct: false, hints_used: 1, skipped: false },
-  { item_id: id(3), correct: true, hints_used: 0, skipped: false },
-  { item_id: id(4), correct: false, hints_used: 0, skipped: true },
-  { item_id: id(5), correct: true, hints_used: 0, skipped: false },
+  { item_id: id(1), correct: true, hints_used: 0, skipped: false, ...NONE },
+  { item_id: id(2), correct: false, hints_used: 1, skipped: false, ...NONE },
+  { item_id: id(3), correct: true, hints_used: 0, skipped: false, ...NONE },
+  { item_id: id(4), correct: false, hints_used: 0, skipped: true, ...NONE },
+  { item_id: id(5), correct: true, hints_used: 0, skipped: false, ...NONE },
 ];
 
 // The focus cue in lib/session/focus.ts.

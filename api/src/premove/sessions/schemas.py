@@ -14,6 +14,9 @@ type StoredKind = Literal["better_move", "which_blunder", "anything_here", "conv
 type TodayStatus = Literal["scheduled", "started", "completed", "missed", "empty"]
 """A stored session status, or `empty` when the user has nothing to train yet."""
 
+type PunishArm = Literal["predict", "show"]
+"""Design row D3: predict asks for the punishment before the refutation, show does not."""
+
 
 class TodayItem(BaseModel):
     """One item of today's session, in play order."""
@@ -31,6 +34,8 @@ class TodayItem(BaseModel):
     # Concept card keys from `concepts_for`, in library order. The default keeps entries
     # cached before cards existed valid.
     concepts: list[str] = []
+    # The D3 arm, own-game items only. The route fills it, so cached entries get it too.
+    punish_arm: PunishArm | None = None
 
 
 class TodaySession(BaseModel):
@@ -56,6 +61,9 @@ class TodayEntry(TodaySession):
 
 MAX_ITEM_MS = 3_600_000
 """One hour. The item clock has no limit, but a longer time is a tab left open."""
+
+MAX_REFUTATIONS = 50
+"""Wrong moves on one item. More is a stuck tab, not practice."""
 
 
 def check_unaided(*, correct: bool, skipped: bool, hints_used: int) -> None:
@@ -86,10 +94,15 @@ class AttemptBody(BaseModel):
     # The item clock, in milliseconds.
     time_ms: int = Field(ge=0, le=MAX_ITEM_MS)
     skipped: bool = False
+    # Refutations shown after wrong moves, and punishments the user found first (D3).
+    refutations: int = Field(default=0, ge=0, le=MAX_REFUTATIONS)
+    punishments_found: int = Field(default=0, ge=0, le=MAX_REFUTATIONS)
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
         check_unaided(correct=self.correct, skipped=self.skipped, hints_used=self.hints_used)
+        if self.punishments_found > self.refutations:
+            raise ValueError("Found punishments cannot outnumber refutations.")
         return self
 
 

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from test_games import account_of, add_game, upload_body
 from test_sessions_today import NOW, age_session, ready_user
 
+from premove.sessions.punish import punish_arm, punish_props
 from premove.sessions.router import utc_now
 
 pytestmark = pytest.mark.anyio
@@ -446,3 +447,131 @@ async def test_an_item_with_no_cards_writes_no_row(
     await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
 
     assert await cards_of(db, user_id) == []
+
+
+# Find the punishment first (D3)
+
+
+async def make_own_game(db: AsyncConnection, user_id: UUID, item_id: str) -> None:
+    """Turns a puzzle item into an own-game better-move item of the user's game."""
+    game = await add_game(db, await account_of(db, user_id), f"own{item_id[-5:]}")
+    await db.execute(
+        text(
+            "UPDATE items SET source = 'user_game', kind = 'better_move', puzzle_id = NULL,"
+            " rating = NULL, origin_game_id = :game, origin_ply = 1 WHERE id = :id"
+        ),
+        {"game": game, "id": item_id},
+    )
+
+
+async def punish_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text(
+            "SELECT props FROM events WHERE user_id = :id AND name = 'punish_first'"
+            " ORDER BY created_at"
+        ),
+        {"id": user_id},
+    )
+    return [row.props for row in result]
+
+
+async def test_an_own_game_attempt_logs_its_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    body = attempt(items[0], correct=False, refutations=2, punishments_found=1)
+
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 201
+
+    arm = punish_arm(user_id, UUID(items[0]))
+    assert await punish_events(db, user_id) == [
+        punish_props(arm, UUID(session_id), UUID(items[0]), refutations=2, found=1)
+    ]
+
+
+async def test_a_skipped_own_game_attempt_still_logs_its_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    body = attempt(items[0], correct=False, skipped=True, refutations=1)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=body)
+
+    (props,) = await punish_events(db, user_id)
+    assert props["refutations"] == 1
+
+
+async def test_a_repeat_own_game_attempt_logs_nothing_more(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+
+    assert len(await punish_events(db, user_id)) == 1
+
+
+async def test_a_puzzle_attempt_logs_no_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0], correct=False))
+
+    assert await punish_events(db, user_id) == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"refutations": 1, "punishments_found": 2},
+        {"refutations": -1},
+        {"refutations": 51},
+    ],
+)
+async def test_bad_punishment_counts_are_422(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, overrides: dict[str, Any]
+) -> None:
+    await ready_user(db, api)
+    session_id, items = await started(api)
+    body = attempt(items[0], correct=False, **overrides)
+
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 422
+
+
+async def test_today_gives_own_game_items_their_arm_and_puzzles_none(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await api.get("/sessions/today")).json()["items"]
+    assert {item["punish_arm"] for item in first} == {None}
+    await make_own_game(db, user_id, first[0]["item_id"])
+    today_cache.entries.clear()
+
+    items = (await api.get("/sessions/today")).json()["items"]
+
+    assert items[0]["punish_arm"] == punish_arm(user_id, UUID(items[0]["item_id"]))
+    assert {item["punish_arm"] for item in items[1:]} == {None}
+
+
+async def test_a_cached_today_still_carries_the_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await api.get("/sessions/today")).json()["items"]
+    await make_own_game(db, user_id, first[0]["item_id"])
+    today_cache.entries.clear()
+    await api.get("/sessions/today")
+    assert today_cache.entries[user_id].items[0].punish_arm is None
+
+    cached = (await api.get("/sessions/today")).json()["items"]
+
+    assert cached[0]["punish_arm"] == punish_arm(user_id, UUID(first[0]["item_id"]))

@@ -23,7 +23,15 @@ vi.mock("@/app/session/item-player", () => ({
   ItemPlayer: ({ item, onDone }: ItemPlayerProps) => {
     const end = (skipped: boolean, correct = false) =>
       onDone(
-        { item_id: item.item_id, correct, hints_used: 0, skipped, time_ms: 5 },
+        {
+          item_id: item.item_id,
+          correct,
+          hints_used: 0,
+          skipped,
+          time_ms: 5,
+          refutations: 0,
+          punishments_found: 0,
+        },
         { dropped: false },
       );
     return (

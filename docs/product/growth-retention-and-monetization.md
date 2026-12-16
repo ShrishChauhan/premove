@@ -97,6 +97,33 @@ GROUP BY e.arm
 ORDER BY e.arm;
 ```
 
+**Find the punishment first (D3):** each own-game item gets an arm per user, predict or show. Every new own-game attempt writes one `punish_first` event with the arm, the refutations shown and, in the predict arm, the punishments found. Exposure is the first event per user and item with a refutation. The re-test is the next unskipped attempt on that item 3 or more days later. Gate in Phase I: the predict arm's re-test correct share beats the show arm by 5 points or more, else remove the ask. Guard: the median completed session stays under 11 minutes of item time, as the D4 query sums it. Arms mix within a session, so the guard reads all sessions.
+
+```sql
+WITH exposed AS (
+  SELECT DISTINCT ON (e.user_id, e.props->>'item_id')
+         e.user_id, (e.props->>'item_id')::uuid AS item_id,
+         e.props->>'arm' AS arm, e.created_at
+  FROM events e
+  WHERE e.name = 'punish_first' AND (e.props->>'refutations')::int > 0
+  ORDER BY e.user_id, e.props->>'item_id', e.created_at
+)
+SELECT x.arm,
+       count(DISTINCT x.user_id) AS users,
+       count(*) AS retests,
+       round(100 * avg(r.correct::int), 1) AS retest_correct_pct
+FROM exposed x
+CROSS JOIN LATERAL (
+  SELECT a.correct FROM attempts a
+  WHERE a.user_id = x.user_id AND a.item_id = x.item_id
+    AND NOT a.skipped AND a.created_at >= x.created_at + interval '3 days'
+  ORDER BY a.created_at
+  LIMIT 1
+) r
+GROUP BY x.arm
+ORDER BY x.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

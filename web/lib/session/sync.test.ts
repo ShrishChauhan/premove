@@ -9,6 +9,8 @@ const body = (n: number): AttemptBody => ({
   hints_used: 0,
   skipped: false,
   time_ms: 1000,
+  refutations: 0,
+  punishments_found: 0,
 });
 
 // Fake calls that log each call and answer from a script. An empty script answers "ok".

@@ -15,19 +15,44 @@ export type RefutationProps = {
   orientation: "white" | "black";
   /** Called when the user wants to try the item again. */
   onRetry: () => void;
+  /** Design row D3, predict arm: the user plays the punishment before the line shows. */
+  ask?: boolean;
+  /** Called with the user's reply, or with no move for "Show it". */
+  onPunish?: (uci?: string) => void;
 };
 
 /**
  * "Why not my move": steps the engine refutation one ply per tap on a read-only board.
  *
+ * In the predict arm it first asks for the opponent's best reply on a playable board. Any
+ * answer shows the first ply, then the stepper goes on. The item player's status region
+ * says whether the reply was found.
+ *
  * @param props - See {@link RefutationProps}.
  * @returns The stepper.
  */
 export function Refutation(props: RefutationProps) {
-  const { fen, pv, orientation, onRetry } = props;
+  const { fen, pv, orientation, onRetry, ask, onPunish } = props;
   const steps = useMemo(() => refutationSteps(fen, pv), [fen, pv]);
   const [shown, setShown] = useState(0);
   const current = shown > 0 ? steps[shown - 1] : undefined;
+
+  if (ask) {
+    const answer = (uci?: string) => {
+      setShown(1);
+      onPunish?.(uci);
+    };
+    return (
+      <section className="flex flex-col gap-3">
+        <h2 className="font-display text-2xl leading-tight">Find the punishment</h2>
+        <p>That move can be punished. Play your opponent&apos;s best reply.</p>
+        <Board fen={fen} orientation={orientation} onMove={answer} />
+        <button type="button" className="btn-secondary w-full" onClick={() => answer()}>
+          Show it
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-3">

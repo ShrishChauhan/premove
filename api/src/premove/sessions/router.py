@@ -17,6 +17,7 @@ from premove.sessions.progress import (
     save_attempt,
     start_session,
 )
+from premove.sessions.punish import with_arms
 from premove.sessions.schemas import AttemptBody, SessionStatus, TodaySession, WeekRhythm
 from premove.sessions.today import SetupMissing, local_day, today_session
 from premove.sessions.week import load_week
@@ -45,21 +46,22 @@ async def get_today(
 
     A cached entry for the same local day answers with no session query. The empty
     case is not cached, so the next open after an import builds. The entry is stored
-    in a background task, which runs after `get_db` commits the row.
+    in a background task, which runs after `get_db` commits the row. Own-game items carry
+    their D3 arm, set here so cached entries get it too.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
     """
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
-        return cached
+        return with_arms(cached, user.user_id)
     try:
         entry = await today_session(db, user.user_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
-    return entry
+    return with_arms(entry, user.user_id)
 
 
 @router.get("/week", responses={409: {"description": "Setup not done"}})

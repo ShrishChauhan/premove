@@ -613,7 +613,8 @@ export interface paths {
          *
          *     A cached entry for the same local day answers with no session query. The empty
          *     case is not cached, so the next open after an import builds. The entry is stored
-         *     in a background task, which runs after `get_db` commits the row.
+         *     in a background task, which runs after `get_db` commits the row. Own-game items carry
+         *     their D3 arm, set here so cached entries get it too.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -793,6 +794,16 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            /**
+             * Punishments Found
+             * @default 0
+             */
+            punishments_found: number;
+            /**
+             * Refutations
+             * @default 0
+             */
+            refutations: number;
             /**
              * Skipped
              * @default false
@@ -1405,6 +1416,8 @@ export interface components {
         };
         /** @enum {string} */
         Phase: "opening" | "middlegame" | "endgame";
+        /** @enum {string} */
+        PunishArm: "predict" | "show";
         /**
          * PushKey
          * @description Answer of `GET /push/key`.
@@ -1533,6 +1546,7 @@ export interface components {
              */
             item_id: string;
             kind: components["schemas"]["StoredKind"];
+            punish_arm?: components["schemas"]["PunishArm"] | null;
             /** Rating */
             rating: number | null;
             role: components["schemas"]["Role"];

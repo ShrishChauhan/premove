@@ -23,6 +23,8 @@ const RECORD: GuestRecord = {
       hints_used: 1,
       skipped: false,
       time_ms: 5000,
+      refutations: 0,
+      punishments_found: 0,
       kind: "better_move",
       role: "warm_up",
       game_id: "AbCd1234",

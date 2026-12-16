@@ -49,6 +49,20 @@
             "title": "Item Id",
             "type": "string"
           },
+          "punishments_found": {
+            "default": 0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Punishments Found",
+            "type": "integer"
+          },
+          "refutations": {
+            "default": 0,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Refutations",
+            "type": "integer"
+          },
           "skipped": {
             "default": false,
             "title": "Skipped",
@@ -1460,6 +1474,13 @@
         ],
         "type": "string"
       },
+      "PunishArm": {
+        "enum": [
+          "predict",
+          "show"
+        ],
+        "type": "string"
+      },
       "PushKey": {
         "description": "Answer of `GET /push/key`.",
         "properties": {
@@ -1719,6 +1740,16 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StoredKind"
+          },
+          "punish_arm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PunishArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rating": {
             "anyOf": [
@@ -3143,7 +3174,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

@@ -1,9 +1,10 @@
 """Session progress (D5 part 1): start a session, save item results, complete it.
 
 A played attempt, solved or not, unlocks the item's concept cards. A skip unlocks nothing,
-so skipping cannot fill the Collection. Each function runs inside the caller's transaction. Every query filters by `user_id`, so
-another user's session reads as missing. Start, save and complete are safe to retry: a
-repeat call changes nothing and answers as the first one did.
+so skipping cannot fill the Collection. A new attempt on an own-game item logs its D3 arm
+in `events`. Each function runs inside the caller's transaction. Every query filters by
+`user_id`, so another user's session reads as missing. Start, save and complete are safe to
+retry: a repeat call changes nothing and answers as the first one did.
 """
 
 from datetime import datetime
@@ -15,8 +16,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
-from premove.db.models import Attempt, Item, UserConcept
+from premove.db.models import Attempt, Event, Item, UserConcept
 from premove.db.models import TrainingSession as Session
+from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.schemas import AttemptBody
 
 
@@ -63,7 +65,8 @@ async def save_attempt(
     """Saves the result of one item. A second save for the same item keeps the first.
 
     A new attempt that is not skipped also unlocks the item's concept cards. A card the user
-    already has keeps its first item and time.
+    already has keeps its first item and time. A new attempt on an own-game item writes one
+    `punish_first` event with the arm the server computes.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -92,19 +95,42 @@ async def save_attempt(
         .returning(Attempt.id)
     )
     is_new = saved.scalar_one_or_none() is not None
-    if is_new and not body.skipped:
-        await _unlock_concepts(conn, user_id, body.item_id)
-    return is_new
-
-
-async def _unlock_concepts(conn: AsyncConnection, user_id: UUID, item_id: UUID) -> None:
-    """Records the item's concept cards as met by the user. Known cards stay as they are."""
+    if not is_new:
+        return False
     item = (
         await conn.execute(
-            select(Item.epd, Item.solution_uci, Item.themes, Item.kind).where(Item.id == item_id)
+            select(Item.source, Item.epd, Item.solution_uci, Item.themes, Item.kind).where(
+                Item.id == body.item_id
+            )
         )
     ).one()
-    keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
+    if item.source == "user_game":
+        await _log_arm(conn, user_id, session_id, body)
+    if not body.skipped:
+        keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
+        await _unlock_concepts(conn, user_id, body.item_id, keys)
+    return True
+
+
+async def _log_arm(
+    conn: AsyncConnection, user_id: UUID, session_id: UUID, body: AttemptBody
+) -> None:
+    """Writes the attempt's D3 arm and its refutation counts to `events`."""
+    arm = punish_arm(user_id, body.item_id)
+    props = punish_props(
+        arm,
+        session_id,
+        body.item_id,
+        refutations=body.refutations,
+        found=body.punishments_found,
+    )
+    await conn.execute(insert(Event).values(user_id=user_id, name=EVENT, props=props))
+
+
+async def _unlock_concepts(
+    conn: AsyncConnection, user_id: UUID, item_id: UUID, keys: list[str]
+) -> None:
+    """Records the item's concept cards as met by the user. Known cards stay as they are."""
     # An insert with no rows would write one row of defaults.
     if not keys:
         return

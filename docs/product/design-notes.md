@@ -370,3 +370,4 @@ Details and sources: docs/product/phase-b-decisions.md.
 - (Dec 15) D13 today's focus: Today offers two themes and marks the coach's pick with its evidence sentence. Each user gets choice or assigned for 14 days, logged in `focus_offers`. No reward either way.
 - (Dec 15) D2d receipt margin: Shrish agreed on 8 of 9 answered D2c items. Both misses were 1-pawn captures. A Not yet piece must now lose 2 pawns or more. A Held receipt names a free capture. A new audit of 50 finds 0 wrong.
 - (Dec 16) D9 card ladder: cards climb met, practised (3 solves on 2 days) and seen in your games. Only a held receipt in a rated game reaches the top step and the accent edge. `games` stores no rated flag, so the stored export line answers it.
+- (Dec 16) D3 find the punishment first: on an own-game item, a wrong move in the predict arm asks for the opponent's best reply before the refutation. The arm is fixed per user and item. Every own-game attempt logs its arm in `events`.
