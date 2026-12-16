@@ -312,7 +312,8 @@ async def test_a_monday_opens_with_the_column(
 ) -> None:
     use_arm(monkeypatch, "column")
     other = await sign_in(db, api, username="Hikaru")
-    await game(db, other, LAST_WEEK, epd=QUEEN_THREAT, uci="f3h3")
+    # Its own time: the store key comes from the time alone.
+    await game(db, other, LAST_WEEK + timedelta(hours=2), epd=QUEEN_THREAT, uci="f3h3")
 
     user_id = await sign_in(db, api)
     await game(db, user_id, LAST_WEEK)
