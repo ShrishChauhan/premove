@@ -110,6 +110,8 @@ EXPECTED: dict[tuple[str, str], Case] = {
     # Chess.com import needs a Chess.com link.
     ("GET", "/games/import/chesscom"): Case(get("/games/import/chesscom"), 404),
     ("POST", "/games/import/chesscom"): Case(post("/games/import/chesscom", {"lines": []}), 404),
+    # The Google user has no sessions, so no item is theirs.
+    ("GET", "/items/{item_id}/memory"): Case(get(f"/items/{SOME_ID}/memory"), 404),
     ("GET", "/linked-accounts"): Case(get("/linked-accounts"), 200),
     ("PUT", "/linked-accounts/chesscom"): Case(
         put("/linked-accounts/chesscom", {"username": "gina_plays"}), 200

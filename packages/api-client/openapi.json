@@ -1593,6 +1593,27 @@
         "title": "ImportUpload",
         "type": "object"
       },
+      "ItemMemory": {
+        "description": "The coach memory line of an item. None when the user never missed its idea.",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "required": [
+          "line"
+        ],
+        "title": "ItemMemory",
+        "type": "object"
+      },
       "JobQueued": {
         "description": "Body of a 202 answer: the ID of the queued job.",
         "properties": {
@@ -4015,6 +4036,53 @@
           }
         },
         "summary": "Healthz"
+      }
+    },
+    "/items/{item_id}/memory": {
+      "get": {
+        "description": "How often the user missed the item's idea in their newest 50 analyzed games.\n\nThe idea is a detector theme of the item's line. A miss is a mistake or blunder whose\nfirst engine line has the theme. The item's own move does not count.\n\nRaises:\n    HTTPException: 404 unless one of the user's sessions holds the item.",
+        "operationId": "get_item_memory_items__item_id__memory_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemMemory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not the user's item"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item Memory",
+        "tags": [
+          "puzzles"
+        ]
       }
     },
     "/jobs/ping": {
