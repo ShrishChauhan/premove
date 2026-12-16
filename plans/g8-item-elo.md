@@ -33,7 +33,7 @@
 ## Which attempts update ratings
 - `save_attempt` calls `rate_attempt` after a new attempt row. A retry inserts nothing, so it rates nothing.
 - Rated: the user's first attempt on the item, not skipped, not a watched D23 example, on an item with a prior. Daily and card sessions both count, as in today's estimate.
-- Solved means correct with no hint. A hint changes the question, and the target is unaided success. Today's estimate counts hinted solves. Part 2 switches the planner to the stored ratings.
+- Solved is `attempts.correct`. The API already refuses a correct attempt with a hint, so a hinted try is a miss. Part 2 switches the planner to the stored ratings.
 - Locks: the user row, then the item row, `FOR UPDATE`. One order everywhere, so two users on one puzzle cannot deadlock.
 
 ## Offline check (`ml/src/premove_ml/item_elo_check.py`, new)
@@ -56,7 +56,7 @@
 3. `ml/tests/test_item_elo_check.py`: on synthetic attempts, the replay equals `learner_models.elo(a, prior, 0.2)` row by row. The match check passes and fails at the tolerances.
 4. `item_elo_check.py`, then the run on H1 data.
 5. Merge origin/main. Models, migration `items_users_elo`, `sessions/item_rating.py`, the call in `progress.save_attempt`.
-6. `api/tests/test_item_rating.py` (Postgres, CI): a solve raises the offset and lowers the item, a miss the reverse. Skips, hinted solves, own-game items, watched examples and second attempts follow the rules above. Two attempts in a row use the stored counts. The schema check on `items.elo`.
+6. `api/tests/test_item_rating.py` (Postgres, CI): a solve raises the offset and lowers the item, a miss the reverse. Skips, hinted tries, own-game items, watched examples and second attempts follow the rules above. Two attempts in a row use the stored counts. The schema check on `items.elo`.
 
 ## Done means
 - `uv run pytest -q packages/chess-core-py/tests/test_item_elo.py ml/tests/test_item_elo_check.py`: pass.
@@ -76,9 +76,8 @@
 - `docs/product/design-notes.md` (one line), `docs/process/session-log.md` (one line), `ARCHITECTURE.md` (sessions row), `plans/phase-g-h-rows.md` (row G8 state). Part 2 adds the metric query.
 
 ## Decisions for Shrish
-1. Solved means no hint. Options: count hinted solves (as today), or not. Recommendation: not, since the target is unaided success.
-2. Item step K 0.1 logit. Options: 0.1, 0.2, or 0 (items stay at the puzzle rating). Recommendation: 0.1 until real users give data to tune it.
-3. No trial window for the target arms. Recommendation: keep the arm per user while G8 runs, and read the query after 3 weeks.
+1. Item step K 0.1 logit. Options: 0.1, 0.2, or 0 (items stay at the puzzle rating). Recommendation: 0.1 until real users give data to tune it.
+2. No trial window for the target arms. Recommendation: keep the arm per user while G8 runs, and read the query after 3 weeks.
 
 ## Self-review (docs/process/review-checklist.md)
 1. Scope: row G8 only. Maia-2 is a seam. Pass.

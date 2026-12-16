@@ -172,8 +172,7 @@ async def save_attempt(
         )
     ).one()
     if item_rating.is_rated(body.skipped, body.worked):
-        solved = body.correct and body.hints_used == 0
-        await item_rating.rate_attempt(conn, user_id, body.item_id, solved)
+        await item_rating.rate_attempt(conn, user_id, body.item_id, body.correct)
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
     if sure_arm is not None:

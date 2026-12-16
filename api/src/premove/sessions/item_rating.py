@@ -3,7 +3,7 @@
 The rule is `premove_chess.item_elo`. The user's rating is the game-rating prior plus
 `users.elo_offset`, so new games move the prior and keep the learned offset (H1a). An item's
 rating is `items.elo`, else its prior. Only the user's first try at an item counts, unskipped
-and not a watched example. Solved means correct with no hint: the target is unaided success.
+and not a watched example. Solved is `correct`, which the API allows only with no hint.
 """
 
 from uuid import UUID
