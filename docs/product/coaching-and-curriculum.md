@@ -73,6 +73,15 @@ Taught by playing out against a perfect defender using the free Lichess 7-piece 
 
 **Priority:** at ~1200-1800 missed tactics decide most games, so deep theory waits; basic mates and pawn endings come early.
 
+## Worked examples (D23)
+The first item of a tactics card new to the user is a worked example: the coach plays the stored line in 2 or 3 steps, then says what the detector found. The next item is the user's. Guidance fades, so the example is skipped above the rating where the idea is basic. The bands split the 1200-1800 range where missed tactics decide most games. Ratings are the median of the newest 20 games on the Lichess scale.
+
+| Basic above | Cards |
+|---|---|
+| 1200 | mate in one, hanging piece |
+| 1500 | fork, pin, mate in two, back-rank mate |
+| 1800 | skewer, discovered attack, double check, trapped piece |
+
 ## Opening recommendations
 - Classify middlegame structures; measure the user's accuracy and results per structure; map openings to the structures they usually produce.
 - Checkmate patterns are only a secondary signal at casual levels.

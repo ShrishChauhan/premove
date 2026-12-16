@@ -538,6 +538,56 @@ GROUP BY d.arm
 ORDER BY d.arm;
 ```
 
+**Watch the first one (D23):** each user and tactics card gets one arm, example or plain. A card can start in the 21 local days from the user's first `worked_item` event. It starts on its first item in a daily session when the user has not met it and the rating is at or under its band. That item writes `worked_item` with `n` 1 and `mode`: `watched`, `known` ("I know this one") or `played`. Later attempts on the card write `n` 2, 3 and on, for 14 days. Each event holds the arm, `correct` and `skipped`. Run the trial for 3 weeks, then read the three queries.
+
+Solve rate on items 2 and 3 of a card. Target: the example arm solves more.
+
+```sql
+SELECT props->>'arm' AS arm, (props->>'n')::int AS n, count(*) AS attempts,
+       round(100 * avg((props->>'correct')::boolean::int), 1) AS solved_pct
+FROM events
+WHERE name = 'worked_item' AND (props->>'n')::int IN (2, 3)
+  AND NOT (props->>'skipped')::boolean
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```
+
+Re-test: per user and card, the first unskipped later attempt 3 or more days after the card's first item.
+
+```sql
+WITH first_item AS (
+  SELECT user_id, props->>'concept_key' AS card, props->>'arm' AS arm,
+         (props->>'day')::date AS day
+  FROM events
+  WHERE name = 'worked_item' AND (props->>'n')::int = 1
+),
+retest AS (
+  SELECT DISTINCT ON (f.user_id, f.card) f.arm, (r.props->>'correct')::boolean AS correct
+  FROM first_item f
+  JOIN events r ON r.user_id = f.user_id AND r.name = 'worked_item'
+   AND r.props->>'concept_key' = f.card AND (r.props->>'n')::int > 1
+   AND NOT (r.props->>'skipped')::boolean
+   AND (r.props->>'day')::date >= f.day + 3
+  ORDER BY f.user_id, f.card, (r.props->>'n')::int
+)
+SELECT arm, count(*) AS cards, round(100 * avg(correct::int), 1) AS retest_correct_pct
+FROM retest
+GROUP BY arm
+ORDER BY arm;
+```
+
+"I know this one" taps: the share of example-arm first items with `mode` `known`. Guard: under 30%. Above it, the band is too high for that card.
+
+```sql
+SELECT props->>'concept_key' AS card, count(*) AS examples,
+       round(100.0 * count(*) FILTER (WHERE props->>'mode' = 'known') / count(*), 1)
+         AS known_pct
+FROM events
+WHERE name = 'worked_item' AND (props->>'n')::int = 1 AND props->>'arm' = 'example'
+GROUP BY ROLLUP (1)
+ORDER BY 1;
+```
+
 **Seams on old games (D22):** each user gets one arm for 28 local days from their first `games_listed` event, seams or plain. The first list page of a local day writes `games_listed` with the arm, `shown` and the seams on the page. Each open of a game writes `game_opened` with `age_days` and the seams on that game. Seams are stored in both arms. Run the trial for 4 weeks, then read the three queries.
 
 Opens of games older than a week, per user inside the trial. Target: the seams arm opens more.

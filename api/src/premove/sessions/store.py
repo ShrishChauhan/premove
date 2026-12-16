@@ -5,6 +5,7 @@ are shared between users, so every attempt and session read filters by `user_id`
 `recent_moves` and `active_focus` also serve the focus check-in.
 """
 
+import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -30,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.concepts.worked import EVENT as WORKED
 from premove.db.models import (
     Attempt,
     Event,
@@ -39,6 +41,7 @@ from premove.db.models import (
     LichessPuzzle,
     LinkedAccount,
     MoveAnalysis,
+    UserConcept,
     UserFocus,
 )
 from premove.db.models import TrainingSession as Session
@@ -411,6 +414,37 @@ async def first_event_day(conn: AsyncConnection, user_id: UUID, name: str) -> da
         )
     ).scalar_one()
     return None if first is None else date.fromisoformat(first)
+
+
+async def worked_log(conn: AsyncConnection, user_id: UUID) -> dict[str, tuple[date, int]]:
+    """Each card with `worked_item` events (D23): the day of its first one, and how many."""
+    statement = (
+        select(
+            Event.props["concept_key"].astext,
+            func.min(Event.props["day"].astext),
+            func.count(),
+        )
+        .where(Event.user_id == user_id, Event.name == WORKED)
+        .group_by(Event.props["concept_key"].astext)
+    )
+    return {
+        key: (date.fromisoformat(first), count)
+        for key, first, count in await conn.execute(statement)
+    }
+
+
+async def met_keys(conn: AsyncConnection, user_id: UUID, keys: set[str]) -> set[str]:
+    """The cards among `keys` the user has met (D9)."""
+    statement = select(UserConcept.concept_key).where(
+        UserConcept.user_id == user_id, UserConcept.concept_key.in_(keys)
+    )
+    return set((await conn.execute(statement)).scalars())
+
+
+async def rating_median(conn: AsyncConnection, user_id: UUID) -> float | None:
+    """The median of the newest 20 game ratings on the Lichess scale, or None with none."""
+    ratings = await _game_ratings(conn, user_id)
+    return float(statistics.median(ratings)) if ratings else None
 
 
 async def calibration(conn: AsyncConnection, user_id: UUID) -> Calibration:

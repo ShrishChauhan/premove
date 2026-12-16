@@ -12,11 +12,13 @@ import { ItemPlayer } from "@/app/session/item-player";
 import { NameCard } from "@/app/session/name-card";
 import { PushPrompt } from "@/app/session/push-prompt";
 import { RulePrompt, RuleQuoteCard } from "@/app/session/rule-card";
+import { WorkedCard } from "@/app/session/worked-card";
 import { SignIn } from "@/app/sign-in";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { type Card, getCollection } from "@/lib/concepts/api";
 import { type NameStep, nameStep } from "@/lib/concepts/naming";
 import { type RuleStep, ruleStep } from "@/lib/concepts/rule";
+import { workedSteps } from "@/lib/concepts/worked";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
 import type { Provider } from "@/lib/report/store";
@@ -147,6 +149,9 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * arm asks which idea it was. The rule prompt shows the card title, so the name comes first.
  * In that arm the asked card is met only when named right.
  *
+ * An item with a D23 worked example shows it first. A watched example saves a skip and moves
+ * on, so it asks no name and no rule. "I know this one" plays the item as usual.
+ *
  * @param props - The component props.
  * @param props.items - The items in play order.
  * @param props.started - True when the session was started before.
@@ -178,6 +183,8 @@ export function SessionRun(props: SessionRunProps) {
   // Card keys asked for a rule in this run, so each card asks once.
   const asked = useRef(new Set<string>());
   const [naming, setNaming] = useState<{ step: NameStep; itemId: string } | undefined>();
+  // The item whose worked example the player skipped with "I know this one" (D23).
+  const [handed, setHanded] = useState<string | undefined>();
 
   useEffect(() => {
     if (!signedIn) return;
@@ -346,6 +353,33 @@ export function SessionRun(props: SessionRunProps) {
       />
     );
   }
+  const worked = item?.worked && item.item_id !== handed ? item.worked : undefined;
+  const steps = item && worked ? workedSteps(item.epd, item.solution_uci, worked.idea) : [];
+  if (stage === "playing" && item && steps.length > 1) {
+    const { item_id: itemId, kind, role } = item;
+    return (
+      <>
+        <Segments total={items.length} done={index} playing />
+        <WorkedCard
+          key={itemId}
+          epd={item.epd}
+          steps={steps}
+          onDone={(end) => {
+            if (end === "known") return setHanded(itemId);
+            const body = { item_id: itemId, correct: false, hints_used: 0, time_ms: 0 };
+            const counts = { refutations: 0, punishments_found: 0 };
+            sync.current?.attempt({ ...body, ...counts, skipped: true, worked: "watched" });
+            // The coach played it, so the end screen counts it neither way.
+            setResults((list) => [
+              ...list,
+              { kind, role, correct: false, skipped: true, dropped: true },
+            ]);
+            advance();
+          }}
+        />
+      </>
+    );
+  }
   if (stage === "playing" && engine.status === "ready" && item) {
     return (
       <>
@@ -359,7 +393,7 @@ export function SessionRun(props: SessionRunProps) {
           engine={engine.engine}
           howSure={howSure}
           onDone={(body, { dropped }) => {
-            sync.current?.attempt(body);
+            sync.current?.attempt(item.item_id === handed ? { ...body, worked: "known" } : body);
             const { kind, role } = item;
             const { correct, skipped } = body;
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);

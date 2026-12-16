@@ -755,7 +755,8 @@ export interface paths {
          *     in a background task, which runs after `get_db` commits the row. Own-game items carry
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
          *     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
-         *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only.
+         *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
+         *     the D23 worked example.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -1031,6 +1032,7 @@ export interface components {
             skipped: boolean;
             /** Time Ms */
             time_ms: number;
+            worked?: components["schemas"]["WorkedSent"] | null;
         };
         /**
          * Calibration
@@ -2059,6 +2061,7 @@ export interface components {
             source: components["schemas"]["Source"];
             /** Themes */
             themes: string[];
+            worked?: components["schemas"]["WorkedExample"] | null;
         };
         /**
          * TodaySession
@@ -2193,6 +2196,18 @@ export interface components {
             /** Weeks Kept */
             weeks_kept: number;
         };
+        /**
+         * WorkedExample
+         * @description Design row D23: the coach plays this item first, example arm only.
+         */
+        WorkedExample: {
+            /** Concept Key */
+            concept_key: string;
+            /** Idea */
+            idea: string;
+        };
+        /** @enum {string} */
+        WorkedSent: "watched" | "known";
     };
     responses: never;
     parameters: never;

@@ -7,6 +7,7 @@ A new correct attempt on a practised card offers its D17 rule prompt once, in ei
 The first completion of a daily session logs its D18 end card in `events`, inside the
 user's 14-day trial. A new attempt in a daily session logs its D20 arm inside the 21-day trial.
 In the D21 name arm, a played attempt does not unlock the asked card. A right name does.
+An attempt on the first item of a new tactics card, and on its later items, logs D23 `worked_item`.
 Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
@@ -20,7 +21,7 @@ from sqlalchemy import Uuid, and_, any_, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.concepts import naming
+from premove.concepts import naming, worked
 from premove.concepts.match import concepts_for
 from premove.concepts.rules import (
     PROMPT_EVENT,
@@ -44,11 +45,14 @@ from premove.sessions.store import (
     first_how_sure_day,
     fresh_moves,
     has_end_rating,
+    met_keys,
+    rating_median,
     save_own_item,
+    worked_log,
 )
 
-_LOGGED_ONLY = {"refutations", "punishments_found"}
-"""Body fields that go to the `punish_first` event, not to `attempts`."""
+_LOGGED_ONLY = {"refutations", "punishments_found", "worked"}
+"""Body fields that go to the `punish_first` and `worked_item` events, not to `attempts`."""
 
 
 class SessionNotFound(Exception):
@@ -173,13 +177,57 @@ async def save_attempt(
     keys = concepts_for(item.epd, item.solution_uci, item.themes, item.kind)
     target = naming.name_target(keys)
     name_arm = await _name_arm(conn, user_id, day) if is_daily and target else None
-    if name_arm is not None and target is not None:
+    mode = None
+    if is_daily and target is not None:
+        mode = await _log_worked(conn, user_id, session_id, body, day, item.kind, keys)
+    # A watched example is the coach's item, not the user's, so D21 does not count it.
+    if name_arm is not None and target is not None and mode != "watched":
         await _log_seen(conn, user_id, session_id, body, day, name_arm, target)
     if not body.skipped:
         held = naming.held_back(name_arm, keys)
         await _unlock_concepts(conn, user_id, body.item_id, [k for k in keys if k != held])
     await _log_rule(conn, user_id, session_id, body, keys)
     return True
+
+
+async def _log_worked(
+    conn: AsyncConnection,
+    user_id: UUID,
+    session_id: UUID,
+    body: AttemptBody,
+    day: date,
+    kind: str,
+    keys: list[str],
+) -> worked.WorkedMode | None:
+    """Writes D23 `worked_item` on a card's first item and later ones, and returns the mode.
+
+    The first item needs the trial, a card the user has not met and a rating at or under the
+    band, as the today route picks it. Later items are logged for 14 days after the first.
+    """
+    key = naming.name_target(keys)
+    if key is None:
+        return None
+    log = await worked_log(conn, user_id)
+    arm = worked.worked_arm(user_id, key)
+    mode: worked.WorkedMode = "played"
+    if key in log:
+        start, count = log[key]
+        if not worked.follows(start, day):
+            return None
+        n = count + 1
+    else:
+        first = min((start for start, _ in log.values()), default=None)
+        if not worked.in_trial(first, day):
+            return None
+        met = await met_keys(conn, user_id, {key})
+        rating = await rating_median(conn, user_id)
+        if worked.starts_card(kind, keys, met, set(), rating) is None:
+            return None
+        n, mode = 1, worked.mode_of(arm, body.worked)
+    props = worked.worked_props(arm, session_id, body.item_id, day, key, n)
+    props |= {"mode": mode, "correct": body.correct, "skipped": body.skipped}
+    await conn.execute(insert(Event).values(user_id=user_id, name=worked.EVENT, props=props))
+    return mode
 
 
 async def _name_arm(conn: AsyncConnection, user_id: UUID, day: date) -> naming.NameArm | None:
