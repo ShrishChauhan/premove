@@ -97,6 +97,54 @@ GROUP BY e.arm
 ORDER BY e.arm;
 ```
 
+**Random hold of the daily reminder (D7):** at the cue the reminder goes out on 70% of user-days and is held on the rest. The draw is seeded by the user and the local day. `cue_reminders` logs every due user-day with its arm and the message it drew: `plain`, or a fresh receipt moment, `held` or `missed`. A session starts at its first attempt, which is the attempt's save time minus its item time. The outcome is a daily session started within 2 hours after the cue. The risk ratio is the send rate over the hold rate, per message and overall. Keep rule from the row: keep a reminder type only when its risk ratio is above 1.03 and weekly opt-outs stay under 2%. Judge it later, on enough user-days.
+
+```sql
+WITH days AS (
+  SELECT r.arm, r.message,
+         EXISTS (
+           SELECT 1 FROM sessions s
+           CROSS JOIN LATERAL (
+             SELECT min(a.created_at - a.time_ms * interval '1 millisecond') AS started
+             FROM attempts a WHERE a.session_id = s.id
+           ) f
+           WHERE s.user_id = r.user_id AND s.guest_upload_id IS NULL
+             AND s.scheduled_for BETWEEN r.day AND r.day + 1
+             AND f.started >= r.cue_at AND f.started < r.cue_at + interval '2 hours'
+         ) AS near
+  FROM cue_reminders r
+  WHERE r.cue_at < now() - interval '2 hours'
+),
+rates AS (
+  SELECT coalesce(message, 'all') AS message, arm, count(*) AS user_days, avg(near::int) AS rate
+  FROM days
+  GROUP BY GROUPING SETS ((message, arm), (arm))
+)
+SELECT s.message,
+       s.user_days AS send_days, round(s.rate, 3) AS send_rate,
+       h.user_days AS hold_days, round(h.rate, 3) AS hold_rate,
+       round(s.rate / nullif(h.rate, 0), 3) AS risk_ratio
+FROM rates s
+JOIN rates h ON h.message = s.message AND h.arm = 'hold'
+WHERE s.arm = 'send'
+ORDER BY s.message;
+```
+
+An opt-out is a send whose push service answers `gone` and leaves the user with no subscription. The app has no turn-off button, so this is the only signal. Hold days never send, so they never see one. The weekly rate counts opt-outs over users sent a reminder that week.
+
+```sql
+SELECT date_trunc('week', r.cue_at) AS week,
+       count(DISTINCT r.user_id) FILTER (WHERE r.arm = 'send') AS users_sent,
+       count(DISTINCT r.user_id) FILTER (WHERE r.opted_out_at IS NOT NULL) AS opted_out,
+       round(
+         count(DISTINCT r.user_id) FILTER (WHERE r.opted_out_at IS NOT NULL)::numeric
+         / nullif(count(DISTINCT r.user_id) FILTER (WHERE r.arm = 'send'), 0), 4
+       ) AS opt_out_rate
+FROM cue_reminders r
+GROUP BY 1
+ORDER BY 1;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

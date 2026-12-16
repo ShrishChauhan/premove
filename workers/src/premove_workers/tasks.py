@@ -16,8 +16,14 @@ from taskiq.kicker import AsyncKicker
 from premove.db.engine import asyncpg_url, engine_options
 from premove.jobs.names import CUE_TICK, PING, PREWARM_SESSION, SEND_REMINDER
 from premove.push import cues
-from premove.push.cues import due_prewarms, due_reminders, tick_of, unreadable_zones
-from premove.push.sender import SendResult, WebPusher
+from premove.push.cues import (
+    ReminderResult,
+    due_prewarms,
+    due_reminders,
+    tick_of,
+    unreadable_zones,
+)
+from premove.push.sender import WebPusher
 from premove.sessions.cache import ValkeyTodayCache, connect
 from premove.settings import get_settings
 
@@ -119,8 +125,8 @@ async def prewarm_session(user_id: str, cue_at: str) -> None:
     )
 
 
-async def send_reminder(subscription_id: str, local_day: str) -> SendResult | None:
-    """Claim and send one reminder. A redelivered job sends nothing."""
+async def send_reminder(subscription_id: str, local_day: str) -> ReminderResult | None:
+    """Claim one reminder, then send or hold it by the day's draw. A redelivered job sends nothing."""
     return await cues.send_reminder(
         resources.connect, resources.pusher, UUID(subscription_id), date.fromisoformat(local_day)
     )

@@ -15,6 +15,7 @@ from premove.db.models import (
     Attempt,
     AuthSession,
     AuthToken,
+    CueReminder,
     Event,
     FocusOffer,
     Game,
@@ -110,6 +111,7 @@ USER_TABLES: dict[str, OwnerFilter] = {
     "skill_mastery": _by_user_id(SkillMastery),
     "events": _by_user_id(Event),
     "push_subscriptions": _by_user_id(PushSubscription),
+    "cue_reminders": _by_user_id(CueReminder),
 }
 """Tables that hold a user's rows, each with its owner filter."""
 
