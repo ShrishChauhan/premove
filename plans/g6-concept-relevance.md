@@ -1,6 +1,6 @@
 # Plan: G6 concept relevance, part 1 (outposts)
 
-- Status: built 2026-12-17. Gate fail in both audit rounds. Module and audits only. Self-reviewed. Build thread, no Cowork step.
+- Status: built 2026-12-17. Gate fail in rounds 1, 2 and 3. Module and audits only. Self-reviewed. Build thread, no Cowork step.
 - Row: G6 in `plans/phase-g-h-rows.md`. Deps: G5 (done).
 - Branch `feat/g6-concept-relevance`. The row names `feat/concept-relevance`, but G5g used that name and its remote branch still exists. A new push there would need a force-push.
 - Research read first: G5e, G5g, G5h round 3, G5j, G5l, G5m, `research-c5-explanation-combiner.md`, `ml/model-cards/concepts.md`, `docs/product/skill-tree-design.md`, `docs/product/coaching-and-curriculum.md`, `plans/d9-card-ladder.md`.
@@ -124,3 +124,64 @@ About 120 lines of rule code, 60 of audit script, 60 of wiring and migration, 20
   - B: ship the outposts card and tag at 60% precision, labelled as a board fact, not a reason.
   - C: close outposts and try pawn weaknesses the played move creates. Pawn rules had no not-meaningful labels in G5d.
 - Parts 2 and 3 (pawn weaknesses, rook files, the weakness profile) wait for this choice.
+
+## Rule v3 and audit round 3 (gate fixed before the run, 2026-12-17)
+- Round 3 runs option A. Branch `feat/g6-outpost-round3` from main after PR 238.
+- Rule v3 adds two engine-line checks to v2:
+  - The outpost piece still stands on its square after the best line's first 4 plies.
+  - The reply line after the played move holds no capture in its first 4 plies.
+- `missed_outpost` takes the reply line as a fourth argument. The audit passes the engine's reply line.
+- Tests first: a piece that leaves the square in the best line, one that leaves after 4 plies, a capture in the reply line, one after 4 reply plies, an illegal reply move.
+- Round 3: a fresh sample. Bucket 8, seed 8, so no round 1 or 2 game repeats. Same engine, depth 12, 2 engines, same pool of 300,000 rows.
+- Read: Claude reads each row on the board, the same way as rounds 1 and 2. Each row gets agree or disagree and a reason.
+- Gate: 24 of 30 agree (80%).
+- Pass: restore the wiring from build step 4: the move tag, the `outposts` card and its mapping, and the coach fact. Split at about 400 code lines.
+- Fail: record it, keep the rule offline, and recommend option C (pawn weaknesses the played move creates).
+- Note: bucket 8 gave 17 rows from 855 candidates. Rule v3 drops far more. Bucket 9, seed 8, adds the first 13 rows, also fresh games. Rows 1 to 17 come from bucket 8, rows 18 to 30 from bucket 9. The gate stays 24 of 30.
+
+## Round 3 result (2026-12-17, rule v3)
+- Bucket 8: 855 candidates, 17 rows, about 6 minutes. Bucket 9: 13 rows. 2 engines, depth 12.
+- Claude's read: 17 of 30 agree (57%). Gate fail (24 needed). Round 2 read 60% with v2.
+- Rows 1 to 17 are `ml/data/outpost-audit-v3`, rows 18 to 30 are `ml/data/outpost-audit-v3b` (gitignored).
+
+| Row | Read | Reason |
+|---|---|---|
+| 1 | agree | Nc5 retreats to a safe square, blocks the c-file and covers b3 and d3 |
+| 2 | disagree | h6 weakens the king against f6. Black plays Nd4 next move in both lines |
+| 3 | disagree | Kb4 walks into Qc4+ and Qa4 mate. No capture, so the reply check misses it |
+| 4 | disagree | Nc5 closes the a3 queen's retreat for a trap. The best line holds 2 plies |
+| 5 | agree | Nd6 hits c8 and f7 and backs the passed c-pawn. c6 pushes too early |
+| 6 | agree | Ng6 hits the f8 rook and anchors the Qh5 attack |
+| 7 | agree | Nf4 brings the rim knight back with a tempo on g6 and hits d5 |
+| 8 | disagree | Bd4 stops ...d4 with a discovered check on the long diagonal. Prophylaxis |
+| 9 | agree | Bd6 hits the c7 queen and cramps the back rank |
+| 10 | disagree | Nc5 attacks the d3 rook and the e6 bishop at once. A double attack |
+| 11 | agree | The attacked bishop picks f6, which locks h8 and f8. Bd2 is passive |
+| 12 | agree | Nd5 takes f6 from the g4 knight and eyes c7 |
+| 13 | agree | Nc5 covers d3 and e4, so Bd3 costs the bishop |
+| 14 | disagree | A queen ending. King safety and checks decide. Both lines play Nd4 |
+| 15 | agree | Ne5 blocks the e-file behind the e3 rook and cuts it from the queen |
+| 16 | disagree | Ng4 leaves the f6 pin before Qe5. The pin is the story |
+| 17 | agree | Nd4 sits in front of the backward d2 pawn and hits e2 and c2 |
+| 18 | agree | Nc5 hits a6 and controls b7 and e6. Nd2 drifts |
+| 19 | disagree | Nd4 threatens Ne2+ and a queen hunt. The best line holds 2 plies |
+| 20 | agree | Nb4 hits the backward d3 pawn. Na5 goes to the rim |
+| 21 | disagree | Be4 blocks the c2 bishop's diagonal to h7. Defence with few pieces |
+| 22 | agree | Nd4 takes the hole in front of d2 with a tempo on the queen |
+| 23 | disagree | g4 weakens the king against f5. White plays Nc5 next move anyway |
+| 24 | disagree | A knight ending. Nc4 covers e5 against the rook and king entry |
+| 25 | agree | Nd3 hits b2 and f2 from the hole. Bd7 hands White f6 |
+| 26 | agree | Be3 keeps the White king in the centre and backs Qh4 |
+| 27 | disagree | Nf5 covers g7, h6 and d6 against Qf6 and Ne4. King defence |
+| 28 | disagree | h6 walks into Bg6+ and Qf4+. The first capture is at ply 5 |
+| 29 | agree | Nd5 centralizes with Be3 and Nc7 threats. Qb1 wastes time |
+| 30 | agree | Nd4 hits b3 and f3. Nb4 wanders and must come back |
+
+- Misses by story:
+  - Tactics (5): rows 3, 4, 10, 19, 28. Checks and mates without a capture pass the reply check. A 2-ply best line passes the stay check.
+  - Defence or prophylaxis (4): rows 8, 16, 21, 27.
+  - The played move weakens the king and the outpost move follows anyway (2): rows 2, 23.
+  - Endings with queens or one rook, where king safety or entry squares decide (2): rows 14, 24.
+- The two v3 checks removed trades and quick captures, but the tactics and defence stories remain. Each needs a move-by-move reading the board checks cannot give.
+- Decision from the gate: no move tag, no outposts card, no coach fact. Rule v3 stays offline.
+- Recommendation: option C. Drop outposts and read pawn weaknesses the played move creates (isolated, doubled, backward). Rows 2 and 23 show that story already.
