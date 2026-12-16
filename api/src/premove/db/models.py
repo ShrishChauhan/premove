@@ -697,3 +697,32 @@ class PushSubscription(Base):
     # The user's local day of the last reminder. The cue job claims a send with it.
     last_cue_on: Mapped[date | None]
     created_at: Mapped[datetime] = created_at()
+
+
+class CueReminder(Base):
+    """The daily reminder of design row D7: one row per user and local day it was due.
+
+    The row logs the drawn arm and the message, sent or held. Every device sends `body`.
+    """
+
+    __tablename__ = "cue_reminders"
+    __table_args__ = (
+        # One draw per user-day, even with jobs for several devices at once.
+        UniqueConstraint("user_id", "day"),
+        CheckConstraint("arm IN ('send', 'hold')", name="arm_known"),
+        CheckConstraint("message IN ('plain', 'held', 'missed')", name="message_known"),
+        CheckConstraint("arm = 'send' OR opted_out_at IS NULL", name="opt_out_after_send"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # The user's local day of the cue.
+    day: Mapped[date]
+    arm: Mapped[str]
+    message: Mapped[str]
+    # The notification text, sent or held.
+    body: Mapped[str]
+    cue_at: Mapped[datetime]
+    logged_at: Mapped[datetime] = created_at()
+    # Set when a send left the user with no push subscription.
+    opted_out_at: Mapped[datetime | None]
