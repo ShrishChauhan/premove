@@ -19,7 +19,7 @@ from premove.sessions.candidates import (
     conversion_misses,
     is_forcing,
 )
-from premove.sessions.schemas import EndArm
+from premove.sessions.schemas import EndArm, EndRating
 from premove.sessions.types import Kind, MoveRow, PlannedItem
 from premove_chess import mover_drop, side_to_move, win_chance
 
@@ -28,6 +28,12 @@ EVENT = "end_card"
 
 TRIAL_DAYS = 14
 """Days from the first end card that the user keeps an arm."""
+
+RATING_EVENT = "end_rating"
+"""The `events` name of one end rating (design row D18b)."""
+
+RATING_SHARE = 5
+"""One session in this many asks for an end rating."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,3 +114,18 @@ def end_card_props(
         "item_id": None if item_id is None else str(item_id),
         "question": text,
     }
+
+
+def asks_rating(session_id: UUID) -> bool:
+    """True for about 1 session in 5 (D18b). Per session, so both arms ask at one rate.
+
+    SHA-256 needs no stored state and gives the same answer on reload and on the server. Four
+    bytes keep the share within a hair of 1 in 5.
+    """
+    digest = hashlib.sha256(f"d18b/{session_id}".encode()).digest()
+    return int.from_bytes(digest[:4]) % RATING_SHARE == 0
+
+
+def rating_props(arm: EndArm, session_id: UUID, day: date, rating: EndRating) -> dict[str, Any]:
+    """The end rating event props, with the session's D18 arm."""
+    return {"session_id": str(session_id), "day": day.isoformat(), "arm": arm, "rating": rating}

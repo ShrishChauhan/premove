@@ -6,11 +6,14 @@ from uuid import UUID, uuid4
 from session_builders import BLACK_CAPTURE, CAPTURE, CHECK, GAME_A, GAME_B, at, row
 
 from premove.sessions.end_card import (
+    RATING_SHARE,
     TRIAL_DAYS,
+    asks_rating,
     end_card_arm,
     end_card_props,
     in_trial,
     question,
+    rating_props,
     tomorrow_pick,
 )
 from premove_chess import Cp
@@ -56,6 +59,30 @@ def test_the_trial_runs_14_local_days_from_the_first_end_card() -> None:
     assert in_trial(first, first)
     assert in_trial(first, first + timedelta(days=13))
     assert not in_trial(first, first + timedelta(days=14))
+
+
+# asks_rating (design row D18b)
+
+
+def test_the_rating_ask_is_stable_for_one_session() -> None:
+    session = uuid4()
+    assert {asks_rating(session) for _ in range(5)} == {asks_rating(session)}
+
+
+def test_about_1_in_5_sessions_ask_for_a_rating() -> None:
+    asked = sum(asks_rating(uuid4()) for _ in range(2000))
+    assert RATING_SHARE == 5
+    assert 320 <= asked <= 480
+
+
+def test_the_rating_props_name_the_session_day_arm_and_rating() -> None:
+    session = UUID(int=1)
+    assert rating_props("plain", session, NOW.date(), "hard") == {
+        "session_id": str(session),
+        "day": "2026-12-16",
+        "arm": "plain",
+        "rating": "hard",
+    }
 
 
 # tomorrow_pick

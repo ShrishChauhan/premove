@@ -38,11 +38,12 @@ from premove.sessions import end_card, how_sure
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
-from premove.sessions.schemas import AttemptBody, NameBody, NameResult
+from premove.sessions.schemas import AttemptBody, EndRating, NameBody, NameResult
 from premove.sessions.store import (
     first_event_day,
     first_how_sure_day,
     fresh_moves,
+    has_end_rating,
     save_own_item,
 )
 
@@ -400,6 +401,40 @@ async def _log_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID, 
     question = None if pick is None else pick.question
     props = end_card.end_card_props(arm, session_id, day, item_id, question)
     await conn.execute(insert(Event).values(user_id=user_id, name=end_card.EVENT, props=props))
+
+
+async def save_end_rating(
+    conn: AsyncConnection, user_id: UUID, session_id: UUID, rating: EndRating
+) -> None:
+    """Logs the one-tap end rating of a session with its D18 arm (design row D18b).
+
+    Only a session with an end card can ask, so card and guest sessions never do. A repeat
+    keeps the first rating and logs nothing.
+
+    Raises:
+        SessionNotFound: The user has no end card for the session.
+        WrongStatus: The session does not ask for a rating.
+    """
+    card = (
+        await conn.execute(
+            select(Event.props).where(
+                Event.user_id == user_id,
+                Event.name == end_card.EVENT,
+                Event.props["session_id"].astext == str(session_id),
+            )
+        )
+    ).scalar_one_or_none()
+    if card is None:
+        raise SessionNotFound("Session not found")
+    if not end_card.asks_rating(session_id):
+        raise WrongStatus("This session does not ask for a rating.")
+    if await has_end_rating(conn, user_id, session_id):
+        return
+    day = date.fromisoformat(card["day"])
+    props = end_card.rating_props(card["arm"], session_id, day, rating)
+    await conn.execute(
+        insert(Event).values(user_id=user_id, name=end_card.RATING_EVENT, props=props)
+    )
 
 
 async def _status(conn: AsyncConnection, user_id: UUID, session_id: UUID) -> str:

@@ -42,6 +42,7 @@ from premove.db.models import (
     UserFocus,
 )
 from premove.db.models import TrainingSession as Session
+from premove.sessions import end_card
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
 from premove.sessions.end_card import EVENT as END_CARD
@@ -381,7 +382,18 @@ async def read_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID) 
             await conn.execute(select(Item.epd).where(Item.id == UUID(props["item_id"])))
         ).scalar_one()
         tomorrow = TomorrowCard(epd=epd, question=props["question"])
-    return EndCard(arm=props["arm"], tomorrow=tomorrow)
+    ask = end_card.asks_rating(session_id) and not await has_end_rating(conn, user_id, session_id)
+    return EndCard(arm=props["arm"], tomorrow=tomorrow, ask_rating=ask)
+
+
+async def has_end_rating(conn: AsyncConnection, user_id: UUID, session_id: UUID) -> bool:
+    """True when the user already rated the session (D18b)."""
+    statement = select(Event.id).where(
+        Event.user_id == user_id,
+        Event.name == end_card.RATING_EVENT,
+        Event.props["session_id"].astext == str(session_id),
+    )
+    return (await conn.execute(statement.limit(1))).first() is not None
 
 
 async def first_how_sure_day(conn: AsyncConnection, user_id: UUID) -> date | None:

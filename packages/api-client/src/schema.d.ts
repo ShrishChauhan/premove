@@ -894,6 +894,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/{session_id}/end-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Rating
+         * @description Save the one-tap end rating of a completed session (design row D18b).
+         *
+         *     A repeat keeps the first rating.
+         *
+         *     Raises:
+         *         HTTPException: 404 when the session is not the user's or has no end card, 409 when
+         *             the session does not ask for a rating.
+         */
+        post: operations["end_rating_sessions__session_id__end_rating_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/{session_id}/name": {
         parameters: {
             query?: never;
@@ -1296,7 +1322,21 @@ export interface components {
          */
         EndCard: {
             arm: components["schemas"]["EndArm"];
+            /**
+             * Ask Rating
+             * @default false
+             */
+            ask_rating: boolean;
             tomorrow: components["schemas"]["TomorrowCard"] | null;
+        };
+        /** @enum {string} */
+        EndRating: "good" | "fine" | "hard";
+        /**
+         * EndRatingBody
+         * @description Body of `POST /sessions/{session_id}/end-rating` (design row D18b).
+         */
+        EndRatingBody: {
+            rating: components["schemas"]["EndRating"];
         };
         /**
          * EngineLine
@@ -3568,6 +3608,53 @@ export interface operations {
             };
             /** @description No end card */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_rating_sessions__session_id__end_rating_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndRatingBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No end card */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session asks for no rating */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

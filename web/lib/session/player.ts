@@ -79,8 +79,11 @@ export type PlayerState = {
   dropped: boolean;
   /** The move that solved an own-game item. The ghost phase shows it beside the game move. */
   played?: string;
-  /** D20 sure arm only: how sure the first try is. Unset in the plain arm. */
-  confidence?: Confidence;
+  /**
+   * D20 sure arm only: how sure the first try is. Null until the user taps a button (D20b).
+   * Unset in the plain arm.
+   */
+  confidence?: Confidence | null;
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -98,7 +101,7 @@ export type PlayerAction =
   | { type: "why-ready"; check?: WhyCheck }
   | { type: "answer"; fact: Fact }
   | { type: "next" }
-  /** D20: "Play, sure" or "Play, guessing", before the first try. */
+  /** D20: "Play, sure" or "Play, guessing", before the first try. A second tap clears it. */
   | { type: "confidence"; value: Confidence };
 
 /** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
@@ -110,7 +113,7 @@ export type AttemptResult = {
   dropped: boolean;
   refutations: number;
   punishments_found: number;
-  /** Set in the D20 sure arm only. */
+  /** Set in the D20 sure arm only, after a tap. */
   confidence?: Confidence;
 };
 
@@ -143,7 +146,7 @@ export function initPlayer(item: TodayItem, howSure = false): PlayerState {
     punishmentsFound: 0,
     skipped: false,
     dropped: false,
-    ...(howSure && mode !== "pick" && { confidence: "sure" as const }),
+    ...(howSure && mode !== "pick" && { confidence: null }),
   };
 }
 
@@ -315,7 +318,8 @@ function onPick(state: PlayerState, phase: Choose, uci: string): PlayerState {
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
   const { phase } = state;
   if (action.type === "confidence") {
-    return canSetConfidence(state) ? { ...state, confidence: action.value } : state;
+    if (!canSetConfidence(state)) return state;
+    return { ...state, confidence: state.confidence === action.value ? null : action.value };
   }
   if (action.type === "skip") {
     const open = ["move", "threat-pending", "checking", "refutation", "choose"];
