@@ -10,6 +10,7 @@ The worker runs a cue tick every 15 minutes. A tick is `floor(now, 15 min)` in U
 - Only active users count: a `started` or `completed` session in the last `ACTIVE_DAYS`
   local days. A prewarmed row stays `scheduled`, so a prewarm alone never keeps a user active.
 - A user whose timezone Postgres cannot read is skipped. `unreadable_zones` counts them.
+- A user who turned the reminder off (design row D14) gets no reminder. Prewarms go on.
 
 `send_reminder` sends or holds the day's reminder by the D7 draw (`premove.push.reminder`)
 and logs both arms in `cue_reminders`.
@@ -31,6 +32,7 @@ from premove.focus.receipt import build_receipt
 from premove.focus.store import receipt_moves
 from premove.importer.sync import Connect
 from premove.push import reminder
+from premove.push.choices import latest_state
 from premove.push.reminder import Arm, Message
 from premove.push.sender import Pusher, SendResult, Subscription
 from premove.sessions.cache import TodayCache
@@ -102,8 +104,8 @@ def tick_of(now: datetime) -> datetime:
 async def due_reminders(conn: AsyncConnection, tick: datetime) -> list[Due]:
     """Subscriptions whose cue lies in `(tick - 30 min, tick]` and that still need a reminder.
 
-    Skips inactive users, users who completed the session of the cue day, and rows
-    already claimed for that day.
+    Skips inactive users, users who turned the reminder off, users who completed the
+    session of the cue day, and rows already claimed for that day.
     """
     statement = text(
         _CUES
@@ -115,6 +117,7 @@ WHERE c.cue_at > CAST(:start AS timestamptz)
   AND c.cue_at <= CAST(:tick AS timestamptz)
   AND p.last_cue_on IS DISTINCT FROM c.day
   AND {_ACTIVE}
+  AND {latest_state("c.user_id")} IS DISTINCT FROM 'off'
   AND NOT EXISTS (
       SELECT 1 FROM sessions s
       WHERE s.user_id = c.user_id AND s.scheduled_for = c.day AND s.status = 'completed'

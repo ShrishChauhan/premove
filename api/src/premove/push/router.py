@@ -1,14 +1,16 @@
-"""Push routes: the VAPID public key and the browser's subscription."""
+"""Push routes: the VAPID public key, the browser's subscription and the reminder state."""
 
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal, Self
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, model_validator
 
 from premove.auth.dependencies import CurrentUser
 from premove.db.session import Db
 from premove.profile.router import LimitedBodyRoute
+from premove.push.choices import choose, reminder_state
 from premove.push.store import TooManyDevices, is_push_endpoint, save_subscription
+from premove.sessions.router import Now
 from premove.settings import Settings, get_settings
 
 
@@ -96,3 +98,47 @@ async def put_push_subscription(body: PushSubscriptionBody, user: CurrentUser, d
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Too many devices"
         ) from None
+
+
+class ReminderStatus(BaseModel):
+    """Answer of `GET` and `PUT /push/reminder`."""
+
+    # False after a turn-off. The cue job then sends nothing.
+    on: bool
+    # True when the end screen should offer to stop the reminder (design row D14).
+    ask_to_stop: bool
+
+
+class ReminderChoiceBody(BaseModel):
+    """Body of `PUT /push/reminder`: one tap on the fade ask or the on and off control."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    choice: Literal["off", "on", "keep"]
+    # fade: the ask, which gives off or keep. control: the control, which gives off or on.
+    source: Literal["fade", "control"]
+
+    @model_validator(mode="after")
+    def check_source(self) -> Self:
+        """Refuse `on` from the ask and `keep` from the control."""
+        allowed = {"fade": ("off", "keep"), "control": ("off", "on")}[self.source]
+        if self.choice not in allowed:
+            raise ValueError(f"{self.source} does not offer {self.choice}")
+        return self
+
+
+@router.get("/push/reminder")
+async def get_reminder(user: CurrentUser, db: Db, now: Now) -> ReminderStatus:
+    """Return whether the reminder is on and whether to offer to stop it."""
+    state = await reminder_state(db, user.user_id, now)
+    return ReminderStatus(on=state.on, ask_to_stop=state.ask_to_stop)
+
+
+@router.put("/push/reminder")
+async def put_reminder(
+    body: ReminderChoiceBody, user: CurrentUser, db: Db, now: Now
+) -> ReminderStatus:
+    """Log one tap and return the new state. A tap that changes nothing logs nothing."""
+    await choose(db, user.user_id, body.choice, body.source)
+    state = await reminder_state(db, user.user_id, now)
+    return ReminderStatus(on=state.on, ask_to_stop=state.ask_to_stop)

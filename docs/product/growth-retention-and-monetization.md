@@ -157,19 +157,73 @@ WHERE s.arm = 'send'
 ORDER BY s.message;
 ```
 
-An opt-out is a send whose push service answers `gone` and leaves the user with no subscription. The app has no turn-off button, so this is the only signal. Hold days never send, so they never see one. The weekly rate counts opt-outs over users sent a reminder that week.
+An opt-out has two signals. A send whose push service answers `gone` and leaves the user with no subscription sets `opted_out_at`. A turn-off from the end screen control logs a `control` `off` row in `reminder_choices` (D14). A stop from the fade ask is not an opt-out: it is the habit holding. The weekly rate counts users with either signal that week over users sent a reminder that week.
 
 ```sql
-SELECT date_trunc('week', r.cue_at) AS week,
-       count(DISTINCT r.user_id) FILTER (WHERE r.arm = 'send') AS users_sent,
-       count(DISTINCT r.user_id) FILTER (WHERE r.opted_out_at IS NOT NULL) AS opted_out,
+WITH sent AS (
+  SELECT DISTINCT date_trunc('week', cue_at) AS week, user_id
+  FROM cue_reminders WHERE arm = 'send'
+),
+opt_outs AS (
+  SELECT date_trunc('week', opted_out_at) AS week, user_id
+  FROM cue_reminders WHERE opted_out_at IS NOT NULL
+  UNION
+  SELECT date_trunc('week', chosen_at), user_id
+  FROM reminder_choices WHERE source = 'control' AND choice = 'off'
+)
+SELECT s.week,
+       count(*) AS users_sent,
+       count(o.user_id) AS opted_out,
+       round(count(o.user_id)::numeric / count(*), 4) AS opt_out_rate
+FROM sent s
+LEFT JOIN opt_outs o ON o.week = s.week AND o.user_id = s.user_id
+GROUP BY s.week
+ORDER BY s.week;
+```
+
+**Reminders that fade (D14):** after 5 local days in a row with a session started in the hour before the cue, the end screen offers to stop the reminder. A stop logs a `fade` `off` row in `reminder_choices`. Done means sessions near the cue stay level after a stop. Near means a session started from 1 hour before to 2 hours after the cue. The query compares the share of near days in the 14 local days before each stop with the 14 days after it. The stop day is left out. Only stops older than 15 days count. The cue comes from today's `cue_time`, so a later cue change blurs the user's rows. Read a ratio under 0.9 as a fall.
+
+```sql
+WITH stops AS (
+  SELECT rc.user_id, rc.chosen_at, u.timezone, ts.cue_time,
+         CAST(rc.chosen_at AT TIME ZONE u.timezone AS date) AS stop_day
+  FROM reminder_choices rc
+  JOIN users u ON u.id = rc.user_id
+  JOIN training_settings ts ON ts.user_id = rc.user_id
+  WHERE rc.source = 'fade' AND rc.choice = 'off'
+    AND rc.chosen_at < now() - interval '15 days'
+),
+days AS (
+  SELECT st.user_id, st.chosen_at, o < 0 AS before,
+         (st.stop_day + o + st.cue_time) AT TIME ZONE st.timezone AS cue_at
+  FROM stops st
+  CROSS JOIN generate_series(-14, 14) AS o
+  WHERE o <> 0
+),
+starts AS (
+  SELECT s.user_id, min(a.created_at - a.time_ms * interval '1 millisecond') AS started
+  FROM sessions s JOIN attempts a ON a.session_id = s.id
+  WHERE s.guest_upload_id IS NULL
+  GROUP BY s.id, s.user_id
+),
+near AS (
+  SELECT d.user_id, d.chosen_at, d.before,
+         EXISTS (
+           SELECT 1 FROM starts x
+           WHERE x.user_id = d.user_id
+             AND x.started >= d.cue_at - interval '1 hour'
+             AND x.started < d.cue_at + interval '2 hours'
+         ) AS near
+  FROM days d
+)
+SELECT count(DISTINCT (user_id, chosen_at)) AS stops,
+       round(avg(near::int) FILTER (WHERE before), 3) AS rate_before,
+       round(avg(near::int) FILTER (WHERE NOT before), 3) AS rate_after,
        round(
-         count(DISTINCT r.user_id) FILTER (WHERE r.opted_out_at IS NOT NULL)::numeric
-         / nullif(count(DISTINCT r.user_id) FILTER (WHERE r.arm = 'send'), 0), 4
-       ) AS opt_out_rate
-FROM cue_reminders r
-GROUP BY 1
-ORDER BY 1;
+         avg(near::int) FILTER (WHERE NOT before)
+         / nullif(avg(near::int) FILTER (WHERE before), 0), 3
+       ) AS ratio
+FROM near;
 ```
 
 ## Validation before building the full app

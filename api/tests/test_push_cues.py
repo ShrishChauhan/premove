@@ -253,6 +253,28 @@ async def test_completed_session_today_means_no_reminder(db: AsyncConnection) ->
 # The claim and the send (R5)
 
 
+async def test_a_reminder_turned_off_is_not_due_and_back_on_is(db: AsyncConnection) -> None:
+    user_id = await add_user(db)
+    choice = text(
+        "INSERT INTO reminder_choices (user_id, choice, source, chosen_at)"
+        " VALUES (:user_id, :choice, :source, :at)"
+    )
+    await db.execute(choice, {"user_id": user_id, "choice": "off", "source": "fade", "at": utc(9)})
+    # A later keep does not turn it back on.
+    await db.execute(
+        choice, {"user_id": user_id, "choice": "keep", "source": "fade", "at": utc(10)}
+    )
+
+    assert await due_users(db, utc(14)) == set()
+    assert await prewarm_users(db, utc(13, 30)) == {user_id}
+
+    await db.execute(
+        choice, {"user_id": user_id, "choice": "on", "source": "control", "at": utc(11)}
+    )
+
+    assert await due_users(db, utc(14)) == {user_id}
+
+
 async def test_claim_once_per_local_day(db: AsyncConnection) -> None:
     subscription_id = await subscription_of(db, await add_user(db))
 

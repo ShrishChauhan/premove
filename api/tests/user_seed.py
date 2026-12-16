@@ -24,6 +24,7 @@ from premove.db.models import (
     MoveAnalysis,
     Plan,
     PushSubscription,
+    ReminderChoice,
     SkillMastery,
     TrainingSession,
     TrainingSettings,
@@ -195,6 +196,8 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
             cue_at=datetime(2026, 12, 16, 14, tzinfo=UTC),
         )
     )
+    # A keep leaves the reminder on, so the route statuses stay as without the row.
+    await db.execute(insert(ReminderChoice).values(user_id=user_id, choice="keep", source="fade"))
 
 
 async def two_users(db: AsyncConnection, api: httpx.AsyncClient) -> tuple[UUID, UUID]:

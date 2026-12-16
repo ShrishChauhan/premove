@@ -41,6 +41,7 @@ TABLES = {
     "user_focus",
     "focus_offers",
     "cue_reminders",
+    "reminder_choices",
 }
 
 

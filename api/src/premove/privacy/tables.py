@@ -26,6 +26,7 @@ from premove.db.models import (
     MoveAnalysis,
     Plan,
     PushSubscription,
+    ReminderChoice,
     SkillMastery,
     TrainingSession,
     TrainingSettings,
@@ -112,6 +113,7 @@ USER_TABLES: dict[str, OwnerFilter] = {
     "events": _by_user_id(Event),
     "push_subscriptions": _by_user_id(PushSubscription),
     "cue_reminders": _by_user_id(CueReminder),
+    "reminder_choices": _by_user_id(ReminderChoice),
 }
 """Tables that hold a user's rows, each with its owner filter."""
 

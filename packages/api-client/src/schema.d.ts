@@ -575,6 +575,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/push/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Reminder
+         * @description Return whether the reminder is on and whether to offer to stop it.
+         */
+        get: operations["get_reminder_push_reminder_get"];
+        /**
+         * Put Reminder
+         * @description Log one tap and return the new state. A tap that changes nothing logs nothing.
+         */
+        put: operations["put_reminder_push_reminder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/push/subscription": {
         parameters: {
             query?: never;
@@ -1451,6 +1475,32 @@ export interface components {
          */
         ReceiptAnswer: {
             receipt: components["schemas"]["GameReceipt"] | null;
+        };
+        /**
+         * ReminderChoiceBody
+         * @description Body of `PUT /push/reminder`: one tap on the fade ask or the on and off control.
+         */
+        ReminderChoiceBody: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "off" | "on" | "keep";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "fade" | "control";
+        };
+        /**
+         * ReminderStatus
+         * @description Answer of `GET` and `PUT /push/reminder`.
+         */
+        ReminderStatus: {
+            /** Ask To Stop */
+            ask_to_stop: boolean;
+            /** On */
+            on: boolean;
         };
         /** @enum {string} */
         Role: "warm_up" | "core" | "stretch" | "close";
@@ -2575,6 +2625,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_reminder_push_reminder_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderStatus"];
+                };
+            };
+        };
+    };
+    put_reminder_push_reminder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderChoiceBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
