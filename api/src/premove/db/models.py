@@ -726,3 +726,31 @@ class CueReminder(Base):
     logged_at: Mapped[datetime] = created_at()
     # Set when a send left the user with no push subscription.
     opted_out_at: Mapped[datetime | None]
+
+
+class ReminderChoice(Base):
+    """One tap on the reminder control or the fade ask (design row D14).
+
+    The reminder is on unless the user's latest `off` or `on` row is `off`. `keep` answers
+    the fade ask without a change.
+    """
+
+    __tablename__ = "reminder_choices"
+    __table_args__ = (
+        CheckConstraint("choice IN ('off', 'on', 'keep')", name="choice_known"),
+        # fade: the end screen ask after 5 early days. control: the on and off control.
+        CheckConstraint("source IN ('fade', 'control')", name="source_known"),
+        CheckConstraint(
+            "(source = 'fade' AND choice IN ('off', 'keep'))"
+            " OR (source = 'control' AND choice IN ('off', 'on'))",
+            name="choice_fits_source",
+        ),
+        # Serves the latest choice read and the cue query.
+        Index("ix_reminder_choices_user_chosen", "user_id", "chosen_at"),
+    )
+
+    id: Mapped[UUID] = uuidv7_pk()
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    choice: Mapped[str]
+    source: Mapped[str]
+    chosen_at: Mapped[datetime] = created_at()

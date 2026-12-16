@@ -290,6 +290,18 @@ The daily reminder of design row D7, one row per user and local day it was due. 
 
 The unique key serves the day read. Parallel device jobs insert one row.
 
+### reminder_choices
+One row per tap on the reminder control or the fade ask (design row D14). The reminder is on unless the latest `off` or `on` row is `off`. No row means on.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, default `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete |
+| choice | text | `off`, `on` or `keep` (`ck_reminder_choices_choice_known`) |
+| source | text | `fade` (the end screen ask) or `control` (`ck_reminder_choices_source_known`). `fade` gives `off` or `keep`, `control` gives `off` or `on` (`ck_reminder_choices_choice_fits_source`) |
+| chosen_at | timestamptz | Default `now()` |
+
+Index `ix_reminder_choices_user_chosen` on `(user_id, chosen_at)` serves the latest choice read and the cue query.
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|

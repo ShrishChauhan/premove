@@ -198,6 +198,10 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("PUT", "/push/subscription"): [
         Case("new endpoint", put("/push/subscription", SUBSCRIPTION), 204)
     ],
+    ("GET", "/push/reminder"): [Case("own state", get("/push/reminder"), 200)],
+    ("PUT", "/push/reminder"): [
+        Case("own state", put("/push/reminder", {"choice": "off", "source": "control"}), 200)
+    ],
     ("GET", "/sessions/today"): [Case("own session", get("/sessions/today"), 200)],
     ("GET", "/sessions/week"): [Case("own sessions", get("/sessions/week"), 200)],
     ("POST", "/sessions/{session_id}/start"): [Case("B's session id", b_session("start"), 404)],

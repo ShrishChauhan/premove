@@ -1538,6 +1538,54 @@
         "title": "ReceiptAnswer",
         "type": "object"
       },
+      "ReminderChoiceBody": {
+        "additionalProperties": false,
+        "description": "Body of `PUT /push/reminder`: one tap on the fade ask or the on and off control.",
+        "properties": {
+          "choice": {
+            "enum": [
+              "off",
+              "on",
+              "keep"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "fade",
+              "control"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice",
+          "source"
+        ],
+        "title": "ReminderChoiceBody",
+        "type": "object"
+      },
+      "ReminderStatus": {
+        "description": "Answer of `GET` and `PUT /push/reminder`.",
+        "properties": {
+          "ask_to_stop": {
+            "title": "Ask To Stop",
+            "type": "boolean"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on",
+          "ask_to_stop"
+        ],
+        "title": "ReminderStatus",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "warm_up",
@@ -3104,6 +3152,62 @@
           }
         },
         "summary": "Get Push Key"
+      }
+    },
+    "/push/reminder": {
+      "get": {
+        "description": "Return whether the reminder is on and whether to offer to stop it.",
+        "operationId": "get_reminder_push_reminder_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Reminder"
+      },
+      "put": {
+        "description": "Log one tap and return the new state. A tap that changes nothing logs nothing.",
+        "operationId": "put_reminder_push_reminder_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReminderChoiceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Reminder"
       }
     },
     "/push/subscription": {
