@@ -2,10 +2,12 @@
 
 The rules are in `sessions.retests`. A card is one user and one detector theme. Only the
 user's first try at an item counts, as for item Elo (row G8), so a D6 or D20 return of the
-same board never grades a card.
+same board never grades a card. `due_seeds` reads the cards due for a re-test.
 """
 
+from dataclasses import dataclass
 from datetime import date
+from typing import cast
 from uuid import UUID
 
 import chess
@@ -13,10 +15,62 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from premove.db.models import Attempt, Item, RetestCard
-from premove.sessions.retests import Card, grade, new_card, next_card
+from premove.db.models import Attempt, Item, PuzzleKeys, RetestCard
+from premove.sessions.retests import Card, grade, new_card, next_card, seed_keys
 from premove_chess.fsrs import AGAIN
+from premove_chess.move_tags import Phase
+from premove_chess.similarity import Keys
 from premove_chess.themes import tag_line
+
+DUE_CARDS = 2
+"""Due cards one session reads. The second fills in when the first has no new sibling."""
+
+
+@dataclass(frozen=True, slots=True)
+class DueSeed:
+    """A due card's seed item: its position, its puzzle, and its keys narrowed to the theme."""
+
+    theme: str
+    epd: str
+    puzzle_id: str | None
+    keys: Keys
+
+
+async def due_seeds(conn: AsyncConnection, user_id: UUID, day: date) -> tuple[DueSeed, ...]:
+    """The user's cards due on or before `day`, earliest due first, then by theme. One query.
+
+    At most 2. A puzzle seed uses its `puzzle_keys` row. An own-game seed, or a puzzle with no
+    keys row yet, gets keys from its position. A seed whose line is not legal is left out.
+    """
+    statement = (
+        select(
+            RetestCard.theme,
+            Item.epd,
+            Item.solution_uci,
+            Item.origin_ply,
+            Item.puzzle_id,
+            PuzzleKeys.themes,
+            PuzzleKeys.structures,
+            PuzzleKeys.material,
+            PuzzleKeys.phase,
+        )
+        .join(Item, Item.id == RetestCard.seed_item_id)
+        .outerjoin(PuzzleKeys, PuzzleKeys.puzzle_id == Item.puzzle_id)
+        .where(RetestCard.user_id == user_id, RetestCard.due_on <= day)
+        .order_by(RetestCard.due_on, RetestCard.theme)
+        .limit(DUE_CARDS)
+    )
+    seeds = []
+    for row in await conn.execute(statement):
+        stored = None
+        if row.material is not None:
+            # The `phase_known` check keeps the phase one of the three names.
+            phase = cast(Phase, row.phase)
+            stored = Keys(tuple(row.themes), tuple(row.structures), row.material, phase)
+        keys = seed_keys(row.theme, row.epd, row.solution_uci, row.origin_ply, stored)
+        if keys is not None:
+            seeds.append(DueSeed(row.theme, row.epd, row.puzzle_id, keys))
+    return tuple(seeds)
 
 
 async def record_try(

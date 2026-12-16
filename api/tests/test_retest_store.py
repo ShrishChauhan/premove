@@ -14,7 +14,7 @@ from test_schema_training import insert_attempt, insert_session, insert_user
 from test_session_progress import attempt, started
 from test_sessions_today import NOW, ready_user
 
-from premove.sessions.retest_store import record_try
+from premove.sessions.retest_store import due_seeds, record_try
 from premove.sessions.retests import new_card
 from premove.sessions.router import utc_now
 
@@ -194,3 +194,34 @@ async def test_a_skip_opens_no_card(
     await api.post(f"/sessions/{session_id}/attempts", json=body)
 
     assert await cards(db, user_id) == {}
+
+
+async def test_due_seeds_are_the_two_earliest_due_cards(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    fork = await play(db, user_id, FORK, DAY, correct=False)
+    await play(db, user_id, BACK_RANK, DAY + timedelta(days=1), correct=False)
+    first_due = new_card(DAY).due_on
+
+    assert await due_seeds(db, user_id, first_due - timedelta(days=1)) == ()
+    seeds = await due_seeds(db, user_id, new_card(DAY + timedelta(days=1)).due_on)
+
+    assert [(s.theme, s.keys.themes) for s in seeds] == [
+        ("fork", ("fork",)),
+        ("backRankMate", ("backRankMate",)),
+    ]
+    assert seeds[0].epd == FORK[0]
+    assert seeds[0].puzzle_id is not None
+    assert (
+        await db.execute(
+            text("SELECT id FROM items WHERE puzzle_id = :p"), {"p": seeds[0].puzzle_id}
+        )
+    ).scalar_one() == fork
+
+
+async def test_due_seeds_read_only_the_users_cards(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await play(db, user_id, FORK, DAY, correct=False)
+
+    other = await insert_user(db)
+
+    assert await due_seeds(db, other, DAY + timedelta(days=60)) == ()

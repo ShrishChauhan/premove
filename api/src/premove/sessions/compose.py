@@ -75,7 +75,8 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     which blunder, anything here. With a focus, the focus source takes those slots first
     and core puzzles prefer the focus themes. Puzzles fill the rest of the core. When
     puzzles run out, own-game items fill. When both run out, the session is shorter. An item
-    due to return after hint step 3 takes one core slot ahead of the puzzles. A left-off
+    due to return after hint step 3 takes one core slot ahead of the puzzles. Then one due
+    re-test takes a slot with a sibling puzzle (row G9). Own-game slots shrink to fit. A left-off
     item from the last end card opens the session (design row D18). With no close item, the
     likeliest core puzzle moves to the end, so the session still ends on a likely solve.
     Each puzzle is the one whose predicted success is nearest its role's target (row G8).
@@ -112,17 +113,17 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
         "which_blunder": which_blunders(inputs.moves),
         "anything_here": anything_here(inputs.moves),
     }
-    own_max = OWN_GAME_MAX[minutes]
     sources = list(by_kind.values())
-    returning = plan.returning_item()
-    regular: list[PlannedItem] = []
+    first = (plan.returning_item(), plan.retest_item())
+    regular = [item for item in first if item is not None]
+    own_max = min(OWN_GAME_MAX[minutes], regular_count - len(regular))
+    own: list[PlannedItem] = []
     if inputs.focus is not None:
         focus_source = by_kind.pop(inputs.focus)
-        regular = plan.own_items([focus_source], own_max)
+        own = plan.own_items([focus_source], own_max)
         sources = [focus_source, *by_kind.values()]
-    regular.extend(plan.own_items(sources, own_max - len(regular)))
-    if returning is not None:
-        regular.insert(0, returning)
+    own.extend(plan.own_items(sources, own_max - len(own)))
+    regular.extend(own)
     while len(regular) < regular_count:
         puzzle = plan.puzzle(target.core, themes)
         if puzzle is None:
@@ -218,6 +219,22 @@ class _Planner:
             item = self.claim(_review(due, "core"))
             if item is not None:
                 return item
+        return None
+
+    def retest_item(self) -> PlannedItem | None:
+        """Takes one sibling of the earliest due card that has a usable one, or None (row G9).
+
+        A sibling is skipped when it is the seed puzzle, shows the seed's position, or its
+        puzzle or position is already used. So a re-test never repeats the missed board.
+        """
+        for due in self.inputs.retests:
+            for row in due.siblings:
+                if row.puzzle_id in self.used_puzzles or row.puzzle_id == due.seed_puzzle_id:
+                    continue
+                item = puzzle_item(row)
+                if item.epd != due.seed_epd and self.claim(item) is not None:
+                    self.used_puzzles.add(row.puzzle_id)
+                    return item
         return None
 
     def solved_item(self) -> PlannedItem | None:

@@ -54,11 +54,13 @@ from premove.sessions.difficulty import WINDOW, user_rating
 from premove.sessions.end_card import EVENT as END_CARD
 from premove.sessions.how_sure import EVENT as HOW_SURE
 from premove.sessions.rating_map import lichess_scale
+from premove.sessions.retest_store import due_seeds
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
 from premove.sessions.schemas import Calibration, EndCard, TomorrowCard
 from premove.sessions.success_target import success_target
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
+    DueRetest,
     Focus,
     MoveRow,
     PlannedItem,
@@ -116,7 +118,7 @@ class RecentMoves:
 
 
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
-    """Reads everything the planner needs for one user, in nine queries.
+    """Reads everything the planner needs for one user, in ten queries plus one per due card.
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
@@ -126,7 +128,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     Return items follow `due_returns`: hint step 3, a sure miss or a guessed solve.
     The left-off item is the last end card's position, while unplayed (design row D18).
     The user's rating is the game-rating prior plus `users.elo_offset`. The core target is
-    the user's G8 success arm.
+    the user's G8 success arm. Up to 2 due re-test cards (row G9) each get their siblings at
+    the core target.
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -150,12 +153,19 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
     focus = await session_focus(conn, user_id, day)
     left_off = await pending_left_off(conn, user_id)
+    target = targets(user_rating(ratings, offset), success)
     puzzles = await _pool(
-        conn,
-        targets(user_rating(ratings, offset), success),
-        puzzle_themes(moves, focus),
-        _recent_entries(user_id, puzzles_since),
+        conn, target, puzzle_themes(moves, focus), _recent_entries(user_id, puzzles_since)
     )
+    retests = [
+        DueRetest(
+            seed.theme,
+            seed.epd,
+            seed.puzzle_id,
+            await sibling_puzzles(conn, user_id, seed.keys, target.core, day, seed.puzzle_id),
+        )
+        for seed in await due_seeds(conn, user_id, day)
+    ]
     return PlannerInput(
         moves=moves,
         game_ratings=ratings,
@@ -167,6 +177,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         used_puzzle_ids=used_puzzles,
         focus=focus,
         left_off=None if left_off is None else left_off.item,
+        retests=tuple(retests),
     )
 
 

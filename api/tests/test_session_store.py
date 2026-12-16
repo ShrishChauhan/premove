@@ -21,7 +21,7 @@ from premove.sessions.store import (
     recent_moves,
 )
 from premove.sessions.success_target import success_target
-from premove.sessions.types import PlannedItem, PuzzleRow, Role
+from premove.sessions.types import DueRetest, PlannedItem, PuzzleRow, Role
 from premove_chess import Cp, Mate, mover_drop
 
 pytestmark = pytest.mark.anyio
@@ -712,7 +712,7 @@ async def test_recent_moves_without_owner_moves_count_no_games(db: AsyncConnecti
     assert await recent_moves(db, user_id) == RecentMoves(games=0, moves=())
 
 
-async def test_load_inputs_runs_nine_queries(db: AsyncConnection) -> None:
+async def test_load_inputs_runs_ten_queries(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON, rating=1500)
     await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
@@ -721,7 +721,26 @@ async def test_load_inputs_runs_nine_queries(db: AsyncConnection) -> None:
     with counted(db) as statements:
         await load_inputs(db, user_id, DAY)
 
-    assert len(statements) == 9
+    assert len(statements) == 10
+
+
+async def test_load_inputs_reads_a_due_card_and_its_siblings(db: AsyncConnection) -> None:
+    user_id, _ = await insert_user(db)
+    seed = await insert_puzzle_item(db, "p0002")
+    await db.execute(
+        text(
+            "INSERT INTO retest_cards (user_id, theme, seed_item_id, stability, difficulty,"
+            " reviews, lapses, reviewed_on, due_on)"
+            " VALUES (:user_id, 'fork', :seed, 1, 5, 0, 0, :reviewed_on, :day)"
+        ),
+        {"user_id": user_id, "seed": seed, "reviewed_on": DAY - timedelta(days=1), "day": DAY},
+    )
+
+    with counted(db) as statements:
+        inputs = await load_inputs(db, user_id, DAY)
+
+    assert inputs.retests == (DueRetest("fork", EPD_AFTER_E4, "p0002", ()),)
+    assert len(statements) == 11
 
 
 # save_session

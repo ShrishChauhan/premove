@@ -2,14 +2,17 @@
 
 A miss on an item opens one card per detector theme of the item. A later first try at any
 item with that theme reviews the card. The grade comes from correctness and think time.
-FSRS-6 (`premove_chess.fsrs`) sets the next due day.
+FSRS-6 (`premove_chess.fsrs`) sets the next due day. A due card's seed keys find siblings.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
+import chess
+
 from premove_chess.fsrs import AGAIN, EASY, GOOD, HARD, first_state, interval_days, review
+from premove_chess.similarity import Keys, similarity_keys
 
 EXPECTED_MOVE_MS = 5_000
 """Expected think time per solver move. E5's heuristic gives a critical position 0.33 of the
@@ -75,3 +78,29 @@ def next_card(card: Card, grade: int, day: date) -> Card:
 
 def _due(day: date, stability: float) -> date:
     return day + timedelta(days=interval_days(stability, MAX_DAYS))
+
+
+def seed_keys(
+    theme: str, epd: str, line: Sequence[str], ply: int | None, stored: Keys | None
+) -> Keys | None:
+    """The seed item's G7 keys, narrowed to the card's theme, so every sibling shares it.
+
+    Args:
+        theme: The card's detector theme.
+        epd: The seed position. The solver is to move.
+        line: The seed's solution line.
+        ply: The origin ply of an own-game seed. It sets the move number for the phase.
+        stored: The `puzzle_keys` row of a puzzle seed, if any. Else the keys come from `epd`.
+
+    Returns:
+        The keys, or None when the line is not legal.
+    """
+    if stored is None:
+        try:
+            board = chess.Board(epd)
+            if ply is not None:
+                board.fullmove_number = (ply + 1) // 2
+            stored = similarity_keys(board, line)
+        except ValueError:
+            return None
+    return replace(stored, themes=(theme,))

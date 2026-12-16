@@ -12,8 +12,10 @@ from premove.sessions.retests import (
     grade,
     new_card,
     next_card,
+    seed_keys,
 )
 from premove_chess.fsrs import AGAIN, EASY, GOOD, HARD, first_state, review
+from premove_chess.similarity import Keys
 
 DAY = date(2026, 12, 17)
 
@@ -82,3 +84,34 @@ class TestNextCard:
         strong = Card(400.0, 1.0, 9, 0, DAY, DAY)
         after = next_card(strong, EASY, DAY + timedelta(days=400))
         assert after.due_on == after.reviewed_on + timedelta(days=MAX_DAYS)
+
+
+BACK_RANK = "6k1/5ppp/8/8/8/8/8/R5K1 w - -"
+"""Detector themes: backRankMate and mateIn1. Rook and king against a king and pawns."""
+MIDDLEGAME = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq -"
+
+
+class TestSeedKeys:
+    def test_narrow_to_the_card_theme(self) -> None:
+        keys = seed_keys("mateIn1", BACK_RANK, ("a1a8",), ply=1, stored=None)
+
+        assert keys is not None
+        assert keys.themes == ("mateIn1",)
+        assert keys.phase == "endgame"
+
+    def test_an_own_game_seed_reads_the_move_number_from_its_ply(self) -> None:
+        early = seed_keys("fork", MIDDLEGAME, ("e1g1",), ply=9, stored=None)
+        late = seed_keys("fork", MIDDLEGAME, ("e1g1",), ply=41, stored=None)
+
+        assert early is not None and early.phase == "opening"
+        assert late is not None and late.phase == "middlegame"
+
+    def test_a_puzzle_seed_uses_its_stored_keys(self) -> None:
+        stored = Keys(("backRankMate", "mateIn1"), ("iqp:own",), "RvM", "middlegame")
+
+        keys = seed_keys("mateIn1", BACK_RANK, ("a1a8",), ply=None, stored=stored)
+
+        assert keys == Keys(("mateIn1",), ("iqp:own",), "RvM", "middlegame")
+
+    def test_an_illegal_line_has_no_keys(self) -> None:
+        assert seed_keys("fork", BACK_RANK, ("e2e4",), ply=1, stored=None) is None
