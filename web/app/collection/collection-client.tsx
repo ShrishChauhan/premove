@@ -13,6 +13,7 @@ import {
   type CollectionResult,
   getCollection,
 } from "@/lib/concepts/api";
+import { ruleLabel } from "@/lib/concepts/rule";
 
 const STEPS: { step: CardStep; label: string }[] = [
   { step: "met", label: "Met" },
@@ -42,7 +43,8 @@ export function proofLine(card: Card): string | null {
 
 // One library card. A locked card still shows its text, marked Locked. A met card leads
 // with its proof, then its ladder. Only a card seen in your games gets the accent edge.
-// A met card links to its card session (design row D10).
+// A met card links to its card session (design row D10). A saved rule shows as the
+// player's own words, with its date (design row D17).
 function CardEntry({ card }: { card: Card }) {
   const id = `card-${card.key}`;
   const steps = card.game_step ? STEPS : STEPS.slice(0, 2);
@@ -67,6 +69,11 @@ function CardEntry({ card }: { card: Card }) {
         </>
       )}
       <p>{card.summary}</p>
+      {card.rule && (
+        <p data-testid="card-rule">
+          {ruleLabel(card.rule.saved_at, new Date())}: <q>{card.rule.text}</q>
+        </p>
+      )}
       {card.example_san && <p>{card.example_san.join(" ")}</p>}
       {card.unlocked && (
         <Link className="link" href={`/train?card=${encodeURIComponent(card.key)}`}>

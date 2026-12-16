@@ -3,9 +3,10 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from premove.concepts.ladder import CardStep
+from premove.concepts.rules import clean_rule
 
 type ConceptCategory = Literal["tactics", "middlegame", "endgame", "practical"]
 """The four branches of the Collection. Same values as the `concepts.category` check."""
@@ -18,6 +19,25 @@ class CardMoment(BaseModel):
     speed: str
     # The receipt line, such as "Move 14. Your knight on f3 was under attack. ...".
     text: str
+
+
+class CardRule(BaseModel):
+    """The user's own one-line rule for a card, and when it was saved (design row D17)."""
+
+    text: str
+    saved_at: datetime
+
+
+class RuleBody(BaseModel):
+    """Body of `PUT /concepts/{key}/rule`. The text is cleaned to one plain line."""
+
+    # The raw cap stops huge bodies before cleaning. `clean_rule` caps the result.
+    text: str = Field(max_length=1000)
+
+    @field_validator("text")
+    @classmethod
+    def _one_plain_line(cls, text: str) -> str:
+        return clean_rule(text)
 
 
 class ConceptCard(BaseModel):
@@ -43,6 +63,8 @@ class ConceptCard(BaseModel):
     game_step: bool
     # Held moments in rated games after the card was met, newest first.
     moments: list[CardMoment]
+    # The user's own rule for the card (D17). None until saved.
+    rule: CardRule | None = None
 
 
 class CategoryCount(BaseModel):

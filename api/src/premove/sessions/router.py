@@ -8,6 +8,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 
 from premove.auth.dependencies import CurrentUser
 from premove.concepts.match import CARD_KEYS
+from premove.concepts.rules import open_keys, rule_arm, with_rules
+from premove.concepts.store import practised_keys, rule_rows
 from premove.db.session import Db
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
@@ -58,21 +60,25 @@ async def get_today(
     case is not cached, so the next open after an import builds. The entry is stored
     in a background task, which runs after `get_db` commits the row. Own-game items carry
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
-    none-arm items.
+    none-arm items. The D17 rule ask and quote are read here too.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
     """
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
-        return with_ghosts(with_arms(cached, user.user_id), user.user_id)
+        return await _with_rules(
+            db, user.user_id, with_ghosts(with_arms(cached, user.user_id), user.user_id)
+        )
     try:
         entry = await today_session(db, user.user_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
-    return with_ghosts(with_arms(entry, user.user_id), user.user_id)
+    return await _with_rules(
+        db, user.user_id, with_ghosts(with_arms(entry, user.user_id), user.user_id)
+    )
 
 
 @router.post(
@@ -96,7 +102,21 @@ async def post_card(body: CardBody, user: CurrentUser, db: Db, now: Now) -> Toda
         session = await card_session(db, user.user_id, body.concept_key, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    return with_arms(session, user.user_id)
+    return await _with_rules(db, user.user_id, with_arms(session, user.user_id))
+
+
+async def _with_rules[S: TodaySession](db: Db, user_id: UUID, session: S) -> S:
+    """The session with each item's D17 rule ask and quote, from the user's met cards.
+
+    The solves read runs only when a met card was never offered and is in the prompt arm.
+    """
+    rows = await rule_rows(db, user_id, {key for item in session.items for key in item.concepts})
+    practised: set[str] = set()
+    if session.session_id is not None and any(
+        rule_arm(user_id, key) == "prompt" for key in open_keys(rows)
+    ):
+        practised = await practised_keys(db, user_id, session.session_id)
+    return with_rules(session, user_id, rows, practised)
 
 
 @router.get("/week", responses={409: {"description": "Setup not done"}})

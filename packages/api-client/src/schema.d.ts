@@ -166,6 +166,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/concepts/{key}/rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Rule
+         * @description Save the user's own one-line rule for a met card (design row D17). Never graded.
+         *
+         *     The text is one plain line of 1 to 140 characters. A second save replaces the first.
+         *
+         *     Raises:
+         *         HTTPException: 404 when the user has not met the card, 409 in the arm with no prompt.
+         */
+        put: operations["put_rule_concepts__key__rule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/focus": {
         parameters: {
             query?: never;
@@ -667,7 +692,7 @@ export interface paths {
          *     case is not cached, so the next open after an import builds. The entry is stored
          *     in a background task, which runs after `get_db` commits the row. Own-game items carry
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
-         *     none-arm items.
+         *     none-arm items. The D17 rule ask and quote are read here too.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -913,6 +938,19 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * CardRule
+         * @description The user's own one-line rule for a card, and when it was saved (design row D17).
+         */
+        CardRule: {
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Text */
+            text: string;
+        };
         /** @enum {string} */
         CardStep: "met" | "practised" | "seen";
         /**
@@ -1076,6 +1114,7 @@ export interface components {
             moments: components["schemas"]["CardMoment"][];
             /** Reached */
             reached: components["schemas"]["CardStep"][];
+            rule?: components["schemas"]["CardRule"] | null;
             /** Solve Days */
             solve_days: number;
             /** Solves */
@@ -1605,6 +1644,29 @@ export interface components {
         /** @enum {string} */
         Role: "warm_up" | "core" | "stretch" | "close";
         /**
+         * RuleBody
+         * @description Body of `PUT /concepts/{key}/rule`. The text is cleaned to one plain line.
+         */
+        RuleBody: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * RuleQuote
+         * @description The user's own rule for one of the item's cards, quoted back after the item (D17).
+         */
+        RuleQuote: {
+            /** Concept Key */
+            concept_key: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+            /** Text */
+            text: string;
+        };
+        /**
          * SearchSettings
          * @description The engine search behind every line. Only the fixed settings are accepted (ADR 0014).
          */
@@ -1701,6 +1763,9 @@ export interface components {
             /** Rating */
             rating: number | null;
             role: components["schemas"]["Role"];
+            /** Rule Ask */
+            rule_ask?: string | null;
+            rule_quote?: components["schemas"]["RuleQuote"] | null;
             /** Solution Uci */
             solution_uci: string[];
             source: components["schemas"]["Source"];
@@ -2045,6 +2110,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConceptCollection"];
+                };
+            };
+        };
+    };
+    put_rule_concepts__key__rule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardRule"];
+                };
+            };
+            /** @description The user has not met this card */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This card asks for no rule */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

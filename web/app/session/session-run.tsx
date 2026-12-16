@@ -10,9 +10,11 @@ import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { EndCard } from "@/app/session/end-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
+import { RulePrompt, RuleQuoteCard } from "@/app/session/rule-card";
 import { SignIn } from "@/app/sign-in";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { type Card, getCollection } from "@/lib/concepts/api";
+import { type RuleStep, ruleStep } from "@/lib/concepts/rule";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { itemEngine, type ItemEngine } from "@/lib/session/engine";
 import type { Provider } from "@/lib/report/store";
@@ -136,7 +138,8 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  *
  * A signed-in run reads the collection once. After a played item, it shows a card for each
  * concept new to the player. The end screen names the concepts met, once each. A guest or a
- * failed read shows no card.
+ * failed read shows no card. Before those cards, a played item may ask for the player's own
+ * rule or quote one back (design row D17).
  *
  * @param props - The component props.
  * @param props.items - The items in play order.
@@ -163,6 +166,9 @@ export function SessionRun(props: SessionRunProps) {
   const known = useRef(new Set<string>());
   const [met, setMet] = useState<string[]>([]);
   const [shown, setShown] = useState<Card[]>([]);
+  const [rule, setRule] = useState<RuleStep | undefined>();
+  // Card keys asked for a rule in this run, so each card asks once.
+  const asked = useRef(new Set<string>());
 
   useEffect(() => {
     if (!signedIn) return;
@@ -288,6 +294,20 @@ export function SessionRun(props: SessionRunProps) {
   }
 
   const item = items[index];
+  if (stage === "playing" && rule) {
+    // The concept-met cards wait behind the rule step.
+    const next = () => {
+      setRule(undefined);
+      if (shown.length === 0) advance();
+    };
+    const key = rule.kind === "ask" ? rule.key : rule.quote.concept_key;
+    const title = library?.get(key)?.title;
+    return rule.kind === "ask" ? (
+      <RulePrompt key={key} cardKey={key} title={title} onDone={next} />
+    ) : (
+      <RuleQuoteCard quote={rule.quote} title={title} onContinue={next} />
+    );
+  }
   if (stage === "playing" && shown.length > 0) {
     return (
       <ConceptCard
@@ -316,8 +336,11 @@ export function SessionRun(props: SessionRunProps) {
             const { correct, skipped } = body;
             setResults((list) => [...list, { kind, role, correct, skipped, dropped }]);
             const fresh = skipped ? [] : meet(item.concepts);
-            if (fresh.length > 0) return setShown(fresh);
-            advance();
+            const step = skipped || dropped ? undefined : ruleStep(item, correct, asked.current);
+            if (step?.kind === "ask") asked.current.add(step.key);
+            if (step) setRule(step);
+            if (fresh.length > 0) setShown(fresh);
+            if (!step && fresh.length === 0) advance();
           }}
         />
       </>

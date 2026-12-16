@@ -43,3 +43,30 @@ export async function getCollection(
     return "error";
   }
 }
+
+/**
+ * Calls `PUT /concepts/{key}/rule`: saves the user's own one-line rule (design row D17).
+ *
+ * @param key - The card key.
+ * @param text - The rule. The API trims it to one plain line.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @param baseUrl - API base URL. The `/api` rewrite by default.
+ * @returns `"saved"`, or `"error"` for any failure. Never throws.
+ */
+export async function saveRule(
+  key: string,
+  text: string,
+  fetch?: typeof globalThis.fetch,
+  baseUrl = "/api",
+): Promise<"saved" | "error"> {
+  const client = createApiClient(baseUrl, fetch);
+  try {
+    const { data } = await client.PUT("/concepts/{key}/rule", {
+      params: { path: { key } },
+      body: { text },
+    });
+    return data ? "saved" : "error";
+  } catch {
+    return "error";
+  }
+}

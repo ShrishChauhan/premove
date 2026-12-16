@@ -165,6 +165,23 @@ test("a card seen in your games lists its game moments", async () => {
   expect(within(fork).queryByRole("heading", { name: "In your games" })).toBeNull();
 });
 
+test("a card with a saved rule shows it as the player's own words", async () => {
+  const rule = { text: "<b>Two</b> targets, one move.", saved_at: "2026-12-02T12:00:00Z" };
+  const cards = COLLECTION.cards.map((c) => (c.key === "fork" ? { ...c, rule } : c));
+  vi.mocked(getCollection).mockResolvedValue({
+    ok: true,
+    collection: { ...COLLECTION, cards },
+  });
+  render(<CollectionClient />);
+
+  const fork = await screen.findByRole("article", { name: "Title fork" });
+  const line = within(fork).getByTestId("card-rule");
+  expect(line.textContent).toMatch(/^Your rule, Dec 2(, \d{4})?: <b>Two<\/b> targets, one move\.$/);
+  expect(line.querySelector("b")).toBeNull();
+  const pin = screen.getByRole("article", { name: "Title pin" });
+  expect(within(pin).queryByTestId("card-rule")).toBeNull();
+});
+
 test("a signed-out visitor gets the sign-in form", async () => {
   vi.mocked(getCollection).mockResolvedValue("signed-out");
   render(<CollectionClient />);
