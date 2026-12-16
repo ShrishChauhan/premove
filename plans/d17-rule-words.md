@@ -60,7 +60,7 @@ Why columns, not a table: one rule per user and card, and the card must be met f
 
 - `api/tests/test_concepts_rules.py` (pure): the arm is stable, near half over 200 cards, salt apart from D11, fixed across processes. Rule card: first met and practised key, none when no key is practised. Ask: prompt arm only, never once offered, never for an unpractised card. Quote: first key with text. Clean text: spaces, newlines, control characters, 140 cap, empty refused. Props.
 - `api/tests/test_card_rules.py` (DB, CI): an unpractised card gives no offer. A correct attempt on a practised card sets `rule_offered_at` and logs `rule_prompt` with the arm. A wrong one logs nothing. A second correct attempt on the same card logs no second offer. A later attempt logs `rule_retest`. Today sends `rule_ask` in the prompt arm only. PUT saves text and date, 404 for an unmet card, 409 in the none arm, 422 for long text, and the quote and the Collection card show it. Another user's rule stays hidden. Export holds the text.
-- `api/tests/test_authz.py`: the new route.
+- `api/tests/test_authz.py` and `api/tests/test_no_lichess.py`: the new route.
 - `web/lib/concepts/rule.test.ts`: label same year and other year. `ruleStep`: ask only when correct, once per card, quote after a played item.
 - `web/app/session/rule-card.test.tsx`: Save sends the trimmed text, Skip sends nothing, an error keeps the prompt, the quote renders markup as text.
 - `web/app/collection/collection-client.test.tsx`: the rule line on a card with a rule.

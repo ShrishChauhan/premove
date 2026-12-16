@@ -88,6 +88,7 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ("POST", "/auth/sign-out"): Case(post("/auth/sign-out"), 303),
     ("POST", "/coach/explain"): Case(post("/coach/explain", coach_body()), 200, fake_coach),
     ("GET", "/concepts"): Case(get("/concepts"), 200),
+    ("PUT", "/concepts/{key}/rule"): Case(put("/concepts/no-such-card/rule", {"text": "x"}), 404),
     ("GET", "/focus"): Case(get("/focus"), 200),
     ("GET", "/focus/check-in"): Case(get("/focus/check-in"), 200),
     ("GET", "/focus/receipt"): Case(get("/focus/receipt"), 200),
