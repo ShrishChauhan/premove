@@ -83,6 +83,19 @@ class SolvedItem:
 
 
 @dataclass(frozen=True, slots=True)
+class DueRetest:
+    """A theme card due for a re-test (row G9) and its sibling puzzles, best first.
+
+    `seed_epd` and `seed_puzzle_id` name the missed item, so the re-test never shows its board.
+    """
+
+    theme: str
+    seed_epd: str
+    seed_puzzle_id: str | None
+    siblings: tuple[PuzzleRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PlannerInput:
     """Everything the planner reads for one user.
 
@@ -97,6 +110,7 @@ class PlannerInput:
         used_puzzle_ids: Puzzles the user already saw. The planner skips them.
         focus: The agreed training focus, or None. It steers the core items.
         left_off: Tomorrow's item from the last end card (design row D18). It opens the session.
+        retests: Theme cards due for a re-test, earliest due first (row G9).
     """
 
     moves: tuple[MoveRow, ...] = ()
@@ -109,6 +123,7 @@ class PlannerInput:
     used_puzzle_ids: frozenset[str] = frozenset()
     focus: Focus | None = None
     left_off: "PlannedItem | None" = None
+    retests: tuple[DueRetest, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

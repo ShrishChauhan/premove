@@ -20,10 +20,12 @@ from session_builders import (
     row,
 )
 
+from premove.sessions.candidates import puzzle_item
 from premove.sessions.compose import compose, predicted_success, targets
 from premove.sessions.difficulty import target_rating
 from premove.sessions.success_target import SUCCESS_TARGETS
 from premove.sessions.types import (
+    DueRetest,
     Focus,
     MoveRow,
     PlannedItem,
@@ -482,3 +484,82 @@ def puzzle_item_at(rating: float) -> PlannedItem:
         solution_uci=(),
         rating=round(rating),
     )
+
+
+# Row G9: siblings start with White moves 18 to 20, so no pool puzzle shares their position.
+SIBLINGS = tuple(
+    replace(puzzle, puzzle_id=f"s{index}")
+    for index, puzzle in enumerate(puzzle_pool([1250] * 20)[17:])
+)
+SIBLING_EPDS = [puzzle_item(sibling).epd for sibling in SIBLINGS]
+
+
+def due(*siblings: PuzzleRow, seed_epd: str = "", seed_puzzle: str | None = None) -> DueRetest:
+    return DueRetest("fork", seed_epd, seed_puzzle, siblings)
+
+
+def retest_ids(items: list[PlannedItem]) -> list[str | None]:
+    return [item.puzzle_id for item in items if item.puzzle_id in {s.puzzle_id for s in SIBLINGS}]
+
+
+def test_a_due_retest_takes_a_core_slot_after_the_return() -> None:
+    inputs = planner_input(returning=RETURNING, retests=(due(*SIBLINGS),))
+
+    items = compose(inputs, 5, SEED)
+
+    assert roles(items) == ["warm_up", "core", "core", "close"]
+    assert [(i.kind, i.item_id, i.puzzle_id) for i in core(items)] == [
+        ("review", UUID(int=21), None),
+        ("puzzle", None, "s0"),
+    ]
+
+
+def test_a_retest_keeps_the_ten_minute_core_at_five() -> None:
+    inputs = planner_input(returning=RETURNING, retests=(due(*SIBLINGS),))
+
+    items = compose(inputs, 10, SEED)
+
+    assert roles(items) == ["warm_up", "core", "core", "stretch", "core", "core", "close"]
+    assert retest_ids(items) == ["s0"]
+    assert len(own_core_kinds(items)) == 2
+
+
+def test_a_session_holds_at_most_one_retest() -> None:
+    inputs = planner_input(retests=(due(SIBLINGS[0]), due(SIBLINGS[1], SIBLINGS[2])))
+
+    assert retest_ids(compose(inputs, 10, SEED)) == ["s0"]
+
+
+def test_the_seed_puzzle_is_never_the_retest() -> None:
+    inputs = planner_input(retests=(due(*SIBLINGS, seed_puzzle="s0"),))
+
+    assert retest_ids(compose(inputs, 10, SEED)) == ["s1"]
+
+
+def test_a_sibling_on_the_seed_position_is_skipped() -> None:
+    inputs = planner_input(retests=(due(*SIBLINGS, seed_epd=SIBLING_EPDS[0]),))
+
+    assert retest_ids(compose(inputs, 10, SEED)) == ["s1"]
+
+
+def test_a_sibling_already_in_the_session_is_skipped() -> None:
+    same = SolvedItem(UUID(int=24), "lichess_puzzle", SIBLING_EPDS[0], ("a2a3",), at(90))
+    used = frozenset({"s1"})
+    inputs = planner_input(returning=(same,), used_puzzle_ids=used, retests=(due(*SIBLINGS),))
+
+    items = compose(inputs, 10, SEED)
+
+    assert retest_ids(items) == ["s2"]
+    assert sum(item.epd == SIBLING_EPDS[0] for item in items) == 1
+
+
+def test_the_next_card_fills_in_when_the_first_has_no_new_sibling() -> None:
+    inputs = planner_input(retests=(due(SIBLINGS[0], seed_puzzle="s0"), due(SIBLINGS[1])))
+
+    assert retest_ids(compose(inputs, 10, SEED)) == ["s1"]
+
+
+def test_a_card_without_siblings_leaves_the_session_unchanged() -> None:
+    for minutes in (5, 10):
+        with_card = compose(planner_input(retests=(due(),)), minutes, SEED)
+        assert with_card == compose(planner_input(), minutes, SEED)

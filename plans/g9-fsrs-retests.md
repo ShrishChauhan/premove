@@ -1,6 +1,6 @@
 # Plan: G9, FSRS sibling re-tests
 
-- Status: part 1 built 2026-12-17. PR open. Part 2 waits for part 1 to merge.
+- Status: part 1 merged (PR 244). Part 2 built 2026-12-17 on `feat/fsrs-retests-planner`.
 - Session: G9 (Phase G), build loop worktree.
 - Branch: `feat/fsrs-retests` (part 1). Part 2 branches from main after part 1 merges.
 - Date: 2026-12-17
@@ -147,3 +147,24 @@ New table `retest_cards`:
 9. No speculative code: no weight fitting, no new kind, no screen field. Pass.
 10. Plain language, with decisions and recommendations. Pass.
 11. Docs: listed. Pass.
+
+## Part 2 build notes
+- Open choices taken as recommended: 5 s per move, a 30-day cap, any first try at the theme reviews the card.
+- Seed keys: a puzzle seed reads its `puzzle_keys` row. A puzzle with no keys row yet falls back to keys from its position, like an own-game seed. An own-game seed sets the move number from its ply.
+- `load_inputs` runs ten queries plus one per due card. The tenth is the due card read.
+- The second card is a fallback. Compose tries it only when the first card has no usable sibling.
+- Own-game core slots shrink so the return and the re-test fit. At 10 minutes the core keeps 4 regular items.
+- `_arrange` may still reorder the core to avoid equal neighbors. The return and re-test come first unless that rule moves them.
+
+## Part 2 self-review (docs/process/review-checklist.md)
+1. Scope: part 2 of row G9 only. No screen, route or schema change. Pass.
+2. Fixed decisions: Python API and Postgres. The planner stays pure. Pass.
+3. Dependencies: none. Pass.
+4. License: no copied code. Pass.
+5. Security: no new endpoint. The today route keeps its auth check. The card read filters by `user_id`. Pass.
+6. Tests: compose tests first (a re-test after a return, one per session, seed puzzle and seed position skipped, a used position skipped, the second card as fallback). A pure seed-keys test. A Postgres due-read test in CI. The golden session has no card and stays the same. Pass.
+7. Done means: ruff, mypy and pytest commands above. CI runs the Postgres tests. Pass.
+8. Size: about 150 code lines. Pass.
+9. No speculative code: no new kind, no screen field, no flag. Pass.
+10. Plain language. No open decision. Pass.
+11. Docs: `ARCHITECTURE.md` (sessions row), `docs/product/design-notes.md`, `docs/process/session-log.md`, `plans/phase-g-h-rows.md` (row G9). Pass.
