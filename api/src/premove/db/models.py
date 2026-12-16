@@ -650,6 +650,39 @@ class UserConcept(Base):
     rule_offered_at: Mapped[datetime | None]
 
 
+class RetestCard(Base):
+    """The FSRS card of one theme the user missed (row G9). One row per user and theme.
+
+    A miss opens the card. A later first try at an item with the theme reviews it. The
+    planner re-tests a due card with a sibling puzzle. Days are the user's local days.
+    """
+
+    __tablename__ = "retest_cards"
+    __table_args__ = (
+        CheckConstraint("stability > 0", name="stability_positive"),
+        CheckConstraint("difficulty BETWEEN 1 AND 10", name="difficulty_range"),
+        CheckConstraint("reviews >= 0", name="reviews_not_negative"),
+        CheckConstraint("lapses >= 0", name="lapses_not_negative"),
+        CheckConstraint("due_on > reviewed_on", name="due_after_review"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # A detector theme from `premove_chess.themes`.
+    theme: Mapped[str] = mapped_column(primary_key=True)
+    # The newest missed item with the theme. Its keys seed the sibling query.
+    seed_item_id: Mapped[UUID] = mapped_column(
+        ForeignKey("items.id", ondelete="CASCADE"), index=True
+    )
+    stability: Mapped[float]
+    difficulty: Mapped[float]
+    reviews: Mapped[int]
+    lapses: Mapped[int]
+    reviewed_on: Mapped[date]
+    due_on: Mapped[date]
+
+
 class UserFocus(Base):
     """A training focus the user agreed to for 7 local days.
 

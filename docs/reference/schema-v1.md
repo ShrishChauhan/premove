@@ -262,6 +262,20 @@ The concept cards a user has met. A played attempt adds them. A skip adds nothin
 | rule_saved_at | timestamptz, nullable | When the rule was saved. Check `rule_dated`: set exactly when `rule_text` is set |
 | rule_offered_at | timestamptz, nullable | When a correct attempt first offered the rule prompt, in either arm |
 
+### retest_cards
+The FSRS card of one detector theme a user missed (row G9). One row per user and theme. A miss opens it. A later first try at an item with the theme reviews it. Days are the user's local days.
+| Column | Type | Rule |
+|---|---|---|
+| user_id | uuid | References `users`, cascade on delete. Primary key with `theme` |
+| theme | text | A detector theme from `premove_chess.themes` |
+| seed_item_id | uuid | The newest missed item with the theme. References `items`, cascade on delete. Indexed |
+| stability | double precision | FSRS stability in days. Greater than 0 (`ck_retest_cards_stability_positive`) |
+| difficulty | double precision | FSRS difficulty, 1 to 10 (`ck_retest_cards_difficulty_range`) |
+| reviews | integer | Reviews after the first miss. Not negative (`ck_retest_cards_reviews_not_negative`) |
+| lapses | integer | Misses after the first one. Not negative (`ck_retest_cards_lapses_not_negative`) |
+| reviewed_on | date | The day of the last miss or review |
+| due_on | date | The day the card is due. After `reviewed_on` (`ck_retest_cards_due_after_review`) |
+
 ### user_focus
 The training focus a user agreed to for 7 local days. A change mid-week adds a row. The newest row by `agreed_at` that covers a day is that day's focus. Old rows stay as history for the transfer check.
 | Column | Type | Rule |
