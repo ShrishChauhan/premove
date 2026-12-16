@@ -5,7 +5,8 @@ reverse question. The played move leaves the mover an isolated, doubled or backw
 engine's best line leaves none. The caller adds the eval loss: the audit reads mistakes and
 blunders. The rule keeps the outpost rounds' filters against tactics. See
 `plans/g6c-pawn-weakness.md` and the "Pawn weakness contrast (G6c)" section of
-`ml/model-cards/concepts.md`. No product code calls it yet.
+`ml/model-cards/concepts.md`. Round 1 read 8 of 30, under the 24 the gate needs.
+So no product code calls it. Offline audits only.
 """
 
 from collections.abc import Callable, Sequence
