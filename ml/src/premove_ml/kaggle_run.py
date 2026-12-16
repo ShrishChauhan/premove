@@ -2,7 +2,7 @@
 
 Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
-the H5 eval term traces.
+the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -29,7 +29,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from premove_ml import dump_extract, eval_traces, human_optimal, theme_features
+from premove_ml import dump_extract, eval_traces, human_optimal, maia_onnx, theme_features
 from premove_ml.features import FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.theme_features import _code_state
@@ -137,6 +137,20 @@ JOBS = {
         # Stockfish 11 and 15 build under /tmp, so no binary reaches the kernel output.
         args=("--engine", "/usr/games/stockfish", "--build-dir", "/tmp/sf"),
         apt=("stockfish",),
+    ),
+    "maia": Job(
+        kernel="premove-maia-onnx",
+        module="premove_ml.maia_onnx",
+        out="maia",
+        fetch_glob=f"maia-onnx-{maia_onnx.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=maia_onnx.log_manifest,
+        datasets=(HUMAN_DATASET,),  # reuses the H4 positions
+        inputs={"--mistakes": human_optimal.MISTAKES_FILE},
+        no_deps=("maia2==0.11.0",),
+        # onnxscript serves the dynamo exporter if the TorchScript one fails.
+        requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm", "onnxscript"),
     ),
 }
 
