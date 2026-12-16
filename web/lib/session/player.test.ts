@@ -96,6 +96,8 @@ describe("own-game item", () => {
       hints_used: 0,
       skipped: false,
       dropped: false,
+      refutations: 0,
+      punishments_found: 0,
     });
   });
 
@@ -156,6 +158,78 @@ describe("own-game item", () => {
       ).phase.name;
     expect(stalemate(mate(1))).toBe("refutation");
     expect(stalemate(cp(0))).toBe("done");
+  });
+});
+
+describe("find the punishment first", () => {
+  const WRONG = [line(cp(-300), ["e7e5", "g2g4"])];
+  const refuted = (fields: Partial<TodayItem>) =>
+    run(playing(fields, START_LINES), move("f2f3"), after(START_FEN, "f2f3", WRONG));
+  const punish = (uci?: string): PlayerAction => ({ type: "punish", uci });
+
+  it("asks for the punishment first in the predict arm", () => {
+    const state = refuted({ punish_arm: "predict" });
+    expect(state.phase).toMatchObject({ name: "refutation", ask: true, pv: ["e7e5", "g2g4"] });
+  });
+
+  it("never asks in the show arm or without an arm", () => {
+    expect(refuted({ punish_arm: "show" }).phase).toMatchObject({ ask: false });
+    expect(refuted({}).phase).toMatchObject({ ask: false });
+  });
+
+  it("never asks for an empty line", () => {
+    const state = run(
+      playing({ epd: STALEMATE, solution_uci: ["c5c8"], punish_arm: "predict" }, [
+        line(mate(1), ["c5c8"]),
+      ]),
+      move("c5c7"),
+      after(`${STALEMATE} 0 1`, "c5c7", []),
+    );
+    expect(state.phase).toMatchObject({ name: "refutation", ask: false, pv: [] });
+  });
+
+  it("counts the engine's reply as found", () => {
+    const state = run(refuted({ punish_arm: "predict" }), punish("e7e5"));
+    expect(state.phase).toMatchObject({ name: "refutation", ask: false, found: true });
+    expect(state.punishmentsFound).toBe(1);
+  });
+
+  it("counts another reply or Show it as not found", () => {
+    const other = run(refuted({ punish_arm: "predict" }), punish("d7d5"));
+    expect(other.phase).toMatchObject({ ask: false, found: false });
+    const shown = run(refuted({ punish_arm: "predict" }), punish());
+    expect(shown.phase).toMatchObject({ ask: false, found: false });
+    expect([other.punishmentsFound, shown.punishmentsFound]).toEqual([0, 0]);
+  });
+
+  it("takes one answer per refutation", () => {
+    const state = run(refuted({ punish_arm: "predict" }), punish("d7d5"));
+    expect(run(state, punish("e7e5"))).toBe(state);
+  });
+
+  it("waits for the answer before Try again", () => {
+    const asking = refuted({ punish_arm: "predict" });
+    expect(run(asking, { type: "retry" })).toBe(asking);
+    const answered = run(asking, punish("e7e5"), { type: "retry" });
+    expect(answered.phase).toEqual({ name: "move" });
+  });
+
+  it("ignores an answer in the show arm", () => {
+    const state = refuted({ punish_arm: "show" });
+    expect(run(state, punish("e7e5"))).toBe(state);
+  });
+
+  it("asks again on each wrong move and sends both counts", () => {
+    let state = run(refuted({ punish_arm: "predict" }), punish("e7e5"), { type: "retry" });
+    state = run(state, move("f2f3"), after(START_FEN, "f2f3", WRONG));
+    expect(state.phase).toMatchObject({ name: "refutation", ask: true });
+    state = run(state, punish("a7a6"), { type: "retry" }, move("e2e4"));
+    expect(attemptResult(state)).toMatchObject({ refutations: 2, punishments_found: 1 });
+  });
+
+  it("counts refutations in the show arm too", () => {
+    const state = run(refuted({ punish_arm: "show" }), { type: "retry" }, move("e2e4"));
+    expect(attemptResult(state)).toMatchObject({ refutations: 1, punishments_found: 0 });
   });
 });
 
@@ -370,6 +444,8 @@ describe("which blunder", () => {
       hints_used: 0,
       skipped: true,
       dropped: true,
+      refutations: 0,
+      punishments_found: 0,
     });
   });
 

@@ -97,6 +97,33 @@ GROUP BY e.arm
 ORDER BY e.arm;
 ```
 
+**Find the punishment first (D3):** each own-game item gets an arm per user, predict or show. Every new own-game attempt writes one `punish_first` event with the arm, the refutations shown and, in the predict arm, the punishments found. Exposure is the first event per user and item with a refutation. The re-test is the next unskipped attempt on that item 3 or more days later. Gate in Phase I: the predict arm's re-test correct share beats the show arm by 5 points or more, else remove the ask. Guard: the median completed session stays under 11 minutes of item time, as the D4 query sums it. Arms mix within a session, so the guard reads all sessions.
+
+```sql
+WITH exposed AS (
+  SELECT DISTINCT ON (e.user_id, e.props->>'item_id')
+         e.user_id, (e.props->>'item_id')::uuid AS item_id,
+         e.props->>'arm' AS arm, e.created_at
+  FROM events e
+  WHERE e.name = 'punish_first' AND (e.props->>'refutations')::int > 0
+  ORDER BY e.user_id, e.props->>'item_id', e.created_at
+)
+SELECT x.arm,
+       count(DISTINCT x.user_id) AS users,
+       count(*) AS retests,
+       round(100 * avg(r.correct::int), 1) AS retest_correct_pct
+FROM exposed x
+CROSS JOIN LATERAL (
+  SELECT a.correct FROM attempts a
+  WHERE a.user_id = x.user_id AND a.item_id = x.item_id
+    AND NOT a.skipped AND a.created_at >= x.created_at + interval '3 days'
+  ORDER BY a.created_at
+  LIMIT 1
+) r
+GROUP BY x.arm
+ORDER BY x.arm;
+```
+
 **Random hold of the daily reminder (D7):** at the cue the reminder goes out on 70% of user-days and is held on the rest. The draw is seeded by the user and the local day. `cue_reminders` logs every due user-day with its arm and the message it drew: `plain`, or a fresh receipt moment, `held` or `missed`. A session starts at its first attempt, which is the attempt's save time minus its item time. The outcome is a daily session started within 2 hours after the cue. The risk ratio is the send rate over the hold rate, per message and overall. Keep rule from the row: keep a reminder type only when its risk ratio is above 1.03 and weekly opt-outs stay under 2%. Judge it later, on enough user-days.
 
 ```sql

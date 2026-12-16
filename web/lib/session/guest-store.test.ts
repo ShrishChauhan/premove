@@ -32,7 +32,16 @@ function planned(n: number, fields: Partial<PlannedGuestItem> = {}): PlannedGues
 const PLAN = [planned(1, { role: "warm_up" }), planned(2)];
 
 function body(itemId: string, fields: Partial<AttemptBody> = {}): AttemptBody {
-  return { item_id: itemId, correct: true, hints_used: 0, skipped: false, time_ms: 900, ...fields };
+  return {
+    item_id: itemId,
+    correct: true,
+    hints_used: 0,
+    skipped: false,
+    time_ms: 900,
+    refutations: 0,
+    punishments_found: 0,
+    ...fields,
+  };
 }
 
 const record = (): GuestRecord => newGuestRecord("FakeUser", PLAN, CLIENT, NOW);
@@ -95,6 +104,8 @@ describe("withAttempt", () => {
         hints_used: 1,
         skipped: false,
         time_ms: 900,
+        refutations: 0,
+        punishments_found: 0,
         kind: "better_move",
         role: "core",
         game_id: "game0002",

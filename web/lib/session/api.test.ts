@@ -47,7 +47,15 @@ describe("fetchToday", () => {
 });
 
 describe("session posts", () => {
-  const body = { item_id: ITEM_ID, correct: true, hints_used: 0, skipped: false, time_ms: 900 };
+  const body = {
+    item_id: ITEM_ID,
+    correct: true,
+    hints_used: 0,
+    skipped: false,
+    time_ms: 900,
+    refutations: 0,
+    punishments_found: 0,
+  };
 
   it("starts the session", async () => {
     const { fetch, requests } = answer(200, {});

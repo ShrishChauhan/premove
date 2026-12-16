@@ -7,6 +7,7 @@ import { Board } from "@/app/session/board";
 import { Refutation } from "@/app/session/refutation";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
+import { toSan } from "@/lib/session/line";
 import {
   attemptResult,
   hintText,
@@ -132,9 +133,9 @@ export function ItemPlayer(props: ItemPlayerProps) {
   useEffect(() => {
     if (phase.name !== "done" || sent.current) return;
     sent.current = true;
-    const { correct, hints_used, skipped, dropped } = attemptResult(state);
+    const { dropped, ...result } = attemptResult(state);
     const time_ms = dropped ? 0 : finish.current.read();
-    const body = { item_id: state.item.item_id, correct, hints_used, skipped, time_ms };
+    const body = { item_id: state.item.item_id, ...result, time_ms };
     finish.current.onDone(body, { dropped });
   }, [phase.name, state]);
 
@@ -169,6 +170,8 @@ export function ItemPlayer(props: ItemPlayerProps) {
           pv={phase.pv}
           orientation={orientation}
           onRetry={() => dispatch({ type: "retry" })}
+          ask={phase.ask}
+          onPunish={(uci) => dispatch({ type: "punish", uci })}
         />
       ) : (
         <Board
@@ -183,6 +186,13 @@ export function ItemPlayer(props: ItemPlayerProps) {
         {phase.name === "loading" && !failed && <p>Analyzing the position</p>}
         {phase.name === "checking" && !failed && <p>Checking your move</p>}
         {phase.name === "threat-pending" && <p>Finding a hint</p>}
+        {phase.name === "refutation" && phase.found !== undefined && (
+          <p data-testid="punish-result">
+            {phase.found
+              ? "You found it."
+              : `The punishment: ${toSan(phase.fen, phase.pv.slice(0, 1))[0]}.`}
+          </p>
+        )}
       </div>
       {hint && (
         <p data-testid="hint" className="card">

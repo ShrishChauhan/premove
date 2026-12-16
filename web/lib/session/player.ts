@@ -28,7 +28,15 @@ export type Phase =
   | { name: "move" }
   | { name: "threat-pending" }
   | { name: "checking"; uci: string }
-  | { name: "refutation"; fen: string; pv: string[] }
+  | {
+      name: "refutation";
+      fen: string;
+      pv: string[];
+      /** Design row D3: the predict arm waits for the user's reply before the line. */
+      ask: boolean;
+      /** Whether that reply was the engine's first move. Unset until it is answered. */
+      found?: boolean;
+    }
   | { name: "choose"; choices: Choice[]; wrong: string[] }
   | { name: "why-pending" }
   | { name: "why"; check: WhyCheck }
@@ -59,6 +67,10 @@ export type PlayerState = {
   hintsUsed: number;
   /** `wrongTries` when step 2 appeared. Step 3 needs one more wrong try. */
   stepTries: number;
+  /** Refutations shown after wrong moves. */
+  refutations: number;
+  /** Punishments the user found before the refutation, predict arm only. */
+  punishmentsFound: number;
   skipped: boolean;
   dropped: boolean;
 };
@@ -70,6 +82,8 @@ export type PlayerAction =
   | { type: "move"; uci: string }
   | { type: "after-searched"; fen: string; uci: string; lines: Line[] }
   | { type: "retry" }
+  /** The user's guess at the punishment. No move means "Show it". */
+  | { type: "punish"; uci?: string }
   | { type: "hint" }
   | { type: "skip" }
   | { type: "pick"; uci: string }
@@ -83,6 +97,8 @@ export type AttemptResult = {
   skipped: boolean;
   /** True for a which-blunder item that no longer works. */
   dropped: boolean;
+  refutations: number;
+  punishments_found: number;
 };
 
 const MAX_HINTS = 3;
@@ -109,6 +125,8 @@ export function initPlayer(item: TodayItem): PlayerState {
     wrongTries: 0,
     hintsUsed: 0,
     stepTries: 0,
+    refutations: 0,
+    punishmentsFound: 0,
     skipped: false,
     dropped: false,
   };
@@ -186,7 +204,11 @@ function wrongMove(state: PlayerState, fen: string, lines: Line[]): PlayerState 
   const wrongTries = state.wrongTries + 1;
   // A wrong move that reaches step 2 starts the step 3 lock again.
   const stepTries = hintsUsed === 2 && state.hintsUsed !== 2 ? wrongTries : state.stepTries;
-  return { ...state, wrongTries, hintsUsed, stepTries, phase: { name: "refutation", fen, pv } };
+  // D3: the predict arm asks for the opponent's best reply before the line shows.
+  const ask = state.mode === "own" && state.item.punish_arm === "predict" && pv.length > 0;
+  const refutations = state.refutations + 1;
+  const phase: Phase = { name: "refutation", fen, pv, ask };
+  return { ...state, wrongTries, hintsUsed, stepTries, refutations, phase };
 }
 
 function onAfterSearched(state: PlayerState, uci: string, lines: Line[]): PlayerState {
@@ -270,7 +292,12 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       return onAfterSearched(state, action.uci, action.lines);
     }
     case "refutation": {
-      if (action.type !== "retry") return state;
+      if (action.type === "punish" && phase.ask) {
+        const found = action.uci !== undefined && action.uci === phase.pv[0];
+        const punishmentsFound = state.punishmentsFound + (found ? 1 : 0);
+        return { ...state, punishmentsFound, phase: { ...phase, ask: false, found } };
+      }
+      if (action.type !== "retry" || phase.ask) return state;
       const next: Phase = needsThreat(state, state.hintsUsed)
         ? { name: "threat-pending" }
         : { name: "move" };
@@ -323,11 +350,13 @@ function threatHere(state: PlayerState): Threat | undefined {
  * @returns `correct` only with no wrong try, no hint and no skip, as the API requires.
  */
 export function attemptResult(state: PlayerState): AttemptResult {
-  const { wrongTries, hintsUsed, skipped, dropped } = state;
+  const { wrongTries, hintsUsed, skipped, dropped, refutations, punishmentsFound } = state;
   return {
     correct: wrongTries === 0 && hintsUsed === 0 && !skipped,
     hints_used: hintsUsed,
     skipped,
     dropped,
+    refutations,
+    punishments_found: punishmentsFound,
   };
 }
