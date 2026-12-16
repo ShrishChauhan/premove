@@ -71,7 +71,7 @@ vi.mock("@/lib/session/api", () => ({
   completeSession: vi.fn(),
 }));
 
-vi.mock("@/lib/session/end-card", () => ({ getEndCard: vi.fn() }));
+vi.mock("@/lib/session/end-card", () => ({ getEndCard: vi.fn(), postEndRating: vi.fn() }));
 
 // The real record helpers, with storage and the guest calls replaced.
 vi.mock("@/lib/session/guest-store", async (actual) => ({
@@ -566,7 +566,7 @@ test("a left-off position that is not the first item shows no line", async () =>
 });
 
 test("the end screen reads the end card once the save queue is empty", async () => {
-  vi.mocked(getEndCard).mockResolvedValue({ arm: "plain", tomorrow: null });
+  vi.mocked(getEndCard).mockResolvedValue({ arm: "plain", tomorrow: null, ask_rating: false });
   answer(today());
   render(<SessionClient />);
   fireEvent.click(await screen.findByRole("button", { name: "Start" }));

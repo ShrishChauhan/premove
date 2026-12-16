@@ -780,6 +780,11 @@
           "arm": {
             "$ref": "#/components/schemas/EndArm"
           },
+          "ask_rating": {
+            "default": false,
+            "title": "Ask Rating",
+            "type": "boolean"
+          },
           "tomorrow": {
             "anyOf": [
               {
@@ -796,6 +801,27 @@
           "tomorrow"
         ],
         "title": "EndCard",
+        "type": "object"
+      },
+      "EndRating": {
+        "enum": [
+          "good",
+          "fine",
+          "hard"
+        ],
+        "type": "string"
+      },
+      "EndRatingBody": {
+        "description": "Body of `POST /sessions/{session_id}/end-rating` (design row D18b).",
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/EndRating"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "EndRatingBody",
         "type": "object"
       },
       "EngineLine": {
@@ -3958,6 +3984,59 @@
           }
         },
         "summary": "Get End Card",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/end-rating": {
+      "post": {
+        "description": "Save the one-tap end rating of a completed session (design row D18b).\n\nA repeat keeps the first rating.\n\nRaises:\n    HTTPException: 404 when the session is not the user's or has no end card, 409 when\n        the session does not ask for a rating.",
+        "operationId": "end_rating_sessions__session_id__end_rating_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndRatingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No end card"
+          },
+          "409": {
+            "description": "The session asks for no rating"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Rating",
         "tags": [
           "sessions"
         ]

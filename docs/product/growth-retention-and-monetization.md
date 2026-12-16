@@ -269,7 +269,26 @@ GROUP BY 1
 ORDER BY 1;
 ```
 
-The row also asks that the end-of-session rating does not fall. No such rating exists: nothing asks the user to rate a session. That check has no data until a rating ships.
+End rating guard (D18b): about 1 in 5 sessions with an end card ask "How was today's session?" with Good, Fine and Hard. The pick hangs on SHA-256 of the session, so both arms ask at one rate. One tap writes one `end_rating` event with the session's arm. Card and guest sessions never ask. Target: the card arm's good share is not more than 5 points under the plain arm's, and its hard share not more than 5 points over. The query keeps the first rating per session.
+
+```sql
+WITH firsts AS (
+  SELECT DISTINCT ON (props->>'session_id') props->>'arm' AS arm, props->>'rating' AS rating
+  FROM events
+  WHERE name = 'end_rating'
+  ORDER BY props->>'session_id', created_at
+)
+SELECT arm,
+       count(*) AS ratings,
+       round(100 * avg((rating = 'good')::int), 1) AS good_pct,
+       round(100 * avg((rating = 'fine')::int), 1) AS fine_pct,
+       round(100 * avg((rating = 'hard')::int), 1) AS hard_pct
+FROM firsts
+GROUP BY arm
+ORDER BY arm;
+```
+
+The asked sessions per arm give the response rate: `end_card` events whose session the rule picks. Read it by hand when the rating count looks low.
 
 **Train a card (D10):** a met card's "Train this, 3 minutes" builds a card session of 4 positions. The row sets `sessions.concept_key`, so card sessions are told apart from daily rows. A daily row has `guest_upload_id IS NULL AND concept_key IS NULL`. Every daily query above reads that way. Guard: the daily completion rate does not fall. A daily row exists once the user opens the app that day. The rate is completed daily rows over all daily rows. Compare 4 weeks before and after D10 ships. Then compare each card user's rate in the 14 days before and after their first card session. The card day is left out. Only users whose 14 days after have passed count. The guard fails when the weekly rate falls past its pre-release week-to-week range, or the per-user rate falls by more than 5 points. Then card sessions may be replacing daily ones.
 
@@ -378,6 +397,17 @@ LEFT JOIN LATERAL (
 ) r ON true
 GROUP BY m.arm
 ORDER BY m.arm;
+```
+
+Label shares (D20b): the toggle starts with neither button pressed. An untouched first try stores NULL and keeps the normal return. The calibration line counts tapped answers only. Per sure-arm `how_sure` event, the share of sure, guessing and untouched first tries. Under 5% guessing suggests users ignore the toggle.
+
+```sql
+SELECT count(*) AS first_tries,
+       round(100 * avg((props->>'confidence' = 'sure')::int), 1) AS sure_pct,
+       round(100 * avg((props->>'confidence' = 'guess')::int), 1) AS guessing_pct,
+       round(100 * avg((props->>'confidence' IS NULL)::int), 1) AS untouched_pct
+FROM events
+WHERE name = 'how_sure' AND props->>'arm' = 'sure';
 ```
 
 Session time: the mean summed `time_ms` of completed daily sessions in the trial, per arm. Target: the sure arm adds under 20 s.

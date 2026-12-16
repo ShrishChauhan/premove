@@ -23,6 +23,9 @@ type GhostArm = Literal["ghost", "none"]
 type EndArm = Literal["card", "plain"]
 """Design row D18: card shows the knight hop and tomorrow's position, plain does not."""
 
+type EndRating = Literal["good", "fine", "hard"]
+"""The one-tap end rating of a session (design row D18b)."""
+
 type HowSureArm = Literal["sure", "plain"]
 """Design row D20: sure asks "Play, sure" or "Play, guessing" before a first try."""
 
@@ -235,3 +238,11 @@ class EndCard(BaseModel):
 
     arm: EndArm
     tomorrow: TomorrowCard | None
+    # D18b: true when this session asks for an end rating and has none yet.
+    ask_rating: bool = False
+
+
+class EndRatingBody(BaseModel):
+    """Body of `POST /sessions/{session_id}/end-rating` (design row D18b)."""
+
+    rating: EndRating
