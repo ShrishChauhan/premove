@@ -43,6 +43,7 @@ TABLES = {
     "cue_reminders",
     "reminder_choices",
     "game_seams",
+    "puzzle_keys",
 }
 
 
