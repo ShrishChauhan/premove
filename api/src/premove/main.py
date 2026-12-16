@@ -23,6 +23,7 @@ from premove.focus.router import router as focus_router
 from premove.games.imports import router as games_import_router
 from premove.games.linked import router as linked_accounts_router
 from premove.games.router import router as games_router
+from premove.games.strips import router as games_strips_router
 from premove.health.router import HealthCache
 from premove.health.router import router as health_router
 from premove.jobs.router import router as jobs_router
@@ -42,6 +43,7 @@ MODULE_ROUTERS: list[APIRouter] = [
     focus_router,
     games_router,
     games_import_router,
+    games_strips_router,
     jobs_router,
     linked_accounts_router,
     privacy_router,

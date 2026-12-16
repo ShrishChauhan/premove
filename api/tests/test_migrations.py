@@ -42,6 +42,7 @@ TABLES = {
     "focus_offers",
     "cue_reminders",
     "reminder_choices",
+    "game_seams",
 }
 
 

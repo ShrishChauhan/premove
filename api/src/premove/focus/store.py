@@ -6,7 +6,7 @@ Each function runs inside the caller's transaction. The active rule matches
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID
 
 from sqlalchemy import (
@@ -292,7 +292,17 @@ async def card_moves(
 
     The card ladder reads only held moments, and a held move is graded good.
     """
-    return await _owner_moves(conn, user_id, after, limit, good_only=True)
+    return await _owner_moves(conn, user_id, after, limit, grade="good")
+
+
+async def seam_moves(
+    conn: AsyncConnection, user_id: UUID, after: datetime, limit: int, *, good: bool
+) -> list[ReceiptMove]:
+    """The owner's good or not good moves in the newest `limit` analyzed games after `after`.
+
+    Seams (design row D22) read Held moments from good moves and Not yet moments from the rest.
+    """
+    return await _owner_moves(conn, user_id, after, limit, grade="good" if good else "not_good")
 
 
 async def game_keys(conn: AsyncConnection, user_id: UUID, game_ids: list[UUID]) -> dict[UUID, str]:
@@ -311,11 +321,11 @@ async def _owner_moves(
     after: ColumnElement[datetime | None] | datetime,
     limit: int,
     *,
-    good_only: bool = False,
+    grade: Literal["good", "not_good"] | None = None,
 ) -> list[ReceiptMove]:
     """The owner's moves in the newest `limit` analyzed games played after `after`.
 
-    Newest game first, in ply order.
+    Newest game first, in ply order. `grade` keeps only good or only not good moves.
     """
     recent = (
         select(Game.id, Game.played_at, Game.speed, Game.color)
@@ -344,8 +354,10 @@ async def _owner_moves(
         .where(func.split_part(MoveAnalysis.epd, " ", 2) == func.left(recent.c.color, 1))
         .order_by(recent.c.played_at.desc(), recent.c.id, MoveAnalysis.ply)
     )
-    if good_only:
+    if grade == "good":
         statement = statement.where(MoveAnalysis.classification == "good")
+    elif grade == "not_good":
+        statement = statement.where(MoveAnalysis.classification != "good")
     return [
         ReceiptMove(
             game_id=row.game_id,

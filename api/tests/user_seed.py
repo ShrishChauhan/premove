@@ -18,6 +18,7 @@ from premove.db.models import (
     FocusOffer,
     Game,
     GameExport,
+    GameSeam,
     GuestUpload,
     Item,
     LinkedAccount,
@@ -97,16 +98,30 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
         )
         game_ids.append(game_id)
     game_id = game_ids[0]
+    for analyzed in game_ids:
+        await db.execute(
+            insert(MoveAnalysis).values(
+                game_id=analyzed,
+                ply=1,
+                epd=EPD,
+                move_uci="e2e4",
+                best_move_uci="e2e4",
+                eval_cp=20,
+                classification="good",
+                lines=[],
+            )
+        )
+    # One seam (design row D22) between the user's two Lichess games.
     await db.execute(
-        insert(MoveAnalysis).values(
-            game_id=game_id,
-            ply=1,
-            epd=EPD,
-            move_uci="e2e4",
-            best_move_uci="e2e4",
-            eval_cp=20,
-            classification="good",
-            lines=[],
+        insert(GameSeam).values(
+            user_id=user_id,
+            missed_game_id=game_ids[0],
+            missed_ply=1,
+            held_game_id=game_ids[1],
+            held_ply=1,
+            piece="knight",
+            missed_text="Move 1. After e4, your knight on f3 was loose.",
+            held_text="Move 1. Your knight on f3 was under attack. You played e4.",
         )
     )
     item_id = await db.scalar(
