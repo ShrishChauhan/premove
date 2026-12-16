@@ -35,7 +35,7 @@ from premove.concepts.rules import (
 from premove.concepts.store import practised_keys, rule_rows
 from premove.db.models import Attempt, Event, Item, MoveAnalysis, UserConcept
 from premove.db.models import TrainingSession as Session
-from premove.sessions import end_card, how_sure
+from premove.sessions import end_card, how_sure, why_check
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.punish import EVENT, punish_arm, punish_props
@@ -51,8 +51,8 @@ from premove.sessions.store import (
     worked_log,
 )
 
-_LOGGED_ONLY = {"refutations", "punishments_found", "worked"}
-"""Body fields that go to the `punish_first` and `worked_item` events, not to `attempts`."""
+_LOGGED_ONLY = {"refutations", "punishments_found", "worked", "why_check"}
+"""Body fields that go to events, or to `attempts` only through a server rule."""
 
 
 class SessionNotFound(Exception):
@@ -106,7 +106,8 @@ async def save_attempt(
     `punish_first` event with the arm the server computes. A new correct attempt on an item
     whose game move differs from the answer writes one `ghost_move` event with its D11 arm.
     A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
-    confidence is stored only in the sure arm inside that trial.
+    confidence is stored only in the sure arm inside that trial. The G4 why arm and pick are
+    stored by the arm the server computes.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -134,6 +135,11 @@ async def save_attempt(
         sure_arm = how_sure.how_sure_arm(user_id)
     values = body.model_dump(exclude=_LOGGED_ONLY)
     values["confidence"] = body.confidence if sure_arm == "sure" else None
+    if body.why_check is not None:
+        kind = (await conn.execute(select(Item.kind).where(Item.id == body.item_id))).scalar_one()
+        values["why_arm"], values["why_right"] = why_check.why_values(
+            why_check.why_arm(user_id, body.item_id), body.why_check, kind=kind, worked=body.worked
+        )
     saved = await conn.execute(
         insert(Attempt)
         .values(user_id=user_id, session_id=session_id, **values)

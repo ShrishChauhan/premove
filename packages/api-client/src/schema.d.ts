@@ -831,7 +831,7 @@ export interface paths {
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
          *     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
          *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
-         *     the D23 worked example.
+         *     the D23 worked example. The G4 why arm comes last, so worked items get none.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -1107,6 +1107,7 @@ export interface components {
             skipped: boolean;
             /** Time Ms */
             time_ms: number;
+            why_check?: components["schemas"]["WhySent"] | null;
             worked?: components["schemas"]["WorkedSent"] | null;
         };
         /**
@@ -2208,6 +2209,7 @@ export interface components {
             source: components["schemas"]["Source"];
             /** Themes */
             themes: string[];
+            why_arm?: components["schemas"]["WhyArm"] | null;
             worked?: components["schemas"]["WorkedExample"] | null;
         };
         /**
@@ -2343,6 +2345,10 @@ export interface components {
             /** Weeks Kept */
             weeks_kept: number;
         };
+        /** @enum {string} */
+        WhyArm: "on" | "off";
+        /** @enum {string} */
+        WhySent: "right" | "wrong" | "unpicked";
         /**
          * WorkedExample
          * @description Design row D23: the coach plays this item first, example arm only.

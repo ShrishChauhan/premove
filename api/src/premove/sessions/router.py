@@ -50,6 +50,7 @@ from premove.sessions.store import (
 )
 from premove.sessions.today import SetupMissing, card_session, local_day, today_session
 from premove.sessions.week import load_week
+from premove.sessions.why_check import with_why
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -79,7 +80,7 @@ async def get_today(
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
-    the D23 worked example.
+    the D23 worked example. The G4 why arm comes last, so worked items get none.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
@@ -99,9 +100,10 @@ async def get_today(
 
 
 async def _with_extras(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
-    """The daily session with its D20 arm, D21 quiz, D23 example and D17 rule fields."""
+    """The daily session with its D20 arm, D21 quiz, D23 example, D17 rule and G4 fields."""
     session = await _with_names(db, await _with_how_sure(db, session, user_id), user_id)
-    return await _with_rules(db, user_id, await _with_worked(db, session, user_id))
+    session = await _with_rules(db, user_id, await _with_worked(db, session, user_id))
+    return with_why(session, user_id)
 
 
 async def _with_worked(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
@@ -159,7 +161,8 @@ async def post_card(body: CardBody, user: CurrentUser, db: Db, now: Now) -> Toda
         session = await card_session(db, user.user_id, body.concept_key, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    return await _with_rules(db, user.user_id, with_arms(session, user.user_id))
+    session = await _with_rules(db, user.user_id, with_arms(session, user.user_id))
+    return with_why(session, user.user_id)
 
 
 async def _with_rules[S: TodaySession](db: Db, user_id: UUID, session: S) -> S:

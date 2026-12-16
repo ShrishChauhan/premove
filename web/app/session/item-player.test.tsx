@@ -324,3 +324,43 @@ test("a guessed move sends guess, and the toggle closes once the item ends", asy
   );
   expect(screen.queryByRole("group", { name: "How sure?" })).toBeNull();
 });
+
+// Ra8 mates. Any other move is far worse, so the position is critical (row G4).
+const BACK_RANK = "6k1/R4ppp/8/8/8/8/5PPP/6K1 w - -";
+const BACK_RANK_LINES = [line({ kind: "mate", mate: 1 }, ["a7a8"]), line(cp(0), ["h2h3"])];
+
+// The board takes moves once the why check is built.
+async function boardOpen() {
+  await waitFor(() => expect(square("a7")).toHaveProperty("disabled", false));
+}
+
+test("the G4 on arm asks the reason, shows the line, then opens the board", async () => {
+  const onDone = vi.fn();
+  const armed = item({ epd: BACK_RANK, solution_uci: ["a7a8"], why_arm: "on" });
+  render(<ItemPlayer item={armed} engine={fakeEngine(BACK_RANK_LINES)} onDone={onDone} />);
+  const group = await screen.findByRole("group", { name: "Reason" });
+  expect(within(group).getAllByRole("button")).toHaveLength(3);
+  fireEvent.click(within(group).getByRole("button", { name: "It wins material" }));
+  expect(await screen.findByTestId("reason-line")).toHaveProperty(
+    "textContent",
+    "Not this one. The best move gives mate. Now find it.",
+  );
+  await boardOpen();
+  await play("a7a8");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone.mock.calls[0]?.[0]).toMatchObject({ correct: true, why_check: "wrong" });
+});
+
+test("the G4 off arm opens the board with no question and sends unpicked", async () => {
+  const onDone = vi.fn();
+  const armed = item({ epd: BACK_RANK, solution_uci: ["a7a8"], why_arm: "off" });
+  render(<ItemPlayer item={armed} engine={fakeEngine(BACK_RANK_LINES)} onDone={onDone} />);
+  await boardOpen();
+  expect(screen.queryByRole("group", { name: "Reason" })).toBeNull();
+  await play("a7a8");
+  // The D5 check after the solve stays in the off arm.
+  const why = await screen.findByRole("group", { name: "Why" });
+  fireEvent.click(within(why).getAllByRole("button")[0]!);
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone.mock.calls[0]?.[0]).toMatchObject({ correct: true, why_check: "unpicked" });
+});
