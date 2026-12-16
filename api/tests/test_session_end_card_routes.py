@@ -78,7 +78,11 @@ async def test_the_card_arm_logs_tomorrows_item_and_shows_it(
         "question": QUESTION,
     }
     assert response.status_code == 200
-    assert response.json() == {"arm": "card", "tomorrow": {"epd": CAPTURE, "question": QUESTION}}
+    assert response.json() == {
+        "arm": "card",
+        "tomorrow": {"epd": CAPTURE, "question": QUESTION},
+        "ask_rating": end_card.asks_rating(UUID(session_id)),
+    }
 
 
 async def test_the_plain_arm_logs_no_item_and_shows_no_position(
@@ -92,7 +96,11 @@ async def test_the_plain_arm_logs_no_item_and_shows_no_position(
     response = await api.get(f"/sessions/{session_id}/end-card")
 
     assert (props["arm"], props["item_id"], props["question"]) == ("plain", None, None)
-    assert response.json() == {"arm": "plain", "tomorrow": None}
+    assert response.json() == {
+        "arm": "plain",
+        "tomorrow": None,
+        "ask_rating": end_card.asks_rating(UUID(session_id)),
+    }
 
 
 async def test_a_repeat_complete_logs_nothing_more(
@@ -168,3 +176,74 @@ async def test_the_next_open_starts_on_the_item_until_it_is_played(
     assert (await api.post(f"/sessions/{session_id}/attempts", json=played)).status_code == 201
 
     assert (await api.get("/sessions/today")).json()["left_off"] is None
+
+
+# Design row D18b: the end rating.
+
+
+def ask(monkeypatch: pytest.MonkeyPatch, asked: bool) -> None:
+    monkeypatch.setattr(end_card, "asks_rating", lambda _session: asked)
+
+
+async def ratings(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text(
+            "SELECT props FROM events WHERE user_id = :id AND name = 'end_rating'"
+            " ORDER BY created_at, id"
+        ),
+        {"id": user_id},
+    )
+    return [row.props for row in result]
+
+
+async def test_a_picked_session_saves_one_rating_with_the_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm(monkeypatch, "plain")
+    ask(monkeypatch, True)
+    user_id = await ready_user(db, api)
+    session_id = await completed(db, api, user_id)
+    url = f"/sessions/{session_id}/end-rating"
+
+    assert (await api.get(f"/sessions/{session_id}/end-card")).json()["ask_rating"] is True
+    assert (await api.post(url, json={"rating": "hard"})).status_code == 204
+    assert (await api.post(url, json={"rating": "good"})).status_code == 204
+
+    assert await ratings(db, user_id) == [
+        {"session_id": session_id, "day": DAY.isoformat(), "arm": "plain", "rating": "hard"}
+    ]
+    assert (await api.get(f"/sessions/{session_id}/end-card")).json()["ask_rating"] is False
+
+
+async def test_a_session_not_picked_refuses_a_rating(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm(monkeypatch, "card")
+    ask(monkeypatch, False)
+    user_id = await ready_user(db, api)
+    session_id = await completed(db, api, user_id)
+
+    response = await api.post(f"/sessions/{session_id}/end-rating", json={"rating": "good"})
+
+    assert response.status_code == 409
+    assert await ratings(db, user_id) == []
+
+
+async def test_a_session_without_an_end_card_or_another_users_is_404(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm(monkeypatch, "card")
+    ask(monkeypatch, True)
+    user_id = await ready_user(db, api)
+    session_id = await completed(db, api, user_id)
+    body = {"rating": "fine"}
+
+    assert (await api.post(f"/sessions/{uuid4()}/end-rating", json=body)).status_code == 404
+    await sign_in(db, api, "Hikaru")
+    assert (await api.post(f"/sessions/{session_id}/end-rating", json=body)).status_code == 404
+    assert await ratings(db, user_id) == []
+
+
+async def test_the_end_rating_needs_sign_in(api: httpx.AsyncClient) -> None:
+    response = await api.post(f"/sessions/{uuid4()}/end-rating", json={"rating": "good"})
+    assert response.status_code == 401

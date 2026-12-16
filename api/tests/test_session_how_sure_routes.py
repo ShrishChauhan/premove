@@ -95,6 +95,20 @@ async def test_the_plain_arm_stores_no_confidence_and_still_logs(
     assert (props["arm"], props["confidence"]) == ("plain", None)
 
 
+async def test_an_untouched_toggle_stores_null_and_logs_null(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm(monkeypatch, "sure")
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0], correct=False))
+
+    assert await confidences(db, session_id) == [None]
+    [props] = await events(db, user_id)
+    assert (props["arm"], props["confidence"]) == ("sure", None)
+
+
 async def test_no_arm_and_no_event_after_the_21_day_trial(
     db: AsyncConnection, api: httpx.AsyncClient, at_now: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

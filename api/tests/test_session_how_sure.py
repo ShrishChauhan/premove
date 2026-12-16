@@ -51,3 +51,8 @@ def test_the_props_name_ids_day_arm_and_confidence() -> None:
 def test_the_plain_arm_logs_no_confidence() -> None:
     props = how_sure_props("plain", UUID(int=1), UUID(int=2), DAY, "sure")
     assert props["confidence"] is None
+
+
+def test_an_untouched_toggle_in_the_sure_arm_logs_no_confidence() -> None:
+    props = how_sure_props("sure", UUID(int=1), UUID(int=2), DAY, None)
+    assert (props["arm"], props["confidence"]) == ("sure", None)

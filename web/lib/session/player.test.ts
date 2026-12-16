@@ -552,11 +552,13 @@ describe("how sure", () => {
   const sure = (fields: Partial<TodayItem>, lines: Line[]) =>
     run(initPlayer(item(fields), true), searched(lines));
   const GUESS: PlayerAction = { type: "confidence", value: "guess" };
+  const SURE: PlayerAction = { type: "confidence", value: "sure" };
   const worse = (state: PlayerState) =>
     run(state, move("f2f3"), after(START_FEN, "f2f3", [line(cp(-300), ["e7e5", "g2g4"])]));
 
-  it("starts on sure in the sure arm and on nothing in the plain arm", () => {
-    expect(sure({}, START_LINES).confidence).toBe("sure");
+  it("starts untouched in the sure arm and with no toggle in the plain arm", () => {
+    expect(sure({}, START_LINES).confidence).toBeNull();
+    expect(canSetConfidence(sure({}, START_LINES))).toBe(true);
     expect(playing({}, START_LINES).confidence).toBeUndefined();
     expect(canSetConfidence(playing({}, START_LINES))).toBe(false);
     expect(run(playing({}, START_LINES), GUESS).confidence).toBeUndefined();
@@ -574,8 +576,20 @@ describe("how sure", () => {
     expect(attemptResult(done)).toMatchObject({ correct: true, confidence: "guess" });
   });
 
+  it("sends no confidence for an untouched toggle", () => {
+    const done = run(sure({}, START_LINES), move("e2e4"));
+    expect(attemptResult(done)).toMatchObject({ correct: true });
+    expect(attemptResult(done)).not.toHaveProperty("confidence");
+  });
+
+  it("clears a pressed button on a second tap", () => {
+    const state = run(sure({}, START_LINES), GUESS, GUESS);
+    expect(state.confidence).toBeNull();
+    expect(run(state, GUESS, SURE).confidence).toBe("sure");
+  });
+
   it("closes the toggle after the first try", () => {
-    const state = worse(sure({}, START_LINES));
+    const state = worse(run(sure({}, START_LINES), SURE));
     expect(canSetConfidence(state)).toBe(false);
     expect(run(state, GUESS)).toBe(state);
     expect(attemptResult(state).confidence).toBe("sure");
@@ -591,9 +605,15 @@ describe("how sure", () => {
   });
 
   it("asks the coach question after a sure first miss", () => {
-    const state = worse(sure({}, START_LINES));
+    const state = worse(run(sure({}, START_LINES), SURE));
     expect(state.hintsUsed).toBe(1);
     expect(run(state, { type: "retry" }).phase).toEqual({ name: "threat-pending" });
+  });
+
+  it("gives an untouched miss no question", () => {
+    const state = worse(sure({}, START_LINES));
+    expect(state.hintsUsed).toBe(0);
+    expect(attemptResult(state)).not.toHaveProperty("confidence");
   });
 
   it("gives a guessed miss no question, on any try", () => {
