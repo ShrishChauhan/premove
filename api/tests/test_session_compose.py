@@ -20,7 +20,7 @@ from session_builders import (
     row,
 )
 
-from premove.sessions.compose import compose, targets
+from premove.sessions.compose import compose, predicted_success, targets
 from premove.sessions.difficulty import target_rating
 from premove.sessions.types import (
     Focus,
@@ -391,3 +391,58 @@ def guest_fields(item: PlannedItem) -> dict[str, Any]:
         "game_id": str(item.game_id),
         "ply": item.ply,
     }
+
+
+# End on a solve, tomorrow's question (design row D18)
+
+LEFT_OFF = PlannedItem(
+    role="warm_up",
+    kind="anything_here",
+    source="user_game",
+    epd="4k3/8/8/8/8/8/4P3/4K3 w - -",
+    solution_uci=("e2e4",),
+    item_id=UUID(int=99),
+)
+
+
+def test_a_left_off_item_opens_the_session_with_its_kind_and_id() -> None:
+    items = compose(planner_input(left_off=LEFT_OFF), 10, SEED)
+
+    assert items[0] == LEFT_OFF
+    assert sum(item.epd == LEFT_OFF.epd for item in items) == 1
+
+
+def test_the_close_puzzle_is_a_likely_solve() -> None:
+    close = targets(1500).close
+
+    chance = predicted_success(puzzle_item_at(close), 1500)
+
+    assert chance is not None and chance > 0.9
+
+
+def test_without_a_close_item_the_likeliest_puzzle_ends_the_session() -> None:
+    # Nothing near the close target 899, so no close item.
+    pool = puzzle_pool([1300] * 4 + [1500] * 3)
+
+    items = compose(planner_input(solved=(), puzzles=pool), 10, SEED)
+
+    assert items[0].role == "warm_up"
+    assert "close" not in roles(items)
+    assert (items[-1].role, items[-1].kind, items[-1].rating) == ("core", "puzzle", 1300)
+
+
+def test_without_a_close_item_or_a_rating_the_order_stays() -> None:
+    items = compose(planner_input(solved=(), puzzles=()), 10, SEED)
+
+    assert roles(items) == ["warm_up", "core", "core", "core"]
+
+
+def puzzle_item_at(rating: float) -> PlannedItem:
+    return PlannedItem(
+        role="close",
+        kind="puzzle",
+        source="lichess_puzzle",
+        epd="",
+        solution_uci=(),
+        rating=round(rating),
+    )

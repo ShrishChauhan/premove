@@ -2,12 +2,13 @@
 
 A played attempt, solved or not, unlocks the item's concept cards. A skip unlocks nothing,
 so skipping cannot fill the Collection. A new attempt on an own-game item logs its D3 arm
-in `events`. Each function runs inside the caller's transaction. Every query filters by
+in `events`. The first completion of a daily session logs its D18 end card in `events`,
+inside the user's 14-day trial. Each function runs inside the caller's transaction. Every query filters by
 `user_id`, so another user's session reads as missing. Start, save and complete are safe to
 retry: a repeat call changes nothing and answers as the first one did.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -18,8 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from premove.concepts.match import concepts_for
 from premove.db.models import Attempt, Event, Item, UserConcept
 from premove.db.models import TrainingSession as Session
+from premove.sessions import end_card
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.schemas import AttemptBody
+from premove.sessions.store import fresh_moves, save_own_item
 
 _LOGGED_ONLY = {"refutations", "punishments_found"}
 """Body fields that go to the `punish_first` event, not to `attempts`."""
@@ -149,7 +152,8 @@ async def complete_session(
 ) -> Literal["completed"]:
     """Moves a `started` session with a result for every item to `completed` at `now`.
 
-    A completed session stays as it is.
+    A completed session stays as it is. The first completion of a daily session writes its
+    end card event (design row D18). A repeat call writes nothing.
 
     Raises:
         SessionNotFound: The session is missing or another user's.
@@ -172,9 +176,12 @@ async def complete_session(
             attempts == func.cardinality(Session.item_ids),
         )
         .values(status="completed", completed_at=now)
-        .returning(Session.status)
+        .returning(Session.scheduled_for, Session.guest_upload_id)
     )
-    if (await conn.execute(statement)).scalar_one_or_none() is not None:
+    done = (await conn.execute(statement)).one_or_none()
+    if done is not None:
+        if done.guest_upload_id is None:
+            await _log_end_card(conn, user_id, session_id, done.scheduled_for)
         return "completed"
     current = await _status(conn, user_id, session_id)
     if current == "completed":
@@ -182,6 +189,27 @@ async def complete_session(
     if current == "started":
         raise WrongStatus("Every item needs an attempt before the session completes.")
     raise WrongStatus(f"A {current} session cannot complete.")
+
+
+async def _log_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID, day: date) -> None:
+    """Writes the session's end card event, with tomorrow's item in the card arm."""
+    first = (
+        await conn.execute(
+            select(func.min(Event.props["day"].astext)).where(
+                Event.user_id == user_id, Event.name == end_card.EVENT
+            )
+        )
+    ).scalar_one()
+    if not end_card.in_trial(None if first is None else date.fromisoformat(first), day):
+        return
+    arm = end_card.end_card_arm(user_id)
+    pick = None
+    if arm == "card":
+        pick = end_card.tomorrow_pick(await fresh_moves(conn, user_id, day))
+    item_id = None if pick is None else await save_own_item(conn, pick.item)
+    question = None if pick is None else pick.question
+    props = end_card.end_card_props(arm, session_id, day, item_id, question)
+    await conn.execute(insert(Event).values(user_id=user_id, name=end_card.EVENT, props=props))
 
 
 async def _status(conn: AsyncConnection, user_id: UUID, session_id: UUID) -> str:

@@ -226,6 +226,45 @@ SELECT count(DISTINCT (user_id, chosen_at)) AS stops,
 FROM near;
 ```
 
+**End on a solve, tomorrow's question (D18):** each user gets one arm for 14 local days from their first end card, card or plain. The first completion of a daily session writes one `end_card` event with the arm, the day and, in the card arm, tomorrow's item. Target: the last-item solve rate stays above 80%. A solve is a first try with no skip and no hint. Compare next-day and 7-day return per arm. Only end cards whose 7 days have passed count.
+
+```sql
+SELECT a.role = 'close' AS close_item,
+       count(*) AS sessions,
+       round(100 * avg(a.correct::int), 1) AS last_item_solved_pct
+FROM sessions s
+CROSS JOIN LATERAL (
+  SELECT s.item_roles[cardinality(s.item_roles)] AS role, t.correct
+  FROM attempts t
+  WHERE t.session_id = s.id AND t.item_id = s.item_ids[cardinality(s.item_ids)]
+) a
+WHERE s.status = 'completed' AND s.guest_upload_id IS NULL
+GROUP BY 1
+ORDER BY 1;
+```
+
+```sql
+SELECT e.props->>'arm' AS arm,
+       count(*) AS end_cards,
+       round(avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.status = 'completed'
+           AND s.scheduled_for = (e.props->>'day')::date + 1
+       ))::int), 3) AS next_day_return,
+       round(avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = e.user_id AND s.guest_upload_id IS NULL AND s.status = 'completed'
+           AND s.scheduled_for > (e.props->>'day')::date
+           AND s.scheduled_for <= (e.props->>'day')::date + 7
+       ))::int), 3) AS seven_day_return
+FROM events e
+WHERE e.name = 'end_card' AND (e.props->>'day')::date + 7 < current_date
+GROUP BY 1
+ORDER BY 1;
+```
+
+The row also asks that the end-of-session rating does not fall. No such rating exists: nothing asks the user to rate a session. That check has no data until a rating ships.
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

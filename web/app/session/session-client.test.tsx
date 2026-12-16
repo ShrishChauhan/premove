@@ -10,6 +10,7 @@ import { startEngine, type WorkerEngine } from "@/lib/engine/worker-engine";
 import { type Card, getCollection } from "@/lib/concepts/api";
 import { browserImport } from "@/lib/import/run-import";
 import * as api from "@/lib/session/api";
+import { getEndCard } from "@/lib/session/end-card";
 import { FOCUS_CUE } from "@/lib/session/focus";
 import * as guest from "@/lib/session/guest-store";
 import type { SyncCalls } from "@/lib/session/sync";
@@ -70,6 +71,8 @@ vi.mock("@/lib/session/api", () => ({
   completeSession: vi.fn(),
 }));
 
+vi.mock("@/lib/session/end-card", () => ({ getEndCard: vi.fn() }));
+
 // The real record helpers, with storage and the guest calls replaced.
 vi.mock("@/lib/session/guest-store", async (actual) => ({
   ...(await actual<typeof import("@/lib/session/guest-store")>()),
@@ -91,6 +94,7 @@ beforeEach(() => {
   vi.mocked(browserImport).mockResolvedValue({ kind: "done", newGames: 0 });
   vi.mocked(runPending).mockResolvedValue({ kind: "done", done: 0, skipped: 0 });
   vi.mocked(getCollection).mockResolvedValue("error");
+  vi.mocked(getEndCard).mockResolvedValue(null);
 });
 
 function fakeEngine(): WorkerEngine {
@@ -540,4 +544,36 @@ test("a guest session fetches no collection and shows no card", async () => {
   expect(await screen.findByText("Session done")).toBeTruthy();
   expect(getCollection).not.toHaveBeenCalled();
   expect(screen.queryByRole("link", { name: "Collection" })).toBeNull();
+});
+
+// End on a solve, tomorrow's question (design row D18)
+
+test("the intro says where the user left off when the first item is that position", async () => {
+  const question = "Move 5 of a recent game. A quiet move was better than yours. Can you find it?";
+  answer(today({ left_off: { item_id: "item-1", question } }));
+  render(<SessionClient />);
+
+  const card = await screen.findByTestId("left-off");
+  expect(card.textContent).toBe(`You left off here.${question}`);
+});
+
+test("a left-off position that is not the first item shows no line", async () => {
+  answer(today({ left_off: { item_id: "item-2", question: "Q?" } }));
+  render(<SessionClient />);
+
+  expect(await screen.findByRole("button", { name: "Start" })).toBeTruthy();
+  expect(screen.queryByTestId("left-off")).toBeNull();
+});
+
+test("the end screen reads the end card once the save queue is empty", async () => {
+  vi.mocked(getEndCard).mockResolvedValue({ arm: "plain", tomorrow: null });
+  answer(today());
+  render(<SessionClient />);
+  fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-1" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-2" }));
+
+  expect(await screen.findByText("Results saved")).toBeTruthy();
+  await waitFor(() => expect(getEndCard).toHaveBeenCalledWith("session-1"));
+  expect(api.completeSession).toHaveBeenCalledTimes(1);
 });

@@ -699,7 +699,7 @@ async def test_recent_moves_without_owner_moves_count_no_games(db: AsyncConnecti
     assert await recent_moves(db, user_id) == RecentMoves(games=0, moves=())
 
 
-async def test_load_inputs_runs_eight_queries(db: AsyncConnection) -> None:
+async def test_load_inputs_runs_nine_queries(db: AsyncConnection) -> None:
     user_id, account_id = await insert_user(db)
     game_id = await insert_game(db, account_id, NOON, rating=1500)
     await insert_move(db, game_id, 1, tags=["motif:hangs-piece"])
@@ -708,7 +708,7 @@ async def test_load_inputs_runs_eight_queries(db: AsyncConnection) -> None:
     with counted(db) as statements:
         await load_inputs(db, user_id, DAY)
 
-    assert len(statements) == 8
+    assert len(statements) == 9
 
 
 # save_session

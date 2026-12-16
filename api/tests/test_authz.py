@@ -130,6 +130,10 @@ def b_session(action: str) -> Send:
     return send
 
 
+def b_end_card(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
+    return api.get(f"/sessions/{world.b_session}/end-card", headers=APP_ORIGIN)
+
+
 def b_game_analysis(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
     return api.post(f"/games/{world.b_game}/analysis", json=upload_body(), headers=APP_ORIGIN)
 
@@ -218,6 +222,7 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("POST", "/sessions/{session_id}/complete"): [
         Case("B's session id", b_session("complete"), 404)
     ],
+    ("GET", "/sessions/{session_id}/end-card"): [Case("B's session id", b_end_card, 404)],
     ("GET", "/training-settings"): [Case("own settings", get("/training-settings"), 200)],
     ("PUT", "/training-settings"): [
         Case("own settings", put("/training-settings", TRAINING_SETTINGS), 200)

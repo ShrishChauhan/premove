@@ -18,7 +18,14 @@ from premove.sessions.progress import (
     start_session,
 )
 from premove.sessions.punish import with_arms
-from premove.sessions.schemas import AttemptBody, SessionStatus, TodaySession, WeekRhythm
+from premove.sessions.schemas import (
+    AttemptBody,
+    EndCard,
+    SessionStatus,
+    TodaySession,
+    WeekRhythm,
+)
+from premove.sessions.store import read_end_card
 from premove.sessions.today import SetupMissing, local_day, today_session
 from premove.sessions.week import load_week
 
@@ -145,6 +152,21 @@ async def complete(
         raise _http_error(error) from error
     background.add_task(cache.drop, user.user_id)
     return SessionStatus(session_id=session_id, status=result)
+
+
+@router.get("/{session_id}/end-card", responses={404: {"description": "No end card"}})
+async def get_end_card(session_id: UUID, user: CurrentUser, db: Db) -> EndCard:
+    """Return the end card of a completed session (design row D18): the arm, tomorrow's position.
+
+    The first completion inside the user's 14-day trial writes it.
+
+    Raises:
+        HTTPException: 404 when the session is not the user's or has no end card.
+    """
+    card = await read_end_card(db, user.user_id, session_id)
+    if card is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No end card")
+    return card
 
 
 def _http_error(error: Exception) -> HTTPException:

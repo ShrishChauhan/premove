@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { Horizon, litSquares } from "@/app/horizon";
 import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
+import { EndCard } from "@/app/session/end-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { PushPrompt } from "@/app/session/push-prompt";
 import { SignIn } from "@/app/sign-in";
@@ -19,6 +20,7 @@ import { FOCUS_CUE, type ItemResult, RECEIPT_PROMISE } from "@/lib/session/focus
 import { createSync, type Sync, type SyncCalls, type SyncState } from "@/lib/session/sync";
 
 type TodayItem = components["schemas"]["TodayItem"];
+type LeftOff = components["schemas"]["LeftOff"];
 type EngineState =
   { status: "loading" } | { status: "ready"; engine: ItemEngine } | { status: "failed" };
 type Stage = "intro" | "playing" | "end";
@@ -93,6 +95,10 @@ export type SessionRunProps = {
   signedIn: boolean;
   /** The guest report site. Lichess by default. */
   guestSite?: Provider;
+  /** The signed-in session id. The end screen reads its end card (design row D18). */
+  sessionId?: string;
+  /** Set when the first item is the position the last end card showed. */
+  leftOff?: LeftOff | null;
 };
 
 /**
@@ -136,8 +142,11 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * @param props.calls - Where start, each attempt and complete are saved.
  * @param props.signedIn - False for a guest.
  * @param props.guestSite - The guest report site.
+ * @param props.sessionId - The signed-in session id, for the end card.
+ * @param props.leftOff - The last end card's position, when it opens this session.
  */
-export function SessionRun({ items, started, calls, signedIn, guestSite }: SessionRunProps) {
+export function SessionRun(props: SessionRunProps) {
+  const { items, started, calls, signedIn, guestSite, sessionId, leftOff } = props;
   const [engine, setEngine] = useState<EngineState>({ status: "loading" });
   const [engineTry, setEngineTry] = useState(0);
   const [stage, setStage] = useState<Stage>("intro");
@@ -225,6 +234,8 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
         </p>
         <h1 className="font-display text-[44px] leading-none tracking-[-0.02em]">Session done</h1>
         <p className="label-muted">Each solve lights more of the route.</p>
+        {/* After the save queue empties, so the completion and its end card are stored. */}
+        {signedIn && sessionId && save === "saved" && <EndCard sessionId={sessionId} />}
         <div className="card flex flex-col gap-1">
           <p className="eyebrow">Next game</p>
           <p className="font-semibold" data-testid="next-game-focus">
@@ -316,6 +327,12 @@ export function SessionRun({ items, started, calls, signedIn, guestSite }: Sessi
       <h1 className="font-display mt-6 text-[32px] leading-tight tracking-[-0.01em]">
         Today&apos;s session: {items.length} {items.length === 1 ? "item" : "items"}
       </h1>
+      {leftOff && leftOff.item_id === items[0]?.item_id && (
+        <div className="card mt-4 flex flex-col gap-1" data-testid="left-off">
+          <p className="eyebrow">You left off here.</p>
+          <p className="font-semibold">{leftOff.question}</p>
+        </div>
+      )}
       <div className="mt-auto flex flex-col gap-3">
         {engine.status === "failed" ? (
           <div className="notice-error flex flex-col items-start gap-3">

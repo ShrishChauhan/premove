@@ -28,8 +28,8 @@ from premove.db.models import (
 )
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import compose
-from premove.sessions.schemas import TodayEntry, TodayItem, TodaySession
-from premove.sessions.store import SessionExists, load_inputs, save_session
+from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
+from premove.sessions.store import SessionExists, load_inputs, pending_left_off, save_session
 
 BUILD_TRIES = 3
 """Builds per call. A parallel open that wins makes this call read its row and try again."""
@@ -68,7 +68,8 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
     A saved row comes back as stored, unless it is stale. A stale row is deleted and
     rebuilt in one savepoint. When two opens build at once, the second one's save finds
     the first one's row and returns it. With nothing to train, the answer has status
-    `empty` and nothing is saved.
+    `empty` and nothing is saved. When the first item is the last end card's unplayed
+    position, the answer names it in `left_off` (design row D18).
 
     Args:
         conn: A connection in a READ COMMITTED transaction. The caller commits.
@@ -98,6 +99,10 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
             if built is None:
                 continue
             session = built
+        left = await pending_left_off(conn, user_id)
+        first = session.items[0].item_id if session.items else None
+        if left is not None and first is not None and first == left.item.item_id:
+            session.left_off = LeftOff(item_id=first, question=left.question)
         return TodayEntry(**dict(session), timezone=timezone)
     raise RuntimeError(f"Could not build or read the session of {day}.")
 

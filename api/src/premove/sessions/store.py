@@ -14,7 +14,9 @@ from uuid import UUID
 from sqlalchemy import (
     CTE,
     ColumnElement,
+    Date,
     Select,
+    Uuid,
     and_,
     exists,
     false,
@@ -29,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.db.models import (
     Attempt,
+    Event,
     FocusOffer,
     Game,
     Item,
@@ -40,8 +43,10 @@ from premove.db.models import (
 from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
+from premove.sessions.end_card import EVENT as END_CARD
 from premove.sessions.rating_map import lichess_scale
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
+from premove.sessions.schemas import EndCard, TomorrowCard
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
     Focus,
@@ -77,6 +82,14 @@ type _PoolSelect = Select[str, str, list[str], int, list[str]]
 """Puzzle id, FEN, moves, rating and themes."""
 
 
+@dataclass(frozen=True, slots=True)
+class PendingLeftOff:
+    """The last end card's item, not played since, and its coach question (design row D18)."""
+
+    item: PlannedItem
+    question: str
+
+
 class SessionExists(Exception):
     """The user already has a session for that day. The caller rolls back and reads it."""
 
@@ -93,7 +106,7 @@ class RecentMoves:
 
 
 async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> PlannerInput:
-    """Reads everything the planner needs for one user, in eight queries.
+    """Reads everything the planner needs for one user, in nine queries.
 
     Moves come from the newest 20 analyzed games. A move is left out when its item sat in
     one of the user's sessions in the 14 days before `day`, or the user ever solved it. The
@@ -101,6 +114,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     user's sessions of the 180 days before `day`. The focus is the one active on `day`,
     else the theme the user chose or was assigned for `day` (design row D13).
     Return items are those whose newest attempt reached hint step 3, per `due_returns`.
+    The left-off item is the last end card's position, while unplayed (design row D18).
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -122,6 +136,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     left_out = solved_moves | used_moves
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
     focus = await session_focus(conn, user_id, day)
+    left_off = await pending_left_off(conn, user_id)
     puzzles = await _pool(
         conn,
         rating_estimate(ratings, attempts),
@@ -137,6 +152,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         returning=returning,
         used_puzzle_ids=used_puzzles,
         focus=focus,
+        left_off=None if left_off is None else left_off.item,
     )
 
 
@@ -237,6 +253,84 @@ async def save_session(
     if session_id is None:
         raise SessionExists(f"The user already has a session on {day}.")
     return session_id
+
+
+# End card queries (design row D18)
+
+
+async def fresh_moves(conn: AsyncConnection, user_id: UUID, day: date) -> tuple[MoveRow, ...]:
+    """The moves `load_inputs` would offer on `day`: not used in 14 days, never solved."""
+    moves = (await recent_moves(conn, user_id)).moves
+    _, solved_moves = await _solved(conn, user_id)
+    since = day - timedelta(days=USED_DAYS)
+    _, used_moves = await _used(conn, user_id, since, since)
+    left_out = solved_moves | used_moves
+    return tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
+
+
+async def save_own_item(conn: AsyncConnection, item: PlannedItem) -> UUID:
+    """Stores an own-game item, or finds its shared row. Returns its id."""
+    return (await _move_item_ids(conn, [item]))[(item.game_id, item.ply, item.kind)]
+
+
+async def pending_left_off(conn: AsyncConnection, user_id: UUID) -> PendingLeftOff | None:
+    """The newest end card's item while no later session holds an attempt on it, in one query.
+
+    No expiry: the item waits until the user plays it or a newer end card replaces it.
+    """
+    played = exists().where(
+        Attempt.user_id == user_id,
+        Attempt.item_id == Item.id,
+        Attempt.session_id == Session.id,
+        Session.scheduled_for > Event.props["day"].astext.cast(Date),
+    )
+    statement = (
+        select(
+            Event.props,
+            Item.id,
+            Item.kind,
+            Item.epd,
+            Item.solution_uci,
+            Item.themes,
+            played.label("played"),
+        )
+        .outerjoin(Item, Item.id == Event.props["item_id"].astext.cast(Uuid))
+        .where(Event.user_id == user_id, Event.name == END_CARD)
+        .order_by(Event.created_at.desc(), Event.id.desc())
+        .limit(1)
+    )
+    row = (await conn.execute(statement)).one_or_none()
+    if row is None or row.id is None or row.played:
+        return None
+    item = PlannedItem(
+        role="warm_up",
+        kind=row.kind,
+        source="user_game",
+        epd=row.epd,
+        solution_uci=tuple(row.solution_uci),
+        themes=tuple(row.themes),
+        item_id=row.id,
+    )
+    return PendingLeftOff(item, row.props["question"])
+
+
+async def read_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID) -> EndCard | None:
+    """The end card of the user's session, or None when the session has none."""
+    statement = select(Event.props).where(
+        Event.user_id == user_id,
+        Event.name == END_CARD,
+        Event.props["session_id"].astext == str(session_id),
+    )
+    props = (await conn.execute(statement)).scalars().first()
+    if props is None:
+        return None
+    tomorrow = None
+    if props["item_id"] is not None:
+        epd = (
+            await conn.execute(select(Item.epd).where(Item.id == UUID(props["item_id"])))
+        ).scalar_one()
+        tomorrow = TomorrowCard(epd=epd, question=props["question"])
+    return EndCard(arm=props["arm"], tomorrow=tomorrow)
 
 
 # load_inputs queries

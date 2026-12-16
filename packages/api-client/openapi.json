@@ -681,6 +681,37 @@
         ],
         "type": "string"
       },
+      "EndArm": {
+        "enum": [
+          "card",
+          "plain"
+        ],
+        "type": "string"
+      },
+      "EndCard": {
+        "description": "Answer of `GET /sessions/{session_id}/end-card` (design row D18).\n\nThe card arm has tomorrow's position when the user's games gave one. The plain arm never.",
+        "properties": {
+          "arm": {
+            "$ref": "#/components/schemas/EndArm"
+          },
+          "tomorrow": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TomorrowCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "arm",
+          "tomorrow"
+        ],
+        "title": "EndCard",
+        "type": "object"
+      },
       "EngineLine": {
         "additionalProperties": false,
         "description": "One engine line before the move: its eval and principal variation in UCI.",
@@ -1325,6 +1356,26 @@
         "title": "JobQueued",
         "type": "object"
       },
+      "LeftOff": {
+        "description": "The first item is the position the last end card showed (design row D18).",
+        "properties": {
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "question"
+        ],
+        "title": "LeftOff",
+        "type": "object"
+      },
       "LinkedAccountOut": {
         "description": "One site account linked to the user.",
         "properties": {
@@ -1859,6 +1910,16 @@
             "title": "Items",
             "type": "array"
           },
+          "left_off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeftOff"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "session_id": {
             "anyOf": [
               {
@@ -1893,6 +1954,25 @@
           "empty"
         ],
         "type": "string"
+      },
+      "TomorrowCard": {
+        "description": "Tomorrow's first position, shown blurred, and its coach question.",
+        "properties": {
+          "epd": {
+            "title": "Epd",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "epd",
+          "question"
+        ],
+        "title": "TomorrowCard",
+        "type": "object"
       },
       "TrainingSettingsBody": {
         "additionalProperties": false,
@@ -3434,6 +3514,53 @@
           }
         },
         "summary": "Complete",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/{session_id}/end-card": {
+      "get": {
+        "description": "Return the end card of a completed session (design row D18): the arm, tomorrow's position.\n\nThe first completion inside the user's 14-day trial writes it.\n\nRaises:\n    HTTPException: 404 when the session is not the user's or has no end card.",
+        "operationId": "get_end_card_sessions__session_id__end_card_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndCard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No end card"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get End Card",
         "tags": [
           "sessions"
         ]
