@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 
 from premove.auth.dependencies import CurrentUser
-from premove.concepts import naming
+from premove.concepts import naming, worked
 from premove.concepts.match import CARD_KEYS
 from premove.concepts.rules import open_keys, rule_arm, with_rules
 from premove.concepts.store import practised_keys, rule_rows
@@ -43,7 +43,10 @@ from premove.sessions.store import (
     calibration,
     first_event_day,
     first_how_sure_day,
+    met_keys,
+    rating_median,
     read_end_card,
+    worked_log,
 )
 from premove.sessions.today import SetupMissing, card_session, local_day, today_session
 from premove.sessions.week import load_week
@@ -75,7 +78,8 @@ async def get_today(
     in a background task, which runs after `get_db` commits the row. Own-game items carry
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
-    quote are read here too. So is the D21 naming quiz, name arm inside the trial only.
+    quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
+    the D23 worked example.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
@@ -95,9 +99,26 @@ async def get_today(
 
 
 async def _with_extras(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
-    """The daily session with its D20 arm, D21 quiz and D17 rule fields."""
+    """The daily session with its D20 arm, D21 quiz, D23 example and D17 rule fields."""
     session = await _with_names(db, await _with_how_sure(db, session, user_id), user_id)
-    return await _with_rules(db, user_id, session)
+    return await _with_rules(db, user_id, await _with_worked(db, session, user_id))
+
+
+async def _with_worked(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
+    """Sets the D23 worked example on the first item of each new card, inside the trial.
+
+    The reads run only when an item has a tactics card the user may not have met.
+    """
+    keys = {key for item in session.items if (key := naming.name_target(item.concepts))}
+    if session.status == "empty" or not keys:
+        return session
+    log = await worked_log(db, user_id)
+    first = min((day for day, _ in log.values()), default=None)
+    if not worked.in_trial(first, session.day) or keys <= set(log):
+        return session
+    met = await met_keys(db, user_id, keys)
+    picks = worked.worked_pick(session.items, met, set(log), await rating_median(db, user_id))
+    return worked.with_worked(session, user_id, picks)
 
 
 async def _with_names(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:

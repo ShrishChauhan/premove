@@ -83,6 +83,16 @@
             "minimum": 0.0,
             "title": "Time Ms",
             "type": "integer"
+          },
+          "worked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkedSent"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2433,6 +2443,16 @@
             },
             "title": "Themes",
             "type": "array"
+          },
+          "worked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkedExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2806,6 +2826,32 @@
         ],
         "title": "WeekRhythm",
         "type": "object"
+      },
+      "WorkedExample": {
+        "description": "Design row D23: the coach plays this item first, example arm only.",
+        "properties": {
+          "concept_key": {
+            "title": "Concept Key",
+            "type": "string"
+          },
+          "idea": {
+            "title": "Idea",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_key",
+          "idea"
+        ],
+        "title": "WorkedExample",
+        "type": "object"
+      },
+      "WorkedSent": {
+        "enum": [
+          "watched",
+          "known"
+        ],
+        "type": "string"
       }
     }
   },
@@ -4157,7 +4203,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

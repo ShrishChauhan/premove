@@ -32,6 +32,9 @@ type HowSureArm = Literal["sure", "plain"]
 type Confidence = Literal["sure", "guess"]
 """How sure the user was of the first try of an item (D20)."""
 
+type WorkedSent = Literal["watched", "known"]
+"""D23: the user watched the worked example, or tapped "I know this one" and played it."""
+
 
 class GhostMove(BaseModel):
     """The move the user played in the game at this position, and when (D11)."""
@@ -72,6 +75,14 @@ class NameResult(BaseModel):
     concept_key: str
 
 
+class WorkedExample(BaseModel):
+    """Design row D23: the coach plays this item first, example arm only."""
+
+    concept_key: str
+    # What the detector found, the same sentence D21 uses. The last step says it.
+    idea: str
+
+
 class TodayItem(BaseModel):
     """One item of today's session, in play order."""
 
@@ -98,6 +109,8 @@ class TodayItem(BaseModel):
     rule_quote: RuleQuote | None = None
     # D21: the naming quiz, name arm inside the trial only. The route fills it.
     name_quiz: NameQuiz | None = None
+    # D23: the worked example of a card new to the user, example arm only. The route fills it.
+    worked: WorkedExample | None = None
 
 
 class LeftOff(BaseModel):
@@ -178,12 +191,16 @@ class AttemptBody(BaseModel):
     punishments_found: int = Field(default=0, ge=0, le=MAX_REFUTATIONS)
     # D20: how sure the first try was. Stored only in the sure arm inside the trial.
     confidence: Confidence | None = None
+    # D23: how the worked example went. A watched example is saved as a skip.
+    worked: WorkedSent | None = None
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
         check_unaided(correct=self.correct, skipped=self.skipped, hints_used=self.hints_used)
         if self.punishments_found > self.refutations:
             raise ValueError("Found punishments cannot outnumber refutations.")
+        if self.worked == "watched" and not (self.skipped and self.hints_used == 0):
+            raise ValueError("A watched example is saved as a skip with no hint.")
         return self
 
 
