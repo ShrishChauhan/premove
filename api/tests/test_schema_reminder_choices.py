@@ -47,7 +47,7 @@ async def test_source_rejects_unknown(db: AsyncConnection) -> None:
 async def test_choice_must_fit_its_source(db: AsyncConnection, choice: str, source: str) -> None:
     user_id = await insert_user(db)
 
-    with pytest.raises(IntegrityError, match="ck_reminder_choices_choice_fits_source"):
+    with pytest.raises(IntegrityError, match="ck_reminder_choices_source_offers_choice"):
         await insert_choice(db, user_id, choice, source)
 
 

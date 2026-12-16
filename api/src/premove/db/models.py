@@ -743,7 +743,7 @@ class ReminderChoice(Base):
         CheckConstraint(
             "(source = 'fade' AND choice IN ('off', 'keep'))"
             " OR (source = 'control' AND choice IN ('off', 'on'))",
-            name="choice_fits_source",
+            name="source_offers_choice",
         ),
         # Serves the latest choice read and the cue query.
         Index("ix_reminder_choices_user_chosen", "user_id", "chosen_at"),

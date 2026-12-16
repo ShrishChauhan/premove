@@ -43,7 +43,7 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "(source = 'fade' AND choice IN ('off', 'keep'))"
             " OR (source = 'control' AND choice IN ('off', 'on'))",
-            name=op.f("ck_reminder_choices_choice_fits_source"),
+            name=op.f("ck_reminder_choices_source_offers_choice"),
         ),
         sa.ForeignKeyConstraint(
             ["user_id"],
