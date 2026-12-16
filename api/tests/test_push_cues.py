@@ -6,12 +6,14 @@ import pytest
 from conftest import MemoryTodayCache
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
+from test_cue_reminder import receipt
 from test_sessions_today import add_puzzles
 from test_sync import savepoints
 
+from premove.focus.receipt import Receipt
 from premove.profile.training_settings import check_timezone, known_timezones
+from premove.push import cues, reminder
 from premove.push.cues import (
-    REMINDER,
     Due,
     Prewarm,
     claim,
@@ -27,6 +29,16 @@ from premove.push.sender import SendResult, Subscription
 pytestmark = pytest.mark.anyio
 
 DAY = date(2026, 11, 24)
+PLAIN = {"title": "Premove", "body": "Today's session is ready", "url": "/session"}
+DRAW = reminder.cue_arm
+
+
+@pytest.fixture(autouse=True)
+def arm(monkeypatch: pytest.MonkeyPatch) -> dict[str, reminder.Arm]:
+    """Every cue day draws `send` unless a test sets another arm."""
+    drawn: dict[str, reminder.Arm] = {"arm": "send"}
+    monkeypatch.setattr(reminder, "cue_arm", lambda _user, _day: drawn["arm"])
+    return drawn
 
 
 def utc(hour: int, minute: int = 0, day: date = DAY) -> datetime:
@@ -260,7 +272,7 @@ async def test_send_reminder_twice_sends_once(db: AsyncConnection) -> None:
     [(subscription, payload)] = pusher.sent
     assert subscription.id == subscription_id
     assert subscription.endpoint.startswith("https://fcm.googleapis.com/")
-    assert payload == REMINDER
+    assert payload == PLAIN
 
 
 async def test_gone_deletes_the_subscription(db: AsyncConnection) -> None:
@@ -470,3 +482,136 @@ async def test_prewarm_without_setup_raises_nothing(db: AsyncConnection) -> None
     await prewarm(savepoints(db), cache, user_id, utc(14))
 
     assert cache.entries == {}
+
+
+# D7: the random hold, the message and the log
+
+
+async def logged(db: AsyncConnection) -> list[Any]:
+    result = await db.execute(
+        text("SELECT user_id, day, arm, message, body, cue_at, opted_out_at FROM cue_reminders")
+    )
+    return list(result)
+
+
+async def test_a_hold_day_sends_nothing_and_logs_hold(
+    db: AsyncConnection, arm: dict[str, reminder.Arm]
+) -> None:
+    arm["arm"] = "hold"
+    user_id = await add_user(db)
+    pusher = FakePusher()
+    [due] = await due_reminders(db, utc(14))
+
+    result = await send_reminder(savepoints(db), pusher, due.subscription_id, due.local_day)
+
+    assert result == "held"
+    assert pusher.sent == []
+    [row] = await logged(db)
+    assert (row.user_id, row.day, row.arm, row.message) == (user_id, DAY, "hold", "plain")
+    # 19:30 in Kolkata.
+    assert row.cue_at == utc(14)
+    # The claim stays, so the next tick lists nothing.
+    assert await due_users(db, utc(14, 15)) == set()
+
+
+async def test_a_send_day_logs_send(db: AsyncConnection) -> None:
+    user_id = await add_user(db)
+
+    result = await send_reminder(
+        savepoints(db), FakePusher(), await subscription_of(db, user_id), DAY
+    )
+
+    assert result == "sent"
+    [row] = await logged(db)
+    assert (row.arm, row.message, row.body) == ("send", "plain", PLAIN["body"])
+    assert row.opted_out_at is None
+
+
+async def test_the_real_draw_is_logged(
+    db: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(reminder, "cue_arm", DRAW)
+    user_id = await add_user(db)
+
+    result = await send_reminder(
+        savepoints(db), FakePusher(), await subscription_of(db, user_id), DAY
+    )
+
+    [row] = await logged(db)
+    assert row.arm == DRAW(user_id, DAY)
+    assert result == ("sent" if row.arm == "send" else "held")
+
+
+async def test_two_devices_share_one_draw_and_one_text(
+    db: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user_id = await add_user(db)
+    second = await add_subscription(db, user_id)
+    first = (
+        await db.execute(
+            text("SELECT id FROM push_subscriptions WHERE user_id = :id AND id <> :second"),
+            {"id": user_id, "second": second},
+        )
+    ).scalar_one()
+    pusher = FakePusher()
+    await send_reminder(savepoints(db), pusher, first, DAY)
+    # A game analyzed between the two jobs does not change the second text.
+    fresh = receipt("held", utc(12))
+    monkeypatch.setattr(cues, "build_receipt", lambda _moves: fresh)
+
+    await send_reminder(savepoints(db), pusher, second, DAY)
+
+    assert [payload for _, payload in pusher.sent] == [PLAIN, PLAIN]
+    assert len(await logged(db)) == 1
+
+
+@pytest.mark.parametrize("outcome", ["held", "missed"])
+async def test_a_fresh_moment_is_named(
+    db: AsyncConnection, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    fresh: Receipt = receipt("held" if outcome == "held" else "missed", utc(2))
+    monkeypatch.setattr(cues, "build_receipt", lambda _moves: fresh)
+    user_id = await add_user(db)
+    pusher = FakePusher()
+
+    await send_reminder(savepoints(db), pusher, await subscription_of(db, user_id), DAY)
+
+    [(_, payload)] = pusher.sent
+    assert payload["url"] == "/"
+    assert payload["body"].startswith("Move 23 of a recent game")
+    assert payload["body"].endswith("Want to look at it?")
+    [row] = await logged(db)
+    assert (row.message, row.body) == (outcome, payload["body"])
+
+
+async def test_a_stale_moment_gives_the_plain_text(
+    db: AsyncConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stale = receipt("held", utc(13, day=DAY - timedelta(days=2)))
+    monkeypatch.setattr(cues, "build_receipt", lambda _moves: stale)
+    user_id = await add_user(db)
+    pusher = FakePusher()
+
+    await send_reminder(savepoints(db), pusher, await subscription_of(db, user_id), DAY)
+
+    assert [payload for _, payload in pusher.sent] == [PLAIN]
+
+
+async def test_the_last_gone_subscription_logs_an_opt_out(db: AsyncConnection) -> None:
+    user_id = await add_user(db)
+
+    await send_reminder(savepoints(db), FakePusher("gone"), await subscription_of(db, user_id), DAY)
+
+    [row] = await logged(db)
+    assert row.opted_out_at is not None
+
+
+async def test_a_gone_device_with_another_left_is_no_opt_out(db: AsyncConnection) -> None:
+    user_id = await add_user(db)
+    first = await subscription_of(db, user_id)
+    await add_subscription(db, user_id)
+
+    await send_reminder(savepoints(db), FakePusher("gone"), first, DAY)
+
+    [row] = await logged(db)
+    assert row.opted_out_at is None

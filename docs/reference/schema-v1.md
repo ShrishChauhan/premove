@@ -274,6 +274,22 @@ Today's focus offer (design row D13), one row per user and local day it showed. 
 
 The unique key serves the day read, the trial start and the stale check of today's session.
 
+### cue_reminders
+The daily reminder of design row D7, one row per user and local day it was due. The row logs the drawn arm and message, sent or held.
+| Column | Type | Rule |
+|---|---|---|
+| id | uuid | Primary key, default `uuidv7()` |
+| user_id | uuid | References `users`, cascade on delete |
+| day | date | The user's local day of the cue. Unique with `user_id` (`uq_cue_reminders_user_id_day`) |
+| arm | text | `send` or `hold` (`ck_cue_reminders_arm_known`) |
+| message | text | `plain`, `held` or `missed` (`ck_cue_reminders_message_known`) |
+| body | text | The notification text, sent or held. Every device sends it |
+| cue_at | timestamptz | The cue instant |
+| logged_at | timestamptz | Default `now()` |
+| opted_out_at | timestamptz, nullable | Set when a send left the user with no push subscription. Only on `send` rows (`ck_cue_reminders_opt_out_after_send`) |
+
+The unique key serves the day read. Parallel device jobs insert one row.
+
 ### skill_mastery
 | Column | Type | Rule |
 |---|---|---|

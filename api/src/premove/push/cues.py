@@ -11,6 +11,9 @@ The worker runs a cue tick every 15 minutes. A tick is `floor(now, 15 min)` in U
   local days. A prewarmed row stays `scheduled`, so a prewarm alone never keeps a user active.
 - A user whose timezone Postgres cannot read is skipped. `unreadable_zones` counts them.
 
+`send_reminder` sends or holds the day's reminder by the D7 draw (`premove.push.reminder`)
+and logs both arms in `cue_reminders`.
+
 The cue instant comes from the local date plus `cue_time` in the user's zone, so midnight
 and daylight saving changes need no minute math.
 """
@@ -18,12 +21,17 @@ and daylight saving changes need no minute math.
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from premove.focus.receipt import build_receipt
+from premove.focus.store import receipt_moves
 from premove.importer.sync import Connect
+from premove.push import reminder
+from premove.push.reminder import Arm, Message
 from premove.push.sender import Pusher, SendResult, Subscription
 from premove.sessions.cache import TodayCache
 from premove.sessions.today import SetupMissing, today_session
@@ -35,7 +43,9 @@ REMINDER_WINDOW = timedelta(minutes=30)
 PREWARM_LEAD = timedelta(minutes=30)
 ACTIVE_DAYS = 14
 
-REMINDER = {"title": "Premove", "body": "Today's session is ready", "url": "/session"}
+TITLE = "Premove"
+
+type ReminderResult = SendResult | Literal["held"]
 
 # One row per user and local day near the tick: yesterday, today and tomorrow in the
 # user's zone. MATERIALIZED makes Postgres drop unreadable zones before `AT TIME ZONE`
@@ -151,11 +161,12 @@ async def claim(conn: AsyncConnection, subscription_id: UUID, local_day: date) -
 
 async def send_reminder(
     connect: Connect, pusher: Pusher, subscription_id: UUID, local_day: date
-) -> SendResult | None:
-    """Claim and send one reminder. A redelivered task sends nothing.
+) -> ReminderResult | None:
+    """Claim one reminder, draw or read the day's arm, then send or hold it.
 
     The claim commits in its own transaction before the send. A failed send is not
-    retried that day. A `gone` result deletes the row.
+    retried that day. A `gone` result deletes the row. When that leaves the user with no
+    subscription, the day's log row records the opt-out.
 
     Args:
         connect: Opens a connection in its own transaction (`engine.begin` in production).
@@ -164,19 +175,58 @@ async def send_reminder(
         local_day: The user's local day of the cue.
 
     Returns:
-        The send result, or None when the row is already claimed for the day or gone.
+        `held` on a hold day, else the send result. None when the row is already
+        claimed for the day or gone.
     """
     async with connect() as conn:
-        subscription = await _claim(conn, subscription_id, local_day)
-    if subscription is None:
+        claimed = await _claim(conn, subscription_id, local_day)
+    if claimed is None:
         return None
-    result = await pusher.send(subscription, REMINDER)
+    subscription, user_id = claimed
+    async with connect() as conn:
+        arm, message = await day_reminder(conn, user_id, local_day)
+    if arm == "hold":
+        return "held"
+    payload = {"title": TITLE, "body": message.body, "url": message.url}
+    result = await pusher.send(subscription, payload)
     if result == "gone":
         async with connect() as conn:
             await conn.execute(
                 text("DELETE FROM push_subscriptions WHERE id = :id"), {"id": subscription_id}
             )
+            await conn.execute(_OPT_OUT, {"user_id": user_id, "day": local_day})
     return result
+
+
+async def day_reminder(
+    conn: AsyncConnection, user_id: UUID, local_day: date
+) -> tuple[Arm, Message]:
+    """The arm and message of the user's cue day. The first call draws and logs them.
+
+    Parallel jobs for several devices insert one row (`ON CONFLICT DO NOTHING`) and all
+    read it back, so every device sends the same text.
+    """
+    row = await _day_row(conn, user_id, local_day)
+    if row is None:
+        cue_at = (await conn.execute(_CUE_AT, {"user_id": user_id, "day": local_day})).scalar_one()
+        message = reminder.reminder_message(
+            build_receipt(await receipt_moves(conn, user_id)), cue_at
+        )
+        await conn.execute(
+            _LOG,
+            {
+                "user_id": user_id,
+                "day": local_day,
+                "arm": reminder.cue_arm(user_id, local_day),
+                "message": message.kind,
+                "body": message.body,
+                "cue_at": cue_at,
+            },
+        )
+        row = await _day_row(conn, user_id, local_day)
+    assert row is not None
+    url = reminder.PLAIN.url if row.message == "plain" else reminder.MOMENT_URL
+    return row.arm, Message(row.message, row.body, url)
 
 
 async def prewarm(connect: Connect, cache: TodayCache, user_id: UUID, cue_at: datetime) -> None:
@@ -198,13 +248,40 @@ async def prewarm(connect: Connect, cache: TodayCache, user_id: UUID, cue_at: da
 
 async def _claim(
     conn: AsyncConnection, subscription_id: UUID, local_day: date
-) -> Subscription | None:
+) -> tuple[Subscription, UUID] | None:
     statement = text(
         "UPDATE push_subscriptions SET last_cue_on = :day"
         " WHERE id = :id AND last_cue_on IS DISTINCT FROM :day"
-        " RETURNING id, endpoint, p256dh, auth"
+        " RETURNING id, user_id, endpoint, p256dh, auth"
     )
     row = (await conn.execute(statement, {"id": subscription_id, "day": local_day})).one_or_none()
     if row is None:
         return None
-    return Subscription(row.id, row.endpoint, row.p256dh, row.auth)
+    return Subscription(row.id, row.endpoint, row.p256dh, row.auth), row.user_id
+
+
+async def _day_row(conn: AsyncConnection, user_id: UUID, local_day: date) -> Row[Any] | None:
+    statement = text(
+        "SELECT arm, message, body FROM cue_reminders WHERE user_id = :user_id AND day = :day"
+    )
+    return (await conn.execute(statement, {"user_id": user_id, "day": local_day})).one_or_none()
+
+
+# The cue instant of the day, as `_CUES` computes it.
+_CUE_AT = text(
+    "SELECT (CAST(:day AS date) + ts.cue_time) AT TIME ZONE u.timezone"
+    " FROM users u JOIN training_settings ts ON ts.user_id = u.id WHERE u.id = :user_id"
+)
+
+_LOG = text(
+    "INSERT INTO cue_reminders (user_id, day, arm, message, body, cue_at)"
+    " VALUES (:user_id, :day, :arm, :message, :body, :cue_at)"
+    " ON CONFLICT (user_id, day) DO NOTHING"
+)
+
+# A send day whose last subscription went away. Hold days never send, so they never see it.
+_OPT_OUT = text(
+    "UPDATE cue_reminders SET opted_out_at = now()"
+    " WHERE user_id = :user_id AND day = :day AND arm = 'send' AND opted_out_at IS NULL"
+    " AND NOT EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = :user_id)"
+)
