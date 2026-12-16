@@ -21,6 +21,9 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.schemas import AttemptBody
 
+_LOGGED_ONLY = {"refutations", "punishments_found"}
+"""Body fields that go to the `punish_first` event, not to `attempts`."""
+
 
 class SessionNotFound(Exception):
     """No session with that id belongs to the user."""
@@ -90,7 +93,7 @@ async def save_attempt(
         raise ItemNotInSession("The item is not in this session.")
     saved = await conn.execute(
         insert(Attempt)
-        .values(user_id=user_id, session_id=session_id, **body.model_dump())
+        .values(user_id=user_id, session_id=session_id, **body.model_dump(exclude=_LOGGED_ONLY))
         .on_conflict_do_nothing(index_elements=[Attempt.session_id, Attempt.item_id])
         .returning(Attempt.id)
     )
