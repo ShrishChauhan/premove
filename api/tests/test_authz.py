@@ -148,6 +148,10 @@ def b_game_analysis(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Res
     return api.post(f"/games/{world.b_game}/analysis", json=upload_body(), headers=APP_ORIGIN)
 
 
+def b_item_memory(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
+    return api.get(f"/items/{world.b_item}/memory", headers=APP_ORIGIN)
+
+
 def b_game_open(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
     return api.post(f"/games/{world.b_game}/open", headers=APP_ORIGIN)
 
@@ -207,6 +211,7 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("POST", "/games/import/chesscom"): [
         Case("own account", post("/games/import/chesscom", {"lines": []}), 201)
     ],
+    ("GET", "/items/{item_id}/memory"): [Case("B's item id", b_item_memory, 404)],
     ("GET", "/linked-accounts"): [Case("own links", get("/linked-accounts"), 200)],
     # A signs in with Lichess, so linking is refused. B's link stays.
     ("PUT", "/linked-accounts/chesscom"): [

@@ -19,6 +19,7 @@ from sqlalchemy import (
     Select,
     Uuid,
     and_,
+    case,
     exists,
     false,
     func,
@@ -41,6 +42,7 @@ from premove.db.models import (
     LichessPuzzle,
     LinkedAccount,
     MoveAnalysis,
+    PuzzleKeys,
     UserConcept,
     UserFocus,
 )
@@ -64,6 +66,7 @@ from premove.sessions.types import (
     SolvedItem,
 )
 from premove_chess import Cp, Eval, Mate
+from premove_chess.similarity import Keys
 
 RECENT_GAMES = 20
 """Analyzed games the moves come from, newest first."""
@@ -308,6 +311,68 @@ async def card_puzzles(
         for row in await conn.execute(statement)
     )
     return target, puzzles
+
+
+# Sibling query (G7)
+
+SIBLINGS = 10
+"""Siblings one call returns."""
+
+SIBLING_WINDOW = 200
+"""Rating points either side of the target."""
+
+
+async def sibling_puzzles(
+    conn: AsyncConnection,
+    user_id: UUID,
+    seed: Keys,
+    target: float,
+    day: date,
+    exclude: str | None = None,
+) -> tuple[PuzzleRow, ...]:
+    """Puzzles like the seed, best first, in one query. G9 re-tests a miss with them.
+
+    A sibling shares a detector theme and the phase, and its rating is within 200 of
+    `target`. Rank: exact theme set 2, same material 1, a shared structure 1, then the rating
+    distance. A puzzle in one of the user's sessions of the 180 days before `day` stays out,
+    and so does `exclude`, the seed puzzle. A seed with no theme has no siblings.
+    """
+    if not seed.themes:
+        return ()
+    recent = _recent_entries(user_id, day - timedelta(days=USED_PUZZLE_DAYS))
+    themes, structures = list(seed.themes), list(seed.structures)
+    score = (
+        2 * _one_if(PuzzleKeys.themes == themes)
+        + _one_if(PuzzleKeys.material == seed.material)
+        + _one_if(PuzzleKeys.structures.overlap(structures))
+    )
+    statement = (
+        _pool_part(
+            _fresh_puzzle(recent),
+            PuzzleKeys.themes.overlap(themes),
+            PuzzleKeys.phase == seed.phase,
+            LichessPuzzle.rating.between(target - SIBLING_WINDOW, target + SIBLING_WINDOW),
+            true() if exclude is None else LichessPuzzle.puzzle_id != exclude,
+        )
+        .join(PuzzleKeys, PuzzleKeys.puzzle_id == LichessPuzzle.puzzle_id)
+        .order_by(score.desc(), func.abs(LichessPuzzle.rating - target), LichessPuzzle.puzzle_id)
+        .limit(SIBLINGS)
+    )
+    return tuple(
+        PuzzleRow(
+            puzzle_id=row.puzzle_id,
+            fen=row.fen,
+            moves=tuple(row.moves),
+            rating=row.rating,
+            themes=tuple(row.themes),
+        )
+        for row in await conn.execute(statement)
+    )
+
+
+def _one_if(condition: ColumnElement[bool]) -> ColumnElement[int]:
+    """1 when the condition holds, else 0."""
+    return case((condition, 1), else_=0)
 
 
 # End card queries (design row D18)

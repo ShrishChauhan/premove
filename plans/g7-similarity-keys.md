@@ -1,6 +1,6 @@
 # Plan: G7, similarity keys
 
-- Status: part 1 built 2026-12-16. PR open, waits for review. Part 2 planned, not built.
+- Status: part 1 merged 2026-12-16 (PR 235). Part 2 built 2026-12-16. PR open, waits for review.
 - Row: G7 in `plans/phase-g-h-rows.md`. Deps: G5 (detectors, G5c structures).
 - Branch: `feat/similarity-keys` (part 1). Part 2 branches from main after part 1 merges.
 - Date: 2026-12-16
@@ -170,3 +170,67 @@ LIMIT 10
 - Result: 26 same idea, 4 same theme with another pattern, 0 wrong. The keys pass the row's audit.
 - Seen: mate-in-2 seeds match on the theme alone, and the pattern varies (2 of the 4). A mating-piece key could fix it. Left for H6, which compares the keys with embeddings.
 - Seen: material often differs at score 2 (8 queries). The rating window and theme decide first. That is the intended order.
+
+## Part 2 plan (2026-12-16)
+
+- Branch: `feat/similarity-siblings` from main after PR 235. Shrish accepted the three part 1 decisions.
+- No migration. `puzzle_keys` and its indexes serve the sibling query. No new dependency.
+
+### Sibling retrieval (`premove.sessions.store.sibling_puzzles`)
+- `sibling_puzzles(conn, user_id, seed: Keys, target, day, exclude=None) -> tuple[PuzzleRow, ...]`, one query.
+- It sits beside `card_puzzles`, so it reuses the 180-day session filter. G9 calls it from the planner.
+- The rule is the audited query: a shared theme, the same phase, a rating within 200 of `target`. Rank by exact theme set 2, same material 1, shared structure 1, then rating distance, then id. Top 10.
+- A seed with no theme gets no siblings and no query. `exclude` drops the seed puzzle.
+- No route. No screen shows siblings before G9.
+
+### Recurrence and memory line (`premove.puzzles.memory`, pure)
+- `recurrence(misses, themes) -> Recurrence | None`. `misses` are the owner's mistakes and blunders in the newest 50 analyzed games, newest first. Each carries the EPD and the first engine line.
+- A miss counts for a theme when `tag_line` finds the theme on the miss's first engine line.
+- Count per theme: games with one or more such misses. The theme with the most games wins. Ties go to library order. The line then states a count of that one idea, not a sum over themes.
+- `last_move` is the move number of the newest miss with that theme.
+- `memory_line(title, count, games, last_move) -> str | None`, the plan's templates. One game in the window reads "in your last game".
+
+### Route (`premove.puzzles.router`, new module router)
+- `GET /items/{item_id}/memory` returns `ItemMemory {line: str | None}`. `CurrentUser` on the route. 404 unless one of the user's sessions holds the item.
+- The seed line: the origin move's first engine line for an own-game item, else the stored solution. The origin move itself does not count, so the line never cites the move on screen.
+- The title comes from `concepts.title` of the theme's card (`THEME_CARDS`).
+- Queries: the item and its origin line (1), the misses with the game count (1), the title (1, only with a count).
+- The G4 build may add an items module. This route lives in the puzzles module, so the two do not clash.
+
+### Tests first
+1. `api/tests/test_item_memory.py`, pure: recurrence counts games, not moves. Theme choice, tie order, newest move, excluded origin, illegal lines. Memory line copy for 0, 1 and 3 misses and for one game.
+2. `api/tests/test_puzzle_siblings.py`, DB: theme, phase and rating filters, the rank order, the 180-day filter, the seed exclusion, no theme.
+3. Route tests in `test_item_memory.py`, DB: 404 for an item outside the user's sessions, a line for an own item.
+4. `test_authz.py` and `test_no_lichess.py`: one case each.
+
+### Size (part 2)
+- About 230 code lines: memory 70, router and queries 100, siblings 45, two registry lines. Tests extra.
+
+### Docs (part 2)
+- `ARCHITECTURE.md`: the puzzles module row.
+- `plans/phase-g-h-rows.md`: the G7 row.
+- `docs/product/design-notes.md` and `docs/process/session-log.md`: one dated line each.
+- The API client: regenerated.
+
+### Done means (part 2)
+- `uv run pytest api/tests/test_item_memory.py -q -p no:cacheprovider` passes its pure tests locally. CI runs the DB tests.
+- `uv run ruff format --check .`, `uv run ruff check .` and mypy on `api`, `ml/src ml/tests` and `packages/chess-core-py` pass.
+- `git diff --exit-code -- packages/api-client` passes after regeneration.
+
+### Self-review (docs/process/review-checklist.md)
+1. Scope: G7 part 2 only. Nothing for G9 beyond the store function the row names. Pass.
+2. Fixed decisions: engine facts only, no LLM in the line. Postgres, Python. Pass.
+3. Dependencies: none. Pass.
+4. License: our detectors and templates. Pass.
+5. Security: the route uses `CurrentUser` and an owner filter. Authz and no-Lichess cases added. Pass.
+6. Tests: named above, written before the code. Pass.
+7. Done means: commands named. Pass.
+8. Size: about 230 code lines. Pass.
+9. No speculative code: `sibling_puzzles` is the row's deliverable and G9's entry point. No siblings route. Pass, flagged.
+10. Plain language: pass. One choice below.
+11. Docs: named. Pass.
+
+### Choices made (part 2)
+1. Count per theme, not over all shared themes. The line names one idea, so its count must be that idea's.
+2. The origin move of an own-game item does not count. Otherwise the line cites the move the user is solving.
+3. Siblings stay a store function. A route waits for a screen.

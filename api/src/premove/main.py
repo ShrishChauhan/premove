@@ -31,6 +31,7 @@ from premove.privacy.router import router as privacy_router
 from premove.profile.router import router as profile_router
 from premove.profile.training_settings import router as training_settings_router
 from premove.push.router import router as push_router
+from premove.puzzles.router import router as puzzles_router
 from premove.sessions.cache import connect
 from premove.sessions.router import router as sessions_router
 from premove.settings import AppMode, get_settings
@@ -49,6 +50,7 @@ MODULE_ROUTERS: list[APIRouter] = [
     privacy_router,
     profile_router,
     push_router,
+    puzzles_router,
     sessions_router,
     training_settings_router,
 ]
