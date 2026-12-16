@@ -40,7 +40,7 @@ export type ItemPlayerProps = {
   howSure?: boolean;
 };
 
-// The D20 toggle. "Play, sure" starts pressed, so the common path adds no tap.
+// The D20 toggle. Neither button starts pressed, so only a tap logs a confidence (D20b).
 const CONFIDENCE: { value: Confidence; label: string }[] = [
   { value: "sure", label: "Play, sure" },
   { value: "guess", label: "Play, guessing" },

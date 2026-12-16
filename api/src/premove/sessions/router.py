@@ -22,6 +22,7 @@ from premove.sessions.progress import (
     WrongStatus,
     complete_session,
     save_attempt,
+    save_end_rating,
     save_name,
     start_session,
 )
@@ -31,6 +32,7 @@ from premove.sessions.schemas import (
     Calibration,
     CardBody,
     EndCard,
+    EndRatingBody,
     NameBody,
     NameResult,
     SessionStatus,
@@ -282,6 +284,29 @@ async def get_end_card(session_id: UUID, user: CurrentUser, db: Db) -> EndCard:
     if card is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No end card")
     return card
+
+
+@router.post(
+    "/{session_id}/end-rating",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        404: {"description": "No end card"},
+        409: {"description": "The session asks for no rating"},
+    },
+)
+async def end_rating(session_id: UUID, body: EndRatingBody, user: CurrentUser, db: Db) -> None:
+    """Save the one-tap end rating of a completed session (design row D18b).
+
+    A repeat keeps the first rating.
+
+    Raises:
+        HTTPException: 404 when the session is not the user's or has no end card, 409 when
+            the session does not ask for a rating.
+    """
+    try:
+        await save_end_rating(db, user.user_id, session_id, body.rating)
+    except (SessionNotFound, WrongStatus) as error:
+        raise _http_error(error) from error
 
 
 def _http_error(error: Exception) -> HTTPException:

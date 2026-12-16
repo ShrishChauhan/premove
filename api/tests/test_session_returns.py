@@ -100,3 +100,14 @@ def test_the_earliest_due_day_comes_first() -> None:
         last(1, 2, hints_used=0, confidence="sure"),
     ]
     assert ids(due_returns(attempts, DAY)) == [1, 2, 3]
+
+
+# Design row D20b: an untouched toggle stores no confidence and keeps the normal return.
+
+
+def test_an_untouched_miss_does_not_return() -> None:
+    assert return_after(last(1, 1, hints_used=0)) is None
+
+
+def test_an_untouched_step_3_attempt_returns_3_days_later() -> None:
+    assert return_after(last(1, 1)) == 3

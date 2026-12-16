@@ -133,6 +133,9 @@ EXPECTED: dict[tuple[str, str], Case] = {
     ),
     ("POST", "/sessions/{session_id}/complete"): Case(post(f"/sessions/{SOME_ID}/complete"), 404),
     ("GET", "/sessions/{session_id}/end-card"): Case(get(f"/sessions/{SOME_ID}/end-card"), 404),
+    ("POST", "/sessions/{session_id}/end-rating"): Case(
+        post(f"/sessions/{SOME_ID}/end-rating", {"rating": "good"}), 404
+    ),
     ("POST", "/sessions/{session_id}/name"): Case(
         post(f"/sessions/{SOME_ID}/name", {"item_id": str(SOME_ID), "picked": "fork"}), 404
     ),

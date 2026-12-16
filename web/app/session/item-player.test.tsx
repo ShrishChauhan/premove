@@ -292,13 +292,15 @@ test("a solve after a wrong move shows no ghost", async () => {
   expect(document.querySelector("[data-ghost]")).toBeNull();
 });
 
-test("the sure arm shows the How sure? toggle with Play, sure pressed", async () => {
+test("the sure arm shows the How sure? toggle with neither button pressed", async () => {
   render(<ItemPlayer item={item({})} engine={fakeEngine()} onDone={() => {}} howSure />);
   const group = await screen.findByRole("group", { name: "How sure?" });
   const sure = within(group).getByRole("button", { name: "Play, sure" });
   const guess = within(group).getByRole("button", { name: "Play, guessing" });
-  expect(sure.getAttribute("aria-pressed")).toBe("true");
+  expect(sure.getAttribute("aria-pressed")).toBe("false");
   expect(guess.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(sure);
+  expect(sure.getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(guess);
   expect(guess.getAttribute("aria-pressed")).toBe("true");
   expect(sure.getAttribute("aria-pressed")).toBe("false");
