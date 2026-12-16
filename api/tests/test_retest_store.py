@@ -130,7 +130,7 @@ async def test_a_solve_or_a_quiet_miss_opens_no_card(db: AsyncConnection) -> Non
     user_id = await insert_user(db)
 
     await play(db, user_id, FORK, DAY, correct=True)
-    await play(db, user_id, QUIET, DAY, correct=False)
+    await play(db, user_id, QUIET, DAY + timedelta(days=1), correct=False)
 
     assert await cards(db, user_id) == {}
 

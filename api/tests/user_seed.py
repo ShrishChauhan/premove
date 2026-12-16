@@ -26,6 +26,7 @@ from premove.db.models import (
     Plan,
     PushSubscription,
     ReminderChoice,
+    RetestCard,
     SkillMastery,
     TrainingSession,
     TrainingSettings,
@@ -170,6 +171,19 @@ async def seed(db: AsyncConnection, user_id: UUID, name: str, game_keys: list[st
     concept_key = await db.scalar(select(Concept.key).limit(1))
     await db.execute(
         insert(UserConcept).values(user_id=user_id, concept_key=concept_key, item_id=item_id)
+    )
+    await db.execute(
+        insert(RetestCard).values(
+            user_id=user_id,
+            theme="fork",
+            seed_item_id=item_id,
+            stability=0.212,
+            difficulty=6.4,
+            reviews=0,
+            lapses=0,
+            reviewed_on=date(2026, 12, 3),
+            due_on=date(2026, 12, 4),
+        )
     )
     await db.execute(
         insert(UserFocus).values(
