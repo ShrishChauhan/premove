@@ -257,3 +257,37 @@ test("the show arm goes straight to the line and still counts it", async () => {
     { dropped: false },
   );
 });
+
+const GHOST = { uci: "d2d4", played_at: "2026-12-02T18:30:00Z" };
+
+test("a correct solve shows the game move as a ghost with its date, then Next ends it", async () => {
+  vi.useFakeTimers({ now: new Date("2026-12-16T12:00:00Z"), toFake: ["Date"] });
+  try {
+    const onDone = vi.fn();
+    render(<ItemPlayer item={item({ ghost: GHOST })} engine={fakeEngine()} onDone={onDone} />);
+    await play("e2e4");
+    const ghostLine = await screen.findByTestId("ghost-line");
+    expect(ghostLine.textContent).toMatch(/^Dec [23], you\. Today, you\.$/);
+    expect(square("d4").getAttribute("aria-label")).toBe("d4, ghost white pawn, your game move");
+    expect(square("e4").dataset.lastMove).toBe("true");
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ correct: true }), {
+      dropped: false,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a solve after a wrong move shows no ghost", async () => {
+  const onDone = vi.fn();
+  render(<ItemPlayer item={item({ ghost: GHOST })} engine={fakeEngine()} onDone={onDone} />);
+  await play("f2f3");
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(screen.queryByTestId("ghost-line")).toBeNull();
+  expect(document.querySelector("[data-ghost]")).toBeNull();
+});

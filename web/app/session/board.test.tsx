@@ -212,3 +212,13 @@ test("hint marks set data-hint and end the square label in marked", () => {
   expect(square("f3").getAttribute("aria-label")).toBe("f3, marked");
   expect(square("e2").dataset.hint).toBeUndefined();
 });
+
+test("a ghost draws one faint piece on its square and joins its label", () => {
+  const ghost = { square: "f3", side: "w" as const, letter: "N", label: "ghost white knight" };
+  render(<Board fen={START} orientation="white" ghost={ghost} />);
+  const f3 = square("f3");
+  expect(f3.getAttribute("aria-label")).toBe("f3, ghost white knight");
+  expect(f3.dataset.ghost).toBe("true");
+  expect(f3.querySelector("img.board-ghost")?.getAttribute("src")).toBe("/pieces/wN.svg");
+  expect(document.querySelectorAll("[data-ghost]")).toHaveLength(1);
+});

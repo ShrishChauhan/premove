@@ -1044,6 +1044,26 @@
         "title": "GameReceipt",
         "type": "object"
       },
+      "GhostMove": {
+        "description": "The move the user played in the game at this position, and when (D11).",
+        "properties": {
+          "played_at": {
+            "format": "date-time",
+            "title": "Played At",
+            "type": "string"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uci",
+          "played_at"
+        ],
+        "title": "GhostMove",
+        "type": "object"
+      },
       "GuestAttempt": {
         "additionalProperties": false,
         "description": "One try at one item of the guest's first session. Built in the browser.\n\n`correct` follows the `AttemptBody` rule: solved with no skip and no hint.\n`game_id` and `ply` name the item's origin, so a later task can turn it into rows.",
@@ -1780,6 +1800,16 @@
           "epd": {
             "title": "Epd",
             "type": "string"
+          },
+          "ghost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GhostMove"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "item_id": {
             "format": "uuid",
@@ -3278,7 +3308,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

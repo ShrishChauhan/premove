@@ -40,6 +40,8 @@ export type Phase =
   | { name: "choose"; choices: Choice[]; wrong: string[] }
   | { name: "why-pending" }
   | { name: "why"; check: WhyCheck }
+  /** Design row D11: the game move shows as a ghost after a correct own-game solve. */
+  | { name: "ghost" }
   | { name: "done" };
 
 /** One item in play. */
@@ -73,6 +75,8 @@ export type PlayerState = {
   punishmentsFound: number;
   skipped: boolean;
   dropped: boolean;
+  /** The move that solved an own-game item. The ghost phase shows it beside the game move. */
+  played?: string;
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -88,7 +92,8 @@ export type PlayerAction =
   | { type: "skip" }
   | { type: "pick"; uci: string }
   | { type: "why-ready"; check?: WhyCheck }
-  | { type: "answer"; fact: Fact };
+  | { type: "answer"; fact: Fact }
+  | { type: "next" };
 
 /** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
 export type AttemptResult = {
@@ -167,13 +172,24 @@ function puzzleTarget(puzzle: PuzzleState) {
   return { fen: puzzle.fen, target: rest[0], targetPv: [...rest] };
 }
 
-// The item ends solved. A correct solve on a critical position goes to the why check first.
-function solve(state: PlayerState): PlayerState {
+// D11: a correct own-game solve shows the game move as a ghost when the item has one.
+function finish(state: PlayerState): PlayerState {
+  const ghost =
+    state.mode === "own" &&
+    state.item.ghost != null &&
+    state.played !== undefined &&
+    attemptResult(state).correct;
+  return { ...state, phase: ghost ? { name: "ghost" } : DONE };
+}
+
+// The item ends solved with `played`. A correct critical solve goes to the why check first.
+function solve(state: PlayerState, played?: string): PlayerState {
   const why =
     state.mode !== "pick" &&
     attemptResult(state).correct &&
     criticality(state.startFen, state.lines) === "critical";
-  return { ...state, phase: why ? { name: "why-pending" } : DONE };
+  const next = { ...state, played };
+  return why ? { ...next, phase: { name: "why-pending" } } : finish(next);
 }
 
 function onMove(state: PlayerState, uci: string): PlayerState {
@@ -190,7 +206,7 @@ function onMove(state: PlayerState, uci: string): PlayerState {
         : next;
     }
   } else if (uci === state.target) {
-    return solve(state);
+    return solve(state, uci);
   }
   return { ...state, phase: { name: "checking", uci } };
 }
@@ -216,13 +232,13 @@ function onAfterSearched(state: PlayerState, uci: string, lines: Line[]): Player
   playUci(chess, uci);
   const fen = chess.fen();
   // Rule 10: no engine line means no legal reply. Mate is correct, stalemate is 0 cp.
-  if (lines.length === 0 && chess.isCheckmate()) return solve(state);
+  if (lines.length === 0 && chess.isCheckmate()) return solve(state, uci);
   if (state.mode === "puzzle") return wrongMove(state, fen, lines);
   const after: Eval = lines[0]?.eval ?? { kind: "cp", cp: 0 };
   const best = state.lines[0];
   const target = state.target ?? "";
   if (best && isOwnGameCorrect(state.fen, uci, target, best, after) === "correct") {
-    return solve(state);
+    return solve(state, uci);
   }
   return wrongMove(state, fen, lines);
 }
@@ -307,9 +323,13 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       return action.type === "pick" ? onPick(state, phase, action.uci) : state;
     case "why-pending":
       if (action.type !== "why-ready") return state;
-      return { ...state, phase: action.check ? { name: "why", check: action.check } : DONE };
+      return action.check
+        ? { ...state, phase: { name: "why", check: action.check } }
+        : finish(state);
     case "why":
-      return action.type === "answer" ? { ...state, phase: DONE } : state;
+      return action.type === "answer" ? finish(state) : state;
+    case "ghost":
+      return action.type === "next" ? { ...state, phase: DONE } : state;
     case "done":
       return state;
   }
