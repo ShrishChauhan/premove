@@ -6,6 +6,7 @@ const BASE = "http://api.test";
 const COLLECTION = {
   categories: [{ category: "tactics", unlocked: 1, available: 10 }],
   cards: [],
+  lead: null,
 };
 
 // A fake fetch that answers with one status and body, and records the request.

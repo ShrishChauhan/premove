@@ -103,6 +103,26 @@ class ReceiptAnswer(BaseModel):
     receipt: GameReceipt | None
 
 
+class ThinStart(BaseModel):
+    """Today for a user with under 5 imported games (design row D24).
+
+    `moment` is the certified moment Today leads with, null when no game shows one yet.
+    `bar` is the line under the 5-step bar, such as "3 more games and they lead every session."
+    """
+
+    # Imported games, analyzed or not.
+    games: int
+    left: int
+    bar: str
+    moment: GameReceipt | None
+
+
+class StartAnswer(BaseModel):
+    """Answer of `GET /focus/start`. `start` is null at 5 or more imported games."""
+
+    start: ThinStart | None
+
+
 class TodayFocus(BaseModel):
     """Today's focus offer (design row D13).
 
