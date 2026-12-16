@@ -494,3 +494,43 @@ Plan: `plans/g6a-mate-quality.md`, steps 1 to 3 of `plans/research-c6-external-l
 - Decision: MATE drops as a label source. Step 4 (prior for combiner PR 2b) does not run.
 - Space stays a gap in our fact kinds. No MATE label fills it, since MATE's space is any pawn push.
 - Reproduce: `uv run --package premove-ml python -I -m premove_ml.mate_sample --zip <ml/data/mate/v1/strategy.zip> --out <ml/data/mate/quality-v1>`. About 30 seconds.
+
+## Public annotations (G6f)
+Plan: `plans/g6f-public-annotations.md`, from `plans/research-c7-public-annotations.md`. Code: `premove_ml.public_annotations`. Offline only.
+- Licence: comment text belongs to its authors. Shrish accepted the risk on 2026-12-14 for labels only. Rows keep the study id, FEN, move, tag, first-named flag and phase. No text.
+- Source: the official Lichess study export, one request at a time, browser user agent, no token. At most 400 chapters per account.
+- Seeds: 55 accounts picked by hand, then one widening with 30 titled players from the top lists that have 3 or more public studies. 52 of 85 accounts had public chapters.
+- Read: 1,535 studies, 8,276 chapters, 54,509 comments. 3,046 comments name a tag phrase. 523 comments pass a board check, 17% of the tagged ones.
+- Rows: 532 from 111 studies on 19 accounts. Many comments are in other languages, or name moves and evaluations only.
+
+| Tag | Rows | Read: main point |
+|---|---|---|
+| threat_stopped | 104 | 5 of 15 |
+| passed_pawn | 93 | 21 of 25 |
+| lever | 91 | 18 of 20 |
+| open_file | 54 | 6 of 8 |
+| isolated_pawn | 44 | 8 of 8 |
+| king_safety | 40 | 4 of 7 |
+| doubled_pawn | 31 | 4 of 5 |
+| half_open_file | 31 | 5 of 5 |
+| hole | 16 | 2 of 4 |
+| rook_on_seventh | 11 | 2 of 2 |
+| backward_pawn | 9 | none drawn |
+| outpost | 8 | 1 of 1 |
+
+| Gate (fixed before the run) | Result |
+|---|---|
+| 3,000 board-checked rows, one widening allowed | 532 after the widening. Fail |
+| Claude's read: the tag is the main point in 75 of 100 | 76 of 100. Pass |
+| Move model gains 5 points top-1 with the rows | Not run. No move model exists, since G5m failed. Not met |
+
+- Result: fail on the count. The read shows the method is precise enough. The source is too thin at this scale.
+- Threat stopped is the weak tag. "Stop" and "prevent" often name an idea the move fails to stop, or another move. Pawn kinds, levers, passed pawns and files hold well.
+- First-named tag per phase, the evidence the plan keeps for the G12 order:
+  - Opening (86 rows): lever 24, threat stopped 20, isolated pawn 11.
+  - Middlegame (319 rows): threat stopped 61, lever 61, open file 40, passed pawn 29.
+  - Endgame (127 rows): passed pawn 63, threat stopped 23.
+- People name structure first in these rows. The tags cover only our kinds, so material and tactics are absent by design.
+- The read pool held 5% of rows at first, which gave 30 items. A second pass over the 19 productive accounts kept 25% (132 items). It rebuilt the same 532 rows. `--score` then deleted the pool and the read items.
+- Decision: no rows feed a model. The counts stand as G12 evidence. A larger collection needs more English teaching accounts. That is a new plan, not a rerun.
+- Reproduce: `uv run --package premove-ml python -I -m premove_ml.public_annotations --seeds <seeds.txt> --out <ml/data/public-annotations-v1>`, then `--draw`, Claude's `read.csv`, then `--score`. About 45 minutes for 85 accounts.
