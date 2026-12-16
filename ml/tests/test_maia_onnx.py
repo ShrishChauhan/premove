@@ -77,14 +77,17 @@ def test_latency_summary_on_known_lists() -> None:
     assert got == {"n": 100, "p50": 50.5, "p95": 95.05, "mean": 50.5}
 
 
-def test_gates_keep_precisions_at_99_percent() -> None:
-    parity = {"fp16": {"top1": 0.99}, "int8": {"top1": 0.989}}
-    got = gates({"top1": 0.9995}, parity)
-    assert got == {"export": True, "fp16": True, "int8": False, "shipped": "fp16"}
-    got = gates({"top1": 0.998}, {"fp16": {"top1": 0.995}, "int8": {"top1": 0.999}})
-    assert got == {"export": False, "fp16": True, "int8": True, "shipped": "int8"}
-    got = gates({"top1": 1.0}, {"fp16": {"top1": 0.5}, "int8": {"top1": 0.5}})
-    assert got["shipped"] == "fp32"
+def test_gates_keep_precisions_at_99_percent_and_pick_the_smallest() -> None:
+    sizes = {"fp16": 40, "int8": 20, "int8-weight": 45}
+    parity = {"fp16": {"top1": 0.99}, "int8": {"top1": 0.989}, "int8-weight": {"top1": 0.995}}
+    got = gates({"top1": 0.9995}, parity, sizes)
+    assert got == {
+        "export": True, "fp16": True, "int8": False, "int8-weight": True, "smallest": "fp16"
+    }  # fmt: skip
+    got = gates({"top1": 0.998}, {"fp16": {"top1": 0.995}, "int8": {"top1": 0.999}}, sizes)
+    assert got == {"export": False, "fp16": True, "int8": True, "smallest": "int8"}
+    got = gates({"top1": 1.0}, {"fp16": {"top1": 0.5}, "int8": {"top1": 0.5}}, sizes)
+    assert got["smallest"] == "fp32"
 
 
 def test_fixture_rows_keep_squares_moves_and_the_top_move() -> None:

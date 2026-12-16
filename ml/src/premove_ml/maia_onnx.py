@@ -38,7 +38,10 @@ BIN_ELOS = tuple(1050 + 100 * i for i in range(11))
 """One rating in each Maia-2 bin: under 1100, 1100 to 1999 in steps of 100, 2000 and over."""
 EXPORT_MIN = 0.999
 PARITY_MIN = 0.99
-PRECISIONS = ("fp32", "fp16", "int8")
+PRECISIONS = ("fp32", "fp16", "int8", "int8-matmul", "int8-weight")
+"""int8 quantizes all weights and activations. int8-matmul leaves the convolutions in fp32.
+int8-weight stores MatMul weights in 8 bits and computes in fp32. The last two came after
+the 200-position sample, where int8 kept only 81.5% of top-1 moves."""
 INPUTS = ("boards", "elo_self", "elo_oppo")
 
 type Floats = npt.NDArray[np.floating[Any]]
@@ -102,12 +105,15 @@ def latency_summary(ms: Sequence[float]) -> dict[str, Any]:
     }
 
 
-def gates(export: Mapping[str, Any], parity: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    """The part 1 gates. `shipped` is the smallest precision that passes, else fp32."""
+def gates(
+    export: Mapping[str, Any], parity: Mapping[str, Mapping[str, Any]], sizes: Mapping[str, int]
+) -> dict[str, Any]:
+    """The part 1 gates. `smallest` is the smallest file that passes parity, else fp32."""
     got: dict[str, Any] = {"export": export["top1"] >= EXPORT_MIN}
-    for name in ("fp16", "int8"):
-        got[name] = parity[name]["top1"] >= PARITY_MIN
-    got["shipped"] = "int8" if got["int8"] else "fp16" if got["fp16"] else "fp32"
+    for name, cell in parity.items():
+        got[name] = cell["top1"] >= PARITY_MIN
+    passing = [name for name in parity if got[name]]
+    got["smallest"] = min(passing, key=lambda name: sizes[name], default="fp32")
     return got
 
 
@@ -208,15 +214,27 @@ def export(net: Any, path: Path) -> str:
 
 
 def convert(fp32: Path) -> dict[str, Path]:
-    """fp16 with float32 inputs and outputs, and int8 dynamic quantization per channel."""
+    """fp16 with float32 inputs and outputs, and the three int8 files (see `PRECISIONS`)."""
     import onnx
     from onnxruntime.quantization import QuantType, quantize_dynamic
+    from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
     from onnxruntime.transformers.float16 import convert_float_to_float16
 
     paths = {p: fp32.with_name(f"maia2-rapid-{p}.onnx") for p in PRECISIONS}
     half = convert_float_to_float16(onnx.load(str(fp32)), keep_io_types=True)
     onnx.save(half, str(paths["fp16"]))
-    quantize_dynamic(str(fp32), str(paths["int8"]), weight_type=QuantType.QInt8, per_channel=True)
+    for name, ops in (("int8", None), ("int8-matmul", ["MatMul"])):
+        quantize_dynamic(
+            str(fp32),
+            str(paths[name]),
+            weight_type=QuantType.QInt8,
+            per_channel=True,
+            reduce_range=ops is not None,
+            op_types_to_quantize=ops,
+        )
+    weight = MatMulNBitsQuantizer(onnx.load(str(fp32)), bits=8, block_size=32, is_symmetric=True)
+    weight.process()
+    weight.model.save_model_to_file(str(paths["int8-weight"]), use_external_data_format=False)
     return paths
 
 
@@ -313,10 +331,10 @@ def run(
         "export": compare(ref[0], out["fp32"][0], legal, ref[1], out["fp32"][1]),
         "parity": {
             p: compare(out["fp32"][0], out[p][0], legal, out["fp32"][1], out[p][1])
-            for p in ("fp16", "int8")
+            for p in PRECISIONS[1:]
         },
     }
-    report["gates"] = gates(report["export"], report["parity"])
+    report["gates"] = gates(report["export"], report["parity"], report["sizes_bytes"])
     timing_inputs = Path(tempfile.gettempdir()) / "maia-timing.npz"
     np.savez(timing_inputs, **{k: v[:TIMED] for k, v in feeds.items()})
     report["timing"] = {}
@@ -367,7 +385,7 @@ def log_manifest(manifest: Mapping[str, Any], mlruns_dir: Path) -> None:
             {
                 "version": manifest["version"],
                 "commit": manifest["commit"],
-                "shipped": manifest["gates"]["shipped"],
+                "smallest": manifest["gates"]["smallest"],
             }
         )
         metrics = {f"bytes_{k}": v for k, v in manifest["sizes_bytes"].items()}
