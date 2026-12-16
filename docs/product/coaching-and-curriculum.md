@@ -74,7 +74,7 @@ Taught by playing out against a perfect defender using the free Lichess 7-piece 
 **Priority:** at ~1200-1800 missed tactics decide most games, so deep theory waits; basic mates and pawn endings come early.
 
 ## Worked examples (D23)
-The first item of a tactics card new to the user is a worked example: the coach plays the stored line in 2 or 3 steps, then says what the detector found. The next item is the user's. Guidance fades, so the example is skipped above the rating where the idea is basic. The bands split the 1200-1800 range where missed tactics decide most games. Ratings are the median of the newest 20 games on the Lichess scale.
+The first item of a tactics card new to the user is a worked example: the coach plays the stored line in 2 or 3 steps, then says what the detector found. The next item is the user's. Guidance fades, so the example is skipped above the rating where the idea is basic. The bands split the 1200-1800 range where missed tactics decide most games. Ratings are the median of the newest 20 games on the Lichess scale. Shrish approved these bands on Dec 16.
 
 | Basic above | Cards |
 |---|---|
