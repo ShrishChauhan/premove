@@ -21,6 +21,7 @@ from sqlalchemy import (
     exists,
     false,
     func,
+    or_,
     select,
     true,
     tuple_,
@@ -44,9 +45,10 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions.compose import targets
 from premove.sessions.difficulty import WINDOW, rating_estimate
 from premove.sessions.end_card import EVENT as END_CARD
+from premove.sessions.how_sure import EVENT as HOW_SURE
 from premove.sessions.rating_map import lichess_scale
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
-from premove.sessions.schemas import EndCard, TomorrowCard
+from premove.sessions.schemas import Calibration, EndCard, TomorrowCard
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
     Focus,
@@ -113,7 +115,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     puzzle pool holds the puzzles nearest each target rating, minus the puzzles in the
     user's sessions of the 180 days before `day`. The focus is the one active on `day`,
     else the theme the user chose or was assigned for `day` (design row D13).
-    Return items are those whose newest attempt reached hint step 3, per `due_returns`.
+    Return items follow `due_returns`: hint step 3, a sure miss or a guessed solve.
     The left-off item is the last end card's position, while unplayed (design row D18).
 
     Args:
@@ -128,7 +130,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     moves = (await recent_moves(conn, user_id)).moves
     attempts = await _rated_attempts(conn, user_id)
     solved, solved_moves = await _solved(conn, user_id)
-    returning = due_returns(await _step_3_attempts(conn, user_id), day)
+    returning = due_returns(await _return_attempts(conn, user_id), day)
     puzzles_since = day - timedelta(days=USED_PUZZLE_DAYS)
     used_puzzles, used_moves = await _used(
         conn, user_id, puzzles_since, day - timedelta(days=USED_DAYS)
@@ -382,6 +384,37 @@ async def read_end_card(conn: AsyncConnection, user_id: UUID, session_id: UUID) 
     return EndCard(arm=props["arm"], tomorrow=tomorrow)
 
 
+async def first_how_sure_day(conn: AsyncConnection, user_id: UUID) -> date | None:
+    """The day of the user's first How sure? event (D20), the start of the trial."""
+    first = (
+        await conn.execute(
+            select(func.min(Event.props["day"].astext)).where(
+                Event.user_id == user_id, Event.name == HOW_SURE
+            )
+        )
+    ).scalar_one()
+    return None if first is None else date.fromisoformat(first)
+
+
+async def calibration(conn: AsyncConnection, user_id: UUID) -> Calibration:
+    """Counts the user's unskipped answers with a confidence, and the sure ones (D20)."""
+    sure = Attempt.confidence == "sure"
+    row = (
+        await conn.execute(
+            select(
+                func.count(),
+                func.count().filter(sure),
+                func.count().filter(sure, Attempt.correct.is_(true())),
+            ).where(
+                Attempt.user_id == user_id,
+                Attempt.confidence.is_not(None),
+                Attempt.skipped.is_(false()),
+            )
+        )
+    ).one()
+    return Calibration(answers=row[0], sure=row[1], sure_right=row[2])
+
+
 # load_inputs queries
 
 
@@ -538,10 +571,17 @@ async def _solved(
     return tuple(solved), moves
 
 
-async def _step_3_attempts(conn: AsyncConnection, user_id: UUID) -> list[LastAttempt]:
-    """The user's newest attempt per item, kept only when it reached hint step 3."""
+async def _return_attempts(conn: AsyncConnection, user_id: UUID) -> list[LastAttempt]:
+    """The user's newest attempt per item, kept at hint step 3 or with a confidence (D20)."""
     newest = (
-        select(Attempt.item_id, Attempt.hints_used, Attempt.skipped, Attempt.created_at)
+        select(
+            Attempt.item_id,
+            Attempt.hints_used,
+            Attempt.skipped,
+            Attempt.correct,
+            Attempt.confidence,
+            Attempt.created_at,
+        )
         .where(Attempt.user_id == user_id)
         .ext(distinct_on(Attempt.item_id))
         .order_by(Attempt.item_id, Attempt.created_at.desc(), Attempt.id.desc())
@@ -555,10 +595,12 @@ async def _step_3_attempts(conn: AsyncConnection, user_id: UUID) -> list[LastAtt
             Item.solution_uci,
             newest.c.hints_used,
             newest.c.skipped,
+            newest.c.correct,
+            newest.c.confidence,
             newest.c.created_at,
         )
         .join(newest, newest.c.item_id == Item.id)
-        .where(newest.c.hints_used == MOVE_STEP)
+        .where(or_(newest.c.hints_used == MOVE_STEP, newest.c.confidence.is_not(None)))
     )
     return [
         LastAttempt(
@@ -569,6 +611,8 @@ async def _step_3_attempts(conn: AsyncConnection, user_id: UUID) -> list[LastAtt
             hints_used=row.hints_used,
             skipped=row.skipped,
             created_at=row.created_at,
+            correct=row.correct,
+            confidence=row.confidence,
         )
         for row in await conn.execute(statement)
     ]

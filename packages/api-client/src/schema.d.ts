@@ -624,6 +624,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calibration
+         * @description Return the user's How sure? answers (design row D20): all, sure, and sure and right.
+         *
+         *     Only unskipped attempts with a confidence count. The web shows the line after 20.
+         */
+        get: operations["get_calibration_sessions_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/card": {
         parameters: {
             query?: never;
@@ -667,7 +689,7 @@ export interface paths {
          *     case is not cached, so the next open after an import builds. The entry is stored
          *     in a background task, which runs after `get_db` commits the row. Own-game items carry
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
-         *     none-arm items.
+         *     none-arm items. The D20 arm is set here inside the user's trial.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -863,6 +885,7 @@ export interface components {
          *     counts a hint as a failure. A skip is never correct.
          */
         AttemptBody: {
+            confidence?: components["schemas"]["Confidence"] | null;
             /** Correct */
             correct: boolean;
             /** Hints Used */
@@ -889,6 +912,18 @@ export interface components {
             skipped: boolean;
             /** Time Ms */
             time_ms: number;
+        };
+        /**
+         * Calibration
+         * @description Answer of `GET /sessions/calibration` (D20): unskipped answers with a confidence.
+         */
+        Calibration: {
+            /** Answers */
+            answers: number;
+            /** Sure */
+            sure: number;
+            /** Sure Right */
+            sure_right: number;
         };
         /**
          * CardBody
@@ -1100,6 +1135,8 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategoryCount"][];
         };
+        /** @enum {string} */
+        Confidence: "sure" | "guess";
         /**
          * CpEval
          * @description An eval in centipawns, from White's view.
@@ -1414,6 +1451,8 @@ export interface components {
              */
             status: "ok" | "unavailable";
         };
+        /** @enum {string} */
+        HowSureArm: "sure" | "plain";
         /**
          * ImportPlan
          * @description What the browser asks Lichess or Chess.com for before an import upload.
@@ -1719,6 +1758,7 @@ export interface components {
              * Format: date
              */
             day: string;
+            how_sure?: components["schemas"]["HowSureArm"] | null;
             /** Items */
             items: components["schemas"]["TodayItem"][];
             left_off?: components["schemas"]["LeftOff"] | null;
@@ -2827,6 +2867,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_sessions_calibration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calibration"];
                 };
             };
         };

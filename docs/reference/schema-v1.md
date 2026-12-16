@@ -218,6 +218,7 @@ One answer to one item inside a session.
 | item_id | uuid | References `items`, cascade on delete. Indexed |
 | correct | boolean | |
 | hints_used | integer | 0 to 3, the steps of the hint ladder |
+| confidence | text, nullable | `sure` or `guess` in the How sure? sure arm (D20), else NULL. Check `confidence_known` |
 | time_ms | integer | Not negative |
 | created_at | timestamptz | Default `now()` |
 

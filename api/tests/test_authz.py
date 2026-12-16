@@ -208,6 +208,7 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ],
     ("GET", "/sessions/today"): [Case("own session", get("/sessions/today"), 200)],
     ("GET", "/sessions/week"): [Case("own sessions", get("/sessions/week"), 200)],
+    ("GET", "/sessions/calibration"): [Case("own attempts", get("/sessions/calibration"), 200)],
     ("POST", "/sessions/card"): [
         Case("own games", post("/sessions/card", {"concept_key": "hanging-piece"}), 200)
     ],

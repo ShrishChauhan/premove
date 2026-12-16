@@ -166,6 +166,7 @@ export function SessionClient() {
       signedIn
       sessionId={id}
       leftOff={session.left_off}
+      howSure={session.how_sure === "sure"}
     />
   );
 }

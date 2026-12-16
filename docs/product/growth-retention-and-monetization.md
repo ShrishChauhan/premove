@@ -350,6 +350,53 @@ GROUP BY stratum, any_ghost
 ORDER BY stratum, any_ghost;
 ```
 
+**How sure? (D20):** each user gets one arm for 21 local days from their first logged attempt, sure or plain. Daily sessions only. Every new attempt in the trial writes one `how_sure` event with the arm, the day and, in the sure arm, the confidence. `attempts.confidence` holds `sure` or `guess` in the sure arm. Re-test accuracy: per arm, misses in the trial (not correct, not skipped) and the user's next attempt on the same item. The sure arm counts sure misses only. The plain arm has no labels, so it counts every miss. Its misses have no scheduled return. So fewer of them re-test, and later. Target: the sure arm 5 or more points higher. Count only misses older than 14 days.
+
+```sql
+WITH misses AS (
+  SELECT e.user_id, e.props->>'arm' AS arm, a.item_id, a.created_at
+  FROM events e
+  JOIN attempts a
+    ON a.session_id = (e.props->>'session_id')::uuid
+   AND a.item_id = (e.props->>'item_id')::uuid
+  WHERE e.name = 'how_sure' AND NOT a.correct AND NOT a.skipped
+    AND (e.props->>'arm' = 'plain' OR a.confidence = 'sure')
+    AND a.created_at < now() - interval '14 days'
+)
+SELECT m.arm,
+       count(*) AS misses,
+       count(r.correct) AS retested,
+       round(100 * avg(r.correct::int), 1) AS retest_correct_pct
+FROM misses m
+LEFT JOIN LATERAL (
+  SELECT a.correct FROM attempts a
+  WHERE a.user_id = m.user_id AND a.item_id = m.item_id AND a.created_at > m.created_at
+    AND NOT a.skipped
+  ORDER BY a.created_at
+  LIMIT 1
+) r ON true
+GROUP BY m.arm
+ORDER BY m.arm;
+```
+
+Session time: the mean summed `time_ms` of completed daily sessions in the trial, per arm. Target: the sure arm adds under 20 s.
+
+```sql
+SELECT e.arm,
+       count(*) AS sessions,
+       round(avg(t.total_ms) / 1000.0, 1) AS mean_session_s
+FROM (
+  SELECT DISTINCT (props->>'session_id')::uuid AS session_id, props->>'arm' AS arm
+  FROM events WHERE name = 'how_sure'
+) e
+JOIN sessions s ON s.id = e.session_id AND s.status = 'completed'
+CROSS JOIN LATERAL (
+  SELECT sum(a.time_ms) AS total_ms FROM attempts a WHERE a.session_id = s.id
+) t
+GROUP BY e.arm
+ORDER BY e.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 
