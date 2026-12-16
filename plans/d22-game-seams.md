@@ -159,4 +159,12 @@ Changes from the plan:
 
 Size: PR 1 adds about 700 API and migration lines with docstrings, about 500 without them. That is over the 420 planned, mostly the seam read with both moments (`page_seams`). A further split would ship a table with no route to fill it, so PR 1 stays one PR. Tests add about 560 lines.
 
-PR 2 (web) is not built. It branches from main after PR 1 merges, as the Web section says.
+PR 1 merged as #226.
+
+PR 2 built 2026-12-16 on `feat/game-seams-web`, from main after PR 1. Local checks pass: web typecheck, lint, format and vitest on `lib/games` and `app/games` (15 tests). No e2e spec calls the new routes. No screenshots: no local dev server.
+
+Changes from the Web section:
+
+- The panel is a non-modal `role="dialog"` under the strip, not an overlay. Focus moves to its heading. Escape and Close return focus to the tile.
+- Home and End also move along a strip.
+- Nothing animates, so reduced motion needs nothing.
