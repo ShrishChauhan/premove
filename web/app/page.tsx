@@ -8,6 +8,7 @@ import { FocusLink } from "@/app/focus-link";
 import { GameReceipt } from "@/app/game-receipt";
 import { GuestUpload } from "@/app/guest-upload";
 import { Horizon } from "@/app/horizon";
+import { MondayColumn } from "@/app/monday-column";
 import { ReportLinks } from "@/app/report-links";
 import { SignIn } from "@/app/sign-in";
 import { ThinStart } from "@/app/thin-start";
@@ -81,6 +82,7 @@ async function Account({ searchParams }: { searchParams: SearchParams }) {
       )}
       <GuestUpload />
       <AnalyzeOnOpen />
+      <MondayColumn />
       <ThinStart />
       <GameReceipt />
       <TodayFocus />
