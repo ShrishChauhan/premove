@@ -19,6 +19,8 @@ export type WhyInput = {
   threatBefore?: Threat;
   /** The threat after the best move and the opponent's reply, from `findThreat`. */
   threatAfter?: Threat;
+  /** The item's stored solution line. Its first move must be the engine's best move. */
+  solution: readonly string[];
   /** Any string, for example the item id. */
   seed: string;
 };
@@ -78,36 +80,64 @@ export function lineFacts(
  * @param fen - The item position.
  * @param lines - All engine lines in the position.
  * @param threatBefore - The threat in the item position.
+ * @param solution - The item's stored solution line. Its facts count too.
  * @returns The facts of all lines, plus material for a hanging opponent piece, promotes for a
- *   legal promotion, and stops-threat when a threat exists.
+ *   legal promotion, mate for a move that mates at once, and stops-threat when a threat exists.
  */
-export function positionFacts(fen: string, lines: Line[], threatBefore?: Threat): Set<Fact> {
+export function positionFacts(
+  fen: string,
+  lines: Line[],
+  threatBefore?: Threat,
+  solution: readonly string[] = [],
+): Set<Fact> {
   const facts = new Set<Fact>();
-  for (const line of lines) for (const fact of lineFacts(fen, line)) facts.add(fact);
+  const stored: Line = { uci: solution[0] ?? "", eval: { kind: "cp", cp: 0 }, pv: [...solution] };
+  for (const line of [...lines, stored]) for (const fact of lineFacts(fen, line)) facts.add(fact);
   const chess = new Chess(fen);
   const opponent = chess.turn() === "w" ? "b" : "w";
   if (hangingPieces(fen, opponent).length > 0) facts.add("material");
-  if (chess.moves({ verbose: true }).some((m) => m.isPromotion())) facts.add("promotes");
+  const moves = chess.moves({ verbose: true });
+  if (moves.some((m) => m.isPromotion())) facts.add("promotes");
+  if (moves.some((m) => matesAtOnce(fen, m.lan))) facts.add("mate");
   if (threatBefore) facts.add("stops-threat");
   return facts;
 }
 
+// The board after `uci` is checkmate. A rules check, with no engine.
+function matesAtOnce(fen: string, uci: string): boolean {
+  const chess = new Chess(fen);
+  return playUci(chess, uci) !== undefined && chess.isCheckmate();
+}
+
+// The second key of the answer. Mate needs the line itself to reach checkmate on the board.
+function certified(fen: string, line: Line, fact: Fact): boolean {
+  if (fact !== "mate") return true;
+  const chess = new Chess(fen);
+  return (line.pv ?? [line.uci]).every((uci) => playUci(chess, uci)) && chess.isCheckmate();
+}
+
 /**
- * Builds the "why" question after a correct first move.
+ * Builds the "why" question: before the answer (row G4) or after a correct first move (D5).
  *
- * @param input - The position, its lines, both threats and the seed.
- * @returns The question, or undefined when the position is not critical, the best line shows no
- *   fact, or fewer than 2 facts are false for the whole position.
+ * The answer needs two keys: the engine's best line shows it, and the stored solution starts
+ * with the engine's best move. A mate must also replay to checkmate. Each false choice shows in
+ * no engine line, not in the stored line, and not on the board.
+ *
+ * @param input - The position, its lines, both threats, the stored solution and the seed.
+ * @returns The question, or undefined when the position is not critical, the engine and the
+ *   stored solution disagree, the best line shows no certified fact, or fewer than 2 facts
+ *   are false for the whole position.
  */
 export function whyCheck(input: WhyInput): WhyCheck | undefined {
-  const { fen, lines, threatBefore, threatAfter, seed } = input;
+  const { fen, lines, threatBefore, threatAfter, solution, seed } = input;
   // Obvious positions are a subset of critical ones, so this test covers both.
   const first = lines[0];
   if (!first || criticality(fen, lines) !== "critical") return undefined;
+  if (first.uci !== solution[0]) return undefined;
   const best = lineFacts(fen, first, threatBefore, threatAfter);
-  const answer = FACTS.find((f) => best.has(f));
+  const answer = FACTS.find((f) => best.has(f) && certified(fen, first, f));
   if (!answer) return undefined;
-  const known = positionFacts(fen, lines, threatBefore);
+  const known = positionFacts(fen, lines, threatBefore, solution);
   const distractors = FACTS.filter((f) => !known.has(f) && f !== answer).slice(0, 2);
   if (distractors.length < 2) return undefined;
   return { answer, choices: seededOrder([answer, ...distractors], seed) };

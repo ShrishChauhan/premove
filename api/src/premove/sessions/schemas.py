@@ -35,6 +35,12 @@ type Confidence = Literal["sure", "guess"]
 type WorkedSent = Literal["watched", "known"]
 """D23: the user watched the worked example, or tapped "I know this one" and played it."""
 
+type WhyArm = Literal["on", "off"]
+"""Row G4: on asks what the best move does before the first try, off does not."""
+
+type WhySent = Literal["right", "wrong", "unpicked"]
+"""Row G4: the pick in the on arm. `unpicked` marks an off-arm item that had a check."""
+
 
 class GhostMove(BaseModel):
     """The move the user played in the game at this position, and when (D11)."""
@@ -111,6 +117,8 @@ class TodayItem(BaseModel):
     name_quiz: NameQuiz | None = None
     # D23: the worked example of a card new to the user, example arm only. The route fills it.
     worked: WorkedExample | None = None
+    # G4: the why check arm. None for which-blunder and worked items. The route fills it.
+    why_arm: WhyArm | None = None
 
 
 class LeftOff(BaseModel):
@@ -193,6 +201,8 @@ class AttemptBody(BaseModel):
     confidence: Confidence | None = None
     # D23: how the worked example went. A watched example is saved as a skip.
     worked: WorkedSent | None = None
+    # G4: set when the browser built a why check. The server stores it by its own arm.
+    why_check: WhySent | None = None
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
