@@ -1671,6 +1671,36 @@
         "title": "LinkedAccountOut",
         "type": "object"
       },
+      "LossReviewBody": {
+        "description": "Body of `POST /sessions/loss-review`: the lost game to review (row G13).",
+        "properties": {
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id"
+        ],
+        "title": "LossReviewBody",
+        "type": "object"
+      },
+      "LossReviewOffer": {
+        "description": "A review of the user's newest game, a loss (row G13). `POST /sessions/loss-review` builds it.",
+        "properties": {
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id"
+        ],
+        "title": "LossReviewOffer",
+        "type": "object"
+      },
       "MateEval": {
         "additionalProperties": false,
         "description": "Moves to mate, from White's view. Negative when Black mates. 0 after a mating move.",
@@ -2321,7 +2351,7 @@
         "type": "string"
       },
       "StripsAnswer": {
-        "description": "Answer of `GET /games/strips`.\n\n`shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam\nand `seams` is empty.",
+        "description": "Answer of `GET /games/strips`.\n\n`shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam\nand `seams` is empty. `review` offers a loss review on the first page, or is null.",
         "properties": {
           "games": {
             "items": {
@@ -2329,6 +2359,16 @@
             },
             "title": "Games",
             "type": "array"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LossReviewOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "seams": {
             "items": {
@@ -4406,6 +4446,54 @@
           }
         },
         "summary": "Post Card",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/sessions/loss-review": {
+      "post": {
+        "description": "Return today's review of one lost game: up to 2 critical moments (row G13).\n\nThe first call of the local day builds it. A repeat returns the same row in any status.\n`empty` means the game has no mistake or blunder. It is an extra session like a card\nsession: one knight hop, no end card.\n\nRaises:\n    HTTPException: 404 with the flag off, in the control arm, or for a game that is not\n        the user's analyzed loss. 409 when the user has not finished setup.",
+        "operationId": "post_loss_review_sessions_loss_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LossReviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodaySession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No review to offer"
+          },
+          "409": {
+            "description": "Setup not done"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Loss Review",
         "tags": [
           "sessions"
         ]

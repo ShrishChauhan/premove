@@ -77,6 +77,8 @@ class Settings(AppMode):
     coach_user_daily_answers: int = 20
     coach_daily_tokens: int = 150_000
     coach_daily_requests: int = 900
+    # Row G13: offer a loss review to the review arm. Off hides the offer. Both arms still log.
+    loss_review_enabled: bool = False
 
     @property
     def push_enabled(self) -> bool:

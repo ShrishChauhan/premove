@@ -3,14 +3,16 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { SessionRunProps } from "@/app/session/session-run";
-import { EMPTY, TrainClient } from "@/app/train/train-client";
+import { EMPTY, NO_MOMENT, TrainClient } from "@/app/train/train-client";
 import { type Collection, getCollection } from "@/lib/concepts/api";
-import { startCardSession } from "@/lib/session/api";
+import { startCardSession, startLossReview } from "@/lib/session/api";
 
 type TodaySession = components["schemas"]["TodaySession"];
 
+const search = vi.hoisted(() => ({ query: "card=fork" }));
+
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("card=fork"),
+  useSearchParams: () => new URLSearchParams(search.query),
 }));
 
 // The session player stands in as its heading and item count.
@@ -32,6 +34,7 @@ vi.mock("@/lib/concepts/api", async (actual) => ({
 
 vi.mock("@/lib/session/api", () => ({
   startCardSession: vi.fn(),
+  startLossReview: vi.fn(),
   startSession: vi.fn(),
   saveAttempt: vi.fn(),
   completeSession: vi.fn(),
@@ -77,6 +80,7 @@ function session(status: TodaySession["status"], count = 4): TodaySession {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  search.query = "card=fork";
   vi.mocked(getCollection).mockResolvedValue({
     ok: true,
     collection: { categories: [], cards: [FORK], lead: null },
@@ -122,4 +126,23 @@ test("a signed-out visitor gets the sign-in button", async () => {
   render(<TrainClient />);
 
   expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+});
+
+test("a review address posts the game and plays its critical moments", async () => {
+  search.query = "review=game-1";
+  vi.mocked(startLossReview).mockResolvedValue({ ok: true, session: session("scheduled", 2) });
+  render(<TrainClient />);
+
+  expect(await screen.findByText("Review: your loss, 2 positions (2, new)")).toBeTruthy();
+  expect(vi.mocked(startLossReview)).toHaveBeenCalledWith("game-1");
+  expect(vi.mocked(startCardSession)).not.toHaveBeenCalled();
+});
+
+test("a review with no critical moment says so and links back to the games", async () => {
+  search.query = "review=game-1";
+  vi.mocked(startLossReview).mockResolvedValue({ ok: true, session: session("empty", 0) });
+  render(<TrainClient />);
+
+  expect(await screen.findByRole("heading", { name: NO_MOMENT })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Your games" }).getAttribute("href")).toBe("/games");
 });

@@ -150,6 +150,12 @@ class CardBody(BaseModel):
     concept_key: str = Field(max_length=64)
 
 
+class LossReviewBody(BaseModel):
+    """Body of `POST /sessions/loss-review`: the lost game to review (row G13)."""
+
+    game_id: UUID
+
+
 class TodayEntry(TodaySession):
     """Today's session plus the timezone that chose its day. The cache stores this.
 

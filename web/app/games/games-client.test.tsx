@@ -184,3 +184,20 @@ test("no analyzed games says so, and a 401 asks to sign in", async () => {
   render(<GamesClient />);
   expect(await screen.findByText("Sign in to see your games.")).toBeTruthy();
 });
+
+test("an offered loss review links to its review", async () => {
+  const answer = { ...ANSWER, games: [OLD], review: { game_id: "g-old" } };
+  vi.mocked(getStrips).mockResolvedValue({ ok: true, answer });
+  render(<GamesClient />);
+
+  const link = await screen.findByRole("link", { name: "Review the critical moment, 2 minutes" });
+  expect(link.getAttribute("href")).toBe("/train?review=g-old");
+});
+
+test("no review link without an offer", async () => {
+  vi.mocked(getStrips).mockResolvedValue({ ok: true, answer: { ...ANSWER, review: null } });
+  render(<GamesClient />);
+
+  await screen.findByRole("heading", { name: "Your games" });
+  expect(screen.queryByRole("link", { name: /Review the critical moment/ })).toBeNull();
+});

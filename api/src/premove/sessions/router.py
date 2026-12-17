@@ -15,6 +15,8 @@ from premove.db.session import Db
 from premove.sessions import how_sure
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
+from premove.sessions.loss_review import review_arm
+from premove.sessions.loss_review_store import own_loss
 from premove.sessions.progress import (
     ItemNotInSession,
     NotAChoice,
@@ -33,6 +35,7 @@ from premove.sessions.schemas import (
     CardBody,
     EndCard,
     EndRatingBody,
+    LossReviewBody,
     NameBody,
     NameResult,
     SessionStatus,
@@ -48,9 +51,16 @@ from premove.sessions.store import (
     read_end_card,
     worked_log,
 )
-from premove.sessions.today import SetupMissing, card_session, local_day, today_session
+from premove.sessions.today import (
+    SetupMissing,
+    card_session,
+    local_day,
+    loss_review_session,
+    today_session,
+)
 from premove.sessions.week import load_week
 from premove.sessions.why_check import with_why
+from premove.settings import Settings, get_settings
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -159,6 +169,41 @@ async def post_card(body: CardBody, user: CurrentUser, db: Db, now: Now) -> Toda
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such card")
     try:
         session = await card_session(db, user.user_id, body.concept_key, now)
+    except SetupMissing as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    session = await _with_rules(db, user.user_id, with_arms(session, user.user_id))
+    return with_why(session, user.user_id)
+
+
+@router.post(
+    "/loss-review",
+    responses={404: {"description": "No review to offer"}, 409: {"description": "Setup not done"}},
+)
+async def post_loss_review(
+    body: LossReviewBody,
+    user: CurrentUser,
+    db: Db,
+    now: Now,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TodaySession:
+    """Return today's review of one lost game: up to 2 critical moments (row G13).
+
+    The first call of the local day builds it. A repeat returns the same row in any status.
+    `empty` means the game has no mistake or blunder. It is an extra session like a card
+    session: one knight hop, no end card.
+
+    Raises:
+        HTTPException: 404 with the flag off, in the control arm, or for a game that is not
+            the user's analyzed loss. 409 when the user has not finished setup.
+    """
+    if (
+        not settings.loss_review_enabled
+        or review_arm(user.user_id) != "review"
+        or not await own_loss(db, user.user_id, body.game_id)
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No review to offer")
+    try:
+        session = await loss_review_session(db, user.user_id, body.game_id, now)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     session = await _with_rules(db, user.user_id, with_arms(session, user.user_id))

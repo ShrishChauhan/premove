@@ -69,6 +69,34 @@ export async function startCardSession(
   }
 }
 
+/**
+ * Calls `POST /sessions/loss-review` (row G13): today's review of one lost game, up to 2 critical
+ * moments. Status `empty` means the game has no mistake or blunder. A 404 means no review is on
+ * offer: the flag is off, the arm is control, or the game is not the user's loss.
+ *
+ * @param gameId - The lost game.
+ * @param fetch - Replaces the global fetch, for example in tests.
+ * @param baseUrl - API base URL. The `/api` rewrite by default.
+ * @returns The review session, `"signed-out"` for a 401, `"setup"` for a 409, or `"error"`.
+ */
+export async function startLossReview(
+  gameId: string,
+  fetch?: typeof globalThis.fetch,
+  baseUrl = "/api",
+): Promise<TodayResult> {
+  const client = createApiClient(baseUrl, fetch);
+  try {
+    const { data, response } = await client.POST("/sessions/loss-review", {
+      body: { game_id: gameId },
+    });
+    if (data) return { ok: true, session: data };
+    if (response.status === 401) return "signed-out";
+    return response.status === 409 ? "setup" : "error";
+  } catch {
+    return "error";
+  }
+}
+
 // Maps a post's status to its outcome. A thrown fetch never reaches here.
 function outcome(status: number): CallOutcome {
   if (status === 200 || status === 201) return "ok";

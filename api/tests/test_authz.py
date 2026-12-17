@@ -12,7 +12,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from conftest import APP_URL, signed_in_routes
+from conftest import APP_URL, make_test_settings, signed_in_routes
 from fastapi import FastAPI
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -29,6 +29,7 @@ from premove.jobs.names import PING
 from premove.jobs.router import get_broker
 from premove.main import create_app
 from premove.privacy.tables import USER_TABLES
+from premove.settings import get_settings
 
 pytestmark = pytest.mark.anyio
 
@@ -156,6 +157,17 @@ def b_game_open(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Respons
     return api.post(f"/games/{world.b_game}/open", headers=APP_ORIGIN)
 
 
+def b_loss_review(api: httpx.AsyncClient, world: World) -> Awaitable[httpx.Response]:
+    return api.post(
+        "/sessions/loss-review", json={"game_id": str(world.b_game)}, headers=APP_ORIGIN
+    )
+
+
+async def loss_review_on(_: AsyncConnection, __: httpx.AsyncClient, world: World) -> None:
+    on = make_test_settings().model_copy(update={"loss_review_enabled": True})
+    world.app.dependency_overrides[get_settings] = lambda: on
+
+
 GUEST_UPLOAD = {
     "client_id": "6f1c9c2e-8a5b-4f7e-9d3a-2b1c0e4f5a6d",
     "report": {"username": "Alice", "sample": {"games": 50}},
@@ -235,6 +247,9 @@ CASES: dict[tuple[str, str], list[Case]] = {
     ("GET", "/sessions/today"): [Case("own session", get("/sessions/today"), 200)],
     ("GET", "/sessions/week"): [Case("own sessions", get("/sessions/week"), 200)],
     ("GET", "/sessions/calibration"): [Case("own attempts", get("/sessions/calibration"), 200)],
+    ("POST", "/sessions/loss-review"): [
+        Case("B's game id", b_loss_review, 404, setup=loss_review_on)
+    ],
     ("POST", "/sessions/card"): [
         Case("own games", post("/sessions/card", {"concept_key": "hanging-piece"}), 200)
     ],
