@@ -861,7 +861,8 @@ export interface paths {
          *     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
          *     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
          *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
-         *     the D23 worked example. The G4 why arm comes last, so worked items get none.
+         *     the D23 worked example. The G4 why arm comes after it, so worked items get none. The G12
+         *     hint arm comes last, with the user's rating on human-arm items.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -1115,6 +1116,7 @@ export interface components {
             correct: boolean;
             /** Hints Used */
             hints_used: number;
+            human_hint?: components["schemas"]["HumanHintSent"] | null;
             /**
              * Item Id
              * Format: uuid
@@ -1748,7 +1750,20 @@ export interface components {
             status: "ok" | "unavailable";
         };
         /** @enum {string} */
+        HintArm: "human" | "engine";
+        /** @enum {string} */
+        HintFallback: "off" | "no-model" | "gate" | "no-rating" | "slow" | "failed" | "none";
+        /** @enum {string} */
         HowSureArm: "sure" | "plain";
+        /**
+         * HumanHintSent
+         * @description Row G12: the hint source of an own-game item with an arm. Null source: no hint shown.
+         */
+        HumanHintSent: {
+            fallback?: components["schemas"]["HintFallback"] | null;
+            /** Source */
+            source?: ("human" | "engine") | null;
+        };
         /**
          * ImportPlan
          * @description What the browser asks Lichess or Chess.com for before an import upload.
@@ -2243,6 +2258,9 @@ export interface components {
             /** Epd */
             epd: string;
             ghost?: components["schemas"]["GhostMove"] | null;
+            hint_arm?: components["schemas"]["HintArm"] | null;
+            /** Hint Elo */
+            hint_elo?: number | null;
             /**
              * Item Id
              * Format: uuid

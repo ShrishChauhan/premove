@@ -815,6 +815,34 @@ GROUP BY f.arm
 ORDER BY f.arm;
 ```
 
+**Human-optimal hint (G12):** each own-game item gets an arm per user from SHA-256 of `g12/<user>/<item>`, human or engine. In the human arm the hint ladder points at a move Maia-2 proposes at the user's rating and Stockfish confirms within 50 cp. The engine hint stands in on any fallback: the kill switch, no model, the H3 device gate, a slow or failed Maia-2, or no confirmed move. One `human_hint` event per new own-game attempt logs `arm`, `source`, `fallback`, `hints_used` and `skipped`. Both arms log. Exposure is the first hinted attempt per user and item. Outcomes: the share finished without a skip, and the re-test correct share 3 or more days later. Also read the human source share in the human arm. Guard: the human arm's finish share is not 3 or more points under the engine arm. Read it only after H3 part 3 lets devices pass the gate.
+
+```sql
+WITH exposed AS (
+  SELECT DISTINCT ON (e.user_id, e.props->>'item_id')
+         e.user_id, (e.props->>'item_id')::uuid AS item_id, e.props->>'arm' AS arm,
+         e.props->>'source' AS source, (e.props->>'skipped')::boolean AS skipped, e.created_at
+  FROM events e
+  WHERE e.name = 'human_hint' AND e.props->>'source' IS NOT NULL
+  ORDER BY e.user_id, e.props->>'item_id', e.created_at
+)
+SELECT x.arm,
+       count(*) AS hinted,
+       round(100.0 * avg((x.source = 'human')::int), 1) AS human_source_pct,
+       round(100.0 * avg((NOT x.skipped)::int), 1) AS finished_pct,
+       round(100.0 * avg(r.correct::int), 1) AS retest_correct_pct
+FROM exposed x
+LEFT JOIN LATERAL (
+  SELECT a.correct FROM attempts a
+  WHERE a.user_id = x.user_id AND a.item_id = x.item_id
+    AND NOT a.skipped AND a.created_at >= x.created_at + interval '3 days'
+  ORDER BY a.created_at
+  LIMIT 1
+) r ON true
+GROUP BY x.arm
+ORDER BY x.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

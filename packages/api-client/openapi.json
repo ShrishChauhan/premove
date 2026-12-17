@@ -54,6 +54,16 @@
             "title": "Hints Used",
             "type": "integer"
           },
+          "human_hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanHintSent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "item_id": {
             "format": "uuid",
             "title": "Item Id",
@@ -1516,12 +1526,63 @@
         "title": "HealthStatus",
         "type": "object"
       },
+      "HintArm": {
+        "enum": [
+          "human",
+          "engine"
+        ],
+        "type": "string"
+      },
+      "HintFallback": {
+        "enum": [
+          "off",
+          "no-model",
+          "gate",
+          "no-rating",
+          "slow",
+          "failed",
+          "none"
+        ],
+        "type": "string"
+      },
       "HowSureArm": {
         "enum": [
           "sure",
           "plain"
         ],
         "type": "string"
+      },
+      "HumanHintSent": {
+        "description": "Row G12: the hint source of an own-game item with an arm. Null source: no hint shown.",
+        "properties": {
+          "fallback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HintFallback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "human",
+                  "engine"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "title": "HumanHintSent",
+        "type": "object"
       },
       "ImportPlan": {
         "description": "What the browser asks Lichess or Chess.com for before an import upload.",
@@ -2519,6 +2580,27 @@
                 "type": "null"
               }
             ]
+          },
+          "hint_arm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HintArm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hint_elo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint Elo"
           },
           "item_id": {
             "format": "uuid",
@@ -4501,7 +4583,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example. The G4 why arm comes last, so worked items get none.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example. The G4 why arm comes after it, so worked items get none. The G12\nhint arm comes last, with the user's rating on human-arm items.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

@@ -80,7 +80,7 @@ def candidates(
     return out
 
 
-def _load(dump: Path, month: str, bucket: int) -> list[Row]:
+def _load(dump: Path, month: str, bucket: int, pool: int = POOL) -> list[Row]:
     import duckdb
 
     source = (dump / month / "*.parquet").as_posix()
@@ -90,7 +90,7 @@ def _load(dump: Path, month: str, bucket: int) -> list[Row]:
             f"""SELECT game_id, ply, fen_before, uci, eval_before_cp, eval_before_mate,
                 eval_after_cp, eval_after_mate, mover_elo FROM read_parquet('{source}')
                 WHERE speed = 'rapid' AND ply >= 16 AND hash(game_id) % 40 = {int(bucket)}
-                ORDER BY md5(game_id || ':' || ply) LIMIT {POOL}"""
+                ORDER BY md5(game_id || ':' || ply) LIMIT {int(pool)}"""
         ).fetchall()
     finally:
         con.close()

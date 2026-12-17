@@ -678,3 +678,78 @@ describe("why check before the answer (G4)", () => {
     });
   });
 });
+
+describe("human-optimal hint (G12)", () => {
+  const human = (uci: string): PlayerAction => ({
+    type: "human-hint",
+    hint: { status: "ok", uci },
+  });
+  const toStep1 = (state: PlayerState) => run(state, HINT, { type: "threat-searched" });
+  // One wrong try that unlocks step 3.
+  const tried = (state: PlayerState) =>
+    run(state, move("f2f3"), after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]), {
+      type: "retry",
+    });
+
+  it("points the whole ladder at a human move ready at the first hint", () => {
+    let state = toStep1(run(playing({ hint_arm: "human" }, START_LINES), human("d2d4")));
+    expect(state.hintSource).toEqual({ source: "human", fallback: null });
+    state = run(state, HINT);
+    expect(markedSquares(state)).toEqual(["d2"]);
+    expect(hintText(state)).toBe("Your pawn on d2 is marked. What can it do?");
+    state = run(tried(state), HINT);
+    expect(markedSquares(state)).toEqual(["d2", "d4"]);
+    expect(hintText(state)).toBe(
+      "Players near your rating find d4. It stays within half a pawn of the best move.",
+    );
+    expect(attemptResult(state).human_hint).toEqual({ source: "human", fallback: null });
+  });
+
+  it("keeps the engine hint when the answer comes after the first hint", () => {
+    let state = toStep1(playing({ hint_arm: "human" }, START_LINES));
+    state = run(state, human("d2d4"), HINT);
+    expect(markedSquares(state)).toEqual(["e2"]);
+    expect(state.hintSource).toEqual({ source: "engine", fallback: "slow" });
+  });
+
+  it("keeps the engine hint and logs the reason of a fallback", () => {
+    const off: PlayerAction = { type: "human-hint", hint: { status: "fallback", reason: "off" } };
+    const state = run(toStep1(run(playing({ hint_arm: "human" }, START_LINES), off)), HINT);
+    expect(markedSquares(state)).toEqual(["e2"]);
+    expect(attemptResult(state).human_hint).toEqual({ source: "engine", fallback: "off" });
+  });
+
+  it("takes the first answer only", () => {
+    const state = run(playing({ hint_arm: "human" }, START_LINES), human("d2d4"), human("g1f3"));
+    expect(state.human).toEqual({ status: "ok", uci: "d2d4" });
+  });
+
+  it("plays the engine arm as before and logs its source", () => {
+    const state = run(
+      toStep1(run(playing({ hint_arm: "engine" }, START_LINES), human("d2d4"))),
+      HINT,
+    );
+    expect(markedSquares(state)).toEqual(["e2"]);
+    expect(attemptResult(state).human_hint).toEqual({ source: "engine", fallback: null });
+  });
+
+  it("sends a null source with no hint, and nothing without an arm", () => {
+    const solved = run(playing({ hint_arm: "human" }, START_LINES), move("e2e4"));
+    expect(attemptResult(solved).human_hint).toEqual({ source: null, fallback: null });
+    const plain = run(toStep1(playing({}, START_LINES)), HINT);
+    expect(plain.hintSource).toBeUndefined();
+    expect(attemptResult(plain)).not.toHaveProperty("human_hint");
+  });
+
+  it("fixes the source on a close-item miss too", () => {
+    const close = playing({ hint_arm: "human", role: "close" }, START_LINES);
+    const state = run(
+      close,
+      human("d2d4"),
+      move("f2f3"),
+      after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]),
+    );
+    expect(state.hintsUsed).toBe(1);
+    expect(state.hintMove).toBe("d2d4");
+  });
+});
