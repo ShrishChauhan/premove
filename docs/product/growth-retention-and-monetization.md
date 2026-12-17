@@ -723,6 +723,32 @@ GROUP BY 1, 2
 ORDER BY 1, 2;
 ```
 
+**Transfer recap order (G10):** the Monday column's watch line names the first leak family of the transfer recap: fork, pin or free piece. Leaks rank by misses since the first completed daily session. When the top two are 1 miss apart or closer, SHA-256 of `g10/<user>/<Monday>` keeps or swaps them. The `monday_column` event logs `transfer` with `week`, `order` (`fixed`, `ranked` or `swapped`), `games` per window and each family's `verdict` and found and chance counts. Outcome: the miss rate of the named family and the other close family 4 weeks later. One user proves nothing (H2). Read it only with 500 or more drawn users per side.
+
+```sql
+WITH drawn AS (
+  SELECT e.user_id, (e.props->>'day')::date AS day, e.props#>>'{transfer,order}' AS draw,
+         e.props#>>'{transfer,families,0,family}' AS named,
+         e.props#>>'{transfer,families,1,family}' AS other
+  FROM events e
+  WHERE e.name = 'monday_column' AND e.props#>>'{transfer,order}' IN ('ranked', 'swapped')
+), later AS (
+  SELECT d.draw, d.named, f->>'family' AS family,
+         100.0 * ((f->'after'->>1)::int - (f->'after'->>0)::int)
+           / nullif((f->'after'->>1)::int, 0) AS miss_pct
+  FROM drawn d
+  JOIN events l ON l.user_id = d.user_id AND l.name = 'monday_column'
+    AND (l.props->>'day')::date = d.day + 28
+  CROSS JOIN jsonb_array_elements(l.props->'transfer'->'families') f
+  WHERE f->>'family' IN (d.named, d.other)
+)
+SELECT draw, family = named AS was_named, count(*) AS users,
+       round(avg(miss_pct), 1) AS miss_pct_4_weeks_later
+FROM later
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```
+
 **Why check before the answer (G4):** each item gets an arm, on or off, from the user and the item. Which-blunder and worked items get none. Both arms build the check before the first try. `attempts.why_arm` holds the arm when a check was built, and `why_right` the on-arm pick. Solve rate per arm on those items: correct and not skipped. Read it after two weeks. Target: the on arm 3 or more points higher.
 
 ```sql

@@ -353,6 +353,7 @@ async def test_a_monday_opens_with_the_column(
         "games": 2,
         "came_up": 2,
         "held": 1,
+        "transfer": None,
     }
     assert await events(db, user_id) == [logged]
     await api.get("/focus/column")
