@@ -563,3 +563,42 @@ def test_a_card_without_siblings_leaves_the_session_unchanged() -> None:
     for minutes in (5, 10):
         with_card = compose(planner_input(retests=(due(),)), minutes, SEED)
         assert with_card == compose(planner_input(), minutes, SEED)
+
+
+# Slide items (c8 PR 4)
+
+SLIDE = PlannedItem(
+    role="core",
+    kind="anything_here",
+    source="user_game",
+    epd="4k3/8/8/8/8/8/3P4/4K3 w - -",
+    solution_uci=("d2d4",),
+    game_id=GAME_B,
+    ply=21,
+)
+
+
+def test_a_slide_item_takes_the_first_own_game_slot() -> None:
+    items = compose(planner_input(slide=SLIDE), 10, SEED)
+    own = [item for item in core(items) if item.source == "user_game"]
+    assert SLIDE in own
+    assert len(own) == 3
+
+
+def test_a_five_minute_session_gives_its_one_own_game_slot_to_the_slide() -> None:
+    items = compose(planner_input(slide=SLIDE), 5, SEED)
+    assert [item for item in core(items) if item.source == "user_game"] == [SLIDE]
+
+
+def test_a_slide_on_a_position_already_used_is_skipped() -> None:
+    same = replace(SLIDE, epd=WARM_UP.epd)
+    items = compose(planner_input(slide=same), 10, SEED)
+    assert same not in items
+    assert len({item.epd for item in items}) == len(items)
+
+
+def test_a_slide_item_keeps_the_focus_slots_after_it() -> None:
+    items = compose(planner_input(slide=SLIDE, focus="which_blunder"), 10, SEED)
+    own = [item.kind for item in core(items) if item.source == "user_game"]
+    assert SLIDE in core(items)
+    assert own.count("which_blunder") == 1

@@ -15,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_en
 from sqlalchemy.pool import NullPool
 from test_games import account_of, add_game, upload_body
 from test_session_store import (
+    cp,
     insert_attempt,
     insert_focus,
     insert_game,
+    insert_move,
     insert_puzzle_item,
     insert_puzzles,
     insert_session,
@@ -27,6 +29,7 @@ from premove.db.engine import asyncpg_url
 from premove.db.models import TrainingSession as Session
 from premove.sessions import local_day, session_seed, today_session
 from premove.sessions.router import utc_now
+from premove.sessions.slide_items import slide_arm
 from premove.sessions.today import _read_statement
 
 pytestmark = pytest.mark.anyio
@@ -479,3 +482,72 @@ async def test_items_carry_their_concept_cards(
     assert session.items[0].concepts == ["open-center"]
     # The close item may review the tagged item, so it shares the row.
     assert all(item.concepts == [] for item in session.items if item.item_id != tagged)
+
+
+# Slide items (c8 PR 4, arm G14)
+
+SLIDE_START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"
+SLIDE_EVALS = ((0, -30), (-30, -60), (-60, -150), (-150, -180), (-180, -200), (-200, -220))
+
+
+async def add_slide_game(db: AsyncConnection, user_id: UUID) -> UUID:
+    """One analyzed White game with a slow slide. Its worst own move is ply 5."""
+    game_id = await insert_game(db, await account_of(db, user_id), NOW - timedelta(days=2))
+    evals = (*SLIDE_EVALS, (-220, -230), (-230, -240))
+    for index, (before, after) in enumerate(evals):
+        await insert_move(
+            db,
+            game_id,
+            1 + 2 * index,
+            epd=SLIDE_START,
+            move="a2a3",
+            best="e2e4",
+            before=cp(before),
+            after=cp(after),
+            classification="good",
+        )
+    return game_id
+
+
+async def slide_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text("SELECT props FROM events WHERE user_id = :u AND name = 'slide_item'"),
+        {"u": user_id},
+    )
+    return [row.props for row in result]
+
+
+@pytest.mark.parametrize("flag", [True, False])
+async def test_a_slide_game_logs_the_arm_and_shows_only_in_the_slide_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, flag: bool
+) -> None:
+    user_id = await ready_user(db, api)
+    game_id = await add_slide_game(db, user_id)
+
+    body = await today_session(db, user_id, NOW, flag)
+
+    arm = slide_arm(user_id)
+    shown = flag and arm == "slide"
+    origins = await db.execute(
+        text("SELECT origin_game_id, origin_ply FROM items WHERE id = ANY(:ids)"),
+        {"ids": [item.item_id for item in body.items]},
+    )
+    assert ((game_id, 5) in [tuple(row) for row in origins]) == shown
+    assert await slide_events(db, user_id) == [
+        {
+            "day": DAY.isoformat(),
+            "arm": arm,
+            "flag": flag,
+            "shown": shown,
+            "game_id": str(game_id),
+            "ply": 5,
+        }
+    ]
+
+
+async def test_no_slide_logs_no_event(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    user_id = await ready_user(db, api)
+
+    await today_session(db, user_id, NOW, True)
+
+    assert await slide_events(db, user_id) == []

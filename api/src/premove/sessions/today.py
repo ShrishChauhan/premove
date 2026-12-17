@@ -10,18 +10,19 @@ next open deletes it and builds again. A started row never changes.
 
 import hashlib
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Select, and_, delete, exists, or_, select
+from sqlalchemy import ColumnElement, Select, and_, delete, exists, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
 from premove.db.models import (
     Attempt,
+    Event,
     FocusOffer,
     Game,
     Item,
@@ -37,6 +38,8 @@ from premove.sessions.compose import compose
 from premove.sessions.ghost import has_ghost
 from premove.sessions.loss_review import critical_moments, review_key
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
+from premove.sessions.slide_items import EVENT as SLIDE_EVENT
+from premove.sessions.slide_items import slide_arm
 from premove.sessions.store import (
     SessionExists,
     card_puzzles,
@@ -79,7 +82,9 @@ def session_seed(user_id: UUID, day: date) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
-async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> TodayEntry:
+async def today_session(
+    conn: AsyncConnection, user_id: UUID, now: datetime, slides: bool = False
+) -> TodayEntry:
     """Returns the user's session for their local today. Builds and saves it on first open.
 
     A saved row comes back as stored, unless it is stale. A stale row is deleted and
@@ -92,6 +97,7 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
         conn: A connection in a READ COMMITTED transaction. The caller commits.
         user_id: The user.
         now: The current instant, with a timezone.
+        slides: The `slide_items_enabled` flag (c8 PR 4). The build logs the G14 arm either way.
 
     Returns:
         The session plus the timezone that chose its day, for the cache.
@@ -114,7 +120,7 @@ async def today_session(conn: AsyncConnection, user_id: UUID, now: datetime) -> 
         if saved is not None and not saved.stale:
             session = await _answer(conn, day, saved)
         else:
-            built = await _build(conn, user_id, day, minutes, saved)
+            built = await _build(conn, user_id, day, minutes, saved, slides)
             if built is None:
                 continue
             session = built
@@ -264,11 +270,18 @@ def _read_statement(*where: ColumnElement[bool]) -> Select[UUID, str, list[UUID]
 
 
 async def _build(
-    conn: AsyncConnection, user_id: UUID, day: date, minutes: int, stale: _Saved | None
+    conn: AsyncConnection,
+    user_id: UUID,
+    day: date,
+    minutes: int,
+    stale: _Saved | None,
+    slides: bool,
 ) -> TodaySession | None:
     """Deletes a stale row, then plans and saves a session, in one savepoint.
 
-    Returns None when a parallel open got there first. The caller then reads its row.
+    A slide candidate stays only with the flag on, in the G14 slide arm. A build with a
+    candidate logs `slide_item` in both arms. Returns None when a parallel open got there
+    first. The caller then reads its row.
     """
     savepoint = await conn.begin_nested()
     try:
@@ -281,7 +294,22 @@ async def _build(
                 await savepoint.rollback()
                 return None
         inputs = await load_inputs(conn, user_id, day)
+        candidate = inputs.slide
+        arm = slide_arm(user_id)
+        if not (slides and arm == "slide"):
+            inputs = replace(inputs, slide=None)
         plan = compose(inputs, minutes, session_seed(user_id, day))
+        if candidate is not None:
+            shown = inputs.slide is not None and inputs.slide in plan
+            props = {
+                "day": day.isoformat(),
+                "arm": arm,
+                "flag": slides,
+                "shown": shown,
+                "game_id": str(candidate.game_id),
+                "ply": candidate.ply,
+            }
+            await conn.execute(insert(Event).values(user_id=user_id, name=SLIDE_EVENT, props=props))
         if not plan:
             await savepoint.rollback()
             # A stale row stays when a rebuild finds nothing to train.

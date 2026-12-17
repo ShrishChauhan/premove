@@ -57,6 +57,7 @@ from premove.sessions.rating_map import lichess_scale
 from premove.sessions.retest_store import due_seeds
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
 from premove.sessions.schemas import Calibration, EndCard, TomorrowCard
+from premove.sessions.slide_items import slide_items
 from premove.sessions.success_target import success_target
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import (
@@ -129,7 +130,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
     The left-off item is the last end card's position, while unplayed (design row D18).
     The user's rating is the game-rating prior plus `users.elo_offset`. The core target is
     the user's G8 success arm. Up to 2 due re-test cards (row G9) each get their siblings at
-    the core target.
+    the core target. The slide candidate is the first unused, unsolved slide item (c8 PR 4).
 
     Args:
         conn: A connection in a transaction. The caller commits or rolls back.
@@ -150,6 +151,8 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         conn, user_id, puzzles_since, day - timedelta(days=USED_DAYS)
     )
     left_out = solved_moves | used_moves
+    # Slides need the unfiltered runs. The used filter then applies to the items.
+    slides = [i for i in slide_items(moves) if (i.game_id, i.ply) not in left_out]
     moves = tuple(move for move in moves if (move.game_id, move.ply) not in left_out)
     focus = await session_focus(conn, user_id, day)
     left_off = await pending_left_off(conn, user_id)
@@ -178,6 +181,7 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
         focus=focus,
         left_off=None if left_off is None else left_off.item,
         retests=tuple(retests),
+        slide=slides[0] if slides else None,
     )
 
 
