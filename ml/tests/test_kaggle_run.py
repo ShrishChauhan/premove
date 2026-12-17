@@ -460,3 +460,31 @@ def test_data_siblings_stages_the_input_file(data: Path, setup: Callable[..., Fa
         "dataset-metadata.json",
         "h6-puzzles.parquet",
     ]
+
+
+# The concept rows job (c11)
+
+
+def test_push_concept_installs_stockfish(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--job", "concept", "--user", USER, "--limit", "50"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.concept_rows"
+    assert job["inputs"] == {"--positions": "c11-positions.parquet"}
+    assert job["apt"] == ["stockfish"]
+    assert job["args"] == ["--engine", "/usr/games/stockfish", "--limit", "50"]
+    meta = kernel_metadata(USER, "concept")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-concept-rows-v1"]
+
+
+def test_data_concept_stages_the_input_file(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    inputs = data / "concept" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "c11-positions.parquet").write_bytes(b"parquet")
+    assert main(["data", "--job", "concept", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-concept-rows-v1"
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "c11-positions.parquet",
+        "dataset-metadata.json",
+    ]
