@@ -48,8 +48,8 @@ Part 1 (set before the run):
 
 Part 2 (proposed now, measured on phones):
 - p95 latency at batch 1 under 150 ms on a budget phone, under 50 ms on the test phone.
-- Memory under 250 MB for the Maia worker.
-- Download under 30 MB for the shipped file.
+- Memory under 600 MB for the Maia worker (raised from 250 MB, Shrish approved Dec 17).
+- Download under 45 MB for the shipped file (raised from 30 MB, Shrish approved Dec 17). Shrish approved fp16 (42.5 MB) as the shipped file on Dec 17.
 - A fallback with Maia-2 off, and a kill switch flag.
 
 ## Kaggle job
