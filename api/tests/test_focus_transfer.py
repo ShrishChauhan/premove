@@ -346,6 +346,7 @@ async def completed_session(db: AsyncConnection, user_id: UUID, day: date) -> No
     )
 
 
+@pytest.mark.anyio
 async def test_the_monday_column_carries_the_recap(
     db: AsyncConnection,
     api: httpx.AsyncClient,
@@ -390,6 +391,7 @@ async def test_the_monday_column_carries_the_recap(
     }
 
 
+@pytest.mark.anyio
 async def test_a_guest_or_open_session_starts_no_recap(
     db: AsyncConnection,
     api: httpx.AsyncClient,
