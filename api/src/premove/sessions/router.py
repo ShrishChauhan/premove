@@ -278,7 +278,12 @@ async def start(
     responses={**PROGRESS_ERRORS, 200: {"description": "The item already had a result"}},
 )
 async def add_attempt(
-    session_id: UUID, body: AttemptBody, user: CurrentUser, db: Db, response: Response
+    session_id: UUID,
+    body: AttemptBody,
+    user: CurrentUser,
+    db: Db,
+    response: Response,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> SessionStatus:
     """Save the result of one item of a started session. A repeat for the item keeps the first.
 
@@ -287,7 +292,9 @@ async def add_attempt(
             not started, 422 when the session does not hold the item.
     """
     try:
-        created = await save_attempt(db, user.user_id, session_id, body)
+        created = await save_attempt(
+            db, user.user_id, session_id, body, settings.graded_scoring_enabled
+        )
     except (SessionNotFound, WrongStatus, ItemNotInSession) as error:
         raise _http_error(error) from error
     if not created:

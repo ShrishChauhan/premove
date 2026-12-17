@@ -99,6 +99,7 @@ describe("own-game item", () => {
       dropped: false,
       refutations: 0,
       punishments_found: 0,
+      score: 1,
     });
   });
 
@@ -119,6 +120,36 @@ describe("own-game item", () => {
     );
     expect(state.phase).toEqual({ name: "done" });
     expect(attemptResult(state).correct).toBe(true);
+  });
+
+  it("scores a near move by its drop: full within 2 points, partial to 5", () => {
+    const near = (value: number) =>
+      attemptResult(
+        run(
+          playing({}, START_LINES),
+          move("g1f3"),
+          after(START_FEN, "g1f3", [line(cp(value), [])]),
+        ),
+      ).score;
+    // Best is 30 cp. 28 cp drops 0.2 points. -10 cp drops about 3.7 points.
+    expect(near(28)).toBe(1);
+    expect(near(-10)).toBeCloseTo(0.44, 2);
+  });
+
+  it("sends no score after a wrong try or on a puzzle", () => {
+    const retried = run(
+      playing({}, START_LINES),
+      move("f2f3"),
+      after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]),
+      { type: "retry" },
+      move("e2e4"),
+    );
+    expect(attemptResult(retried).score).toBeUndefined();
+    const puzzle = run(
+      playing({ kind: "puzzle", epd: PUZZLE, solution_uci: PUZZLE_LINE }, []),
+      move("e2e8"),
+    );
+    expect(attemptResult(puzzle).score).toBeUndefined();
   });
 
   it("shows the refutation of a worse move, then the user retries", () => {

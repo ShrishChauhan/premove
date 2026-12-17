@@ -29,6 +29,21 @@ export function isOwnGameCorrect(
   return moverDrop(fen, best.eval, after) < INACCURACY_DROP ? "correct" : "wrong";
 }
 
+/** c9 PR A: a move within 2 points of the best gets full credit. */
+export const FULL_CREDIT_DROP = 2;
+
+/**
+ * Grades a solving own-game move by how close it came to the best, for `attempts.score`.
+ *
+ * @param drop - The mover's win-chance drop against the engine's best line.
+ * @returns 1 within `FULL_CREDIT_DROP` points, 0 at `INACCURACY_DROP` or more, linear between.
+ */
+export function ownGameScore(drop: number): number {
+  if (drop <= FULL_CREDIT_DROP) return 1;
+  if (drop >= INACCURACY_DROP) return 0;
+  return (INACCURACY_DROP - drop) / (INACCURACY_DROP - FULL_CREDIT_DROP);
+}
+
 /**
  * Judges one user move of a Lichess puzzle.
  *

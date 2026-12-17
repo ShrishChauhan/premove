@@ -569,6 +569,9 @@ class Attempt(Base):
         CheckConstraint(
             "(why_right IS NULL) = (why_arm IS DISTINCT FROM 'on')", name="why_right_on_arm"
         ),
+        # c9 PR A: the graded score is a share of a solve.
+        CheckConstraint("score BETWEEN 0 AND 1", name="score_range"),
+        CheckConstraint("score IS NULL OR score = 0 OR correct", name="score_needs_correct"),
         # One row per item per session. A retry of the same save inserts nothing.
         UniqueConstraint("session_id", "item_id"),
     )
@@ -590,6 +593,8 @@ class Attempt(Base):
     why_arm: Mapped[str | None]
     # Row G4: whether the on-arm pick named the true reason. NULL in the off arm.
     why_right: Mapped[bool | None]
+    # c9 PR A: the graded score of an own-game solve, with the flag on. NULL otherwise.
+    score: Mapped[float | None]
     created_at: Mapped[datetime] = created_at()
 
 

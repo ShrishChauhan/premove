@@ -1132,6 +1132,8 @@ export interface components {
              * @default 0
              */
             refutations: number;
+            /** Score */
+            score?: number | null;
             /**
              * Skipped
              * @default false

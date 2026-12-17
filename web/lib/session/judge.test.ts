@@ -1,7 +1,7 @@
 import type { Eval, Line } from "@premove/chess-core";
 import { describe, expect, it } from "vitest";
 
-import { isOwnGameCorrect, isPuzzleMoveCorrect } from "@/lib/session/judge";
+import { isOwnGameCorrect, isPuzzleMoveCorrect, ownGameScore } from "@/lib/session/judge";
 
 const cp = (value: number): Eval => ({ kind: "cp", cp: value });
 const best: Line = { uci: "e2e4", eval: cp(0) };
@@ -28,6 +28,24 @@ describe("isOwnGameCorrect", () => {
   it("compares the promotion letter", () => {
     expect(isOwnGameCorrect(PROMOTION, "e7e8n", "e7e8q", best)).toBe("needs-engine");
     expect(isOwnGameCorrect(PROMOTION, "e7e8q", "e7e8q", best)).toBe("correct");
+  });
+});
+
+describe("ownGameScore", () => {
+  it("gives full credit within 2 points of the best", () => {
+    expect(ownGameScore(0)).toBe(1);
+    expect(ownGameScore(2)).toBe(1);
+  });
+
+  it("gives partial credit down to 0 at 5 points", () => {
+    expect(ownGameScore(3.5)).toBeCloseTo(0.5);
+    expect(ownGameScore(4.4)).toBeCloseTo(0.2);
+    expect(ownGameScore(5)).toBe(0);
+    expect(ownGameScore(12)).toBe(0);
+  });
+
+  it("treats a move better than the engine line as full credit", () => {
+    expect(ownGameScore(-1)).toBe(1);
   });
 });
 
