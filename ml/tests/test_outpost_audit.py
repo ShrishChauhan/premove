@@ -1,6 +1,6 @@
 """G6 outpost audit sampling: mistakes where an outpost was on offer, one per game."""
 
-from premove_ml.outpost_audit import Row, can_take_outpost, candidates
+from premove_ml.outpost_audit import Row, can_take_outpost, candidates, in_band
 
 # White to move. Nf4-d5 takes an outpost. h2-h3 does not.
 KNIGHTS = "3q2k1/pp3ppp/3p4/8/1N2PN2/8/PP3PPP/3Q2K1 w - - 0 1"
@@ -36,3 +36,22 @@ def test_candidates_keep_mistakes_with_an_outpost_once_per_game() -> None:
     kept = candidates(rows, seed=1)
 
     assert sorted(r[0] for r in kept) == ["a", "d"]
+
+
+def test_in_band_keeps_drops_from_min_to_under_max() -> None:
+    assert in_band(5.0, 5, 10)
+    assert in_band(9.9, 5, 10)
+    assert not in_band(10.0, 5, 10)
+    assert not in_band(4.9, 5, 10)
+    assert in_band(40.0, 10, None)
+
+
+def test_candidates_read_an_inaccuracy_band() -> None:
+    rows = [
+        row("a", KNIGHTS, "h2h3", 300, -300),  # Mistake, out of the band.
+        row("b", KNIGHTS, "h2h3", 100, 0),  # About 9 points: an inaccuracy.
+    ]
+
+    kept = candidates(rows, seed=1, min_drop=5, max_drop=10)
+
+    assert [r[0] for r in kept] == ["b"]

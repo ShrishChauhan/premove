@@ -22,7 +22,7 @@ import chess.engine
 from premove_chess.move_tags import MISTAKE_DROP
 from premove_chess.pawn_contrast import created_weakness, new_weaknesses, no_board_story
 from premove_ml.blunder_labels import LabelsError, move_drop
-from premove_ml.outpost_audit import CHUNK, DEPTH, WORKERS, Row, _load
+from premove_ml.outpost_audit import CHUNK, DEPTH, WORKERS, Row, _load, in_band
 from premove_ml.think_lines import ENGINE_JS, open_engine
 
 SEED = 10
@@ -37,8 +37,16 @@ def weakens(fen: str, played: str) -> bool:
     return bool(new_weaknesses(board, move)) and no_board_story(board, move)
 
 
-def candidates(rows: Iterable[Row], seed: int = SEED) -> list[Row]:
-    """Mistakes or worse that create a pawn weakness. One per game, shuffled with `seed`."""
+def candidates(
+    rows: Iterable[Row],
+    seed: int = SEED,
+    min_drop: float = MISTAKE_DROP,
+    max_drop: float | None = None,
+) -> list[Row]:
+    """Drops in the band that create a pawn weakness. One per game, shuffled with `seed`.
+
+    The band defaults to mistakes or worse. The c8 frame test reads inaccuracies (5 to 10).
+    """
     out: list[Row] = []
     games: set[str] = set()
     for row in rows:
@@ -49,7 +57,7 @@ def candidates(rows: Iterable[Row], seed: int = SEED) -> list[Row]:
             drop = move_drop(fen, uci, bcp, bmate, acp, amate)
         except LabelsError:
             continue
-        if drop >= MISTAKE_DROP and weakens(fen, uci):
+        if in_band(drop, min_drop, max_drop) and weakens(fen, uci):
             games.add(game)
             out.append(row)
     random.Random(seed).shuffle(out)
@@ -114,8 +122,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=30)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--bucket", type=int, default=BUCKET, help="Game hash bucket, 0 to 39")
+    parser.add_argument("--min-drop", type=float, default=MISTAKE_DROP, help="Lowest drop kept")
+    parser.add_argument("--max-drop", type=float, default=None, help="Drops kept stay under it")
     args = parser.parse_args(argv)
-    pool = candidates(_load(args.dump, args.month, args.bucket), args.seed)
+    pool = candidates(
+        _load(args.dump, args.month, args.bucket), args.seed, args.min_drop, args.max_drop
+    )
     print(f"candidates {len(pool)}", flush=True)
     rows = run(pool, args.engine, args.limit)
     args.out.mkdir(parents=True, exist_ok=True)
