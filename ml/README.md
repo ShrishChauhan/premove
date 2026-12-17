@@ -229,6 +229,22 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job traces
 2. The kernel builds Stockfish 11 and 15 from the official tags under `/tmp`. The GPL binaries never reach the kernel output, the laptop or the repo.
 3. The run has no laptop mode. It needs `--build-dir`, which only the Kaggle job passes.
 
+### The sibling embeddings job (H6)
+
+`--job siblings` runs `premove_ml.sibling_embeddings` in the private kernel `premove-sibling-embeddings`. The card is `model-cards/sibling-embeddings.md`.
+
+```
+uv run --package premove-ml python -m premove_ml.sibling_embeddings --build --table <puzzle_table.parquet>
+uv run --package premove-ml python -m premove_ml.kaggle_run data --job siblings
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job siblings
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job siblings
+uv run --package premove-ml python -m premove_ml.sibling_embeddings --score ml/data/siblings/sibling-embeddings-v1 --reads <board read JSON>
+```
+
+1. `--build` writes `ml/data/siblings/inputs-v1/h6-puzzles.parquet`: 20,000 catalog puzzles in md5 order.
+2. The kernel installs maia2 with `--no-deps`, and loads ChessLM from the Hugging Face Hub. No vectors leave Kaggle.
+3. `--score` adds the board-read P@10 and the verdict to `report.json`.
+
 ## Train the theme models
 
 ```

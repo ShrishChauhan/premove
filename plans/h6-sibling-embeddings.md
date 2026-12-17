@@ -1,6 +1,6 @@
 # Plan: H6, sibling keys against embeddings
 
-- Status: plan written 2026-12-17. Self-reviewed below. Build follows in the same branch.
+- Status: done 2026-12-17. The keys win. Results in `ml/model-cards/sibling-embeddings.md`.
 - Session: H6 (Phase H), own worktree.
 - Branch: `feat/sibling-embeddings`
 - Date: 2026-12-17
