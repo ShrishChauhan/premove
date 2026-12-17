@@ -37,6 +37,26 @@ def test_an_unscored_move_drops_the_side() -> None:
     assert own_moves(rows) is None
 
 
+def test_unscored_opening_moves_are_skipped() -> None:
+    rows = [r for r in game("a", SLIDE_CP) if r[4] == "w"]
+    rows[0] = (*rows[0][:6], None, None, *rows[0][8:])
+
+    moves = own_moves(rows)
+
+    assert moves is not None
+    assert moves[0].ply == 22
+
+
+def test_a_last_move_without_an_eval_after_is_dropped() -> None:
+    rows = [r for r in game("a", SLIDE_CP) if r[4] == "w"]
+    rows[-1] = (*rows[-1][:8], None, None)
+
+    moves = own_moves(rows)
+
+    assert moves is not None
+    assert moves[-1].ply == 30
+
+
 def test_sides_keep_only_movers_in_the_band() -> None:
     found = sides(game("a", SLIDE_CP), 1200, 1300)
 

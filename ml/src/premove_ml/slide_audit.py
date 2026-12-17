@@ -50,16 +50,24 @@ def _eval(cp: int | None, mate: int | None) -> Eval | None:
 
 
 def own_moves(rows: Sequence[Row]) -> list[OwnMove] | None:
-    """One side's rows, in ply order, as own moves. None when a ply is missing or unscored."""
+    """One side's rows, in ply order, as own moves. None when a ply is missing or unscored.
+
+    The dump scores from ply 3, so unscored opening moves are skipped. So is a last move
+    with no eval after (a resignation or a timeout follows it).
+    """
     out: list[OwnMove] = []
-    for row in rows:
+    for i, row in enumerate(rows):
         _, ply, fen, uci, _, _, bcp, bmate, acp, amate = row
         before = _eval(bcp, bmate)
+        if before is None and not out:
+            continue
         if before is None or (out and ply != out[-1].ply + 2):
             return None
         try:
             drop = move_drop(fen, uci, bcp, bmate, acp, amate)
         except LabelsError:
+            if i == len(rows) - 1:
+                break
             return None
         # The FEN gives the mover. The dump's `mover` column holds "w" or "b".
         mover = side_to_move(fen)
