@@ -40,16 +40,17 @@ from premove_chess.coach_plan import PLAN_PROMPT, answer_plan, plan_check, plan_
 from premove_chess.tablebase import Tablebase
 from premove_chess.themes import puzzle_start
 from premove_ml.cloud_eval import CloudEvalOracle
-from premove_ml.coach_claims import is_reason, parse_claims, verify_all
+from premove_ml.coach_claims import guard_claims, is_reason, parse_claims, verify_all
 from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load_config
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v9"
+PROMPTS_VERSION = "v10"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
 v9 (G2f3) adds the plan check v3 rules to the plan prompt.
+v10 tells the judge to extract only fields the sentence states, and `guard_claims` enforces it.
 Cache keys change with each version."""
 PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
@@ -115,6 +116,7 @@ Claim types, with their JSON fields:
 - purpose: move (leave out for the played move), purpose (develops, connects_rooks, prepares_castling, controls, or another purpose), square (for controls)
 - other: text (any statement no type fits, such as a plan or an opinion)
 
+Extract only fields the sentence states. Never add an origin square, a captured piece or any other square or piece the sentence does not name. A SAN move names its piece and its destination square only.
 Add "reason": true to any claim the text gives as a reason, with words such as because, so, to, as or which.
 Write moves in SAN exactly as the text writes them. Leave out a field you do not know.
 When a sentence names no side, use the side that played the move.
@@ -181,6 +183,7 @@ def _judge(
         config.judge_model, JUDGE_PROMPT.format(**_prompt_args(pair), sentences=numbered)
     )
     claims, ok = parse_claims(answer)
+    claims = guard_claims(claims, sentences)
     verdicts = verify_all(claims, pair.fen, pair.move_uci, oracle, tablebase)
     return {
         "sentences": list(sentences),
@@ -359,6 +362,36 @@ def _counts(arm: Mapping[str, Any]) -> tuple[int, int, int, int, int]:
     return c, i, u, tv, ti
 
 
+ENGINE_TYPES = (
+    "best_move",
+    "move_quality",
+    "eval",
+    "mate_in",
+    "result",
+    "line",
+    "material",
+    "hanging",
+    "theme",
+)
+"""Claim types whose verdict comes from the verifier engine or the tablebase."""
+
+
+def _disagreements(row: Mapping[str, Any], a: str) -> int:
+    """Wrong engine claims from a sentence that copies a fact word for word (v10).
+
+    The writer said what the facts engine said, so the facts engine and the verifier disagree.
+    """
+    texts = {f["text"] for f in row.get("facts", [])}
+    sentences = row["arms"][a].get("sentences", [])
+    return sum(
+        c["verdict"] == "incorrect"
+        and c["type"] in ENGINE_TYPES
+        and 1 <= c.get("sentence", 0) <= len(sentences)
+        and sentences[c["sentence"] - 1] in texts
+        for c in row["arms"][a]["claims"]
+    )
+
+
 def _reason_counts(arm: Mapping[str, Any]) -> tuple[int, int]:
     """Correct and incorrect reasoning claims (`is_reason`)."""
     verdicts = [c["verdict"] for c in arm["claims"] if is_reason(c)]
@@ -402,7 +435,9 @@ def score(
     """Score the judged answers.
 
     Returns:
-        Per-arm counts, error rate and 95% bootstrap interval over pairs. Reasoning claims
+        Per-arm counts, error rate and 95% bootstrap interval over pairs. The gate uses the
+        error rate. `engine_disagreement` counts wrong engine claims that copy a fact, and
+        `writer_error_rate` leaves them out (v10). Reasoning claims
         also get their own counts and error rate. Per arm, the share of answers that fell back
         to the template and the share of sentences the claim check dropped. Also the raw minus
         grounded_pre gap in points, and the share of invalid judge answers.
@@ -418,6 +453,7 @@ def score(
         reasons = [_reason_counts(r["arms"][a]) for r in rows]
         rc, ri = sum(x[0] for x in reasons), sum(x[1] for x in reasons)
         fallbacks = sum(bool(r["arms"][a].get("fallback")) for r in rows)
+        dis = sum(_disagreements(r, a) for r in rows)
         arms[a] = {
             "answers": len(rows),
             "correct": c,
@@ -425,6 +461,8 @@ def score(
             "unverifiable": u,
             "error_rate": i / (c + i) if c + i else None,
             "interval": _interval(boot),
+            "engine_disagreement": dis,
+            "writer_error_rate": (i - dis) / (c + i - dis) if c + i - dis else None,
             "verifiable_per_answer": (c + i) / len(rows) if rows else None,
             "unverifiable_share": u / (c + i + u) if c + i + u else None,
             "theme_error_rate": ti / tv if tv else None,
@@ -844,6 +882,11 @@ def _print_summary(summary: Mapping[str, Any], manifest: Mapping[str, Any] | Non
             f"{_pct(s['unverifiable_share']):>12}  {_pct(s['theme_error_rate']):>9}  "
             f"{_pct(s['reason_error_rate']):>10}  {_pct(s['fallback_share']):>8}  "
             f"{_pct(s['dropped_sentence_share']):>7}  {s['parse_failures']:>11}"
+        )
+    for a, s in summary["arms"].items():
+        print(
+            f"{a}: writer error {_pct(s['writer_error_rate'])}, "
+            f"engine disagreements {s['engine_disagreement']} (the gate uses error)"
         )
     diff = summary["diff_interval"]
     print(f"raw minus grounded_pre, 95% interval in points: {diff}")

@@ -1,6 +1,6 @@
 # Plan: G2f3, plan check v3 and a rerun on fresh pairs
 
-- Status: built. The rerun waits for a Groq budget.
+- Status: built, then judge v10 (below). The rerun waits for a Groq budget.
 - Session: G2f3 (Phase G). Follows G2f2 (#260): the template erred on 1.7% of claims, the plan on 2.9% of them.
 - Branch: `feat/plan-check-v3`
 - Date: 2026-12-18
@@ -70,3 +70,39 @@
 7. Done means: ruff, mypy and pytest pass, the replay is reported, the gate is fixed. Pass.
 8. Size: under 400 lines. Pass. 9. No speculative code: the replay script stays out of the repo. Pass.
 10. Plain language. Pass. 11. Docs: design notes and session log. Pass.
+
+## Judge v10 (feat/judge-v10, Dec 18)
+- Goal: fix the judge before the Groq rerun on pairs v4. The writer is not the main error source.
+- Changes, tests first:
+  1. `JUDGE_PROMPT` asks for fields the sentence states only. It adds no origin square, captured piece or other unnamed square or piece.
+  2. `guard_claims` in `coach_claims.py` drops each square or piece field its sentence does not name. A SAN move names its piece and destination. A claim that loses a needed field turns unverifiable.
+  3. `score` adds `engine_disagreement`: wrong engine claims from a sentence that copies a fact word for word. It also adds `writer_error_rate`, the claim error without those claims.
+  4. `PROMPTS_VERSION` becomes v10, so judge calls get new cache keys.
+- Skipped: the move fact does not name its origin square. The text "White plays Qg4+." is the API coach's answer and sits in golden fixtures and about 25 wording tests. The guard already removes the origin-square guess.
+- Gate: unchanged. It uses the total claim error (`error_rate`), at or under 1.7%. `writer_error_rate` is reported next to it, never in its place.
+- Limit: a bare square counts as a pawn move, so it names a pawn.
+
+### Offline replay (stored G2f2 judge outputs, no new calls)
+- Method: apply `guard_claims` to the stored claims of `results-v8-test-pairs-v3-plan.jsonl`. Re-verify each changed claim. No changed claim needed the engine.
+- Changed claims: plan 127 (12 were wrong), template 65 (2 were wrong). 2 wrong capture claims turn correct. The rest turn unverifiable.
+
+| Arm | Error before | Error after | Disagreements | Writer error before | Writer error after |
+|---|---|---|---|---|---|
+| template | 1.68% (23 of 1367) | 1.59% (21 of 1319) | 15 | 0.59% | 0.46% |
+| plan | 2.91% (27 of 928) | 1.79% (15 of 840) | 10 | 1.85% | 0.60% |
+
+- The guard clears 12 of the 27 wrong plan claims. The diagnosis counted 14 judge inventions.
+- Cost: 136 correct claims become unverifiable (88 plan, 48 template). The plan keeps 4.2 verifiable claims per answer.
+- Read: the plan nears the gate but still misses 1.7% on this replay. Engine disagreement is 10 of its 15 wrong claims. The next lever is the facts engine depth, not the writer.
+
+### Rerun
+- `uv run --package premove-ml python -m premove_ml.coach_eval run --split test --pairs v4 --arms plan --min-interval 2 --max-tokens 180000`, once a day until 200 pairs finish.
+- Then `uv run --package premove-ml python -m premove_ml.coach_eval score --split test --pairs v4 --arms plan`.
+
+### Self-review (docs/process/review-checklist.md)
+1. Scope: judge prompt, parser guard and two score columns. Pass. 2. Fixed decisions: the engine stays the source of truth. Pass.
+3. Dependencies: none. Pass. 4. License: own code. Pass. 5. Security: no endpoint, no key. Pass.
+6. Tests: guard tests in `test_coach_claims.py`, a disagreement test in `test_coach_eval.py`. Pass.
+7. Done means: ruff, mypy and pytest pass, and the replay is reported. Pass.
+8. Size: under 300 lines. Pass. 9. No speculative code: the replay script stays out of the repo. Pass.
+10. Plain language. Pass. 11. Docs: this plan, design notes and session log. Pass.

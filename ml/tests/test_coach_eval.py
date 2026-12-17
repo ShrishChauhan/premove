@@ -284,6 +284,24 @@ def test_score_on_fixed_numbers() -> None:
     assert 0 <= low <= 2 / 6 <= high <= 1
 
 
+def test_score_splits_engine_disagreement_from_writer_error() -> None:
+    fact = "Bxg4 is the engine's best move."
+    copied = {"sentence": 1, "type": "best_move", "verdict": "incorrect"}
+    reworded = {"sentence": 2, "type": "best_move", "verdict": "incorrect"}
+    wrong_square = {"sentence": 1, "type": "piece_on", "verdict": "incorrect"}
+    right = {"sentence": 2, "type": "check", "verdict": "correct"}
+    plan = {
+        "claims": [copied, reworded, wrong_square, right, right],
+        "parse_ok": True,
+        "sentences": [fact, "Bxg4 is best."],
+    }
+    rows = [{"pair_id": "a", "facts": [{"text": fact}], "arms": {"plan": plan}}]
+    s = score(rows, resamples=10)["arms"]["plan"]
+    assert s["error_rate"] == pytest.approx(3 / 5)
+    assert s["engine_disagreement"] == 1
+    assert s["writer_error_rate"] == pytest.approx(2 / 4)
+
+
 def test_noise_test_flags_each_rule() -> None:
     quiet = {
         "diff_interval": [5.0, 15.0],
