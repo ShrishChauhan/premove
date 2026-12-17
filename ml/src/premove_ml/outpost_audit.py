@@ -35,6 +35,11 @@ type Row = tuple[str, int, str, str, int | None, int | None, int | None, int | N
 """Game id, ply, FEN before, played UCI, eval before (cp, mate), eval after (cp, mate), Elo."""
 
 
+def in_band(drop: float, min_drop: float, max_drop: float | None) -> bool:
+    """The drop is at least `min_drop` and under `max_drop` when one is given (c8 frame test)."""
+    return drop >= min_drop and (max_drop is None or drop < max_drop)
+
+
 def can_take_outpost(fen: str, played: str) -> bool:
     """Some legal move besides the played one puts a knight or bishop on an own outpost."""
     board = chess.Board(fen)
@@ -48,8 +53,16 @@ def can_take_outpost(fen: str, played: str) -> bool:
     )
 
 
-def candidates(rows: Iterable[Row], seed: int = SEED) -> list[Row]:
-    """Mistakes or worse where an outpost was on offer. One per game, shuffled with `seed`."""
+def candidates(
+    rows: Iterable[Row],
+    seed: int = SEED,
+    min_drop: float = MISTAKE_DROP,
+    max_drop: float | None = None,
+) -> list[Row]:
+    """Drops in the band where an outpost was on offer. One per game, shuffled with `seed`.
+
+    The band defaults to mistakes or worse. The c8 frame test reads inaccuracies (5 to 10).
+    """
     out: list[Row] = []
     games: set[str] = set()
     for row in rows:
@@ -60,7 +73,7 @@ def candidates(rows: Iterable[Row], seed: int = SEED) -> list[Row]:
             drop = move_drop(fen, uci, bcp, bmate, acp, amate)
         except LabelsError:
             continue
-        if drop >= MISTAKE_DROP and can_take_outpost(fen, uci):
+        if in_band(drop, min_drop, max_drop) and can_take_outpost(fen, uci):
             games.add(game)
             out.append(row)
     random.Random(seed).shuffle(out)
@@ -146,8 +159,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=30)
     parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--bucket", type=int, default=6, help="Game hash bucket, 0 to 39")
+    parser.add_argument("--min-drop", type=float, default=MISTAKE_DROP, help="Lowest drop kept")
+    parser.add_argument("--max-drop", type=float, default=None, help="Drops kept stay under it")
     args = parser.parse_args(argv)
-    pool = candidates(_load(args.dump, args.month, args.bucket), args.seed)
+    pool = candidates(
+        _load(args.dump, args.month, args.bucket), args.seed, args.min_drop, args.max_drop
+    )
     rows = run(pool, args.engine, args.limit)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "rows.json").write_text(json.dumps(rows, indent=1), newline="\n")
