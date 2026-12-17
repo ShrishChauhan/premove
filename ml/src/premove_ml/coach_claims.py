@@ -152,6 +152,48 @@ def parse_claims(text: str) -> tuple[list[Claim], bool]:
     return out, True
 
 
+SQUARE_FIELDS = ("square", "target", "pinner", "pinned", "behind", "slider", "front", "defender")
+SQUARE_LIST_FIELDS = ("targets", "pieces")
+PIECE_FIELDS = ("piece",)
+_SAN_PIECES = {"K": "king", "Q": "queen", "R": "rook", "B": "bishop", "N": "knight"}
+
+
+def _named(text: str) -> tuple[set[str], set[str]]:
+    """The squares and piece types a sentence names. A SAN move names its destination and piece."""
+    squares: set[str] = set(re.findall(r"[a-h][1-8]", text))
+    words = {w.rstrip("s") for w in re.findall(r"[a-z]+", text.lower())}
+    pieces = {p for p in chess.PIECE_NAMES[1:] if p is not None and p in words}
+    for letter, square in re.findall(r"\b([KQRBN]?)[a-h]?[1-8]?x?([a-h][1-8])", text):
+        squares.add(square)
+        pieces.add(_SAN_PIECES.get(letter, "pawn"))
+    return squares, pieces
+
+
+def guard_claims(claims: Sequence[Claim], sentences: Sequence[str]) -> list[Claim]:
+    """Drop each square or piece field its sentence does not name (v10).
+
+    The judge read the board and added origin squares and captured pieces the text never
+    stated (G2f3). A claim that loses a needed field turns unverifiable.
+    """
+    out = []
+    for claim in claims:
+        inside = 1 <= claim.sentence <= len(sentences)
+        squares, pieces = _named(sentences[claim.sentence - 1] if inside else " ".join(sentences))
+        fields: dict[str, Any] = {}
+        for key, value in claim.fields.items():
+            if key in SQUARE_FIELDS and str(value).lower() not in squares:
+                continue
+            if key in PIECE_FIELDS and str(value).lower() not in pieces:
+                continue
+            if key in SQUARE_LIST_FIELDS and isinstance(value, list):
+                value = [v for v in value if str(v).lower() in squares]
+                if not value:
+                    continue
+            fields[key] = value
+        out.append(claim if fields == claim.fields else Claim(claim.sentence, claim.type, fields))
+    return out
+
+
 def _boards(fen: str, move: chess.Move, when: Any) -> list[chess.Board]:
     before = chess.Board(fen)
     after = before.copy(stack=False)

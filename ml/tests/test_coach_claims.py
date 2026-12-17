@@ -8,7 +8,7 @@ import pytest
 from premove_chess import Cp, Eval, Mate
 from premove_chess.coach_facts import DictOracle
 from premove_chess.tablebase import DictTablebase
-from premove_ml.coach_claims import Claim, parse_claims, verify
+from premove_ml.coach_claims import Claim, guard_claims, parse_claims, verify
 
 FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
 HANG = "4k3/8/7p/8/8/8/8/2B1K3 w - - 0 1"
@@ -358,3 +358,32 @@ def test_refutation_needs_a_legal_reply_and_a_forbid_probe() -> None:
     good = Claim(1, "refutes", {"color": "black", "move": "Nxa5"})
     plain = DictOracle({after(REFUTE, "a1a5"): (Cp(-300), ["c6a5"])})
     assert verify(good, REFUTE, "a1a5", plain) == "unverifiable"
+
+
+# Parser guard (v10)
+
+
+def test_guard_drops_an_origin_square_the_sentence_never_states() -> None:
+    origin = Claim(1, "piece_on", {"piece": "queen", "square": "d2", "when": "before"})
+    kept = Claim(1, "piece_on", {"piece": "queen", "square": "g4", "when": "after"})
+    out = guard_claims([origin, kept], ["White plays Qg4+."])
+    assert out[0].fields == {"piece": "queen", "when": "before"}
+    assert out[1] == kept
+
+
+def test_guard_drops_a_captured_piece_the_sentence_never_states() -> None:
+    claim = Claim(1, "capture", {"move": "Qxb2#", "piece": "pawn"})
+    assert guard_claims([claim], ["Black plays Qxb2#."])[0].fields == {"move": "Qxb2#"}
+    named = Claim(1, "capture", {"move": "Qxb2#", "piece": "pawn"})
+    assert guard_claims([named], ["Qxb2# takes the pawns."])[0] == named
+
+
+def test_guard_keeps_san_pieces_and_trims_square_lists() -> None:
+    sentences = ["exd5 opens the file.", "Nd6+ hits e8 and c8."]
+    pawn = Claim(1, "piece_on", {"piece": "pawn", "square": "d5"})
+    fork = Claim(2, "fork", {"square": "d6", "targets": ["e8", "c8", "b7"]})
+    out = guard_claims([pawn, fork], sentences)
+    assert out[0] == pawn
+    assert out[1].fields == {"square": "d6", "targets": ["e8", "c8"]}
+    stray = Claim(1, "fork", {"square": "d6", "targets": ["e8"]})
+    assert guard_claims([stray], sentences)[0].fields == {}
