@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { NOT_ENOUGH, percent, rateText } from "@/lib/report/format";
+import { NOT_ENOUGH, percent, rateText, slideText } from "@/lib/report/format";
 
 test("an enough rate gives a rounded percent and its count with total", () => {
   const rate = { enough: true, count: 186, total: 990, share: 186 / 990 };
@@ -33,4 +33,20 @@ test("0 of 0 is not enough data", () => {
 
 test("large totals get thousands separators", () => {
   expect(rateText({ enough: true, count: 97, total: 1263, share: 97 / 1263 })).toBe("97 of 1,263");
+});
+
+test("the slide fact names its games, its total and the main phase", () => {
+  const slide = { games: 4, total: 20, phases: { opening: 1, middlegame: 3, endgame: 0 } };
+  expect(slideText(slide)).toBe(
+    "In 4 of your last 20 games your position slipped over several moves with no single big " +
+      "mistake, mostly in the middlegame.",
+  );
+});
+
+test("a tie between phases drops the main phase", () => {
+  const slide = { games: 2, total: 9, phases: { opening: 0, middlegame: 1, endgame: 1 } };
+  expect(slideText(slide)).toBe(
+    "In 2 of your last 9 games your position slipped over several moves with no single big " +
+      "mistake.",
+  );
 });
