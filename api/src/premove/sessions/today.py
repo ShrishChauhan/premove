@@ -9,6 +9,7 @@ next open deletes it and builds again. A started row never changes.
 """
 
 import hashlib
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
@@ -34,6 +35,7 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions.card import CARD_THEMES, card_items
 from premove.sessions.compose import compose
 from premove.sessions.ghost import has_ghost
+from premove.sessions.loss_review import critical_moments, review_key
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
 from premove.sessions.store import (
     SessionExists,
@@ -41,9 +43,10 @@ from premove.sessions.store import (
     fresh_moves,
     load_inputs,
     pending_left_off,
+    recent_moves,
     save_session,
 )
-from premove.sessions.types import PuzzleRow
+from premove.sessions.types import PlannedItem, PuzzleRow
 
 BUILD_TRIES = 3
 """Builds per call. A parallel open that wins makes this call read its row and try again."""
@@ -129,11 +132,53 @@ async def card_session(
     """Returns the user's session of one card for their local today. Builds it on first call.
 
     A saved card row comes back as stored, in any status, so one card trains once a day.
-    With fewer than 4 matching positions the answer is `empty` and nothing is saved. A
-    parallel build that wins is read back.
+    With fewer than 4 matching positions the answer is `empty` and nothing is saved.
 
     Raises:
         SetupMissing: The user has no training settings.
+    """
+
+    async def build(day: date) -> list[PlannedItem]:
+        moves = await fresh_moves(conn, user_id, day)
+        target: float = 0
+        puzzles: tuple[PuzzleRow, ...] = ()
+        if key in CARD_THEMES:
+            target, puzzles = await card_puzzles(conn, user_id, CARD_THEMES[key], day)
+        return card_items(key, moves, puzzles, target)
+
+    return await _extra_session(conn, user_id, key, now, build)
+
+
+async def loss_review_session(
+    conn: AsyncConnection, user_id: UUID, game_id: UUID, now: datetime
+) -> TodaySession:
+    """Returns the review of one lost game for the user's local today (row G13).
+
+    Up to 2 critical moments of the game. The caller checks that the game is the user's
+    analyzed loss. With no mistake or blunder the answer is `empty` and nothing is saved.
+
+    Raises:
+        SetupMissing: The user has no training settings.
+    """
+
+    async def build(_: date) -> list[PlannedItem]:
+        moves = (await recent_moves(conn, user_id)).moves
+        return critical_moments(move for move in moves if move.game_id == game_id)
+
+    return await _extra_session(conn, user_id, review_key(game_id), now, build)
+
+
+async def _extra_session(
+    conn: AsyncConnection,
+    user_id: UUID,
+    key: str,
+    now: datetime,
+    build: Callable[[date], Awaitable[list[PlannedItem]]],
+) -> TodaySession:
+    """Reads or builds the extra session stored with `key` on the user's local today.
+
+    A saved row comes back as stored, in any status. An empty build saves nothing. A
+    parallel build that wins is read back.
     """
     timezone, _ = await _settings(conn, user_id)
     day = local_day(timezone, now)
@@ -142,12 +187,7 @@ async def card_session(
         saved = await _read(conn, *mine)
         if saved is not None:
             return await _answer(conn, day, saved)
-        moves = await fresh_moves(conn, user_id, day)
-        target: float = 0
-        puzzles: tuple[PuzzleRow, ...] = ()
-        if key in CARD_THEMES:
-            target, puzzles = await card_puzzles(conn, user_id, CARD_THEMES[key], day)
-        items = card_items(key, moves, puzzles, target)
+        items = await build(day)
         if not items:
             return TodaySession(day=day, session_id=None, status="empty", items=[])
         savepoint = await conn.begin_nested()

@@ -816,6 +816,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/loss-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Loss Review
+         * @description Return today's review of one lost game: up to 2 critical moments (row G13).
+         *
+         *     The first call of the local day builds it. A repeat returns the same row in any status.
+         *     `empty` means the game has no mistake or blunder. It is an extra session like a card
+         *     session: one knight hop, no end card.
+         *
+         *     Raises:
+         *         HTTPException: 404 with the flag off, in the control arm, or for a game that is not
+         *             the user's analyzed loss. 409 when the user has not finished setup.
+         */
+        post: operations["post_loss_review_sessions_loss_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions/today": {
         parameters: {
             query?: never;
@@ -1794,6 +1822,28 @@ export interface components {
             username: string;
         };
         /**
+         * LossReviewBody
+         * @description Body of `POST /sessions/loss-review`: the lost game to review (row G13).
+         */
+        LossReviewBody: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+        };
+        /**
+         * LossReviewOffer
+         * @description A review of the user's newest game, a loss (row G13). `POST /sessions/loss-review` builds it.
+         */
+        LossReviewOffer: {
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+        };
+        /**
          * MateEval
          * @description Moves to mate, from White's view. Negative when Black mates. 0 after a mating move.
          */
@@ -2123,11 +2173,12 @@ export interface components {
          * @description Answer of `GET /games/strips`.
          *
          *     `shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam
-         *     and `seams` is empty.
+         *     and `seams` is empty. `review` offers a loss review on the first page, or is null.
          */
         StripsAnswer: {
             /** Games */
             games: components["schemas"]["GameStrip"][];
+            review?: components["schemas"]["LossReviewOffer"] | null;
             /** Seams */
             seams: components["schemas"]["Seam"][];
             /** Shown */
@@ -3585,6 +3636,53 @@ export interface operations {
                 };
             };
             /** @description No such card */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Setup not done */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_loss_review_sessions_loss_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LossReviewBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodaySession"];
+                };
+            };
+            /** @description No review to offer */
             404: {
                 headers: {
                     [name: string]: unknown;

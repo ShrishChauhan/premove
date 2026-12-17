@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { receiptHeader } from "@/app/game-receipt";
@@ -144,14 +145,16 @@ function GameStripView(props: {
 /**
  * The games list (design row D22): the user's analyzed games, newest first, each with its
  * strip of move tiles. A Not yet move that a later rated game mended carries a seam. A tap
- * shows both moments. The first tap in a game logs one open. Nothing animates, so reduced
- * motion needs nothing.
+ * shows both moments. The first tap in a game logs one open. When the API offers it, a link
+ * above the list starts the review of the newest game, a loss (row G13). Nothing animates, so
+ * reduced motion needs nothing.
  */
 export function GamesClient() {
   const [result, setResult] = useState<StripsResult | "loading">("loading");
   const [games, setGames] = useState<GameStrip[]>([]);
   const [seams, setSeams] = useState<Map<string, Seam>>(new Map());
   const [before, setBefore] = useState<string | null>(null);
+  const [review, setReview] = useState<string | null>(null);
   const [loadTry, setLoadTry] = useState(0);
   const opened = useRef(new Set<string>());
 
@@ -162,6 +165,7 @@ export function GamesClient() {
       setResult(next);
       if (typeof next === "string") return;
       setGames(next.answer.games);
+      setReview(next.answer.review?.game_id ?? null);
       setSeams(new Map(next.answer.seams.map((seam) => [seam.id, seam])));
       setBefore(olderBefore(next.answer.games));
     });
@@ -214,6 +218,14 @@ export function GamesClient() {
     <>
       <Home />
       <h1>Your games</h1>
+      {review && (
+        <p>
+          Your last game was a loss.{" "}
+          <Link className="link" href={`/train?review=${review}`}>
+            Review the critical moment, 2 minutes
+          </Link>
+        </p>
+      )}
       {games.length === 0 && <p>No analyzed games yet. Open Premove after your next games.</p>}
       {games.map((game) => (
         <GameStripView key={game.id} game={game} seams={seams} onOpen={open} />

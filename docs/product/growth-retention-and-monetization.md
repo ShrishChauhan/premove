@@ -787,6 +787,34 @@ GROUP BY arm
 ORDER BY arm;
 ```
 
+**Loss review (G13):** each user gets one arm from SHA-256 of `g13/<user>`, review or control. The setting `loss_review_enabled` hides the offer when false. When the newest game on the first `/games` page is a loss with a mistake or blunder, one `loss_review_offer` event per game logs `day`, `arm`, `flag`, `shown`, `game_id` and the critical ply. It logs in both arms and with the flag off. Only `shown` offers see the link. Outcome: the share of users with a completed daily session in the 7 local days after their first flagged offer. Uptake: review-arm offers whose `loss-review:<game>` session completed. Guard: the review arm's return is not 3 or more points under control. Read it after 3 weeks.
+
+```sql
+WITH first AS (
+  SELECT DISTINCT ON (user_id) user_id, props->>'arm' AS arm,
+         (props->>'day')::date AS day, props->>'game_id' AS game_id
+  FROM events
+  WHERE name = 'loss_review_offer' AND (props->>'flag')::boolean
+  ORDER BY user_id, created_at
+)
+SELECT f.arm, count(*) AS users,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN f.day + 1 AND f.day + 7
+       ))::int), 1) AS return_7d_pct,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.concept_key = 'loss-review:' || f.game_id
+       ))::int), 1) AS uptake_pct
+FROM first f
+WHERE f.day + 7 < current_date
+GROUP BY f.arm
+ORDER BY f.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 

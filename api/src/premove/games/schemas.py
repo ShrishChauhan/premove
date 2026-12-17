@@ -206,13 +206,20 @@ class Seam(BaseModel):
     held: SeamMoment
 
 
+class LossReviewOffer(BaseModel):
+    """A review of the user's newest game, a loss (row G13). `POST /sessions/loss-review` builds it."""
+
+    game_id: UUID
+
+
 class StripsAnswer(BaseModel):
     """Answer of `GET /games/strips`.
 
     `shown` is false for the plain arm inside its 4-week trial. Then no tile names a seam
-    and `seams` is empty.
+    and `seams` is empty. `review` offers a loss review on the first page, or is null.
     """
 
     shown: bool
     games: list[GameStrip]
     seams: list[Seam]
+    review: LossReviewOffer | None = None
