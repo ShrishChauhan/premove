@@ -1,11 +1,11 @@
 import type { components } from "@premove/api-client";
-import { criticality, type Eval, type Line } from "@premove/chess-core";
+import { criticality, type Eval, type Line, moverDrop } from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 import { blunderChoices, type Choice } from "@/lib/session/choices";
 import { hint1, hint2, hint3, hintSquares, humanHint3 } from "@/lib/session/hints";
 import type { HumanHint } from "@/lib/session/human-hint";
-import { isOwnGameCorrect } from "@/lib/session/judge";
+import { isOwnGameCorrect, ownGameScore } from "@/lib/session/judge";
 import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
 import { playUci, toFen } from "@/lib/session/position";
@@ -67,6 +67,8 @@ export type PlayerState = {
   lines: Line[];
   /** The move to find in `fen`. Hints 2 and 3 point at it. */
   target?: string;
+  /** c9 PR A: the graded score of the move that solved an own-game item. */
+  moveScore?: number;
   /** The line shown by hint 3. It starts with `target`. */
   targetPv: string[];
   puzzle?: PuzzleState;
@@ -137,6 +139,8 @@ export type AttemptResult = {
   why_check?: WhySent;
   /** Row G12: set on own-game items with a hint arm. */
   human_hint?: HumanHintSent;
+  /** c9 PR A: set on an own-game solve. The server stores it only with its flag on. */
+  score?: number;
 };
 
 const MAX_HINTS = 3;
@@ -257,7 +261,7 @@ function onMove(state: PlayerState, uci: string): PlayerState {
         : next;
     }
   } else if (uci === state.target) {
-    return solve(state, uci);
+    return solve({ ...state, moveScore: 1 }, uci);
   }
   return { ...state, phase: { name: "checking", uci } };
 }
@@ -286,13 +290,16 @@ function onAfterSearched(state: PlayerState, uci: string, lines: Line[]): Player
   playUci(chess, uci);
   const fen = chess.fen();
   // Rule 10: no engine line means no legal reply. Mate is correct, stalemate is 0 cp.
-  if (lines.length === 0 && chess.isCheckmate()) return solve(state, uci);
+  if (lines.length === 0 && chess.isCheckmate()) return solve({ ...state, moveScore: 1 }, uci);
   if (state.mode === "puzzle") return wrongMove(state, fen, lines);
   const after: Eval = lines[0]?.eval ?? { kind: "cp", cp: 0 };
   const best = state.lines[0];
   const target = state.target ?? "";
   if (best && isOwnGameCorrect(state.fen, uci, target, best, after) === "correct") {
-    return solve(state, uci);
+    return solve(
+      { ...state, moveScore: ownGameScore(moverDrop(state.fen, best.eval, after)) },
+      uci,
+    );
   }
   return wrongMove(state, fen, lines);
 }
@@ -472,8 +479,9 @@ function threatHere(state: PlayerState): Threat | undefined {
  */
 export function attemptResult(state: PlayerState): AttemptResult {
   const { wrongTries, hintsUsed, skipped, dropped, refutations, punishmentsFound } = state;
+  const correct = wrongTries === 0 && hintsUsed === 0 && !skipped;
   return {
-    correct: wrongTries === 0 && hintsUsed === 0 && !skipped,
+    correct,
     hints_used: hintsUsed,
     skipped,
     dropped,
@@ -485,6 +493,9 @@ export function attemptResult(state: PlayerState): AttemptResult {
       state.mode === "own" && {
         human_hint: state.hintSource ?? { source: null, fallback: null },
       }),
+    ...(correct &&
+      state.mode === "own" &&
+      state.moveScore !== undefined && { score: state.moveScore }),
   };
 }
 

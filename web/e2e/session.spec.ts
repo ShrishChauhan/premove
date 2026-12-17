@@ -77,7 +77,7 @@ const EXPECTED = [
   { item_id: id(2), correct: false, hints_used: 1, skipped: false, ...NONE },
   { item_id: id(3), correct: true, hints_used: 0, skipped: false, ...NONE },
   { item_id: id(4), correct: false, hints_used: 0, skipped: true, ...NONE },
-  { item_id: id(5), correct: true, hints_used: 0, skipped: false, ...NONE },
+  { item_id: id(5), correct: true, hints_used: 0, skipped: false, ...NONE, score: 1 },
 ];
 
 // The focus cue in lib/session/focus.ts.
