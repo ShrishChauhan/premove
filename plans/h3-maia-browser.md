@@ -1,6 +1,6 @@
 # Plan: H3, Maia-2 in the browser (part 1: export and parity)
 
-- Status: part 1 built 2026-12-17. Part 2 waits for phones.
+- Status: part 1 merged (PR 239). Part 2 (laptop part) built 2026-12-17 on `feat/maia-worker`. Part 3 waits for phones.
 - Session: H3 (Phase H), own worktree.
 - Branch: `feat/maia-browser`
 - Date: 2026-12-16
@@ -104,3 +104,53 @@ Part 2 (proposed now, measured on phones):
 8. Size: about 300 lines. Pass.
 9. No speculative code: `fixtures.json` serves the WASM check now. Pass.
 10. Plain language. Pass. 11. Docs step listed. Pass.
+
+## Part 2: the encoder, the worker and the fallback (2026-12-17)
+- Branch: `feat/maia-worker`. Phones are on hold, so this part builds only what the laptop can test.
+- Done means: the TypeScript encoder matches the Python encoder on committed fixtures. A typed client gives move odds, or a clear "unavailable" result when Maia-2 is off, unset or broken.
+
+### Fixtures (committed, small)
+- Part 1 kept `fixtures.json` and `vocab.json` on Kaggle only. Part 2 takes them from the `premove-maia-onnx` kernel output.
+- `web/lib/maia/fixtures.json`: 37 of the 200 rows, encoded by maia2's own `preprocessing`. 23 rows have black to move, 1 has an en passant square. Fields: `fen`, `elo_self`, `elo_oppo`, `on`, `legal`, `top`. About 40 KB.
+- `vocab.json` is not committed. The encoder builds the 1,880 moves in code. A test checks the count and the SHA-256 of the joined list against the Kaggle file.
+- Result: the encoder matched all 200 Kaggle rows (board planes and legal moves) in a one-off run. The committed test checks the 37.
+- No fixture row has a promotion. A test builds one by hand and checks its four moves map into the promotion part of the list.
+
+### Files
+- `web/lib/maia/encode.ts`: the move list, rating bins, the mirror for black to move, the 18 board planes, the legal move indices (chess.js, already a dependency) and the masked softmax that turns logits into move odds in the real frame.
+- `web/lib/maia/worker-core.ts`: the worker's message handler. It loads the model once and answers predict requests. It takes the session loader as an argument, so tests use a fake session.
+- `web/lib/maia/maia.worker.ts`: the worker file. It imports `onnxruntime-web/wasm`, 1 thread, the WASM backend only. No other file imports onnxruntime-web.
+- `web/lib/maia/client.ts`: `createMaia()` and `maiaConfig()`. `predict(fen, eloSelf, eloOppo)` returns `{ status: "ok", moves, ms }` or `{ status: "unavailable", reason }`. Reasons: `off`, `no-model`, `failed`.
+- Tests: `encode.test.ts`, `worker-core.test.ts`, `client.test.ts`. Encoder tests come first.
+
+### Flag and fallback
+- `NEXT_PUBLIC_MAIA_ENABLED`: the kill switch. Only `true` turns Maia-2 on. Default off.
+- `NEXT_PUBLIC_MAIA_MODEL_URL`: the model file. Empty means unavailable. Both go into `.env.example`.
+- Off or no URL: no worker starts and nothing downloads.
+- A load failure or a worker crash marks the client failed for the page's life. Later calls answer `failed` at once. A bad FEN fails only that call.
+- No screen calls the client yet. G12 is the first caller.
+
+### Dependency
+- `onnxruntime-web` 1.31.1 (MIT, Microsoft). Reason: ONNX Runtime Web is the fixed choice for Maia-2 in the browser. No existing tool runs ONNX models.
+- Size: the npm package unpacks to 151 MB, mostly builds we do not load. The `wasm` entry is 77 KB of JS (26 KB gzip) and one 14.8 MB WASM file (3.8 MB gzip). Only the worker imports it, so no page bundle grows.
+- Dependencies it pulls: onnxruntime-common, protobufjs, long, flatbuffers, guid-typescript, platform. MIT, BSD-3-Clause, Apache-2.0 and ISC.
+
+### Part 3 (phones, later)
+1. Phone timing on the test phone and two budget phones: load, p95, memory.
+2. WebGPU parity: fp16 compute on WebGPU against fp32, and WASM against WebGPU timing.
+3. The fp16 download cast once to fp32 in the worker, to cut the 575 MB peak.
+4. R2 hosting of the chosen file with the Maia-2 MIT notice and LICENSE text. Then set the model URL. The web image build (`web/Dockerfile`) must pass both settings as build arguments.
+5. A first real bundle check: G12 brings the first import, so `next build` emits the worker then.
+
+### Self-review (docs/process/review-checklist.md)
+1. Scope: H3 part 2 laptop work only. Phone, WebGPU and R2 work is part 3. No screen. Pass.
+2. Fixed decisions: Maia-2 runs in the browser through ONNX Runtime Web, in its own worker. Pass.
+3. Dependencies: onnxruntime-web, with reason, licence and size above. Pass.
+4. Licence: MIT. No GPL code. Stockfish untouched. Pass.
+5. Security: no secrets. The two new variables are public build settings. Pass.
+6. Tests: three test files named, encoder tests first. Pass.
+7. Done means: web typecheck, lint, format:check and vitest on `lib/maia` pass. Pass.
+8. Size: about 350 code lines and 280 test lines, plus 40 KB of fixture data. Pass.
+9. No speculative code: no WebGPU path, no cast, no screen. Pass.
+10. Plain language. Pass.
+11. Docs: this plan, `plans/phase-g-h-rows.md` (H3 row), `docs/product/design-notes.md` and `docs/process/session-log.md`, one line each. Pass.
