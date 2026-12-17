@@ -4,6 +4,8 @@ import type { Report } from "@premove/chess-core";
 export const STORE_VERSION = 1;
 
 const DB_NAME = "premove";
+/** The engine cache database (G11), apart so the `premove` version stays as the e2e seeds open it. */
+export const ENGINE_DB_NAME = "premove-engine";
 /** The database version. Version 2 adds the `guest` store. */
 const DB_VERSION = 2;
 const STORE = "reports";
@@ -140,6 +142,7 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
 
 /**
  * Deletes the `premove` database, so every report and guest record on this device goes.
+ * It also deletes the engine cache, without waiting for it.
  *
  * Resolves on success, error or blocked. Blocked means another tab holds the database open.
  * The browser finishes the delete when that tab closes, so the caller does not wait.
@@ -149,6 +152,7 @@ export function request<T>(req: IDBRequest<T>): Promise<T> {
 export function deleteDeviceData(): Promise<void> {
   return new Promise((resolve) => {
     try {
+      indexedDB.deleteDatabase(ENGINE_DB_NAME);
       const deleting = indexedDB.deleteDatabase(DB_NAME);
       deleting.onsuccess = () => resolve();
       deleting.onerror = () => resolve();
