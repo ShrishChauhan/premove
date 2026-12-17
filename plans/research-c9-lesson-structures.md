@@ -71,6 +71,7 @@ Coach sources: [Find the Grandmaster Move](https://www.chess.com/article/view/th
   - Play the best line and the played line 6 plies each. Stop early at a 5-point gap or a new detector finding.
   - Gate: 24 of 30 reveals show a visible change: a detector finding, a material change, or a new threat.
   - Result (2026-12-17): gate fail, 8 of 30. 24 of 30 stopped at ply 1. See `plans/c9c-two-futures.md`.
+  - Round 2 (2026-12-17): gate fail, 14 of 30. Stops from ply 4 on quiet plies, lasting findings. Next: both lines with engine evals, no named change.
 - PR D: item mix and interleaving. Waits for c8 and its TS port.
   - Session planner reads the user's slide share. Positional items rotate across 2 or 3 position types. Randomized arm against the fixed mix, behind a flag.
   - Metric: slides per game after 4 weeks. Needs users, so the arm ships dark until phones return.

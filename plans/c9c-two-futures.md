@@ -1,6 +1,6 @@
 # Plan: c9 PR C, the two-futures reveal
 
-- Status: built 2026-12-17. Gate fail: 8 of 30. Function and audit only. Gate and sample fixed before the run. Self-reviewed. Build thread, no Cowork step.
+- Status: round 2 built 2026-12-17. Gate fail: 14 of 30 (round 1: 8 of 30). Function and audit only. Gate and sample fixed before the run. Self-reviewed. Build thread, no Cowork step.
 - Source: PR C in `plans/research-c9-lesson-structures.md`. Needs c8, which passed its noise and read gates.
 - Branch `feat/two-futures` from main.
 - Read first: `plans/research-c8-slow-slides.md` (results), `premove_chess/slides.py`, `premove_ml/slide_audit.py`.
@@ -139,3 +139,91 @@
   3. A finding counts when it holds for 2 plies in a row and the other future lacks it. Holes count only when empty in both futures.
   4. Drop the depth 1 gap. Report the depth 12 eval of both ends instead.
 - If round 2 fails too, the reveal shows both lines with their engine evals and names no change. Engine facts are always true, so that needs no gate.
+
+## Round 2 (fixed before the run, 2026-12-17)
+- Branch `feat/two-futures-r2` from main. Same function and audit, changed stop rules.
+- Rules:
+  1. No stop before ply 4.
+  2. Stop only on a quiet ply in both futures. The last move is not a capture, and no capture on the next ply pays.
+  3. A finding counts when it holds 2 plies in a row in one future and the other future lacks it. A hole counts only when its square is empty in both futures.
+  4. No depth 1 gap. Each ply gets a depth 12 win chance. The reveal reports both ends and never stops on them. Max 6 plies still.
+- A pending capture pays when the side to move gains material after SEE (`relations.win`).
+- Tests first: no stop before ply 4, a one-ply finding does not stop, a capture blocks the stop, a pending capture blocks the stop, a hole under a piece does not count, a win chance gap does not stop.
+- Fresh sample: bucket 15, seed 15. Buckets 6 to 14 and 20 went to earlier rounds.
+- Read and gate unchanged: the same agree definition, 24 of 30.
+- Pass: plan the TS port and the session player reveal step as the next PR. Do not build it.
+- Fail: record miss reasons. Recommend the fallback as the next PR: both lines with engine evals, no named change.
+
+## Round 2 result (2026-12-17)
+- Sample: dump positions v2, 2026-11, rapid, bucket 15, seed 15, 400 games per band. 73 of 400 games had a slide at 1200, 100 of 400 at 1600. 15 slides per band.
+- Rows live in `ml/data/two-futures-v2` (gitignored). 2 engines, about 20 minutes.
+- Stops: 13 at a finding (9 at ply 4, 3 at ply 5, 1 at ply 6), 17 ran to the end. None before ply 4.
+- Claude read each reveal on the board with the round 1 agree definition.
+
+| Gate | Result | Target | Verdict |
+|---|---|---|---|
+| Visible change that favours the best future | 14 of 30 | 24 of 30 | fail |
+
+| Row | Stop | Read | Reason |
+|---|---|---|---|
+| 1 | 6, end | disagree | Nothing on the board |
+| 2 | 4, finding | agree | cxd5 and Nxd5 win a pawn |
+| 3 | 4, finding | agree | Qxd4 wins a pawn and keeps the bishop pair |
+| 4 | 6, end | agree | c4-c5 loses the c-pawn |
+| 5 | 6, end | disagree | Nothing on the board |
+| 6 | 6, end | disagree | Nothing on the board |
+| 7 | 6, end | agree | dxe5 and fxe3 leave White doubled, isolated e-pawns |
+| 8 | 6, end | disagree | Trivial: open files after a queen trade |
+| 9 | 6, end | disagree | Mid-exchange: fxe4 is pending |
+| 10 | 5, finding | disagree | Trivial: the h-pawn moved, still isolated and passed |
+| 11 | 6, end | agree | Rd1 wins the d4 pawn back |
+| 12 | 6, end | disagree | Mid-exchange: d4 forks queen and bishop |
+| 13 | 6, end | disagree | Mid-exchange: Nxe5 is pending |
+| 14 | 6, end | agree | Rc8 wins the c5 pawn |
+| 15 | 4, finding | disagree | Favours the played future: the a7 rook on the seventh |
+| 16 | 4, finding | disagree | Mixed: e5 hits the f6 knight, Rc1 takes the c-file |
+| 17 | 6, end | agree | Qxc7 lets the rook take b7 and a5 |
+| 18 | 5, finding | agree | Rc8 takes the half-open c-file |
+| 19 | 6, end | agree | g5 wins the e5 pawn and keeps the c3 passer |
+| 20 | 4, finding | agree | e5 leaves d6 backward and d5 a hole |
+| 21 | 5, finding | agree | f4 gives Black the e4 outpost and leaves e3 backward |
+| 22 | 4, finding | disagree | Mixed: Bxc6+ gives the bishop pair but breaks Black's pawns |
+| 23 | 4, finding | disagree | Trivial: the a-pawn and rooks moved |
+| 24 | 6, end | disagree | The listed hanging knight is pinned against the queen |
+| 25 | 6, end | agree | e4 hits the f3 knight |
+| 26 | 4, finding | disagree | Trivial: rook moves, and a hole that favours the played future |
+| 27 | 6, end | agree | Qe5 hits the loose g5 bishop |
+| 28 | 4, finding | disagree | Trivial: file findings change after a queen trade |
+| 29 | 6, finding | disagree | Mixed: Black's rook on the seventh, White's passed c-pawn |
+| 30 | 6, end | agree | c4 doubles Black's d-pawns. d4 lets Black win the e4 pawn |
+
+- Agree by stop: finding 5 of 13, end 9 of 17.
+- Misses by reason (16):
+  - Nothing on the board (3): rows 1, 5, 6.
+  - A trivial finding: a piece or pawn moved, or a queen trade changed a file (5): rows 8, 10, 23, 26, 28.
+  - Mid-exchange or a pending tactic (4): rows 9, 12, 13, 24.
+  - Mixed, or favours the played future (4): rows 15, 16, 22, 29.
+- Reading: the stop rules work as meant. No stop came before ply 4 or on a capture. But a lasting finding still marks a change a person would see in only 5 of 13 stops. Most agreeing rows show material or a threat, which the engine lines carry on their own.
+
+## Decision from round 2
+- Gate fail. No TS port of `reveal` and no named change in the session player.
+- `reveal` and the audit stay as research code. No third round: two rounds missed the gate by a wide margin.
+- Next PR, the fallback: both lines with engine evals, no named change. Engine facts need no gate.
+  - `packages/chess-core`: a pure function that builds the two lines from engine output. The best line is MultiPV 2 when the played move is best. 6 plies each.
+  - Session player: a reveal step after a slide item. The start board, then each line move by move with its win chance at the end.
+  - Text names no concept. It says the engine's line keeps more win chance, with both numbers.
+  - The engine runs in the browser at depth 12, as the session player does now. Behind a build flag, off.
+  - Tests first for the line builder. About 300 lines.
+
+## Round 2 self-review (docs/process/review-checklist.md)
+1. Scope: round 2 of PR C only. No UI, no TS port. Pass.
+2. Fixed decisions: the engine gives lines and evals, detectors give findings. No LLM decides. Pass.
+3. Dependencies: none. Pass.
+4. License: own code. Dump positions are CC0. Pass.
+5. Security: no endpoint. Pass.
+6. Tests: the six rule tests named above came first. Pass.
+7. Done means: the round 1 commands, rerun. Pass.
+8. Size: about 300 changed lines. Pass.
+9. No speculative code: the fallback PR is planned, not built. Pass.
+10. Plain language: each rule is one sentence. Pass.
+11. Docs: this plan, the c9 research plan, design notes and the session log. Pass.
