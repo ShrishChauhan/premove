@@ -234,10 +234,14 @@ class AttemptBody(BaseModel):
     why_check: WhySent | None = None
     # G12: set on own-game items with a hint arm. The server logs it with its own arm.
     human_hint: HumanHintSent | None = None
+    # c9 PR A: how close a solving own-game move came, 1 within 2 points of best, 0 at 5.
+    score: float | None = Field(default=None, ge=0, le=1)
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
         check_unaided(correct=self.correct, skipped=self.skipped, hints_used=self.hints_used)
+        if self.score and not self.correct:
+            raise ValueError("A score needs a solve.")
         if self.punishments_found > self.refutations:
             raise ValueError("Found punishments cannot outnumber refutations.")
         if self.worked == "watched" and not (self.skipped and self.hints_used == 0):

@@ -79,6 +79,8 @@ class Settings(AppMode):
     coach_daily_requests: int = 900
     # Row G13: offer a loss review to the review arm. Off hides the offer. Both arms still log.
     loss_review_enabled: bool = False
+    # c9 PR A: store the graded score of own-game solves. Off ignores the sent score.
+    graded_scoring_enabled: bool = False
 
     @property
     def push_enabled(self) -> bool:

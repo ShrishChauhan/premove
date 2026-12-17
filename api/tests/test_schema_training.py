@@ -398,6 +398,38 @@ async def test_attempt_confidence_is_sure_or_guess(db: AsyncConnection) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    ("correct", "score", "check"),
+    [
+        (True, 1.5, "ck_attempts_score_range"),
+        (True, -0.1, "ck_attempts_score_range"),
+        (False, 0.5, "ck_attempts_score_needs_correct"),
+    ],
+)
+async def test_attempt_score_is_a_share_of_a_solve(
+    db: AsyncConnection, correct: bool, score: float, check: str
+) -> None:
+    user_id = await insert_user(db)
+    session_id = await insert_session(db, user_id)
+    item_id = await insert_item(db)
+
+    with pytest.raises(IntegrityError, match=check):
+        await db.execute(
+            text(
+                "INSERT INTO attempts"
+                " (user_id, session_id, item_id, correct, hints_used, time_ms, score)"
+                " VALUES (:user_id, :session_id, :item_id, :correct, 0, 1000, :score)"
+            ),
+            {
+                "user_id": user_id,
+                "session_id": session_id,
+                "item_id": item_id,
+                "correct": correct,
+                "score": score,
+            },
+        )
+
+
 async def test_attempt_skipped_defaults_to_false(db: AsyncConnection) -> None:
     user_id = await insert_user(db)
     session_id = await insert_session(db, user_id)
