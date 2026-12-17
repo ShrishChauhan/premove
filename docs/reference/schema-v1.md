@@ -234,6 +234,7 @@ One answer to one item inside a session.
 | confidence | text, nullable | `sure` or `guess` in the How sure? sure arm (D20), else NULL. Check `confidence_known` |
 | why_arm | text, nullable | `on` or `off` when the browser built a why check before the answer (G4), else NULL. Check `why_arm_known` |
 | why_right | boolean, nullable | Whether the on-arm pick named the true reason (G4). Set exactly when `why_arm` is `on`. Check `why_right_on_arm` |
+| score | double precision, nullable | c9 PR A: the graded score of an own-game solve, 0 to 1. 1 within 2 win-chance points of best, 0 at 5. Stored only with `graded_scoring_enabled` on. Checks `score_range` and `score_needs_correct` |
 | time_ms | integer | Not negative |
 | created_at | timestamptz | Default `now()` |
 

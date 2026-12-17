@@ -42,14 +42,18 @@ def expected_ms(solution_uci: Sequence[str]) -> int:
     return EXPECTED_MOVE_MS * max(1, (len(solution_uci) + 1) // 2)
 
 
-def grade(correct: bool, time_ms: int, solution_uci: Sequence[str]) -> int:
+def grade(
+    correct: bool, time_ms: int, solution_uci: Sequence[str], score: float | None = None
+) -> int:
     """The FSRS grade of a try.
 
-    A miss is Again. A solve within the expected time is Easy, within 3 times is Good, and
-    slower is Hard.
+    A miss is Again. A solve with a graded score under 1 (c9 PR A) is Hard. Else a solve
+    within the expected time is Easy, within 3 times is Good, and slower is Hard.
     """
     if not correct:
         return AGAIN
+    if score is not None and score < 1:
+        return HARD
     expected = expected_ms(solution_uci)
     if time_ms <= expected:
         return EASY

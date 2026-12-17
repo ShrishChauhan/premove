@@ -74,7 +74,13 @@ async def due_seeds(conn: AsyncConnection, user_id: UUID, day: date) -> tuple[Du
 
 
 async def record_try(
-    conn: AsyncConnection, user_id: UUID, item_id: UUID, correct: bool, time_ms: int, day: date
+    conn: AsyncConnection,
+    user_id: UUID,
+    item_id: UUID,
+    correct: bool,
+    time_ms: int,
+    day: date,
+    graded: float | None = None,
 ) -> None:
     """Opens or reviews the cards of the item's detector themes. Call it after the attempt row.
 
@@ -88,6 +94,7 @@ async def record_try(
         correct: Whether the try solved it. A hinted solve arrives as a miss.
         time_ms: The item clock.
         day: The session's local day.
+        graded: The stored graded score (c9 PR A). None keeps the time grade.
     """
     tries = select(func.count()).where(Attempt.user_id == user_id, Attempt.item_id == item_id)
     if (await conn.execute(tries)).scalar_one() != 1:
@@ -111,7 +118,7 @@ async def record_try(
         )
         for card in await conn.execute(held.order_by(RetestCard.theme).with_for_update())
     }
-    score = grade(correct, time_ms, row.solution_uci)
+    score = grade(correct, time_ms, row.solution_uci, graded)
     for theme in themes:
         card = current.get(theme)
         if card is None and score != AGAIN:

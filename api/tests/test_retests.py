@@ -46,6 +46,14 @@ class TestGrade:
     def test_slower_is_hard(self) -> None:
         assert grade(True, 30_001, self.line) == HARD
 
+    def test_a_partial_score_is_hard_however_fast(self) -> None:
+        assert grade(True, 0, self.line, score=0.5) == HARD
+        assert grade(True, 0, self.line, score=0.99) == HARD
+
+    def test_full_credit_keeps_the_time_bands(self) -> None:
+        assert grade(True, 10_000, self.line, score=1.0) == EASY
+        assert grade(True, 10_001, self.line, score=None) == GOOD
+
 
 class TestNewCard:
     def test_starts_from_a_lapse_and_returns_next_day(self) -> None:

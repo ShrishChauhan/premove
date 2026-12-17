@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from conftest import MemoryTodayCache, sign_in
+from conftest import MemoryTodayCache, make_test_settings, sign_in
 from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -17,6 +17,7 @@ from premove.sessions.human_hint import hint_arm, hint_props
 from premove.sessions.punish import punish_arm, punish_props
 from premove.sessions.router import utc_now
 from premove.sessions.schemas import AttemptBody
+from premove.settings import get_settings
 
 pytestmark = pytest.mark.anyio
 
@@ -231,6 +232,10 @@ async def test_an_attempt_on_another_users_session_is_404(
         {"correct": False, "hints_used": 4},
         {"correct": False, "time_ms": -1},
         {"correct": False, "time_ms": 3_600_001},
+        # c9 PR A: a score is a share of a solve.
+        {"score": 1.5},
+        {"score": -0.1},
+        {"correct": False, "score": 0.5},
     ],
 )
 async def test_a_bad_attempt_body_is_422(
@@ -740,3 +745,48 @@ async def test_today_sends_the_game_move_in_the_ghost_arm_only(
     else:
         assert items[0]["ghost"] is None
     assert all(item["ghost"] is None for item in items[1:])
+
+
+# Graded scoring (c9 PR A)
+
+
+def graded(app: FastAPI, flag: bool) -> None:
+    settings = make_test_settings().model_copy(update={"graded_scoring_enabled": flag})
+    app.dependency_overrides[get_settings] = lambda: settings
+
+
+async def scores(db: AsyncConnection, session_id: str) -> list[float | None]:
+    result = await db.execute(
+        text("SELECT score FROM attempts WHERE session_id = :id ORDER BY created_at"),
+        {"id": session_id},
+    )
+    return [row.score for row in result]
+
+
+async def test_the_flag_stores_the_score_of_an_own_game_solve(
+    app: FastAPI, db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    graded(app, True)
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0], score=0.5))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[1], score=0.5))
+
+    # The second item is a puzzle. Puzzles keep exact answers.
+    assert await scores(db, session_id) == [pytest.approx(0.5), None]
+
+
+async def test_the_flag_off_ignores_the_score(
+    app: FastAPI, db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    graded(app, False)
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+
+    response = await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0], score=0.5))
+
+    assert response.status_code == 201
+    assert await scores(db, session_id) == [None]

@@ -55,7 +55,14 @@ from premove.sessions.store import (
     worked_log,
 )
 
-_LOGGED_ONLY = {"refutations", "punishments_found", "worked", "why_check", "human_hint"}
+_LOGGED_ONLY = {
+    "refutations",
+    "punishments_found",
+    "worked",
+    "why_check",
+    "human_hint",
+    "score",
+}
 """Body fields that go to events, or to `attempts` only through a server rule."""
 
 
@@ -101,7 +108,7 @@ async def start_session(
 
 
 async def save_attempt(
-    conn: AsyncConnection, user_id: UUID, session_id: UUID, body: AttemptBody
+    conn: AsyncConnection, user_id: UUID, session_id: UUID, body: AttemptBody, graded: bool = False
 ) -> bool:
     """Saves the result of one item. A second save for the same item keeps the first.
 
@@ -116,6 +123,7 @@ async def save_attempt(
     the user's and the item's Elo ratings (row G8). In a daily session it writes one
     `success_target` event with the user's arm and the predicted success before the update.
     The same first rated try opens or reviews the retest cards of its themes (row G9).
+    With `graded` on, an own-game attempt stores its score (c9 PR A), and G9 reads it.
 
     Returns:
         True when the row is new, False when the item already had one.
@@ -143,6 +151,10 @@ async def save_attempt(
         sure_arm = how_sure.how_sure_arm(user_id)
     values = body.model_dump(exclude=_LOGGED_ONLY)
     values["confidence"] = body.confidence if sure_arm == "sure" else None
+    if graded and body.score is not None:
+        source = select(Item.source).where(Item.id == body.item_id)
+        own = (await conn.execute(source)).scalar_one() == "user_game"
+        values["score"] = body.score if own else None
     if body.why_check is not None:
         kind = (await conn.execute(select(Item.kind).where(Item.id == body.item_id))).scalar_one()
         values["why_arm"], values["why_right"] = why_check.why_values(
@@ -179,7 +191,9 @@ async def save_attempt(
     ).one()
     if item_rating.is_rated(body.skipped, body.worked):
         chance = await item_rating.rate_attempt(conn, user_id, body.item_id, body.correct)
-        await record_try(conn, user_id, body.item_id, body.correct, body.time_ms, day)
+        await record_try(
+            conn, user_id, body.item_id, body.correct, body.time_ms, day, values.get("score")
+        )
         if is_daily and chance is not None:
             props = success_target.success_props(
                 user_id, session_id, body.item_id, day, chance, body.correct
