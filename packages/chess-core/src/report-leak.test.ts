@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { LeakMove } from "./report-leak";
-import { leakCard, leakPosition } from "./report-leak";
+import { leakCard, leakPosition, slideLeak } from "./report-leak";
 import { fact } from "./test-fixtures";
 
 // White to move, so the position color is white.
@@ -130,5 +130,66 @@ describe("leakPosition", () => {
   it("reads the color to move from the FEN", () => {
     const black = "4k3/4p3/8/8/8/8/8/4K3 b - - 0 1";
     expect(leakPosition([hanging("a", 12, { fenBefore: black })])?.color).toBe("black");
+  });
+});
+
+// A clean slide: 60 to 47 over 4 quiet moves, still 47 two moves later (fixtures/slides.json).
+const SLIDE_WINS = [60, 57, 54, 50, 47, 47, 47];
+const SLIDE_DROPS = [3, 3, 4, 3, 0, 0, 0];
+
+// One game side's own moves on even plies from `first`.
+const side = (gameId: string, extra: Partial<LeakMove> = {}, first = 20, wins = SLIDE_WINS) =>
+  wins.map((winBefore, i) =>
+    move({ gameId, ply: first + 2 * i, winBefore, drop: SLIDE_DROPS[i] ?? 0, ...extra }),
+  );
+
+const flat = side("x", {}, 20, [50, 50, 50, 50, 50, 50, 50]);
+
+describe("slideLeak", () => {
+  it("counts games with a slide, the games in the sample and the phase", () => {
+    const moves = [
+      ...side("a"),
+      ...side("b", { phase: "endgame" }),
+      ...side("c"),
+      ...flat.map((m) => ({ ...m, gameId: "d" })),
+    ];
+    expect(slideLeak(moves)).toEqual({
+      games: 3,
+      total: 4,
+      phases: { opening: 0, middlegame: 2, endgame: 1 },
+    });
+  });
+
+  it("counts a game once per phase, even with two slides", () => {
+    const moves = [...side("a"), ...side("a", {}, 40), ...side("b")];
+    expect(slideLeak(moves)?.phases).toEqual({ opening: 0, middlegame: 2, endgame: 0 });
+  });
+
+  it("needs slides in at least 2 games", () => {
+    expect(slideLeak([...side("a"), ...side("a", {}, 40)])).toBeUndefined();
+  });
+
+  it("ends a run at a gap in the plies", () => {
+    const gap = (gameId: string) =>
+      side(gameId).map((m, i) => (i >= 3 ? { ...m, ply: m.ply + 2 } : m));
+    expect(slideLeak([...gap("a"), ...gap("b")])).toBeUndefined();
+  });
+
+  it("ends a run at a move without a win chance", () => {
+    const blank = (gameId: string) =>
+      side(gameId).map((m, i) => (i === 2 ? { ...m, winBefore: undefined } : m));
+    expect(slideLeak([...blank("a"), ...blank("b")])).toBeUndefined();
+  });
+});
+
+describe("leakCard with slides", () => {
+  const moves = [...side("a"), ...side("b")];
+
+  it("leaves the slide leak out by default", () => {
+    expect(leakCard(moves)).not.toHaveProperty("slide");
+  });
+
+  it("adds the slide leak when asked", () => {
+    expect(leakCard(moves, { slides: true }).slide).toMatchObject({ games: 2, total: 2 });
   });
 });

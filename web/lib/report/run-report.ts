@@ -64,6 +64,8 @@ export type ReportDeps = {
  */
 export async function runReport(username: string, deps: ReportDeps): Promise<ReportState> {
   const { signal } = deps;
+  // c8: the slow slide leak waits behind a build flag. Only `true` turns it on.
+  const slides = process.env.NEXT_PUBLIC_SLIDES_ENABLED === "true";
   let ended = false;
   const update = (state: ReportState) => {
     if (!ended) deps.onUpdate(state);
@@ -101,7 +103,7 @@ export async function runReport(username: string, deps: ReportDeps): Promise<Rep
     const complete = games.filter((g) => doneCount.get(g.id) === jobCount.get(g.id));
     const ids = new Set(complete.map((g) => g.id));
     const analyses = [...done.values()].filter((a) => ids.has(a.gameId));
-    return buildReport({ username, games: complete, analyses });
+    return buildReport({ username, games: complete, analyses, slides });
   };
 
   try {
@@ -118,7 +120,7 @@ export async function runReport(username: string, deps: ReportDeps): Promise<Rep
         update({ kind: "analyzing", progress, partial });
       },
     });
-    const report = buildReport({ username, games, analyses });
+    const report = buildReport({ username, games, analyses, slides });
     const moves = guestMoves(games, jobs, analyses);
     return end({ kind: "done", report, failedMoves: failed.length, guestMoves: moves });
   } catch {

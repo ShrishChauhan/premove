@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "fens": {
+    "start": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "knightUp": "r1bqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+  },
+  "cases": [
+    {
+      "name": "clean-slide",
+      "note": "60 to 47 over 4 quiet moves, still 47 two moves after the end. The 57 to 47 window merges in.",
+      "wins": [60, 57, 54, 50, 47, 47, 47],
+      "drops": [3, 3, 4, 3, 0, 0, 0],
+      "slides": [
+        {
+          "firstPly": 20,
+          "lastPly": 26,
+          "startWin": 60,
+          "endWin": 47,
+          "net": 13,
+          "worstPly": 24,
+          "worstDrop": 4
+        }
+      ]
+    },
+    {
+      "name": "mistake-breaks-the-run",
+      "note": "The third move drops 12, over the 10-point mistake line.",
+      "wins": [60, 57, 54, 42, 40, 40, 40],
+      "drops": [3, 3, 12, 2, 0, 0, 0],
+      "slides": []
+    },
+    {
+      "name": "material-change",
+      "note": "White is a knight up from the fourth move on, so no window keeps material equal.",
+      "wins": [60, 57, 54, 50, 47, 47, 47],
+      "drops": [3, 3, 4, 3, 0, 0, 0],
+      "fens": ["start", "start", "start", "knightUp", "knightUp", "knightUp", "knightUp"],
+      "slides": []
+    },
+    {
+      "name": "loss-recovers",
+      "note": "47 at the end, back to 58 two moves later. Only 2 points below the start.",
+      "wins": [60, 57, 54, 50, 47, 55, 58],
+      "drops": [3, 3, 4, 3, 0, 0, 0],
+      "slides": []
+    },
+    {
+      "name": "no-moves-to-check-the-hold",
+      "note": "60 to 49 needs two own moves after the end point. The side has only one.",
+      "wins": [60, 58, 56, 54, 49, 49],
+      "drops": [2, 2, 2, 5, 0, 0],
+      "slides": []
+    },
+    {
+      "name": "starts-at-90",
+      "note": "The run starts above 80, outside the undecided band.",
+      "wins": [90, 86, 82, 78, 75, 75, 75],
+      "drops": [4, 4, 4, 3, 0, 0, 0],
+      "slides": []
+    },
+    {
+      "name": "overlapping-windows-merge",
+      "note": "Windows from 70 and from 67 overlap. The group keeps 70 to 55, net 15. The first of the equal drops is the worst move.",
+      "wins": [70, 67, 64, 61, 58, 55, 58, 55, 55],
+      "drops": [3, 3, 3, 3, 3, 0, 3, 0, 0],
+      "slides": [
+        {
+          "firstPly": 20,
+          "lastPly": 28,
+          "startWin": 70,
+          "endWin": 55,
+          "net": 15,
+          "worstPly": 20,
+          "worstDrop": 3
+        }
+      ]
+    },
+    {
+      "name": "fewer-than-three-moves",
+      "note": "Two moves cannot hold a 3-move run.",
+      "wins": [60, 54],
+      "drops": [6, 6],
+      "slides": []
+    }
+  ]
+}

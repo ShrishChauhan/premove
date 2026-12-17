@@ -7,6 +7,7 @@ import type { AnalyzedMove } from "./report-facts";
 import { leakCard } from "./report-leak";
 import type { LeakCard, LeakId, LeakMove } from "./report-leak";
 import type { Game } from "./types";
+import { winChance } from "./win-chance";
 
 /** What the report needs. Pass the analyses done so far for a partial report. */
 export type ReportInput = {
@@ -18,6 +19,8 @@ export type ReportInput = {
   analyses: AnalyzedMove[];
   /** The 3 self-rating answers. Optional. */
   selfRating?: SelfRating;
+  /** Adds the slow slide leak to the leak card. Off by default. */
+  slides?: boolean;
 };
 
 /** What the whole report rests on. */
@@ -56,7 +59,7 @@ export type Report = {
  * @returns The report. Games the user did not play are skipped.
  */
 export function buildReport(input: ReportInput): Report {
-  const { username, analyses, selfRating } = input;
+  const { username, analyses, selfRating, slides } = input;
   const byMove = new Map(analyses.map((a) => [`${a.gameId}:${a.ply}`, a]));
   const played: Game[] = [];
   const moves: LeakMove[] = [];
@@ -73,17 +76,19 @@ export function buildReport(input: ReportInput): Report {
       if (analysis.source === "engine") sample.engineMoves++;
       else sample.lichessMoves++;
       const best = analysis.lines?.[0]?.uci;
+      const white = winChance(analysis.evalBefore, color);
       moves.push({
         ...moveFacts(game, job, analysis),
         fenBefore: job.fenBefore,
         uci: job.uci,
         best,
+        winBefore: color === "white" ? white : 100 - white,
       });
     }
     if (analyzed) sample.games++;
   }
   sample.positions = moves.length;
-  const leak = leakCard(moves);
+  const leak = leakCard(moves, { slides });
   return {
     username,
     sample,

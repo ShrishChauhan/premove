@@ -48,6 +48,20 @@ test.each([
   expect(within(screen.getByTestId("report-leak")).getByText(text)).toBeTruthy();
 });
 
+test("the leak card shows no slide line without the slide leak", () => {
+  render(<ReportCards report={GOLDEN} />);
+  expect(screen.queryByTestId("report-slide")).toBeNull();
+});
+
+test("the leak card adds the slide fact when the report has it", () => {
+  const slide = { games: 4, total: 46, phases: { opening: 0, middlegame: 3, endgame: 1 } };
+  render(<ReportCards report={{ ...GOLDEN, leak: { ...GOLDEN.leak, slide } }} />);
+  expect(within(screen.getByTestId("report-leak")).getByTestId("report-slide").textContent).toBe(
+    "In 4 of your last 46 games your position slipped over several moves with no single big " +
+      "mistake, mostly in the middlegame.",
+  );
+});
+
 test("each rate shows its percent and its count with total", () => {
   render(<ReportCards report={GOLDEN} />);
   const open = screen.getByTestId("rate-open");
