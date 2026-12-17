@@ -165,6 +165,20 @@ Test check and ablations (200 fresh pairs):
 - The filter removes all 7 errors (hanging 4 of 20, saves 3 of 44). Probes add 0.3 facts per pair and cut unclear plans from 17% to 15%. Relations cut them from 22% to 15%.
 - Not yet measured: the LLM's faithfulness on these pairs (G2f2) and the hand audit.
 
+## G2f2: LLM faithfulness on fresh pairs (prompts v8, 2026-12-18)
+- Run: `coach_eval run --split test --pairs v3 --arms plan`, five daily Groq budgets, then `score`. MLflow run 5a90a8cc.
+- Models: qwen3.8-27b writes, gpt-oss-120b judges. Invalid judge JSON 0.0%.
+
+| Arm | Claim error | 95% interval | Verifiable claims per answer | Unverifiable | Reason error |
+|---|---|---|---|---|---|
+| Template | 1.7% | 1.0% to 2.4% | 6.83 | 15.2% | 2.9% |
+| Plan | 2.9% | 1.9% to 4.1% | 4.64 | 10.6% | 1.8% |
+
+- G2f gate (2% or under): template passes, plan fails.
+- G2d3: the intervals overlap and the plan gives fewer unverifiable claims, so the rule allows a switch. The API coach keeps the template, because the plan misses the 2% gate.
+- Plan theme error is 50% on few theme claims. The plan fallback rate is 0.5%.
+- Still open: the hand audit of 50 answers.
+
 ## Puzzle themes (G6b)
 - Question: can Lichess puzzle themes (CC0) be the second key for our relation facts? Plan: `plans/g6b-puzzle-themes.md`.
 - Sample: 2,000 train-split puzzles. Six theme kinds times four rating bands, 75 each, plus 200 with no rule. Seed 7. 722 have 1,000 plays or more.
