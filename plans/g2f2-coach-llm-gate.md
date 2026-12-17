@@ -1,6 +1,6 @@
 # Plan: G2f2, the LLM gate on fresh pairs (template and plan arms)
 
-- Status: running (daily Groq budget). Started 2026-12-12.
+- Status: done 2026-12-18. Template 1.7% (1.0% to 2.4%), plan 2.9% (1.9% to 4.1%). G2d3: keep the template. Results are on the coach-eval card.
 - Session: G2f2 (Phase G). Replaces the rest of the G2d2 run. G2f1 (#178) is merged.
 - Branch: none for the run. Results go on the card in a later PR, with G2d3.
 
