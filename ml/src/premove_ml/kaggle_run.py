@@ -2,7 +2,8 @@
 
 Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
-the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity.
+the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
+runs the H6 sibling keys against embeddings.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -29,7 +30,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from premove_ml import dump_extract, eval_traces, human_optimal, maia_onnx, theme_features
+from premove_ml import (
+    dump_extract,
+    eval_traces,
+    human_optimal,
+    maia_onnx,
+    sibling_embeddings,
+    theme_features,
+)
 from premove_ml.features import FEATURES_VERSION
 from premove_ml.paths import DATA_DIR, ML_ROOT, MLRUNS_DIR
 from premove_ml.theme_features import _code_state
@@ -48,6 +56,9 @@ HUMAN_DATASET = "premove-human-optimal-v1"
 
 TRACES_DATASET = "premove-eval-traces-v1"
 """Private dataset with the H5 input file from `eval_traces --build`."""
+
+SIBLINGS_DATASET = "premove-sibling-embeddings-v1"
+"""Private dataset with the H6 input file from `sibling_embeddings --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -152,6 +163,21 @@ JOBS = {
         # onnxscript serves the dynamo exporter if the TorchScript one fails.
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm", "onnxscript"),
     ),
+    "siblings": Job(
+        kernel="premove-sibling-embeddings",
+        module="premove_ml.sibling_embeddings",
+        out="siblings",
+        fetch_glob=f"sibling-embeddings-{sibling_embeddings.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=sibling_embeddings.log_manifest,
+        datasets=(SIBLINGS_DATASET,),
+        inputs={"--puzzles": sibling_embeddings.PUZZLES_FILE},
+        no_deps=("maia2==0.11.0",),
+        # huggingface_hub and safetensors fetch and load the ChessLM weights.
+        requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm")
+        + ("huggingface_hub", "safetensors"),
+    ),
 }
 
 
@@ -249,10 +275,11 @@ def data(user: str, job: str = "theme") -> None:
     """Upload a job's input files once, as a private dataset.
 
     The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
-    three files from `human_optimal --build`. The traces job uploads `eval_traces --build`.
+    three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
+    siblings job uploads `sibling_embeddings --build`.
     """
-    if job not in ("theme", "human", "traces"):
-        raise KaggleError("data works with --job theme, human or traces.")
+    if job not in ("theme", "human", "traces", "siblings"):
+        raise KaggleError("data works with --job theme, human, traces or siblings.")
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -264,6 +291,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "traces":
         slug, source = TRACES_DATASET, DATA_DIR / "traces" / "inputs-v1"
         names = (eval_traces.POSITIONS_FILE,)
+    elif job == "siblings":
+        slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v1"
+        names = (sibling_embeddings.PUZZLES_FILE,)
     else:
         hm = human_optimal
         slug, source = HUMAN_DATASET, DATA_DIR / "human" / "inputs-v1"

@@ -425,3 +425,38 @@ def test_push_maia_reuses_the_h4_dataset(data: Path, setup: Callable[..., FakeSh
     assert job["args"] == ["--limit", "200"]
     meta = kernel_metadata(USER, "maia")
     assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-human-optimal-v1"]
+
+
+# The sibling embeddings job (H6)
+
+
+def test_push_siblings_installs_maia_and_the_chesslm_loader(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "siblings", "--user", USER, "--limit", "500"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.sibling_embeddings"
+    assert job["inputs"] == {"--puzzles": "h6-puzzles.parquet"}
+    assert job["no_deps"] == ["maia2==0.11.0"]
+    assert {"huggingface_hub", "safetensors"} <= set(job["requirements"])
+    assert job["args"] == ["--limit", "500"]
+    meta = kernel_metadata(USER, "siblings")
+    assert meta["dataset_sources"] == [
+        f"{USER}/{CODE_DATASET}",
+        f"{USER}/premove-sibling-embeddings-v1",
+    ]
+
+
+def test_data_siblings_stages_the_input_file(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["data", "--job", "siblings", "--user", USER]) == 1
+    inputs = data / "siblings" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "h6-puzzles.parquet").write_bytes(b"parquet")
+    assert main(["data", "--job", "siblings", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-sibling-embeddings-v1"
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "dataset-metadata.json",
+        "h6-puzzles.parquet",
+    ]
