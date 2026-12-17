@@ -9,6 +9,7 @@ import { Refutation } from "@/app/session/refutation";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
 import { ghostLine, ghostPiece } from "@/lib/session/ghost";
+import { findHumanHint } from "@/lib/session/human-hint";
 import { toSan } from "@/lib/session/line";
 import {
   attemptResult,
@@ -137,6 +138,19 @@ export function ItemPlayer(props: ItemPlayerProps) {
       live = false;
     };
   }, [engine, fen, checkingUci, attempt]);
+
+  // Row G12: the human arm looks for a human-optimal move once the item search is in. The
+  // first hint step uses it only if it is ready by then.
+  const askHuman = item.hint_arm === "human" && state.mode === "own" && lines.length > 0;
+  useEffect(() => {
+    if (!askHuman) return;
+    let live = true;
+    const input = { fen: startFen, elo: item.hint_elo, best: lines[0], engine };
+    findHumanHint(input).then((hint) => live && dispatch({ type: "human-hint", hint }));
+    return () => {
+      live = false;
+    };
+  }, [askHuman, engine, startFen, item.hint_elo, lines]);
 
   // The D5 check after the solve and the G4 check before the first try share one build.
   const building = phase.name === "why-pending" || phase.name === "reason-pending";

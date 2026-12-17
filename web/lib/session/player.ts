@@ -3,7 +3,8 @@ import { criticality, type Eval, type Line } from "@premove/chess-core";
 import { Chess } from "chess.js";
 
 import { blunderChoices, type Choice } from "@/lib/session/choices";
-import { hint1, hint2, hint3, hintSquares } from "@/lib/session/hints";
+import { hint1, hint2, hint3, hintSquares, humanHint3 } from "@/lib/session/hints";
+import type { HumanHint } from "@/lib/session/human-hint";
 import { isOwnGameCorrect } from "@/lib/session/judge";
 import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
@@ -15,6 +16,8 @@ type TodayItem = components["schemas"]["TodayItem"];
 export type Confidence = components["schemas"]["Confidence"];
 /** The why check result sent with the attempt (row G4). */
 export type WhySent = components["schemas"]["WhySent"];
+/** Row G12: the hint source sent with the attempt. */
+export type HumanHintSent = components["schemas"]["HumanHintSent"];
 
 /** The item search: MultiPV lines in the item position, best first. */
 export type ItemSearch = {
@@ -91,6 +94,12 @@ export type PlayerState = {
   confidence?: Confidence | null;
   /** Row G4: the check built before the first try, and the on-arm pick. */
   reason?: { check: WhyCheck; picked?: Fact };
+  /** Row G12, human arm: the human hint search result, once it arrives. */
+  human?: HumanHint;
+  /** Row G12: the hint source, fixed when the first hint step appears. */
+  hintSource?: HumanHintSent;
+  /** Row G12: the human move the whole ladder points at, when the source is human. */
+  hintMove?: string;
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -109,7 +118,9 @@ export type PlayerAction =
   | { type: "answer"; fact: Fact }
   | { type: "next" }
   /** D20: "Play, sure" or "Play, guessing", before the first try. A second tap clears it. */
-  | { type: "confidence"; value: Confidence };
+  | { type: "confidence"; value: Confidence }
+  /** Row G12: the human hint search result. Taken in any phase, once. */
+  | { type: "human-hint"; hint: HumanHint };
 
 /** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
 export type AttemptResult = {
@@ -124,6 +135,8 @@ export type AttemptResult = {
   confidence?: Confidence;
   /** Row G4: set when a why check was built before the first try. */
   why_check?: WhySent;
+  /** Row G12: set on own-game items with a hint arm. */
+  human_hint?: HumanHintSent;
 };
 
 const MAX_HINTS = 3;
@@ -341,6 +354,24 @@ function onPick(state: PlayerState, phase: Choose, uci: string): PlayerState {
  * @returns The next state.
  */
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
+  if (action.type === "human-hint") return state.human ? state : { ...state, human: action.hint };
+  return withHintSource(state, step(state, action));
+}
+
+// Row G12: the first hint step fixes the source for the whole ladder. The human arm uses the
+// human move only when it is ready then. A late answer keeps the engine hint.
+function withHintSource(prev: PlayerState, next: PlayerState): PlayerState {
+  const arm = next.item.hint_arm;
+  if (!arm || next.mode !== "own" || prev.hintsUsed > 0 || next.hintsUsed === 0) return next;
+  if (arm === "engine") return { ...next, hintSource: { source: "engine", fallback: null } };
+  const human = next.human ?? { status: "fallback", reason: "slow" };
+  if (human.status === "ok") {
+    return { ...next, hintMove: human.uci, hintSource: { source: "human", fallback: null } };
+  }
+  return { ...next, hintSource: { source: "engine", fallback: human.reason } };
+}
+
+function step(state: PlayerState, action: PlayerAction): PlayerState {
   const { phase } = state;
   if (action.type === "confidence") {
     if (!canSetConfidence(state)) return state;
@@ -409,10 +440,12 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
  * @returns Hint 1, 2 or 3 for the current position, or undefined before any hint.
  */
 export function hintText(state: PlayerState): string | undefined {
-  const { fen, target, hintsUsed } = state;
+  const { fen, hintsUsed, hintMove } = state;
+  const target = hintMove ?? state.target;
   if (!target || hintsUsed === 0) return undefined;
   if (hintsUsed === 1) return hint1(fen, target, threatHere(state));
-  return hintsUsed === 2 ? hint2(fen, target, threatHere(state)) : hint3(fen, state.targetPv);
+  if (hintsUsed === 2) return hint2(fen, target, threatHere(state));
+  return hintMove ? humanHint3(fen, hintMove) : hint3(fen, state.targetPv);
 }
 
 /**
@@ -422,7 +455,8 @@ export function hintText(state: PlayerState): string | undefined {
  * @returns The marked squares, empty before step 2.
  */
 export function markedSquares(state: PlayerState): string[] {
-  return state.target ? hintSquares(state.target, state.hintsUsed, threatHere(state)) : [];
+  const target = state.hintMove ?? state.target;
+  return target ? hintSquares(target, state.hintsUsed, threatHere(state)) : [];
 }
 
 // The threat search result, only when it belongs to the current position.
@@ -447,6 +481,10 @@ export function attemptResult(state: PlayerState): AttemptResult {
     punishments_found: punishmentsFound,
     ...(state.confidence && { confidence: state.confidence }),
     ...(state.reason && { why_check: whySent(state.reason) }),
+    ...(state.item.hint_arm &&
+      state.mode === "own" && {
+        human_hint: state.hintSource ?? { source: null, fallback: null },
+      }),
   };
 }
 

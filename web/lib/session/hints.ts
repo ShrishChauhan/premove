@@ -1,6 +1,6 @@
 import { Chess, type PieceSymbol, type Square } from "chess.js";
 
-import { numberedLine } from "@/lib/session/line";
+import { numberedLine, toSan } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
 import { playUci } from "@/lib/session/position";
 
@@ -87,4 +87,17 @@ export function hintSquares(bestUci: string, step: number, threat?: Threat): str
  */
 export function hint3(fen: string, pv: readonly string[]): string {
   return `The engine plays ${numberedLine(fen, pv)}.`;
+}
+
+/**
+ * Builds hint 3 of the G12 human source: the human-optimal move, with no engine line.
+ *
+ * @param fen - The item position.
+ * @param uci - The move Maia-2 proposed and Stockfish confirmed within 50 cp.
+ * @returns For example "Players near your rating find Nf3. It stays within half a pawn of the
+ *   best move.".
+ */
+export function humanHint3(fen: string, uci: string): string {
+  const [san] = toSan(fen, [uci]);
+  return `Players near your rating find ${san ?? uci}. It stays within half a pawn of the best move.`;
 }

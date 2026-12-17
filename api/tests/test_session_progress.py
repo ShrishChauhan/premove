@@ -13,8 +13,10 @@ from test_games import account_of, add_game, upload_body
 from test_sessions_today import NOW, age_session, ready_user
 
 from premove.sessions.ghost import ghost_arm, ghost_props
+from premove.sessions.human_hint import hint_arm, hint_props
 from premove.sessions.punish import punish_arm, punish_props
 from premove.sessions.router import utc_now
+from premove.sessions.schemas import AttemptBody
 
 pytestmark = pytest.mark.anyio
 
@@ -576,6 +578,63 @@ async def test_a_cached_today_still_carries_the_arm(
     cached = (await api.get("/sessions/today")).json()["items"]
 
     assert cached[0]["punish_arm"] == punish_arm(user_id, UUID(first[0]["item_id"]))
+
+
+# Human-optimal hint (G12)
+
+
+async def hint_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text("SELECT props FROM events WHERE user_id = :id AND name = 'human_hint'"),
+        {"id": user_id},
+    )
+    return [row.props for row in result]
+
+
+async def test_an_own_game_attempt_with_a_hint_source_logs_the_server_arm(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    sent = {"source": "engine", "fallback": "off"}
+    body = attempt(items[0], correct=False, hints_used=1, human_hint=sent)
+
+    assert (await api.post(f"/sessions/{session_id}/attempts", json=body)).status_code == 201
+
+    arm = hint_arm(user_id, UUID(items[0]))
+    expected = hint_props(arm, UUID(session_id), AttemptBody.model_validate(body))
+    assert await hint_events(db, user_id) == [expected]
+
+
+async def test_no_hint_source_or_a_puzzle_logs_no_hint_event(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    sent = {"source": None, "fallback": None}
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0]))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[1], human_hint=sent))
+
+    assert await hint_events(db, user_id) == []
+
+
+async def test_today_gives_own_game_items_their_hint_arm_and_the_human_arm_a_rating(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    first = (await api.get("/sessions/today")).json()["items"]
+    await make_own_game(db, user_id, first[0]["item_id"])
+    today_cache.entries.clear()
+
+    items = (await api.get("/sessions/today")).json()["items"]
+
+    arm = hint_arm(user_id, UUID(items[0]["item_id"]))
+    assert items[0]["hint_arm"] == arm
+    assert isinstance(items[0]["hint_elo"], int) == (arm == "human")
+    assert {(item["hint_arm"], item["hint_elo"]) for item in items[1:]} == {(None, None)}
 
 
 # Ghost of your past move (D11)

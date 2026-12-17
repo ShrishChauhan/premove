@@ -15,6 +15,7 @@ from premove.db.session import Db
 from premove.sessions import how_sure
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.ghost import with_ghosts
+from premove.sessions.human_hint import needs_rating, with_hint
 from premove.sessions.loss_review import review_arm
 from premove.sessions.loss_review_store import own_loss
 from premove.sessions.progress import (
@@ -44,6 +45,7 @@ from premove.sessions.schemas import (
 )
 from premove.sessions.store import (
     calibration,
+    current_rating,
     first_event_day,
     first_how_sure_day,
     met_keys,
@@ -90,7 +92,8 @@ async def get_today(
     their D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on
     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
-    the D23 worked example. The G4 why arm comes last, so worked items get none.
+    the D23 worked example. The G4 why arm comes after it, so worked items get none. The G12
+    hint arm comes last, with the user's rating on human-arm items.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
@@ -110,10 +113,11 @@ async def get_today(
 
 
 async def _with_extras(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
-    """The daily session with its D20 arm, D21 quiz, D23 example, D17 rule and G4 fields."""
+    """The daily session with its D20 arm, D21 quiz, D23 example, D17 rule, G4 and G12 fields."""
     session = await _with_names(db, await _with_how_sure(db, session, user_id), user_id)
     session = await _with_rules(db, user_id, await _with_worked(db, session, user_id))
-    return with_why(session, user_id)
+    rating = await current_rating(db, user_id) if needs_rating(session, user_id) else None
+    return with_hint(with_why(session, user_id), user_id, rating)
 
 
 async def _with_worked(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:
