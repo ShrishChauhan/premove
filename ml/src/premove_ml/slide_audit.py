@@ -22,7 +22,7 @@ import chess.engine
 
 from premove_chess import Cp, Eval, Mate
 from premove_chess.slides import OwnMove, Slide, find_slides
-from premove_chess.win_chance import win_chance
+from premove_chess.win_chance import side_to_move, win_chance
 from premove_ml.blunder_labels import LabelsError, move_drop
 from premove_ml.think_lines import ENGINE_JS, open_engine
 
@@ -53,7 +53,7 @@ def own_moves(rows: Sequence[Row]) -> list[OwnMove] | None:
     """One side's rows, in ply order, as own moves. None when a ply is missing or unscored."""
     out: list[OwnMove] = []
     for row in rows:
-        _, ply, fen, uci, mover, _, bcp, bmate, acp, amate = row
+        _, ply, fen, uci, _, _, bcp, bmate, acp, amate = row
         before = _eval(bcp, bmate)
         if before is None or (out and ply != out[-1].ply + 2):
             return None
@@ -61,7 +61,9 @@ def own_moves(rows: Sequence[Row]) -> list[OwnMove] | None:
             drop = move_drop(fen, uci, bcp, bmate, acp, amate)
         except LabelsError:
             return None
-        white = win_chance(before, "white" if mover == "white" else "black")
+        # The FEN gives the mover. The dump's `mover` column holds "w" or "b".
+        mover = side_to_move(fen)
+        white = win_chance(before, mover)
         out.append(OwnMove(ply, fen, white if mover == "white" else 100 - white, drop))
     return out
 

@@ -13,13 +13,13 @@ def game(gid: str, cps: list[int], white_elo: int = 1250, black_elo: int = 1650)
     rows: list[Row] = []
     for i, cp in enumerate(cps):
         nxt = cps[i + 1] if i + 1 < len(cps) else cp
-        rows.append((gid, 20 + 2 * i, START, "g1f3", "white", white_elo, cp, None, nxt, None))
-        rows.append((gid, 21 + 2 * i, BLACK, "g8f6", "black", black_elo, nxt, None, nxt, None))
+        rows.append((gid, 20 + 2 * i, START, "g1f3", "w", white_elo, cp, None, nxt, None))
+        rows.append((gid, 21 + 2 * i, BLACK, "g8f6", "b", black_elo, nxt, None, nxt, None))
     return rows
 
 
 def test_own_moves_hold_the_mover_win_chance() -> None:
-    moves = own_moves([r for r in game("a", SLIDE_CP) if r[4] == "white"])
+    moves = own_moves([r for r in game("a", SLIDE_CP) if r[4] == "w"])
 
     assert moves is not None
     assert [m.ply for m in moves] == [20, 22, 24, 26, 28, 30, 32]
@@ -27,12 +27,12 @@ def test_own_moves_hold_the_mover_win_chance() -> None:
 
 
 def test_a_missing_ply_drops_the_side() -> None:
-    rows = [r for r in game("a", SLIDE_CP) if r[4] == "white"]
+    rows = [r for r in game("a", SLIDE_CP) if r[4] == "w"]
     assert own_moves(rows[:2] + rows[3:]) is None
 
 
 def test_an_unscored_move_drops_the_side() -> None:
-    rows = [r for r in game("a", SLIDE_CP) if r[4] == "white"]
+    rows = [r for r in game("a", SLIDE_CP) if r[4] == "w"]
     rows[2] = (*rows[2][:6], None, None, *rows[2][8:])
     assert own_moves(rows) is None
 
@@ -52,3 +52,17 @@ def test_pick_keeps_one_slide_per_game() -> None:
 
     assert sorted(g for g, _ in picked) == ["a", "b"]
     assert all(s.net >= 10 for _, s in picked)
+
+
+def test_a_black_slide_uses_the_black_win_chance() -> None:
+    # White's eval rises before each Black move, so Black's win chance falls.
+    cps = [-cp for cp in SLIDE_CP]
+    rows: list[Row] = [
+        ("a", 21 + 2 * i, BLACK, "g8f6", "b", 1250, cp, None, cp, None) for i, cp in enumerate(cps)
+    ]
+
+    moves = sides(rows, 1200, 1300)["a"][0]
+
+    assert moves[0].win > 60
+    assert moves[-1].win < 50
+    assert [g for g, _ in pick(sides(rows, 1200, 1300))] == ["a"]
