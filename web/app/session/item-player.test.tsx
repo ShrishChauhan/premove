@@ -43,6 +43,7 @@ function fakeEngine(lines: Line[] = START_LINES, threat?: Threat) {
     searchThreat: vi.fn(async () => threat),
     searchAfter: vi.fn(async () => [line(cp(-200), ["e7e5"])]),
     threatAfter: vi.fn(async () => undefined),
+    searchDeep: vi.fn(async () => []),
     timings: [],
   };
   return engine;

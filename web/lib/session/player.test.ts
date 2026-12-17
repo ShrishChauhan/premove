@@ -784,3 +784,39 @@ describe("human-optimal hint (G12)", () => {
     expect(state.hintMove).toBe("d2d4");
   });
 });
+
+describe("two futures (c9 PR D)", () => {
+  const GHOST = { uci: "d2d4", played_at: "2026-12-02T18:30:00Z" };
+  const TOP3 = [line(cp(30), ["e2e4"]), line(cp(25), ["d2d4"]), line(cp(0), ["g1f3"])];
+  const NEXT: PlayerAction = { type: "next" };
+  const on = (fields: Partial<TodayItem>, lines: Line[]) =>
+    run(initPlayer(item(fields), false, true), searched(lines));
+
+  it("shows the futures after a which-blunder pick, then ends on Next", () => {
+    const blunder = { kind: "which_blunder" as const, solution_uci: ["g1f3"] };
+    let state = run(on(blunder, TOP3), { type: "pick", uci: "g1f3" });
+    expect(state.phase).toEqual({ name: "futures", played: "g1f3" });
+    state = run(state, NEXT);
+    expect(state.phase).toEqual({ name: "done" });
+  });
+
+  it("comes after the ghost, and after a wrong move", () => {
+    const state = run(on({ ghost: GHOST }, START_LINES), move("e2e4"));
+    expect(state.phase).toEqual({ name: "ghost" });
+    expect(run(state, NEXT).phase).toEqual({ name: "futures", played: "d2d4" });
+    const wrong = run(
+      on({ ghost: GHOST }, START_LINES),
+      move("f2f3"),
+      after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]),
+      { type: "retry" },
+      move("e2e4"),
+    );
+    expect(wrong.phase).toEqual({ name: "futures", played: "d2d4" });
+  });
+
+  it("never shows without the flag, a game move, or an answer", () => {
+    expect(run(playing({ ghost: GHOST }, START_LINES), move("e2e4"), NEXT).phase.name).toBe("done");
+    expect(run(on({ ghost: null }, START_LINES), move("e2e4")).phase.name).toBe("done");
+    expect(run(on({ ghost: GHOST }, START_LINES), { type: "skip" }).phase.name).toBe("done");
+  });
+});

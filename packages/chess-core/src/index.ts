@@ -124,6 +124,8 @@ export { MIN_SAMPLE, criticalityRates, rate } from "./report-rates";
 export type { CriticalityRates, Rate } from "./report-rates";
 export { findSlides, material } from "./slides";
 export type { OwnMove, Slide } from "./slides";
+export { FUTURE_PLIES, twoFutures } from "./two-futures";
+export type { Future, TwoFutures, TwoFuturesInput } from "./two-futures";
 export { moverDrop, winChance } from "./win-chance";
 export type {
   Color,

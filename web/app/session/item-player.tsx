@@ -6,6 +6,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { Board } from "@/app/session/board";
 import { Refutation } from "@/app/session/refutation";
+import { TwoFuturesStep } from "@/app/session/two-futures";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
 import { ghostLine, ghostPiece } from "@/lib/session/ghost";
@@ -82,7 +83,9 @@ const TIMED = [...SKIPPABLE, "reason"];
  */
 export function ItemPlayer(props: ItemPlayerProps) {
   const { item, engine, onDone, howSure = false } = props;
-  const [state, dispatch] = useReducer(playerReducer, item, (i) => initPlayer(i, howSure));
+  // c9 PR D: build-time flag. Only true turns the two-futures step on.
+  const futures = process.env.NEXT_PUBLIC_TWO_FUTURES_ENABLED === "true";
+  const [state, dispatch] = useReducer(playerReducer, item, (i) => initPlayer(i, howSure, futures));
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { phase, fen, startFen, lines } = state;
@@ -221,7 +224,14 @@ export function ItemPlayer(props: ItemPlayerProps) {
           </button>
         </div>
       )}
-      {phase.name === "refutation" ? (
+      {phase.name === "futures" ? (
+        <TwoFuturesStep
+          fen={startFen}
+          played={phase.played}
+          engine={engine}
+          onDone={() => dispatch({ type: "next" })}
+        />
+      ) : phase.name === "refutation" ? (
         <Refutation
           key={state.wrongTries}
           fen={phase.fen}

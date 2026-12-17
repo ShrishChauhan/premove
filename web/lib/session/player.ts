@@ -52,6 +52,8 @@ export type Phase =
   | { name: "reason"; check: WhyCheck }
   /** Design row D11: the game move shows as a ghost after a correct own-game solve. */
   | { name: "ghost" }
+  /** c9 PR D: the game move line and the engine line, after the answer. */
+  | { name: "futures"; played: string }
   | { name: "done" };
 
 /** One item in play. */
@@ -102,6 +104,8 @@ export type PlayerState = {
   hintSource?: HumanHintSent;
   /** Row G12: the human move the whole ladder points at, when the source is human. */
   hintMove?: string;
+  /** c9 PR D: the user's game move, set only with the two-futures flag on. */
+  gameMove?: string;
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -151,9 +155,10 @@ const DONE: Phase = { name: "done" };
  *
  * @param item - The item from today's session.
  * @param howSure - True in the D20 sure arm. Which-blunder picks get no confidence.
+ * @param futures - True with the two-futures flag on. Items with a game move end in `futures`.
  * @returns The state before any move.
  */
-export function initPlayer(item: TodayItem, howSure = false): PlayerState {
+export function initPlayer(item: TodayItem, howSure = false, futures = false): PlayerState {
   const fen = toFen(item.epd);
   const mode: Mode =
     item.kind === "puzzle" ? "puzzle" : item.kind === "which_blunder" ? "pick" : "own";
@@ -173,7 +178,20 @@ export function initPlayer(item: TodayItem, howSure = false): PlayerState {
     skipped: false,
     dropped: false,
     ...(howSure && mode !== "pick" && { confidence: null }),
+    ...(futures && { gameMove: gameMove(item) }),
   };
+}
+
+// c9 PR D: the user's game move. Only which-blunder items and ghost-arm items carry it.
+function gameMove(item: TodayItem): string | undefined {
+  if (item.kind === "which_blunder") return item.solution_uci[0];
+  return item.ghost?.uci;
+}
+
+// The end of an answered item: the two futures when there is a game move, else done.
+function end(state: PlayerState): PlayerState {
+  const played = state.gameMove;
+  return { ...state, phase: played ? { name: "futures", played } : DONE };
 }
 
 // The line for hint 3: the search line that starts with the target, else the target alone.
@@ -218,7 +236,7 @@ function finish(state: PlayerState): PlayerState {
     state.item.ghost != null &&
     state.played !== undefined &&
     attemptResult(state).correct;
-  return { ...state, phase: ghost ? { name: "ghost" } : DONE };
+  return ghost ? { ...state, phase: { name: "ghost" } } : end(state);
 }
 
 // G4: an item with an arm builds the why check at the start, before the board takes moves.
@@ -434,6 +452,8 @@ function step(state: PlayerState, action: PlayerAction): PlayerState {
     case "why":
       return action.type === "answer" ? finish(state) : state;
     case "ghost":
+      return action.type === "next" ? end(state) : state;
+    case "futures":
       return action.type === "next" ? { ...state, phase: DONE } : state;
     case "done":
       return state;

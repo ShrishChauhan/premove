@@ -11,8 +11,11 @@ export const ITEM_LIMIT: SearchLimit = { nodes: 100_000 };
 /** MultiPV of the item search. Which blunder needs the top 3 moves. */
 export const ITEM_LINES = 3;
 
+/** The depth of the two-futures searches (c9 PR D). */
+export const DEEP_LIMIT: SearchLimit = { depth: 12 };
+
 /** What one search was for. */
-export type SearchKind = "item" | "threat" | "after" | "threat-after";
+export type SearchKind = "item" | "threat" | "after" | "threat-after" | "deep";
 
 /** The engine time of one search, for the lab page. */
 export type Timing = { kind: SearchKind; ms: number };
@@ -27,6 +30,8 @@ export type ItemEngine = {
   searchAfter: (fen: string, uci: string) => Promise<Line[]>;
   /** The threat after the first two plies of `best`, for the why check. */
   threatAfter: (fen: string, best: Line) => Promise<Threat | undefined>;
+  /** `multiPv` lines in `fen` at depth 12, best first, for the two-futures step. */
+  searchDeep: (fen: string, multiPv: number) => Promise<Line[]>;
   /** One entry per engine search, in run order. */
   timings: Timing[];
 };
@@ -48,9 +53,14 @@ export function itemEngine(engine: Engine): ItemEngine {
   const timings: Timing[] = [];
   let tail: Promise<unknown> = Promise.resolve();
 
-  const analyze = (kind: SearchKind, fen: string, multiPv: number): Promise<Line[]> => {
+  const analyze = (
+    kind: SearchKind,
+    fen: string,
+    multiPv: number,
+    limit = ITEM_LIMIT,
+  ): Promise<Line[]> => {
     const run = tail.then(async () => {
-      const search = await engine.analyze(fen, ITEM_LIMIT, multiPv);
+      const search = await engine.analyze(fen, limit, multiPv);
       timings.push({ kind, ms: search.ms });
       return search.lines;
     });
@@ -71,6 +81,7 @@ export function itemEngine(engine: Engine): ItemEngine {
   const threats = new Map<string, Promise<Threat | undefined>>();
   const afters = new Map<string, Promise<Line[]>>();
   const threatsAfter = new Map<string, Promise<Threat | undefined>>();
+  const deeps = new Map<string, Promise<Line[]>>();
 
   const searchItem = (fen: string) => memo(items, fen, () => analyze("item", fen, ITEM_LINES));
 
@@ -109,5 +120,8 @@ export function itemEngine(engine: Engine): ItemEngine {
     return memo(threatsAfter, after, () => nullSearch("threat-after", after, best));
   };
 
-  return { searchItem, searchThreat, searchAfter, threatAfter, timings };
+  const searchDeep = (fen: string, multiPv: number) =>
+    memo(deeps, `${fen}|${multiPv}`, () => analyze("deep", fen, multiPv, DEEP_LIMIT));
+
+  return { searchItem, searchThreat, searchAfter, threatAfter, searchDeep, timings };
 }

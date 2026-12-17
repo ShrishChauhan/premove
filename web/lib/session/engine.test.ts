@@ -3,7 +3,7 @@ import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
 import type { Engine, SearchLimit } from "@/lib/engine/pool";
-import { ITEM_LIMIT, ITEM_LINES, itemEngine } from "@/lib/session/engine";
+import { DEEP_LIMIT, ITEM_LIMIT, ITEM_LINES, itemEngine } from "@/lib/session/engine";
 
 const cp = (value: number): Eval => ({ kind: "cp", cp: value });
 const mate = (value: number): Eval => ({ kind: "mate", mate: value });
@@ -135,6 +135,20 @@ describe("itemEngine", () => {
       "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR",
       "b",
     ]);
+  });
+
+  it("keeps one depth 12 search per position and MultiPV", async () => {
+    const fake = fakeEngine();
+    const items = itemEngine(fake.engine);
+    const [a, b] = await Promise.all([items.searchDeep(START, 2), items.searchDeep(START, 2)]);
+    expect(a).toBe(b);
+    await items.searchDeep(START, 1);
+    expect(fake.calls).toEqual([
+      { fen: START, limit: DEEP_LIMIT, multiPv: 2 },
+      { fen: START, limit: DEEP_LIMIT, multiPv: 1 },
+    ]);
+    expect(DEEP_LIMIT).toEqual({ depth: 12 });
+    expect(items.timings.map((t) => t.kind)).toEqual(["deep", "deep"]);
   });
 
   it("records the time of each search", async () => {
