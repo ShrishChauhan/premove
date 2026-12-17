@@ -14,7 +14,7 @@
 
 ## What exists
 - D25 `GET /focus/column` builds the Monday column and logs one `monday_column` event per local Monday, in both arms. Its `watch` line names one idea to watch.
-- H2 counts implicit attempts in real games (`premove_ml.implicit_attempts`): the opponent's move lost 10 points or more, the position is critical, the tagger finds the theme on the best line, and the move found it when it lost under 5 points.
+- H2 counts implicit attempts in real games (`premove_ml.implicit_attempts`). The opponent's move lost 10 points or more, and the position is critical. The tagger finds the theme on the best line. The move found it when it lost under 5 points.
 - `move_analysis` holds every ply with its classification, tags (`criticality:critical`) and the first engine line.
 - `concepts.store.rated_games` reads the rated flag. D9, D22 and D25 count rated games only.
 - `sessions.status = 'completed'` marks a completed session. Daily rows have no guest upload and no card key.
