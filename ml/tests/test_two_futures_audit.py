@@ -1,4 +1,4 @@
-"""c9 PR C two-futures audit: lines from a fake engine and the row shape."""
+"""c9 PR C two-futures audit, round 2: lines from a fake engine and the row shape."""
 
 from typing import Any, cast
 
@@ -42,4 +42,5 @@ def test_read_skips_the_played_move_as_the_best_future() -> None:
     assert (out["played"], out["best"]) == ("Kd1", "Kd2")
     assert (out["plies"], out["reason"], out["gap"]) == (6, "end", 0.0)
     assert out["best_wins"] == [50.0] * 6
+    assert (out["best_win"], out["played_win"]) == (50.0, 50.0)
     assert out["best_only"] == out["played_threats"] == []

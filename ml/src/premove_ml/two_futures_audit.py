@@ -2,11 +2,11 @@
 
 Slides come from dump games as in `slide_audit`, on a fresh bucket and seed. From each
 slide's worst own move the engine plays the best line and the played line, 6 plies each, at
-depth 12. Every board along both lines gets a depth 1 eval for the visible gap. The reveal
-itself is `premove_chess.two_futures.reveal`. See `plans/c9c-two-futures.md`.
+depth 12. Every board along both lines gets a depth 12 eval, reported and never used to stop.
+The reveal itself is `premove_chess.two_futures.reveal`. See `plans/c9c-two-futures.md`.
 
 Run: `uv run --package premove-ml python -m premove_ml.two_futures_audit --dump <positions-v2>
---engine <stockfish-19-lite-single.js> --out <ml/data/two-futures-v1> --limit 30`.
+--engine <stockfish-19-lite-single.js> --out <ml/data/two-futures-v2> --limit 30`.
 """
 
 import argparse
@@ -28,20 +28,19 @@ from premove_ml.slide_audit import BANDS, Row, _load, pick, sides
 from premove_ml.think_lines import ENGINE_JS, open_engine
 
 DEPTH = 12
-SHALLOW = 1
-SEED = 14
-BUCKET = 14
-"""Game hash bucket. Buckets 6 to 13 went to the G6, c8 and c9 rounds."""
+SEED = 15
+BUCKET = 15
+"""Game hash bucket. Buckets 6 to 14 and 20 went to the G6, c8 and c9 rounds."""
 WORKERS = 2
 
 
 def _win(board: chess.Board, engine: chess.engine.SimpleEngine, color: chess.Color) -> float:
-    """`color`'s win chance at depth 1. A finished game scores 0, 50 or 100."""
+    """`color`'s win chance at depth 12. A finished game scores 0, 50 or 100."""
     if board.is_checkmate():
         return 0.0 if board.turn == color else 100.0
     if board.is_game_over():
         return 50.0
-    info = engine.analyse(board, chess.engine.Limit(depth=SHALLOW), game=object())
+    info = engine.analyse(board, chess.engine.Limit(depth=DEPTH), game=object())
     score = info["score"].pov(color)
     if score.is_mate():
         return 100.0 if (score.mate() or 0) > 0 else 0.0
@@ -111,6 +110,8 @@ def read(
         "plies": out.plies,
         "reason": out.reason,
         "gap": out.gap,
+        "best_win": out.best_win,
+        "played_win": out.played_win,
         "material": out.material,
         "best_only": [f.text() for f in out.best_only],
         "played_only": [f.text() for f in out.played_only],
@@ -165,7 +166,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     out = run(picked, rows, args.engine)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "rows.json").write_text(json.dumps(out, indent=1), newline="\n")
-    reasons = {k: sum(r["reason"] == k for r in out) for k in ("gap", "finding", "end")}
+    reasons = {k: sum(r["reason"] == k for r in out) for k in ("finding", "end")}
     print(f"rows {len(out)}, stops {reasons}")
     return 0
 
