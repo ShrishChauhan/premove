@@ -7,6 +7,8 @@ import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } fro
 import { ReportCards } from "@/app/report/report-cards";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import { fetchChesscomGames } from "@/lib/chesscom/games";
+import { cachedEngine } from "@/lib/engine/cache";
+import { openEngineCache } from "@/lib/engine/cache-store";
 import { poolSize } from "@/lib/engine/pool";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { fetchGames } from "@/lib/lichess/games";
@@ -208,9 +210,14 @@ export function ReportClient({
     const controller = new AbortController();
     abortRef.current = controller;
     let partialShown = false;
+    // Repeat positions reuse cached engine lines (G11). Without IndexedDB every move is searched.
+    const cache = await openEngineCache();
     const final = await runReport(name, {
       fetchGames: SITES[provider].fetchGames,
-      createEngine: () => startEngine(ENGINE_URL),
+      createEngine: async () => {
+        const engine = await startEngine(ENGINE_URL);
+        return cache ? cachedEngine(engine, cache) : engine;
+      },
       size: poolSize(navigator.hardwareConcurrency),
       isOnline: () => navigator.onLine,
       signal: controller.signal,

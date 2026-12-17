@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | `web/` | Next.js app (App Router). Pages, components, browser-side analysis | `web/app/layout.tsx`, `web/app/page.tsx` |
 | `packages/api-client/` | Typed TypeScript client for the API, generated from `openapi.json` | `packages/api-client/src/index.ts` |
-| `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel | `web/lib/engine/pool.ts` (`analyzeGames`) |
+| `web/lib/engine/` | Engine pool in the browser: Stockfish workers, UCI parsing, progress, cancel. The engine cache (G11): results in the `premove-engine` IndexedDB database, keyed by the position, engine build, MultiPV and limit kind. Only the guest report uses it | `web/lib/engine/pool.ts` (`analyzeGames`), `web/lib/engine/cache.ts` (`cachedEngine`), `web/lib/engine/cache-store.ts` (`openEngineCache`) |
 | `web/lib/lichess/` | The Lichess games export, called from the browser | `web/lib/lichess/games.ts` (`fetchGames`, `fetchLines`, `exportUrl`) |
 | `web/lib/import/` | Browser import on open, Lichess then Chess.com: ask the API for the site's window first, fetch the raw games from the site, upload them in one request. A 429 or 404 plan skips the site quietly, with no site request | `web/lib/import/run-import.ts` (`runImport`, `browserImport`), `web/lib/import/api.ts` |
 | `web/lib/chesscom/` | Chess.com from the browser. `games.ts`: `playerExists`, and `fetchArchiveLines` reads monthly archives one request at a time, newest first, and stops at `max`, the `since` month or 24 archives. `copy.ts`: `NOT_AFFILIATED`, which every app file naming Chess.com shows | `web/lib/chesscom/games.ts`, `web/lib/chesscom/copy.ts` |

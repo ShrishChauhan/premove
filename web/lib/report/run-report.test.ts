@@ -11,6 +11,7 @@ import {
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
+import { type CacheRecord, type CacheStore, cachedEngine } from "@/lib/engine/cache";
 import type { Engine } from "@/lib/engine/pool";
 import type { FetchResult } from "@/lib/lichess/games";
 import { type ReportDeps, type ReportState, runReport } from "@/lib/report/run-report";
@@ -101,6 +102,39 @@ describe("runReport", () => {
     if (partial?.kind !== "analyzing") throw new Error("no partial report");
     expect(partial.partial!.sample.games).toBe(20);
     expect(partial.progress.gamesDone).toBe(20);
+  }, 30_000);
+
+  it("reuses cached lines for a returning guest, with no engine search", async () => {
+    const records = new Map<string, CacheRecord>();
+    const store: CacheStore = {
+      get: async (key) => records.get(key),
+      put: async (record) => void records.set(record.key, record),
+    };
+    let searches = 0;
+    const counted = async (): Promise<Engine> => {
+      const engine = await createEngine();
+      return {
+        analyze: (...args) => {
+          searches++;
+          return engine.analyze(...args);
+        },
+        quit: engine.quit,
+      };
+    };
+    const run = () =>
+      runReport(
+        USER,
+        deps({ createEngine: async () => cachedEngine(await counted(), store) }).deps,
+      );
+
+    const first = await run();
+    const firstSearches = searches;
+    expect(firstSearches).toBeGreaterThan(0);
+    const second = await run();
+    expect(searches).toBe(firstSearches);
+    if (first.kind !== "done" || second.kind !== "done") throw new Error("no report");
+    expect(second.report).toEqual(first.report);
+    expect(second.guestMoves).toEqual(first.guestMoves);
   }, 30_000);
 
   it.each<[FetchResult, string, boolean]>([

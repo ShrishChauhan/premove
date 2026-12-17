@@ -62,10 +62,11 @@ describe("deleteDeviceData", () => {
     return { req, deleteDatabase };
   }
 
-  it("deletes the premove database", () => {
+  it("deletes the premove database and the engine cache", () => {
     const { deleteDatabase } = stubDelete();
     void deleteDeviceData();
     expect(deleteDatabase).toHaveBeenCalledWith("premove");
+    expect(deleteDatabase).toHaveBeenCalledWith("premove-engine");
   });
 
   it.each(["onsuccess", "onblocked", "onerror"] as const)("resolves on %s", async (event) => {
