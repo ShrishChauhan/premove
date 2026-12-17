@@ -1,10 +1,6 @@
 # Plan: G12, human-optimal hint
 
-- Status: paused 2026-12-17 (Shrish paused all building). WIP commit on `feat/human-advice`, no PR.
-  - Done: API arm, rating, body field, event and tests. Client regenerated. Web `human-hint.ts`, player, hints and item player, with tests.
-  - Passing: `test_human_hint.py` (pure), ruff and mypy on touched API files. Vitest on `human-hint`, `player` and `hints` (109 tests).
-  - Left: DB tests in CI, web typecheck and lint against the worktree client, `app/session` vitest, the growth doc query, design-notes and session-log lines, the G12 row result, the PR.
-  - Known: local typecheck read the main checkout's api-client through the node_modules junction, so it saw the old schema. Recheck on resume.
+- Status: built 2026-12-18. PR open, waits for review.
 - Row: G12 in `plans/phase-g-h-rows.md`. Deps: H3 (parts 1 and 2 merged), H4 (G12 go).
 - Branch: `feat/human-advice` from main.
 
