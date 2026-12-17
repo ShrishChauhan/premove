@@ -787,7 +787,7 @@ GROUP BY arm
 ORDER BY arm;
 ```
 
-**Loss review (G13):** each user gets one arm from SHA-256 of `g13/<user>`, review or control. The setting `loss_review_enabled` hides the offer when false. When the newest game on the first `/games` page is a loss with a mistake or blunder, one `loss_review_offer` event per game logs `day`, `arm`, `flag`, `shown`, `game_id` and the critical ply. It logs in both arms and with the flag off. Only `shown` offers see the link. Outcome: the share of users with a completed daily session in the 7 local days after their first flagged offer. Uptake: review-arm offers whose `loss-review:<game>` session completed. Guard: the review arm's return is not 3 or more points under control. Read it after 3 weeks.
+**Loss review (G13):** each user gets one arm from SHA-256 of `g13/<user>`, review or control. The setting `loss_review_enabled` hides the offer when false. An offer needs the newest game on the first `/games` page to be a loss with a mistake or blunder. One `loss_review_offer` event per game logs `day`, `arm`, `flag`, `shown`, `game_id` and the critical ply. It logs in both arms and with the flag off. Only `shown` offers see the link. Outcome: the share of users with a completed daily session in the 7 local days after their first flagged offer. Uptake: review-arm offers whose `loss-review:<game>` session completed. Guard: the review arm's return is not 3 or more points under control. Read it after 3 weeks.
 
 ```sql
 WITH first AS (
