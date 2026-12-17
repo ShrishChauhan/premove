@@ -13,6 +13,7 @@ CASE_MODULES = [
     "test_concepts",
     "test_move_tags",
     "test_report_facts",
+    "test_slides",
     "test_structures",
 ]
 
@@ -29,7 +30,14 @@ def case_names(value: Any) -> set[str]:
 
 @pytest.mark.parametrize(
     "file",
-    ["move-tags.json", "board-tags.json", "report-facts.json", "concepts.json", "structures.json"],
+    [
+        "move-tags.json",
+        "board-tags.json",
+        "report-facts.json",
+        "concepts.json",
+        "structures.json",
+        "slides.json",
+    ],
 )
 def test_python_tests_run_every_case(file: str) -> None:
     for module in CASE_MODULES:

@@ -1,7 +1,7 @@
 import type { Area, Center, LeakId, Rate, Report } from "@premove/chess-core";
 
 import { LeakBoard } from "@/app/report/leak-board";
-import { count, NOT_ENOUGH, percent, rateText } from "@/lib/report/format";
+import { count, NOT_ENOUGH, percent, rateText, slideText } from "@/lib/report/format";
 
 /*
  * Card copy rule. Every rate line names its count and its total, for example
@@ -106,6 +106,11 @@ function LeakCard({ report }: { report: Report }) {
       ) : (
         <p className="text-muted-foreground mt-3 text-sm">
           No habit repeats often enough to call it a leak yet.
+        </p>
+      )}
+      {report.leak.slide && (
+        <p data-testid="report-slide" className="mt-4 border-t pt-4 text-sm">
+          {slideText(report.leak.slide)}
         </p>
       )}
     </section>

@@ -8,6 +8,7 @@ import { userColor } from "./players";
 import { buildReport, shareCard } from "./report";
 import type { AnalyzedMove } from "./report-facts";
 import type { LeakCard } from "./report-leak";
+import { material } from "./slides";
 
 const fixtureUrl = (name: string) => new URL(`../fixtures/${name}`, import.meta.url);
 const { games } = parseGames(readFileSync(fixtureUrl("lichess-50.ndjson"), "utf8"));
@@ -48,6 +49,41 @@ describe("buildReport", () => {
     const report = buildReport({ username: USER, games: [stranger, two[1]!], analyses });
     expect(report.sample.games).toBe(1);
     expect(report.perception.frequency.games).toBe(1);
+  });
+});
+
+describe("buildReport with slides", () => {
+  const two = games
+    .filter((g) => userColor(g, USER) && analysisJobs(g, userColor(g, USER)!).length >= 12)
+    .slice(0, 2);
+  // The user's evals in centipawns over 7 own moves: a quiet slide from about 59 to 41.
+  const SLIDE = [100, 60, 20, -20, -60, -100, -100, -100];
+
+  // Each game slides on the first 7 own moves with equal material at both ends. Other moves are flat.
+  const analyses = two.flatMap((game) => {
+    const color = userColor(game, USER)!;
+    const jobs = analysisJobs(game, color);
+    const at = jobs.findIndex(
+      (j, i) => i + 6 < jobs.length && material(j.fenBefore) === material(jobs[i + 4]!.fenBefore),
+    );
+    if (at < 0) throw new Error(`No quiet stretch in ${game.id}.`);
+    const sign = color === "white" ? 1 : -1;
+    return jobs.map((j, i) => {
+      const k = i - at;
+      const cp = (n: number) => ({ kind: "cp" as const, cp: sign * (SLIDE[n] ?? 0) });
+      const analysis = flat(j.gameId, j.ply, j.uci, "lichess");
+      if (k < 0 || k > 6) return analysis;
+      return { ...analysis, evalBefore: cp(k), evalAfter: cp(k + 1) };
+    });
+  });
+
+  it("finds the slides from the user's side when asked", () => {
+    const report = buildReport({ username: USER, games: two, analyses, slides: true });
+    expect(report.leak.slide).toMatchObject({ games: 2, total: 2 });
+  });
+
+  it("leaves the slide leak out by default", () => {
+    expect(buildReport({ username: USER, games: two, analyses }).leak.slide).toBeUndefined();
   });
 });
 

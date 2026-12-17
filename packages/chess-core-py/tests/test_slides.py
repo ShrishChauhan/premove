@@ -1,8 +1,11 @@
 """Slow slides (c8): quiet multi-move losses with no single mistake."""
 
 from collections.abc import Sequence
+from typing import Any
 
 import chess
+import pytest
+from fixture_data import names, read_cases, read_fixture
 
 from premove_chess.slides import Finding, OwnMove, detector_diff, find_slides, findings
 
@@ -12,6 +15,10 @@ KNIGHT_UP = "r1bqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 # Six White pawns each. EVEN has a c2 pawn beside d4. ISOLANI has it on f2 instead.
 EVEN = "rnbqkbnr/pp1p2pp/8/8/3P4/8/PPP3PP/RNBQKBNR w KQkq - 0 1"
 ISOLANI = "rnbqkbnr/pp1p2pp/8/8/3P4/8/PP3PPP/RNBQKBNR w KQkq - 0 1"
+
+
+CASES = read_cases("slides.json", "cases")
+FIXTURE_FENS: dict[str, str] = read_fixture("slides.json")["fens"]
 
 
 def moves(
@@ -94,3 +101,22 @@ def test_a_slide_carries_its_detector_diff() -> None:
 
 def test_a_finding_reads_as_a_short_phrase() -> None:
     assert Finding("isolated", chess.WHITE, chess.D4).text() == "White isolated pawn d4"
+
+
+@pytest.mark.parametrize("case", CASES, ids=names(CASES))
+def test_python_port_matches_the_shared_fixture(case: dict[str, Any]) -> None:
+    fens = [FIXTURE_FENS[key] for key in case.get("fens", ["start"] * len(case["wins"]))]
+    found = find_slides(moves(case["wins"], case["drops"], fens))
+
+    assert [
+        {
+            "firstPly": s.first_ply,
+            "lastPly": s.last_ply,
+            "startWin": s.start_win,
+            "endWin": s.end_win,
+            "net": s.net,
+            "worstPly": s.worst_ply,
+            "worstDrop": s.worst_drop,
+        }
+        for s in found
+    ] == case["slides"]

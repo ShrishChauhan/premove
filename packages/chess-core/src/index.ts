@@ -111,10 +111,19 @@ export type {
 } from "./report-cards";
 export { moveFacts } from "./report-facts";
 export type { AnalyzedMove, Motif, MoveFacts } from "./report-facts";
-export { LEAK_IDS, MIN_LEAK_GAMES, MIN_LEAK_MOVES, leakCard, leakPosition } from "./report-leak";
-export type { Leak, LeakCard, LeakId, LeakMove, LeakPosition } from "./report-leak";
+export {
+  LEAK_IDS,
+  MIN_LEAK_GAMES,
+  MIN_LEAK_MOVES,
+  leakCard,
+  leakPosition,
+  slideLeak,
+} from "./report-leak";
+export type { Leak, LeakCard, LeakId, LeakMove, LeakPosition, SlideLeak } from "./report-leak";
 export { MIN_SAMPLE, criticalityRates, rate } from "./report-rates";
 export type { CriticalityRates, Rate } from "./report-rates";
+export { findSlides, material } from "./slides";
+export type { OwnMove, Slide } from "./slides";
 export { moverDrop, winChance } from "./win-chance";
 export type {
   Color,
