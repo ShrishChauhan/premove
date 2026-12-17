@@ -303,4 +303,4 @@ async def test_another_users_seams_stay_hidden(
 
     body = (await api.get("/games/strips")).json()
 
-    assert body == {"shown": True, "games": [], "seams": []}
+    assert body == {"shown": True, "games": [], "seams": [], "review": None}
