@@ -3,7 +3,7 @@
 Run from the repo root. `--job theme` (the default) runs the theme feature job. `--job dump`
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
 the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
-runs the H6 sibling keys against embeddings.
+runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from premove_ml import (
+    concept_rows,
     dump_extract,
     eval_traces,
     human_optimal,
@@ -59,6 +60,9 @@ TRACES_DATASET = "premove-eval-traces-v1"
 
 SIBLINGS_DATASET = "premove-sibling-embeddings-v1"
 """Private dataset with the H6 input file from `sibling_embeddings --build`."""
+
+CONCEPT_DATASET = "premove-concept-rows-v1"
+"""Private dataset with the c11 candidates from `concept_rows --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -178,6 +182,19 @@ JOBS = {
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm")
         + ("huggingface_hub", "safetensors"),
     ),
+    "concept": Job(
+        kernel="premove-concept-rows",
+        module="premove_ml.concept_rows",
+        out="concept",
+        fetch_glob=f"concept-rows-{concept_rows.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=concept_rows.log_manifest,
+        datasets=(CONCEPT_DATASET,),
+        inputs={"--positions": concept_rows.POSITIONS_FILE},
+        args=("--engine", "/usr/games/stockfish"),
+        apt=("stockfish",),
+    ),
 }
 
 
@@ -276,10 +293,11 @@ def data(user: str, job: str = "theme") -> None:
 
     The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
-    siblings job uploads `sibling_embeddings --build`.
+    siblings job uploads `sibling_embeddings --build`. The concept job uploads
+    `concept_rows --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings"):
-        raise KaggleError("data works with --job theme, human, traces or siblings.")
+    if job not in ("theme", "human", "traces", "siblings", "concept"):
+        raise KaggleError("data works with --job theme, human, traces, siblings or concept.")
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -291,6 +309,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "traces":
         slug, source = TRACES_DATASET, DATA_DIR / "traces" / "inputs-v1"
         names = (eval_traces.POSITIONS_FILE,)
+    elif job == "concept":
+        slug, source = CONCEPT_DATASET, DATA_DIR / "concept" / "inputs-v1"
+        names = (concept_rows.POSITIONS_FILE,)
     elif job == "siblings":
         slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v1"
         names = (sibling_embeddings.PUZZLES_FILE,)
