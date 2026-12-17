@@ -1,7 +1,7 @@
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
-import { hint1, hint2, hint3, hintSquares, isForcing } from "@/lib/session/hints";
+import { hint1, hint2, hint3, hintSquares, humanHint3, isForcing } from "@/lib/session/hints";
 
 const START = new Chess().fen();
 const IN_CHECK = "4k3/8/8/8/8/8/4r3/4K3 w - - 0 1";
@@ -77,5 +77,13 @@ describe("hintSquares", () => {
 describe("hint3", () => {
   it("shows the engine line", () => {
     expect(hint3(START, ["g1f3", "d7d5", "c2c4"])).toBe("The engine plays 1. Nf3 d5 2. c4.");
+  });
+});
+
+describe("humanHint3", () => {
+  it("names the move in SAN with no engine line", () => {
+    expect(humanHint3(START, "g1f3")).toBe(
+      "Players near your rating find Nf3. It stays within half a pawn of the best move.",
+    );
   });
 });

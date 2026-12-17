@@ -524,6 +524,11 @@ async def rating_median(conn: AsyncConnection, user_id: UUID) -> float | None:
     return float(statistics.median(ratings)) if ratings else None
 
 
+async def current_rating(conn: AsyncConnection, user_id: UUID) -> float:
+    """The user's rating now: the game-rating prior plus the learned offset (row G8)."""
+    return user_rating(await _game_ratings(conn, user_id), await _elo_offset(conn, user_id))
+
+
 async def calibration(conn: AsyncConnection, user_id: UUID) -> Calibration:
     """Counts the user's unskipped answers with a confidence, and the sure ones (D20)."""
     sure = Attempt.confidence == "sure"

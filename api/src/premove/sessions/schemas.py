@@ -41,6 +41,12 @@ type WhyArm = Literal["on", "off"]
 type WhySent = Literal["right", "wrong", "unpicked"]
 """Row G4: the pick in the on arm. `unpicked` marks an off-arm item that had a check."""
 
+type HintArm = Literal["human", "engine"]
+"""Row G12: human may point the hint at a move Maia-2 proposes, engine keeps the solution."""
+
+type HintFallback = Literal["off", "no-model", "gate", "no-rating", "slow", "failed", "none"]
+"""Row G12: why the human arm showed the engine hint, in the browser's check order."""
+
 
 class GhostMove(BaseModel):
     """The move the user played in the game at this position, and when (D11)."""
@@ -119,6 +125,10 @@ class TodayItem(BaseModel):
     worked: WorkedExample | None = None
     # G4: the why check arm. None for which-blunder and worked items. The route fills it.
     why_arm: WhyArm | None = None
+    # G12: the hint arm, own-game items only. The human arm also carries the user's rating
+    # for Maia-2. The route fills both.
+    hint_arm: HintArm | None = None
+    hint_elo: int | None = None
 
 
 class LeftOff(BaseModel):
@@ -186,6 +196,19 @@ def check_unaided(*, correct: bool, skipped: bool, hints_used: int) -> None:
         raise ValueError("An item solved with a hint cannot be correct.")
 
 
+class HumanHintSent(BaseModel):
+    """Row G12: the hint source of an own-game item with an arm. Null source: no hint shown."""
+
+    source: Literal["human", "engine"] | None = None
+    fallback: HintFallback | None = None
+
+    @model_validator(mode="after")
+    def _fallback_means_engine(self) -> "HumanHintSent":
+        if self.fallback is not None and self.source != "engine":
+            raise ValueError("A fallback shows the engine hint.")
+        return self
+
+
 class AttemptBody(BaseModel):
     """The result of one item, sent when the item ends (solved or skipped).
 
@@ -209,6 +232,8 @@ class AttemptBody(BaseModel):
     worked: WorkedSent | None = None
     # G4: set when the browser built a why check. The server stores it by its own arm.
     why_check: WhySent | None = None
+    # G12: set on own-game items with a hint arm. The server logs it with its own arm.
+    human_hint: HumanHintSent | None = None
 
     @model_validator(mode="after")
     def _correct_means_unaided(self) -> "AttemptBody":
@@ -217,6 +242,8 @@ class AttemptBody(BaseModel):
             raise ValueError("Found punishments cannot outnumber refutations.")
         if self.worked == "watched" and not (self.skipped and self.hints_used == 0):
             raise ValueError("A watched example is saved as a skip with no hint.")
+        if self.human_hint and (self.human_hint.source is None) != (self.hints_used == 0):
+            raise ValueError("A hint source is set exactly when a hint was shown.")
         return self
 
 

@@ -39,6 +39,8 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions import end_card, how_sure, item_rating, success_target, why_check
 from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
+from premove.sessions.human_hint import EVENT as HINT_EVENT
+from premove.sessions.human_hint import hint_arm, hint_props
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.retest_store import record_try
 from premove.sessions.schemas import AttemptBody, EndRating, NameBody, NameResult
@@ -53,7 +55,7 @@ from premove.sessions.store import (
     worked_log,
 )
 
-_LOGGED_ONLY = {"refutations", "punishments_found", "worked", "why_check"}
+_LOGGED_ONLY = {"refutations", "punishments_found", "worked", "why_check", "human_hint"}
 """Body fields that go to events, or to `attempts` only through a server rule."""
 
 
@@ -109,7 +111,8 @@ async def save_attempt(
     whose game move differs from the answer writes one `ghost_move` event with its D11 arm.
     A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
     confidence is stored only in the sure arm inside that trial. The G4 why arm and pick are
-    stored by the arm the server computes. The user's first rated attempt at an item moves
+    stored by the arm the server computes. An own-game attempt with a G12 hint source writes
+    one `human_hint` event with the server's arm. The user's first rated attempt at an item moves
     the user's and the item's Elo ratings (row G8). In a daily session it writes one
     `success_target` event with the user's arm and the predicted success before the update.
     The same first rated try opens or reviews the retest cards of its themes (row G9).
@@ -185,6 +188,9 @@ async def save_attempt(
             await conn.execute(event)
     if item.source == "user_game":
         await _log_arm(conn, user_id, session_id, body)
+    if item.source == "user_game" and body.human_hint is not None:
+        props = hint_props(hint_arm(user_id, body.item_id), session_id, body)
+        await conn.execute(insert(Event).values(user_id=user_id, name=HINT_EVENT, props=props))
     if sure_arm is not None:
         props = how_sure.how_sure_props(
             sure_arm, session_id, body.item_id, day, values["confidence"]
