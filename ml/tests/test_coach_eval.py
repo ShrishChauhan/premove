@@ -358,6 +358,32 @@ def test_v2_pairs_skip_every_v1_position(tmp_path: Path, monkeypatch: pytest.Mon
     assert (tmp_path / "pairs-v2-test.jsonl").exists()
 
 
+def test_v4_pairs_skip_every_earlier_test_position(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = {
+        "v1-validation": Pair("pz:v", "puzzle", "good", START, "e2e4"),
+        "v1-test": Pair("pz:t", "puzzle", "good", HANG, "c1g5"),
+        "v2-test": Pair("pz:u", "puzzle", "good", after(START, "e2e4"), "e7e5"),
+        "v3-test": Pair("pz:w", "puzzle", "good", after(HANG, "e1e2"), "h6h5"),
+    }
+    for name, pair in old.items():
+        coach_eval.write_pairs(tmp_path / f"pairs-{name}.jsonl", [pair])
+    seen: dict[str, object] = {}
+
+    def fake_build(split: str, **kw: object) -> list[Pair]:
+        seen.update(kw, split=split)
+        return [Pair("pz:n", "puzzle", "good", START, "d2d4")]
+
+    monkeypatch.setattr(coach_eval, "build_pairs", fake_build)
+    assert [p.pair_id for p in coach_eval.load_pairs("test", tmp_path, "v4")] == ["pz:n"]
+    assert seen["used"] == {position_key(p.fen) for p in old.values()}
+    assert seen["sizes"] == coach_eval.SIZES_V3["test"]
+    assert seen["source"] == "test"
+    with pytest.raises(ValueError, match="test split"):
+        coach_eval.load_pairs("validation", tmp_path, "v4")
+
+
 def test_pairs_sha256_is_the_file_digest(tmp_path: Path) -> None:
     path = tmp_path / "pairs.jsonl"
     coach_eval.write_pairs(path, [Pair("pz:a", "puzzle", "good", START, "e2e4")])

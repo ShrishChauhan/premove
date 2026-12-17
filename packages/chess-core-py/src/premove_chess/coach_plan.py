@@ -1,10 +1,12 @@
-"""The answer plan and sentence check v2 (G2d, design sections 3.4 to 3.6).
+"""The answer plan and sentence check v3 (G2d, design sections 3.4 to 3.6, G2f3).
 
 Code decides what to say: the move, its grade, then the facts with the most win chance at
 stake, until they hold 80% of the largest stake, at most 4 besides the move. The LLM only
 phrases that plan, one sentence per item, as JSON. The check keeps a sentence only when its
 cited plan facts hold every square, move, number, quality word and polarity word in it. A
-reason word needs a cited certified fact (`Fact.because`, G2e1). A failed or missing item gets its template sentence, so every plan fact is said.
+reason word needs a cited certified fact (`Fact.because`, G2e1). Check v3 (G2f3) also needs the
+facts to name each idea, outcome and piece, and a cause to join two facts. A failed or missing
+item gets its template sentence, so every plan fact is said.
 
 Held kinds (`HELD_KINDS`) never reach the plan: `facts` drops them. That agreement gate is the
 light calibration. Full conformal calibration comes with G2f.
@@ -49,7 +51,9 @@ _PAWNS = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.
 PLAN_PROMPT = """You are a chess coach. Explain {side}'s move {san} to a club player.
 Write one short sentence for each fact below, in the same order. A sentence may join two facts.
 Say only what the facts state. Add no square, piece, move, number or quality word they do not hold.
-Use "because" or "so that" only in a sentence that uses a fact marked (reason).
+Name no idea or outcome the facts do not name, such as a fork, pin, threat, mate or win.
+Name each piece only as the facts do.
+Use "because", "so that" or "leads to" only to join a fact marked (reason) to another fact.
 Answer with JSON only, like this: {{"sentences": [{{"text": "White plays Nd4.", "facts": ["F1"]}}]}}
 
 Facts:
@@ -62,6 +66,47 @@ _POLARITY = re.compile(
 _POLES = {"won": "win", "winning": "win", "wins": "win", "lose": "loss", "loses": "loss"}
 _POLES |= {"losing": "loss", "lost": "loss", "can't": "cannot"}
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
+_IDEAS = {
+    "fork": r"forks?|forking|forked",
+    "pin": r"pins?|pinned|pinning",
+    "skewer": r"skewer\w*",
+    "discover": r"discover\w*",
+    "overload": r"overload\w*",
+    "defend": r"defend\w*|defen[cs]es?|protect\w*",
+    "battery": r"battery|batteries",
+    "attack": r"attack\w*",
+    "threat": r"threat\w*",
+    "hang": r"hang\w*|loose|undefended",
+    "trap": r"trap\w*",
+    "sacrifice": r"sacrific\w*",
+    "deflect": r"deflect\w*|decoy\w*",
+    "mate": r"mat(?:e|es|ed|ing)|mateIn\d",
+    "check": r"checks?|checking",
+    "develop": r"develop\w*",
+    "castle": r"castl\w*",
+    "connect": r"connect\w*",
+    "block": r"block\w*",
+    "promote": r"promot\w*",
+    "material": r"material",
+    "advantage": r"advantage\w*",
+    "equal": r"equal\w*",
+    "draw": r"draws?|drawn|drawing",
+    "decisive": r"decisive\w*",
+    "refute": r"refut\w*",
+    "stop": r"stops?|stopp\w*|prevent\w*",
+}
+"""Idea and outcome words by stem (G2f3). A sentence names one only when its facts do."""
+_IDEA = re.compile(
+    r"\b(?:" + "|".join(f"(?P<{k}>{v})" for k, v in _IDEAS.items()) + r")\b", re.IGNORECASE
+)
+_CHECKMATE = re.compile(r"\bcheckmate[sd]?\b", re.IGNORECASE)
+_PIECE = re.compile(r"\b(pawn|knight|bishop|rook|queen|king)s?\b", re.IGNORECASE)
+_SAN_PIECE = re.compile(r"\b([KQRBN])[a-h1-8x]*[a-h][1-8]")
+_LETTERS = {"K": "king", "Q": "queen", "R": "rook", "B": "bishop", "N": "knight"}
+_PAWN_MOVE = re.compile(r"(?<!on )(?<!to )(?<!from )\b[a-h](?:x[a-h])?[1-8]\b")
+_CAUSE = re.compile(
+    r"\b(because|so that|leads? to|in order to|thanks to|therefore|as a result)\b", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True)
@@ -148,8 +193,34 @@ def _poles(text: str) -> set[str]:
     return {_POLES.get(w.lower(), w.lower()) for w in _POLARITY.findall(text)}
 
 
+def _ideas(text: str) -> set[str]:
+    """Idea and outcome stems. "+" names a check and "#" a mate."""
+    found = {m.lastgroup or "" for m in _IDEA.finditer(_CHECKMATE.sub("check mate", text))}
+    return (
+        found
+        | ({"check"} if "+" in text else set())
+        | ({"check", "mate"} if "#" in text else set())
+    )
+
+
+def _pieces(text: str, facts: bool = False) -> set[str]:
+    """Piece names. In facts, a SAN move also names its piece, and a pawn move a pawn."""
+    found = {m.lower() for m in _PIECE.findall(text)}
+    if facts:
+        found |= {_LETTERS[x] for x in _SAN_PIECE.findall(text)}
+        found |= {"pawn"} if _PAWN_MOVE.search(text) else set()
+    return found
+
+
+def _strict(text: str, ids: Sequence[str], cited: str, reasons: set[str]) -> bool:
+    """The v3 rules (G2f3): no new idea, outcome or piece, and a cause joins two facts."""
+    if not _ideas(text) <= _ideas(cited) or not _pieces(text) <= _pieces(cited, facts=True):
+        return False
+    return not (_CAUSE.search(text) and (len(set(ids)) < 2 or not reasons & set(ids)))
+
+
 def plan_check(reply: str, plan: Plan) -> PlanAnswer:
-    """Sentence check v2 over a JSON reply. Recall is 100%: missing items get templates."""
+    """Sentence check v3 over a JSON reply. Recall is 100%: missing items get templates."""
     by_id = {f.id: f.text for f in plan.facts}
     kinds = {f.id: f.kind for f in plan.facts}
     order = {f.id: i for i, f in enumerate(plan.facts)}
@@ -162,9 +233,9 @@ def plan_check(reply: str, plan: Plan) -> PlanAnswer:
     kept: list[PlanSentence] = []
     said: set[str] = set()
     for text, ids in pairs:
-        ok = supported(text, ids, by_id, kinds, reasons) and _poles(text) <= _poles(
-            " ".join(by_id[x] for x in ids)
-        )
+        ok = supported(text, ids, by_id, kinds, reasons)
+        cited = " ".join(by_id[x] for x in ids) if ok else ""
+        ok = ok and _poles(text) <= _poles(cited) and _strict(text, ids, cited, reasons)
         if ok and not said & set(ids):
             kept.append(PlanSentence(text, ids))
             said |= set(ids)
