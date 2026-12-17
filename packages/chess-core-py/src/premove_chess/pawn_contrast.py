@@ -44,7 +44,7 @@ class PawnWeakness:
     color: chess.Color
 
 
-def _weak(board: chess.Board, color: chess.Color) -> set[PawnWeakness]:
+def pawn_weaknesses(board: chess.Board, color: chess.Color) -> set[PawnWeakness]:
     """Every weakness of the pawns of `color`. Passed pawns are left out: they are a strength."""
     passed = {p.square for p in passed_pawns(board) if p.color == color}
     return {
@@ -64,7 +64,7 @@ def new_weaknesses(board: chess.Board, move: chess.Move) -> list[PawnWeakness]:
     """The mover's pawn weaknesses after `move` that were not there before, by kind and square."""
     after = board.copy(stack=False)
     after.push(move)
-    return _order(_weak(after, board.turn) - _weak(board, board.turn))
+    return _order(pawn_weaknesses(after, board.turn) - pawn_weaknesses(board, board.turn))
 
 
 def _replay(board: chess.Board, line: Sequence[str]) -> list[chess.Move]:
@@ -165,9 +165,9 @@ def created_weakness(
     recapture = played.to_square if board.is_capture(played) else None
     if not _quiet(board, best, None) or not _quiet(after, reply, recapture):
         return None
-    if _weak(best_end, board.turn) - _weak(board, board.turn):
+    if pawn_weaknesses(best_end, board.turn) - pawn_weaknesses(board, board.turn):
         return None
-    lasting = _weak(reply_end, board.turn)
+    lasting = pawn_weaknesses(reply_end, board.turn)
     found = [w for w in new_weaknesses(board, played) if w in lasting]
     if not found or not no_board_story(board, played):
         return None
