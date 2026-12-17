@@ -66,6 +66,7 @@ Coach sources: [Find the Grandmaster Move](https://www.chess.com/article/view/th
   - Each rung shows only a certified fact: weak pawns from `premove_chess.concepts`, the worst piece by fewest safe squares, the opponent's null-move threat in win chance.
   - Gate: Claude reads 30 quiet items. 24 of 30 hints point at something the best move uses.
   - Fail: keep today's ladder for all items.
+  - Result (2026-12-17): gate fail, 3 of 30. Weak pawns 3 of 24, worst piece 15 of 30. See `plans/c9b-positional-hints.md`.
 - PR C: two-futures reveal. Waits for c8.
   - Play the best line and the played line 6 plies each. Stop early at a 5-point gap or a new detector finding.
   - Gate: 24 of 30 reveals show a visible change: a detector finding, a material change, or a new threat.
