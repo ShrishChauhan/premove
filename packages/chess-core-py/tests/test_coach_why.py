@@ -152,7 +152,9 @@ def test_reason_words_need_a_certified_fact() -> None:
         return any(s.text == text for s in plan_check(reply, plan).sentences)
 
     assert not said("Ra5 helps because the rook on a5 attacks the knight on h5.", ["F2"])
-    assert said("Ra5 helps because White threatens Rxh5.", ["F3"])
+    assert said(
+        "Ra5 helps because White threatens Rxh5.", ["F1", "F3"]
+    )  # v3: a cause joins two facts
     assert said("After Ra5, the rook on a5 attacks the knight on h5.", ["F2"])
 
 

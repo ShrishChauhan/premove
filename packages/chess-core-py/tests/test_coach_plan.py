@@ -5,7 +5,7 @@ import json
 import chess
 
 from premove_chess.coach_facts import Fact
-from premove_chess.coach_plan import PLAN_PROMPT, answer_plan, impact, plan_check
+from premove_chess.coach_plan import PLAN_PROMPT, Plan, answer_plan, impact, plan_check
 
 # After Nd4 the knight forks the rook on b5 and the queen on f5.
 AFTER = chess.Board("4k3/8/8/1r3q2/3N4/8/8/4K3 b - - 1 1")
@@ -105,3 +105,51 @@ def test_prompt_lists_only_the_plan() -> None:
     text = PLAN_PROMPT.format(side="White", san="Nd4", facts="\n".join(f.id for f in plan.facts))
     assert '{"sentences"' in text
     assert "F7" not in text
+
+
+# G2f3: sentence check v3.
+
+MATE = Fact("F6", "mate", "After Nd4, White mates in 2.", because=True)
+
+
+def _kept(text: str, ids: list[str], plan_facts: list[Fact]) -> bool:
+    """True when check v3 keeps the sentence as written."""
+    out = plan_check(_reply((text, ids)), Plan(plan_facts, unclear=False))
+    return any(s.text == text for s in out.sentences) and out.templated < len(plan_facts)
+
+
+def test_v3_drops_an_idea_or_outcome_the_fact_does_not_name() -> None:
+    facts = [MOVE, FORK]
+    assert _kept("The knight on d4 forks the rook on b5 and the queen on f5.", ["F5"], facts)
+    assert not _kept("The knight on d4 pins the rook on b5.", ["F5"], facts)
+    assert not _kept("Nd4 sets up a mating attack.", ["F1"], facts)
+    assert not _kept("White plays Nd4 and wins material.", ["F1"], facts)
+    assert not _kept("White plays Nd4 to develop.", ["F1"], facts)
+
+
+def test_v3_allows_check_and_mate_from_move_symbols() -> None:
+    check = Fact("F1", "move", "White plays Qg4+.")
+    mate = Fact("F1", "move", "Black plays Qxb2#.")
+    assert _kept("White plays Qg4+, giving check.", ["F1"], [check])
+    assert _kept("Black plays Qxb2#, checkmate.", ["F1"], [mate])
+    assert not _kept("White plays Qg4+, and it is mate.", ["F1"], [check])
+
+
+def test_v3_drops_a_piece_the_fact_does_not_name() -> None:
+    facts = [MOVE, FORK]
+    assert _kept("White moves the knight to d4.", ["F1"], facts)
+    assert not _kept("White plays Nd4 to hit the bishop.", ["F1"], facts)
+    assert not _kept("The knight on d4 forks the king.", ["F5"], facts)
+
+
+def test_v3_needs_two_facts_for_a_cause() -> None:
+    facts = [MOVE, MATE]
+    assert _kept("White plays Nd4 because White mates in 2.", ["F1", "F6"], facts)
+    assert not _kept("White mates in 2 after Nd4 because it leads to mate.", ["F6"], facts)
+    assert not _kept("Nd4 leads to mate in 2.", ["F6"], facts)
+
+
+def test_prompt_names_the_v3_rules() -> None:
+    assert "idea" in PLAN_PROMPT
+    assert "piece" in PLAN_PROMPT
+    assert "another fact" in PLAN_PROMPT

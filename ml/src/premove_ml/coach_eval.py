@@ -45,15 +45,16 @@ from premove_ml.coach_llm import CallCapError, Config, LlmClient, LlmError, load
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.tablebase import LichessTablebase
 
-PROMPTS_VERSION = "v8"
+PROMPTS_VERSION = "v9"
 """v2 adds the reasoning facts, claim types and checks. Frozen on Dec 1, 2026.
 v3 (G1a, Dec 9, 2026) adds the pin and discovered facts and claim types, and the legal
 hanging check. v4 (G2a1) adds fork, skewer, battery, sole_defender, overloaded and blocks.
+v9 (G2f3) adds the plan check v3 rules to the plan prompt.
 Cache keys change with each version."""
 PAIRS_VERSION = "v1"
 """The default pairs version. v1 is the E7 pairs, also used for validation."""
-PAIR_SETS = ("v1", "v2", "v3")
-"""v2: fresh test pairs for the gate (Cowork review, Dec 1, 2026)."""
+PAIR_SETS = ("v1", "v2", "v3", "v4")
+"""v2: fresh test pairs for the gate (Cowork review, Dec 1, 2026). v4: fresh test pairs (G2f3)."""
 ARMS = ("raw", "grounded_pre", "grounded_post", "template", "plan")
 JUDGED_ARMS = ("raw", "grounded_pre", "template", "plan")
 RUN_ARMS = ("all", "template", "plan")
@@ -600,12 +601,13 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
     Pairs v2 holds fresh test pairs only: the same rule and sources as v1, with no position
     from the v1 validation or test pairs. Prompt work read v1 errors, so v2 carries the gate.
     Pairs v3 (G2f) skips every v1 and v2 position. Its calibration split reads the validation
-    sources, and its 200 test pairs carry the G2f gate.
+    sources, and its 200 test pairs carry the G2f gate. Pairs v4 (G2f3): 200 test pairs with no
+    v1, v2 or v3 test position, for the plan check v3 gate.
     """
     if version not in PAIR_SETS:
         raise ValueError(f"Unknown pairs version {version}.")
-    if version == "v2" and split != "test":
-        raise ValueError("Pairs v2 exists for the test split only.")
+    if version in ("v2", "v4") and split != "test":
+        raise ValueError(f"Pairs {version} exists for the test split only.")
     if version == "v3" and split not in SIZES_V3:
         raise ValueError("Pairs v3 exists for the calibration and test splits only.")
     if version != "v3" and split == "calibration":
@@ -618,7 +620,11 @@ def load_pairs(split: str, out_dir: Path = OUT_DIR, version: str = PAIRS_VERSION
             used = {
                 position_key(p.fen) for s in ("validation", "test") for p in load_pairs(s, out_dir)
             }
-            if version == "v3":
+            if version == "v4":
+                for old in ("v2", "v3"):
+                    used |= {position_key(p.fen) for p in load_pairs("test", out_dir, old)}
+                pairs = build_pairs(split, used=used, window=6, sizes=SIZES_V3[split], source=split)
+            elif version == "v3":
                 used |= {position_key(p.fen) for p in load_pairs("test", out_dir, "v2")}
                 source = "validation" if split == "calibration" else "test"
                 pairs = build_pairs(
