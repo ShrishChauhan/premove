@@ -5,7 +5,6 @@ import pytest
 
 from premove_chess.pawn_contrast import PawnWeakness
 from premove_chess.positional_hints import (
-    Idea,
     WorstPiece,
     opponent_idea,
     safe_squares,
@@ -90,12 +89,16 @@ def test_no_pieces_means_no_worst_piece() -> None:
 
 def test_opponent_idea_names_a_mate_threat() -> None:
     idea = opponent_idea(BACK_RANK, Cp(0), "d8d1", Mate(-1))
-    assert idea == Idea("d8d1", "Rd1#", pytest.approx(50.0))
+    assert idea is not None
+    assert (idea.uci, idea.san) == ("d8d1", "Rd1#")
+    assert idea.loss == pytest.approx(50.0)
 
 
 def test_opponent_idea_reads_win_chance_for_black() -> None:
     idea = opponent_idea(BACK_RANK_BLACK, Cp(0), "d1d8", Mate(1))
-    assert idea == Idea("d1d8", "Rd8#", pytest.approx(50.0))
+    assert idea is not None
+    assert (idea.uci, idea.san) == ("d1d8", "Rd8#")
+    assert idea.loss == pytest.approx(50.0)
 
 
 def test_a_small_loss_is_no_idea() -> None:

@@ -49,8 +49,10 @@ def weak_pawns(board: chess.Board) -> list[PawnWeakness]:
     kinds = list(KINDS)
     for color in (not board.turn, board.turn):
         found = sorted(pawn_weaknesses(board, color), key=lambda w: (kinds.index(w.kind), w.square))
-        seen: set[chess.Square] = set()
-        unique = [w for w in found if not (w.square in seen or seen.add(w.square))]
+        unique: list[PawnWeakness] = []
+        for w in found:
+            if all(u.square != w.square for u in unique):
+                unique.append(w)
         if unique:
             return unique[:MAX_PAWNS]
     return []
