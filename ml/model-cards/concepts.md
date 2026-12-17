@@ -535,6 +535,18 @@ Plan: `plans/g6f-public-annotations.md`, from `plans/research-c7-public-annotati
 - Decision: no rows feed a model. The counts stand as G12 evidence. A larger collection needs more English teaching accounts. That is a new plan, not a rerun.
 - Reproduce: `uv run --package premove-ml python -I -m premove_ml.public_annotations --seeds <seeds.txt> --out <ml/data/public-annotations-v1>`, then `--draw`, Claude's `read.csv`, then `--score`. About 45 minutes for 85 accounts.
 
+## Slow slides (c8)
+Plan: `plans/research-c8-slow-slides.md`. Code: `premove_chess.slides`, `premove_ml.slide_audit`. Offline only.
+- Question: does win chance lost over several quiet moves tell a positional story? Single mistakes are mostly tactical.
+- Rule: a run of 3 to 8 own moves, none 10 points or more, starting between 20 and 80. The net loss to the next own move is 10 points or more, with equal material at both ends. Two own moves later the mover is still 8 points down. Overlapping runs merge and keep the biggest net.
+- Detector diff: `concepts` findings for both sides that appear or go between the slide's start and end.
+- Sample: dump positions v2, 2026-11, rapid, bucket 12, seed 12. 15 slides each at 1200 and 1600, one per game. Start and end re-scored at depth 12 with the product engine, 2 engines.
+- Gates: noise 25 of 30 keep 8 points (pass). Read 27 of 30 positional (pass). Name 6 of 30 (fail).
+- Misses: two hidden tactics and one king hunt. The diff has no words for time, levers, passive rooks or wandering pieces.
+- Frame test: outpost v3 on inaccuracies reads 21 of 30, pawn v1 reads 9 of 30. Both fail the gate of 24.
+- Decision: slides go on as a unit with no concept name. Concept tags stay offline.
+- Reproduce: `uv run --package premove-ml python -m premove_ml.slide_audit --dump <dumps/positions-v2> --engine <node_modules/stockfish/bin/stockfish-19-lite-single.js> --out <ml/data/slide-audit-v1>`. About 12 minutes.
+
 ## Pawn weakness contrast (G6c)
 Plan: `plans/g6c-pawn-weakness.md`. Code: `premove_chess.pawn_contrast`, `premove_ml.pawn_audit`. Offline only.
 - Question: when a move is a mistake, does a pawn weakness it creates explain it? The engine picks both lines. The detectors name the weakness.

@@ -48,6 +48,8 @@ How the coach teaches: session mechanics, the Socratic layer, grounded explanati
 
 **Trigger:** mistakes cluster around a feature, or the feature recurs in the user's games. Ranked by points lost, like everything else.
 
+**Trigger by slide (c8):** positional loss often comes as a slow slide: several quiet moves, none a mistake, that lose 10 points or more net. A slide counts as a positional moment. Show it by its moves and net loss. Name a concept only when a later gate passes, since detectors named 6 of 30 slides.
+
 **Micro-lesson (~90 s inside a session):**
 1. Spot it in your own position.
 2. One principle + a short master-game example of the plan (the "template").

@@ -37,3 +37,14 @@ def test_candidates_keep_weakening_mistakes_once_per_game() -> None:
     kept = candidates(rows, seed=1)
 
     assert sorted(r[0] for r in kept) == ["a", "d"]
+
+
+def test_candidates_read_an_inaccuracy_band() -> None:
+    rows = [
+        row("a", BACKWARD, "c3c4", 300, -300),  # Mistake, out of the band.
+        row("b", BACKWARD, "c3c4", 100, 0),  # About 9 points: an inaccuracy.
+    ]
+
+    kept = candidates(rows, seed=1, min_drop=5, max_drop=10)
+
+    assert [r[0] for r in kept] == ["b"]
