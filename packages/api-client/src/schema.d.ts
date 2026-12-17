@@ -265,8 +265,10 @@ export interface paths {
          * @description Return the user's Monday column (design row D25). Null on other local days.
          *
          *     The headline is last week's best certified held move in a rated game. A week without
-         *     one shows an earlier held moment. The first call of a local Monday logs
-         *     `monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.
+         *     one shows an earlier held moment. The watch line is the G10 transfer recap's first
+         *     leak, once the user has a completed session and a chance in real games. The first call
+         *     of a local Monday logs `monday_column` with the arm and the recap, in both arms. Needs
+         *     no setup: the timezone has a default.
          */
         get: operations["get_column_focus_column_get"];
         put?: never;

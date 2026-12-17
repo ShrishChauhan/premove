@@ -1,0 +1,53 @@
+{
+  "props": {
+    "week": 5,
+    "order": "ranked",
+    "games": [
+      8,
+      9
+    ],
+    "families": [
+      {
+        "family": "pin",
+        "verdict": "unclear",
+        "before": [
+          3,
+          5
+        ],
+        "after": [
+          4,
+          6
+        ]
+      },
+      {
+        "family": "fork",
+        "verdict": "fewer",
+        "before": [
+          3,
+          12
+        ],
+        "after": [
+          9,
+          10
+        ]
+      },
+      {
+        "family": "hangingPiece",
+        "verdict": "too_few",
+        "before": [
+          1,
+          2
+        ],
+        "after": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "lines": [
+    "One idea to watch: pins. Since you started, you found 4 of 6 pin chances in rated games. In the 4 weeks before, you found 3 of 5. No clear change yet.",
+    "One idea to watch: forks. Since you started, you found 9 of 10 fork chances in rated games. In the 4 weeks before, you found 3 of 12. You miss fewer of them now. One player's games show a direction, not proof.",
+    "One idea to watch: free pieces. Since you started, you found 0 of 1 free piece chance in rated games. In the 4 weeks before, you found 1 of 2. Too few chances to read a change yet."
+  ]
+}

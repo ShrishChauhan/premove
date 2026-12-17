@@ -52,6 +52,8 @@ from premove.focus.store import (
 )
 from premove.focus.templates import LABELS, confirm_text, receipt_text, sample_text
 from premove.focus.today import assign_arm, in_trial, today_offer
+from premove.focus.transfer import recap_props
+from premove.focus.transfer_store import transfer_recap
 from premove.sessions.cache import TodayCacheDep
 from premove.sessions.router import Now
 from premove.sessions.store import first_event_day, recent_moves
@@ -275,8 +277,10 @@ async def get_column(user: CurrentUser, db: Db, now: Now) -> ColumnAnswer:
     """Return the user's Monday column (design row D25). Null on other local days.
 
     The headline is last week's best certified held move in a rated game. A week without
-    one shows an earlier held moment. The first call of a local Monday logs
-    `monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.
+    one shows an earlier held moment. The watch line is the G10 transfer recap's first
+    leak, once the user has a completed session and a chance in real games. The first call
+    of a local Monday logs `monday_column` with the arm and the recap, in both arms. Needs
+    no setup: the timezone has a default.
     """
     zone = await user_zone(db, user.user_id)
     day = local_day(zone, now)
@@ -284,6 +288,10 @@ async def get_column(user: CurrentUser, db: Db, now: Now) -> ColumnAnswer:
     if bounds is None:
         return ColumnAnswer(column=None)
     column, games, week = await week_column(db, user.user_id, *bounds)
+    # The G10 recap speaks through the watch line: its first leak family.
+    recap = await transfer_recap(db, user.user_id, zone, day)
+    if column is not None and recap is not None:
+        column = replace(column, watch=recap.families[0].line)
     arm = column_arm(user.user_id)
     first = await first_event_day(db, user.user_id, COLUMN_EVENT)
     shown = column is not None and column_shown(arm, first, day)
@@ -297,6 +305,7 @@ async def get_column(user: CurrentUser, db: Db, now: Now) -> ColumnAnswer:
             "games": games,
             "came_up": len(week),
             "held": sum(found.outcome == "held" for found in week),
+            "transfer": None if recap is None else recap_props(recap),
         }
         await db.execute(insert(Event).values(user_id=user.user_id, name=COLUMN_EVENT, props=props))
     return ColumnAnswer(column=_column(column) if shown and column is not None else None)

@@ -3473,7 +3473,7 @@
     },
     "/focus/column": {
       "get": {
-        "description": "Return the user's Monday column (design row D25). Null on other local days.\n\nThe headline is last week's best certified held move in a rated game. A week without\none shows an earlier held moment. The first call of a local Monday logs\n`monday_column` with the arm, in both arms. Needs no setup: the timezone has a default.",
+        "description": "Return the user's Monday column (design row D25). Null on other local days.\n\nThe headline is last week's best certified held move in a rated game. A week without\none shows an earlier held moment. The watch line is the G10 transfer recap's first\nleak, once the user has a completed session and a chance in real games. The first call\nof a local Monday logs `monday_column` with the arm and the recap, in both arms. Needs\nno setup: the timezone has a default.",
         "operationId": "get_column_focus_column_get",
         "responses": {
           "200": {
