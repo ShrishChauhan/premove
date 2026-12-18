@@ -29,7 +29,8 @@ import pyarrow.parquet as pq
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.theme_features import _write_json
 
-VERSION = "v1"
+VERSION = "v2"
+"""v2 adds the motif fallback for seeds with no detector theme (c9)."""
 PUZZLES_FILE = "h6-puzzles.parquet"
 SAMPLE = 20_000
 K = 10
@@ -153,6 +154,80 @@ def rank_keys(pool: Pool, seed: int, k: int, sim: Floats | None = None) -> Ints:
     )
     tie = -sim[idx] if sim is not None else np.abs(pool.rating[idx] - pool.rating[seed])
     return idx[np.lexsort((idx, tie, -score))][:k]
+
+
+def fallback_pool(pool: Pool, seed: int, motifs: int) -> Ints:
+    """Same phase, inside the window, and sharing one of the `motifs` bits."""
+    shared = (pool.motifs & np.uint64(motifs)) != 0
+    return np.flatnonzero(pool.window(seed) & shared & (pool.phase == pool.phase[seed]))
+
+
+def rank_fallback(pool: Pool, seed: int, k: int, sim: Floats, motifs: int | None = None) -> Ints:
+    """The c9 backoff key: Lichess motifs stand in for the missing detector themes.
+
+    The order is the G7 one, with cosine as the tie-break. `motifs` replaces the seed's own
+    motif bits, so a test can hide one of them from the key.
+    """
+    key = int(pool.motifs[seed]) if motifs is None else motifs
+    idx = fallback_pool(pool, seed, key)
+    score = (
+        2 * (pool.motifs[idx] == np.uint64(key))
+        + (pool.material[idx] == pool.material[seed])
+        + ((pool.structures[idx] & pool.structures[seed]) != 0)
+    )
+    return idx[np.lexsort((idx, -sim[idx], -score))][:k]
+
+
+def held_out_bit(puzzle_id: str, motifs: int) -> int | None:
+    """The motif bit the key must not see, by SHA-256 of `c9/<id>`. None with one motif or none.
+
+    The key reads Lichess motifs, so a motif label is circular for it. A hidden motif is not.
+    """
+    bits = [1 << i for i in range(64) if motifs >> i & 1]
+    if len(bits) < 2:
+        return None
+    return bits[int(hashlib.sha256(f"c9/{puzzle_id}".encode()).hexdigest(), 16) % len(bits)]
+
+
+def fallback_stats(
+    pool: Pool, ids: Sequence[str], seeds: Sequence[int], maia: Floats
+) -> tuple[dict[str, Any], dict[str, list[Ints]]]:
+    """The fallback against Maia-2 cosine alone and random, on seeds with no detector theme.
+
+    Returns the hidden-motif report and the full-key lists per arm, for the board read.
+    """
+    lists: dict[str, list[Ints]] = {"fallback": [], "maia": []}
+    hits: dict[str, list[float]] = {"fallback": [], "maia": [], "random": []}
+    sizes = []
+    for s in seeds:
+        sim = maia @ maia[s]
+        own = int(pool.motifs[s])
+        sizes.append(len(fallback_pool(pool, s, own)))
+        lists["fallback"].append(rank_fallback(pool, s, K, sim))
+        lists["maia"].append(rank_cosine(pool, s, K, sim))
+        hidden = held_out_bit(ids[s], own)
+        if hidden is None:
+            continue
+        window = np.flatnonzero(pool.window(s))
+        tops = {
+            "fallback": rank_fallback(pool, s, K, sim, own & ~hidden),
+            "maia": lists["maia"][-1],
+            "random": np.random.default_rng(s).permutation(window)[:K],
+        }
+        for arm, top in tops.items():
+            hits[arm].append(float(((pool.motifs[top] & np.uint64(hidden)) != 0).sum() / K))
+    n = len(hits["fallback"])
+    report: dict[str, Any] = {
+        "seeds": len(seeds),
+        "pool_median": float(np.median(sizes)) if sizes else 0.0,
+        "pool_under_k": sum(size < K for size in sizes),
+        "hidden_seeds": n,
+        "hidden_p10": {a: round(float(np.mean(h)), 4) if n else 0.0 for a, h in hits.items()},
+    }
+    if n:
+        diff = paired_bootstrap(np.array(hits["fallback"]), np.array(hits["maia"]))
+        report["hidden_diff_to_maia"] = list(diff)
+    return report, lists
 
 
 def rank_cosine(pool: Pool, seed: int, k: int, sim: Floats) -> Ints:
@@ -401,6 +476,19 @@ def run(puzzles: Path, out_dir: Path, limit: int | None, commit: str) -> dict[st
         },
         "timing": timing,
     }
+    report["fallback"], spare_lists = fallback_stats(pool, ids, uncovered, vectors["maia"])
+    read = [
+        {"seed": ids[s]}
+        | {a: [ids[i] for i in got[uncovered.index(s)]] for a, got in spare_lists.items()}
+        for s in board_seeds(ids, uncovered)
+    ]
+    shown = {i for row in read for a in spare_lists for i in (row["seed"], *row[a])}
+    boards = {
+        r["puzzle_id"]: {"fen": r["fen"], "moves": r["moves"], "rating": r["rating"]}
+        for r in rows
+        if r["puzzle_id"] in shown
+    }
+    _write_json(folder / "fallback-lists.json", {"seeds": read, "boards": boards})
     picked = board_seeds(ids, seeds)
     board = [
         {"seed": ids[s]}
