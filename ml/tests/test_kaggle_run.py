@@ -514,6 +514,19 @@ def test_data_ebm_stages_the_fetched_rows(data: Path, setup: Callable[..., FakeS
     assert sorted(p.name for p in folder.iterdir()) == ["dataset-metadata.json", "rows.parquet"]
 
 
+# The slide EBM job (c11 round 2)
+
+
+def test_push_slides_fits_on_both_window_files(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--job", "slides", "--user", USER]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.slide_names"
+    assert job["inputs"] == {"--train": "train-200000.parquet", "--test": "test-40000.parquet"}
+    assert job["args"] == ["--fit"]
+    assert "interpret-core==0.7.8" in job["requirements"]
+
+
 # The play-it-out job (c9 shape E)
 
 
