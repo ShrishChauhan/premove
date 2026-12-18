@@ -680,7 +680,7 @@ async def test_today_gives_the_slide_item_its_play_arm_and_a_rating(
     await db.execute(
         text(
             "INSERT INTO events (user_id, name, props) SELECT :user, 'slide_item',"
-            " jsonb_build_object('day', :day, 'shown', true, 'game_id', origin_game_id::text,"
+            " jsonb_build_object('day', CAST(:day AS text), 'shown', true, 'game_id', origin_game_id::text,"
             " 'ply', origin_ply) FROM items WHERE id = :id"
         ),
         {"user": user_id, "day": body["day"], "id": slide},
