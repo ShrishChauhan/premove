@@ -67,6 +67,13 @@ def fit_ebm(x: np.ndarray, y: np.ndarray, names: Sequence[str], pairs: int, work
     return model.fit(x, y)
 
 
+def fit_lightgbm(x: np.ndarray, y: np.ndarray, workers: int) -> lgb.Booster:
+    """The challenger: boosted trees on the same rows."""
+    params = {"objective": "regression", "learning_rate": 0.05, "num_leaves": 31, "verbose": -1}
+    params |= {"seed": SEED, "deterministic": True, "num_threads": workers}
+    return lgb.train(params, lgb.Dataset(x, y), num_boost_round=500)
+
+
 def export_terms(model: Any, names: Sequence[str]) -> Terms:
     """The fitted tables as plain lists: the intercept, then inputs, bin edges and scores.
 
@@ -133,9 +140,7 @@ def run(rows: Path, out_dir: Path, workers: int, limit: int | None, commit: str)
         if matches[key] > MATCH:
             raise ValueError(f"{key}: the exported tables differ by {matches[key]}.")
         print(f"fitted {key}, {time.monotonic() - started:.0f} s", flush=True)
-    params = {"objective": "regression", "learning_rate": 0.05, "num_leaves": 31, "verbose": -1}
-    params |= {"seed": SEED, "deterministic": True, "num_threads": workers}
-    booster = lgb.train(params, lgb.Dataset(train["x"], train["y"]), num_boost_round=500)
+    booster = fit_lightgbm(train["x"], train["y"], workers)
     p["lightgbm"] = np.asarray(booster.predict(test["x"]))
     q = test["quiet"]
     quiet = {k: round(r_squared(test["y"][q], v[q]), 4) for k, v in p.items()}
