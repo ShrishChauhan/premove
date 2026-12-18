@@ -14,6 +14,7 @@ from premove.sessions.candidates import (
     which_blunders,
 )
 from premove.sessions.difficulty import pick_puzzle, target_rating, user_rating
+from premove.sessions.slide_mix import positional_slots
 from premove.sessions.themes import puzzle_themes
 from premove.sessions.types import Kind, PlannedItem, PlannerInput, Role, SolvedItem
 
@@ -77,7 +78,9 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     puzzles run out, own-game items fill. When both run out, the session is shorter. An item
     due to return after hint step 3 takes one core slot ahead of the puzzles. Then one due
     re-test takes a slot with a sibling puzzle (row G9). Own-game slots shrink to fit. A slide
-    item (c8 PR 4) takes the first own-game slot. A left-off
+    item (c8 PR 4) takes the first own-game slot. With a slide share and no focus (c9 shape D),
+    positional sources (the slide item, then anything here) take their share of the own-game
+    slots and tactical sources the rest. Either side fills when the other runs out. A left-off
     item from the last end card opens the session (design row D18). With no close item, the
     likeliest core puzzle moves to the end, so the session still ends on a likely solve.
     Each puzzle is the one whose predicted success is nearest its role's target (row G8).
@@ -119,14 +122,22 @@ def compose(inputs: PlannerInput, minutes: int, seed: int) -> list[PlannedItem]:
     regular = [item for item in first if item is not None]
     own_max = min(OWN_GAME_MAX[minutes], regular_count - len(regular))
     own: list[PlannedItem] = []
-    slide = plan.claim(inputs.slide) if own_max > 0 else None
-    if slide is not None:
-        own.append(slide)
-    if inputs.focus is not None:
-        focus_source = by_kind.pop(inputs.focus)
-        own.extend(plan.own_items([focus_source], own_max - len(own)))
-        sources = [focus_source, *by_kind.values()]
-    own.extend(plan.own_items(sources, own_max - len(own)))
+    fraction = None if inputs.mix is None or inputs.focus else inputs.mix.positional
+    if fraction is not None:
+        positional = [[] if inputs.slide is None else [inputs.slide], by_kind["anything_here"]]
+        tactical = [by_kind[kind] for kind in ("conversion", "better_move", "which_blunder")]
+        own.extend(plan.own_items(positional, positional_slots(own_max, fraction, seed)))
+        own.extend(plan.own_items(tactical, own_max - len(own)))
+        own.extend(plan.own_items(positional, own_max - len(own)))
+    else:
+        slide = plan.claim(inputs.slide) if own_max > 0 else None
+        if slide is not None:
+            own.append(slide)
+        if inputs.focus is not None:
+            focus_source = by_kind.pop(inputs.focus)
+            own.extend(plan.own_items([focus_source], own_max - len(own)))
+            sources = [focus_source, *by_kind.values()]
+        own.extend(plan.own_items(sources, own_max - len(own)))
     regular.extend(own)
     while len(regular) < regular_count:
         puzzle = plan.puzzle(target.core, themes)

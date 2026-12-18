@@ -843,6 +843,39 @@ GROUP BY f.arm
 ORDER BY f.arm;
 ```
 
+**Item mix by slide share (G15, c9 shape D):** each user gets one arm from SHA-256 of `g15/<user>`, mix or fixed. The setting `slide_items_enabled` turns it on with G14. A daily build reads the newest 20 analyzed games. Slide games have a slow slide. Sudden games have an own mistake or blunder. In the mix arm, positional sources take slide games over slide plus sudden games of the own-game slots, clamped to 15 to 50%. Positional sources are the slide item and quiet `anything_here` items. A chosen focus wins over the mix. A build with analyzed games logs one `slide_mix` event with `day`, `arm`, `flag`, `applied`, `games`, `slide_games`, `sudden_games` and `positional`. It logs in both arms and with the flag off. Exposure: the first flagged event per user. Outcome: the change in slide share from that event to the first event 28 days or more later. Guard: the mix arm's completion of that day's daily session is not 3 or more points under fixed. Read it after 4 weeks of flagged builds.
+
+```sql
+WITH e AS (
+  SELECT user_id, props->>'arm' AS arm, (props->>'day')::date AS day, created_at,
+         (props->>'slide_games')::numeric / (props->>'games')::numeric AS share
+  FROM events
+  WHERE name = 'slide_mix' AND (props->>'flag')::boolean
+),
+first AS (
+  SELECT DISTINCT ON (user_id) user_id, arm, day, share FROM e ORDER BY user_id, created_at
+),
+later AS (
+  SELECT DISTINCT ON (e.user_id) e.user_id, e.share
+  FROM e JOIN first f USING (user_id)
+  WHERE e.day >= f.day + 28
+  ORDER BY e.user_id, e.created_at
+)
+SELECT f.arm, count(*) AS users,
+       round(avg(f.share), 3) AS share_start,
+       round(avg(l.share), 3) AS share_4w,
+       round(avg(l.share - f.share), 3) AS share_change,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for = f.day
+       ))::int), 1) AS same_day_pct
+FROM first f JOIN later l USING (user_id)
+GROUP BY f.arm
+ORDER BY f.arm;
+```
+
 **Human-optimal hint (G12):** each own-game item gets an arm per user from SHA-256 of `g12/<user>/<item>`, human or engine. In the human arm the hint ladder points at a move Maia-2 proposes at the user's rating and Stockfish confirms within 50 cp. The engine hint stands in on any fallback: the kill switch, no model, the H3 device gate, a slow or failed Maia-2, or no confirmed move. One `human_hint` event per new own-game attempt logs `arm`, `source`, `fallback`, `hints_used` and `skipped`. Both arms log. Exposure is the first hinted attempt per user and item. Outcomes: the share finished without a skip, and the re-test correct share 3 or more days later. Also read the human source share in the human arm. Guard: the human arm's finish share is not 3 or more points under the engine arm. Read it only after H3 part 3 lets devices pass the gate.
 
 ```sql

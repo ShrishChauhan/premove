@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 from premove_chess import ErrorClass, Eval
+
+if TYPE_CHECKING:
+    from premove.sessions.slide_mix import SlideShare
 
 type Role = Literal["warm_up", "core", "stretch", "close"]
 """The item's place in the session."""
@@ -113,6 +116,9 @@ class PlannerInput:
         retests: Theme cards due for a re-test, earliest due first (row G9).
         slide: The worst move of a slow slide, unused and unsolved (c8 PR 4). The daily build
             clears it unless the flag is on and the user is in the G14 slide arm.
+        mix: The user's slide share (c9 shape D). It splits the own-game slots between
+            positional and tactical sources. The daily build clears it unless the flag is on
+            and the user is in the G15 mix arm.
     """
 
     moves: tuple[MoveRow, ...] = ()
@@ -127,6 +133,7 @@ class PlannerInput:
     left_off: "PlannedItem | None" = None
     retests: tuple[DueRetest, ...] = ()
     slide: "PlannedItem | None" = None
+    mix: "SlideShare | None" = None
 
 
 @dataclass(frozen=True, slots=True)

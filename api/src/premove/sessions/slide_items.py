@@ -15,7 +15,7 @@ from uuid import UUID
 from premove.sessions.candidates import is_forcing
 from premove.sessions.types import MoveRow, PlannedItem
 from premove_chess import mover_drop, side_to_move, win_chance
-from premove_chess.slides import OwnMove, find_slides
+from premove_chess.slides import OwnMove, Slide, find_slides
 
 type SlideArm = Literal["slide", "control"]
 
@@ -42,20 +42,32 @@ def slide_items(moves: Iterable[MoveRow]) -> list[PlannedItem]:
         Core items asking for the best move. Newest game first, then the larger drop, then
         the lower ply.
     """
+    found: list[tuple[MoveRow, float]] = []
+    for run, slides in _slides(moves):
+        by_ply = {row.ply: row for row in run}
+        for slide in slides:
+            worst = by_ply[slide.worst_ply]
+            if slide.worst_drop > 0 and worst.move_uci != worst.best_move_uci:
+                found.append((worst, slide.worst_drop))
+    found.sort(key=lambda pair: (-pair[0].played_at.timestamp(), -pair[1], pair[0].ply))
+    return [_item(row) for row, _ in found]
+
+
+def slide_games(moves: Iterable[MoveRow]) -> set[UUID]:
+    """The games with one slow slide or more, in runs as `slide_items` splits them."""
+    return {run[0].game_id for run, slides in _slides(moves) if slides}
+
+
+def _slides(moves: Iterable[MoveRow]) -> list[tuple[list[MoveRow], list[Slide]]]:
+    """Each run of consecutive own plies per game, with its slides."""
     games: defaultdict[UUID, list[MoveRow]] = defaultdict(list)
     for row in moves:
         games[row.game_id].append(row)
-    found: list[tuple[MoveRow, float]] = []
+    out: list[tuple[list[MoveRow], list[Slide]]] = []
     for rows in games.values():
         rows.sort(key=lambda row: row.ply)
-        for run in _runs(rows):
-            by_ply = {row.ply: row for row in run}
-            for slide in find_slides([_own_move(row) for row in run]):
-                worst = by_ply[slide.worst_ply]
-                if slide.worst_drop > 0 and worst.move_uci != worst.best_move_uci:
-                    found.append((worst, slide.worst_drop))
-    found.sort(key=lambda pair: (-pair[0].played_at.timestamp(), -pair[1], pair[0].ply))
-    return [_item(row) for row, _ in found]
+        out.extend((run, find_slides([_own_move(row) for row in run])) for run in _runs(rows))
+    return out
 
 
 def _runs(rows: list[MoveRow]) -> list[list[MoveRow]]:
