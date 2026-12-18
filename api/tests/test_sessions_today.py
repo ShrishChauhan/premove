@@ -551,8 +551,30 @@ async def test_a_slide_game_logs_the_arm_and_shows_only_in_the_slide_arm(
             "shown": shown,
             "game_id": str(game_id),
             "ply": 5,
+            "idea": None,
         }
     ]
+
+
+async def test_a_slide_item_keeps_its_idea_on_a_saved_read(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    user_id = await ready_user(db, api)
+    await add_slide_game(db, user_id)
+    body = await today_session(db, user_id, NOW, True)
+    await db.execute(
+        text(
+            'UPDATE events SET props = props || \'{"idea": "pair"}\' '
+            "WHERE user_id = :u AND name = 'slide_item'"
+        ),
+        {"u": user_id},
+    )
+
+    again = await today_session(db, user_id, NOW, True)
+
+    assert all(item.slide_idea is None for item in body.items)
+    ideas = [item.slide_idea for item in again.items if item.slide_idea is not None]
+    assert ideas == (["pair"] if slide_arm(user_id) == "slide" else [])
 
 
 async def test_no_slide_logs_no_event(db: AsyncConnection, api: httpx.AsyncClient) -> None:

@@ -83,6 +83,8 @@ class Settings(AppMode):
     graded_scoring_enabled: bool = False
     # c8 PR 4: one slide item per daily session in the G14 slide arm. Both arms still log.
     slide_items_enabled: bool = False
+    # c12c: send the idea of the slide item. Off clears it. The build logs it either way.
+    slide_ideas_enabled: bool = False
 
     @property
     def push_enabled(self) -> bool:

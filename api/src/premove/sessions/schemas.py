@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, model_validator
 
 from premove.sessions.types import Role, Source
+from premove_chess.slide_ideas import SlideIdea
 
 type StoredKind = Literal["better_move", "which_blunder", "anything_here", "conversion", "puzzle"]
 """The kinds an item row can hold. The close item shows its stored kind."""
@@ -147,6 +148,9 @@ class TodayItem(BaseModel):
     hint_elo: int | None = None
     # G16: set on the session's slide item only. The build marks it.
     play_out: PlayOut | None = None
+    # c12c: what went wrong over the slow slide, slide item only. The route clears it with the
+    # flag off.
+    slide_idea: SlideIdea | None = None
 
 
 class LeftOff(BaseModel):

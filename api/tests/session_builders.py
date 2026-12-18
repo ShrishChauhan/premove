@@ -48,6 +48,7 @@ def row(
     game: UUID = GAME_A,
     ply: int = 5,
     played_at: datetime = T0,
+    line: tuple[str, ...] = (),
 ) -> MoveRow:
     return MoveRow(
         game_id=game,
@@ -60,6 +61,7 @@ def row(
         eval_after=after,
         error=error,
         tags=tags,
+        line=line,
     )
 
 

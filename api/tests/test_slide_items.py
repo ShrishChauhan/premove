@@ -1,12 +1,14 @@
 """Slide items (c8 PR 4): the worst own move of a slow slide, and the G14 arm. Pure."""
 
+from datetime import date
 from uuid import UUID, uuid4
 
 from session_builders import CAPTURE, GAME_A, GAME_B, WHITE_POSITIONS, at, row
 
 from premove.games.seams import seam_arm
 from premove.sessions.loss_review import review_arm
-from premove.sessions.slide_items import slide_arm, slide_items
+from premove.sessions.schemas import TodayItem, TodaySession
+from premove.sessions.slide_items import slide_arm, slide_items, with_ideas, without_ideas
 from premove.sessions.types import MoveRow
 from premove_chess import Cp
 
@@ -124,3 +126,64 @@ def test_the_arm_is_salted_apart_from_g13_and_d22() -> None:
     d22 = [(slide_arm(u) == "slide") == (seam_arm(u) == "seams") for u in users]
     assert any(g13) and not all(g13)
     assert any(d22) and not all(d22)
+
+
+# c12c: the idea of the slide
+
+
+IDLE_EVALS = ((0, -50), (-50, -100), (-100, -150), (-150, -160), (-160, -170), (-170, -180))
+
+
+def idle_game(line: tuple[str, ...]) -> list[MoveRow]:
+    """White makes pawn moves on the same board while Black has two knights out."""
+    idle = "r1bqkb1r/pppppppp/2n2n2/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"
+    return [
+        row(
+            epd=idle,
+            move="a2a3",
+            best=line[0],
+            before=Cp(before),
+            after=Cp(after),
+            error="good",
+            ply=1 + 2 * index,
+            line=line,
+        )
+        for index, (before, after) in enumerate(IDLE_EVALS)
+    ]
+
+
+def test_a_slide_item_names_its_idea() -> None:
+    assert [i.slide_idea for i in slide_items(idle_game(("g1f3", "d7d5")))] == ["development"]
+    assert [i.slide_idea for i in slide_items(idle_game(("e2e4", "d7d5")))] == [None]
+
+
+def test_a_line_that_does_not_replay_names_nothing() -> None:
+    items = slide_items(idle_game(("e2e4", "e2e4")))
+
+    assert [item.slide_idea for item in items] == [None]
+
+
+def test_ideas_go_on_slide_items_and_the_flag_clears_them() -> None:
+    def item(role: str) -> TodayItem:
+        return TodayItem.model_validate(
+            {
+                "item_id": uuid4(),
+                "role": role,
+                "kind": "better_move",
+                "source": "user_game",
+                "epd": START,
+                "solution_uci": [BEST],
+                "themes": [],
+                "rating": None,
+            }
+        )
+
+    slide, other, close = item("core"), item("core"), item("close")
+    session = TodaySession(
+        day=date(2026, 12, 18), session_id=uuid4(), status="scheduled", items=[slide, other, close]
+    )
+
+    marked = with_ideas(session, {slide.item_id: "pair", close.item_id: "pair"})
+
+    assert [i.slide_idea for i in marked.items] == ["pair", None, None]
+    assert without_ideas(marked) == session

@@ -397,6 +397,8 @@ def load_eval(value: dict[str, int]) -> Eval:
 
 def dump_item(item: PlannedItem) -> dict[str, Any]:
     raw = asdict(item)
+    # The planner only carries the idea. The web port shares these fixtures and has none.
+    assert raw.pop("slide_idea") is None
     for key in ("game_id", "item_id"):
         raw[key] = None if raw[key] is None else str(raw[key])
     for key in ("solution_uci", "themes"):

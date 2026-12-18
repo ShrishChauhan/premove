@@ -613,6 +613,7 @@ async def recent_moves(conn: AsyncConnection, user_id: UUID) -> RecentMoves:
             MoveAnalysis.move_uci,
             MoveAnalysis.best_move_uci,
             MoveAnalysis.lines[0]["eval"].label("eval_before"),
+            MoveAnalysis.lines[0]["pv"].label("line"),
             MoveAnalysis.eval_cp,
             MoveAnalysis.mate,
             MoveAnalysis.classification,
@@ -644,6 +645,7 @@ async def recent_moves(conn: AsyncConnection, user_id: UUID) -> RecentMoves:
                 eval_after=after,
                 error=row.classification,
                 tags=tuple(row.tags),
+                line=tuple(row.line or ()),
             )
         )
     return RecentMoves(games=games, moves=tuple(moves))
