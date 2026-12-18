@@ -430,9 +430,12 @@ def _interval(values: Sequence[float]) -> list[float] | None:
 
 
 def score(
-    rows: Sequence[Mapping[str, Any]], resamples: int = 1000, seed: int = 0
+    rows: Sequence[Mapping[str, Any]],
+    resamples: int = 1000,
+    seed: int = 0,
+    names: Sequence[str] = ARMS,
 ) -> dict[str, Any]:
-    """Score the judged answers.
+    """Score the judged answers of the arms in `names`.
 
     Returns:
         Per-arm counts, error rate and 95% bootstrap interval over pairs. The gate uses the
@@ -442,7 +445,7 @@ def score(
         to the template and the share of sentences the claim check dropped. Also the raw minus
         grounded_pre gap in points, and the share of invalid judge answers.
     """
-    present = [a for a in ARMS if rows and all(a in r["arms"] for r in rows)]
+    present = [a for a in names if rows and all(a in r["arms"] for r in rows)]
     per = {a: [_counts(r["arms"][a]) for r in rows] for a in present}
     rng = random.Random(seed)
     draws = [[rng.randrange(len(rows)) for _ in rows] for _ in range(resamples)] if rows else []
