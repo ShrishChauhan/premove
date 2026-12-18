@@ -478,6 +478,41 @@ test("a new concept shows its card after the item, then Continue goes on", async
   expect(await screen.findByText("Session done")).toBeTruthy();
 });
 
+test.each([
+  ["pair", "you gave up the bishop pair"],
+  ["development", "you fell behind in development"],
+] as const)("a played slide item names its idea %s, then goes on", async (idea, text) => {
+  answer(today({ items: [item(1, { slide_idea: idea }), item(2)] }));
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Play item-1" }));
+
+  expect(screen.getByTestId("slide-idea").textContent).toContain(text);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("button", { name: "Play item-2" })).toBeDefined();
+});
+
+test("a skipped slide item names no idea", async () => {
+  answer(today({ items: [item(1, { slide_idea: "pair" }), item(2)] }));
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Finish item-1" }));
+
+  expect(screen.queryByTestId("slide-idea")).toBeNull();
+  expect(screen.getByRole("button", { name: "Play item-2" })).toBeDefined();
+});
+
+test("the idea comes before the new concept card", async () => {
+  library();
+  answer(today({ items: [item(1, { slide_idea: "pair", concepts: ["fork"] }), item(2)] }));
+  await startPlaying();
+  fireEvent.click(await screen.findByRole("button", { name: "Solve item-1" }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.queryByTestId("slide-idea")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Play item-2" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("button", { name: "Play item-2" })).toBeDefined();
+});
+
 test("a known concept shows no card after its item", async () => {
   library();
   conceptToday(["open-center"], []);

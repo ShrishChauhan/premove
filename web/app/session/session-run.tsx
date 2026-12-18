@@ -8,6 +8,7 @@ import { AnalyzeOnOpen } from "@/app/analyze-on-open";
 import { Horizon, litSquares } from "@/app/horizon";
 import { ConceptCard, ConceptsMet, newCards } from "@/app/session/concept-card";
 import { EndCard } from "@/app/session/end-card";
+import { IdeaCard } from "@/app/session/idea-card";
 import { ItemPlayer } from "@/app/session/item-player";
 import { NameCard } from "@/app/session/name-card";
 import { PushPrompt } from "@/app/session/push-prompt";
@@ -27,6 +28,7 @@ import { createSync, type Sync, type SyncCalls, type SyncState } from "@/lib/ses
 
 type TodayItem = components["schemas"]["TodayItem"];
 type LeftOff = components["schemas"]["LeftOff"];
+type SlideIdea = components["schemas"]["SlideIdea"];
 type EngineState =
   { status: "loading" } | { status: "ready"; engine: ItemEngine } | { status: "failed" };
 type Stage = "intro" | "playing" | "end";
@@ -147,7 +149,8 @@ export function GuestSignIn({ site = "lichess" }: { site?: Provider }) {
  * failed read shows no card. Before those cards, a played item may ask for the player's own
  * rule or quote one back (design row D17). Before the rule, a correct answer in the D21 name
  * arm asks which idea it was. The rule prompt shows the card title, so the name comes first.
- * In that arm the asked card is met only when named right.
+ * In that arm the asked card is met only when named right. A played slide item shows its idea
+ * before all of these (c12c).
  *
  * An item with a D23 worked example shows it first. A watched example saves a skip and moves
  * on, so it asks no name and no rule. "I know this one" plays the item as usual.
@@ -180,6 +183,7 @@ export function SessionRun(props: SessionRunProps) {
   const [met, setMet] = useState<string[]>([]);
   const [shown, setShown] = useState<Card[]>([]);
   const [rule, setRule] = useState<RuleStep | undefined>();
+  const [idea, setIdea] = useState<SlideIdea | undefined>();
   // Card keys asked for a rule in this run, so each card asks once.
   const asked = useRef(new Set<string>());
   const [naming, setNaming] = useState<{ step: NameStep; itemId: string } | undefined>();
@@ -312,6 +316,18 @@ export function SessionRun(props: SessionRunProps) {
   }
 
   const item = items[index];
+  if (stage === "playing" && idea) {
+    return (
+      <IdeaCard
+        idea={idea}
+        onContinue={() => {
+          setIdea(undefined);
+          // The name, rule and concept-met cards wait behind the idea.
+          if (!naming && !rule && shown.length === 0) advance();
+        }}
+      />
+    );
+  }
   if (stage === "playing" && naming) {
     const { step, itemId } = naming;
     return (
@@ -403,10 +419,12 @@ export function SessionRun(props: SessionRunProps) {
             const ask = skipped || dropped ? undefined : nameStep(item, correct, titles);
             const step = skipped || dropped ? undefined : ruleStep(item, correct, asked.current);
             if (step?.kind === "ask") asked.current.add(step.key);
+            const told = skipped || dropped ? undefined : (item.slide_idea ?? undefined);
+            setIdea(told);
             if (ask) setNaming({ step: ask, itemId: item.item_id });
             if (step) setRule(step);
             if (fresh.length > 0) setShown(fresh);
-            if (!ask && !step && fresh.length === 0) advance();
+            if (!told && !ask && !step && fresh.length === 0) advance();
           }}
         />
       </>
