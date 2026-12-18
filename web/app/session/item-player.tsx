@@ -5,13 +5,16 @@ import { Chess } from "chess.js";
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 
 import { Board } from "@/app/session/board";
+import { PlayOutStep } from "@/app/session/play-out";
 import { Refutation } from "@/app/session/refutation";
 import { TwoFuturesStep } from "@/app/session/two-futures";
+import { maiaConfig } from "@/lib/maia/client";
 import { useItemClock } from "@/lib/session/clock";
 import type { ItemEngine } from "@/lib/session/engine";
 import { ghostLine, ghostPiece } from "@/lib/session/ghost";
-import { findHumanHint } from "@/lib/session/human-hint";
+import { deviceGate, findHumanHint } from "@/lib/session/human-hint";
 import { toSan } from "@/lib/session/line";
+import { playOutBlock } from "@/lib/session/play-out";
 import {
   attemptResult,
   canSetConfidence,
@@ -85,7 +88,21 @@ export function ItemPlayer(props: ItemPlayerProps) {
   const { item, engine, onDone, howSure = false } = props;
   // c9 PR D: build-time flag. Only true turns the two-futures step on.
   const futures = process.env.NEXT_PUBLIC_TWO_FUTURES_ENABLED === "true";
-  const [state, dispatch] = useReducer(playerReducer, item, (i) => initPlayer(i, howSure, futures));
+  // Row G16: build-time flag. Only true offers the play-it-out step. Every outcome still logs.
+  const playOutFlag = process.env.NEXT_PUBLIC_PLAY_IT_OUT_ENABLED === "true";
+  const [state, dispatch] = useReducer(playerReducer, item, (i) =>
+    initPlayer(i, howSure, futures, (skipped) =>
+      i.play_out
+        ? playOutBlock({
+            flag: playOutFlag,
+            config: maiaConfig(),
+            gate: () => deviceGate(),
+            playOut: i.play_out,
+            skipped,
+          })
+        : undefined,
+    ),
+  );
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { phase, fen, startFen, lines } = state;
@@ -224,7 +241,14 @@ export function ItemPlayer(props: ItemPlayerProps) {
           </button>
         </div>
       )}
-      {phase.name === "futures" ? (
+      {phase.name === "play-out" && item.play_out?.elo != null ? (
+        <PlayOutStep
+          fen={startFen}
+          elo={item.play_out.elo}
+          engine={engine}
+          onDone={(sent) => dispatch({ type: "played-out", sent })}
+        />
+      ) : phase.name === "futures" ? (
         <TwoFuturesStep
           fen={startFen}
           played={phase.played}

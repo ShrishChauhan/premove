@@ -117,12 +117,20 @@ export type HintDeps = {
 
 let shared: Maia | undefined;
 
+/**
+ * Gives the one Maia-2 client of the page. The hint and the G16 play-out share it.
+ *
+ * @returns The client. It starts its worker on the first call.
+ */
+export function sharedMaia(): Maia {
+  return (shared ??= createMaia(maiaConfig()));
+}
+
 function defaultDeps(): HintDeps {
-  const config = maiaConfig();
   return {
-    config,
+    config: maiaConfig(),
     gate: () => deviceGate(),
-    maia: () => (shared ??= createMaia(config)),
+    maia: sharedMaia,
     budgetMs: HINT_BUDGET_MS,
   };
 }
