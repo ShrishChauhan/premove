@@ -9,7 +9,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Done
 - `premove_ml/act_eval_recall.py`: facts next to 252 expert reasons, and the scorer.
-- Gate fail: certified recall 19.0% (bar 40%). Four contradictions with the `quiet` fact, three confirmed by the engine.
+- Gate fail: certified recall 19.0% (bar 40%). Four contradictions with the `quiet` fact, two confirmed by the engine.
 - Earlier on Dec 18, merged: c11a PR 1 (#263), slide items (#264), slide mix (#265), play-it-out (#266 to #270).
 
 ## In progress (exact stopping point)
@@ -21,7 +21,7 @@ Current state for the next session. Overwritten at the end of every session. Kee
 
 ## Open problems / failing tests
 - No failing tests.
-- The `quiet` fact ignores the threat probe, so it denies real quiet threats.
+- The `quiet` fact ignores the threat probe, so it denies some real threats.
 - Research notes and plans from cycles 9 to 13 sit uncommitted in the laptop checkout. So do `cowork.md` and `loops.md`.
 
 ## Waits for Shrish

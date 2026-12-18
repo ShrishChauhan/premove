@@ -63,8 +63,8 @@ Gate fail on both rules. All 252 atoms are marked by Claude. Shrish's 20-mark ch
 | textbook75-037#0 | h5 | 9 points | Threat is real, just under `THREAT_MIN` (10) |
 | candidates50-006#0 | g4 | 3 points | Our fact holds, the engine sees no win |
 
-- Cause: `quiet` does not read the threat probe. The probe drops quiet threats, and the `quiet` fact then denies them.
-- Fix row: state `quiet` only when a free move gains under `THREAT_MIN` at both depths. It needs its own plan, since it changes the coach facts.
+- Cause: `quiet` is stated whenever no threat fact is. The probe drops non-capturing threats such as Rd7, and threats the two depths do not share. The `quiet` fact then denies them.
+- Fix row: state `quiet` only when a free move gains under `THREAT_MIN` at both depths. That covers the first two, not h5. It needs its own plan, since it changes the coach facts.
 
 ### Limits
 - One reader made all marks. The contradiction note came after seeing the atoms.
