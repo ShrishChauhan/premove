@@ -862,7 +862,8 @@ export interface paths {
          *     none-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and
          *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
          *     the D23 worked example. The G4 why arm comes after it, so worked items get none. The G12
-         *     hint arm comes last, with the user's rating on human-arm items.
+         *     hint arm comes last, with the user's rating on human-arm items. The G16 slide item gets
+         *     the same rating.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -1122,6 +1123,7 @@ export interface components {
              * Format: uuid
              */
             item_id: string;
+            play_it_out?: components["schemas"]["PlayItOutSent"] | null;
             /**
              * Punishments Found
              * @default 0
@@ -2005,6 +2007,37 @@ export interface components {
         /** @enum {string} */
         Phase: "opening" | "middlegame" | "endgame";
         /** @enum {string} */
+        PlayArm: "play" | "control";
+        /**
+         * PlayItOutSent
+         * @description Row G16: the play-it-out step of a slide item. Win chances are the user's, 0 to 100.
+         */
+        PlayItOutSent: {
+            /** Best Win */
+            best_win?: number | null;
+            /** End Win */
+            end_win?: number | null;
+            /**
+             * Moves
+             * @default 0
+             */
+            moves: number;
+            outcome: components["schemas"]["PlayOutcome"];
+            /** Start Win */
+            start_win?: number | null;
+        };
+        /**
+         * PlayOut
+         * @description Row G16: the slide item's play-it-out arm and the user's rounded rating.
+         */
+        PlayOut: {
+            arm: components["schemas"]["PlayArm"];
+            /** Elo */
+            elo?: number | null;
+        };
+        /** @enum {string} */
+        PlayOutcome: "off" | "no-model" | "gate" | "no-rating" | "skipped" | "control" | "declined" | "failed" | "done";
+        /** @enum {string} */
         PunishArm: "predict" | "show";
         /**
          * PushKey
@@ -2270,6 +2303,7 @@ export interface components {
             item_id: string;
             kind: components["schemas"]["StoredKind"];
             name_quiz?: components["schemas"]["NameQuiz"] | null;
+            play_out?: components["schemas"]["PlayOut"] | null;
             punish_arm?: components["schemas"]["PunishArm"] | null;
             /** Rating */
             rating: number | null;

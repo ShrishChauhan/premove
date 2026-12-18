@@ -47,6 +47,22 @@ type HintArm = Literal["human", "engine"]
 type HintFallback = Literal["off", "no-model", "gate", "no-rating", "slow", "failed", "none"]
 """Row G12: why the human arm showed the engine hint, in the browser's check order."""
 
+type PlayArm = Literal["play", "control"]
+"""Row G16: play offers the play-it-out step after a slide item, control does not."""
+
+type PlayOutcome = Literal[
+    "off", "no-model", "gate", "no-rating", "skipped", "control", "declined", "failed", "done"
+]
+"""Row G16: how the step went. The first six are the browser's checks, in order."""
+
+
+class PlayOut(BaseModel):
+    """Row G16: the slide item's play-it-out arm and the user's rounded rating."""
+
+    arm: PlayArm
+    # The route fills it, so cached entries get a fresh rating.
+    elo: int | None = None
+
 
 class GhostMove(BaseModel):
     """The move the user played in the game at this position, and when (D11)."""
@@ -129,6 +145,8 @@ class TodayItem(BaseModel):
     # for Maia-2. The route fills both.
     hint_arm: HintArm | None = None
     hint_elo: int | None = None
+    # G16: set on the session's slide item only. The build marks it.
+    play_out: PlayOut | None = None
 
 
 class LeftOff(BaseModel):
@@ -209,6 +227,24 @@ class HumanHintSent(BaseModel):
         return self
 
 
+class PlayItOutSent(BaseModel):
+    """Row G16: the play-it-out step of a slide item. Win chances are the user's, 0 to 100."""
+
+    outcome: PlayOutcome
+    # The user's moves played, up to the 8 of one play-out.
+    moves: int = Field(default=0, ge=0, le=8)
+    start_win: float | None = Field(default=None, ge=0, le=100)
+    end_win: float | None = Field(default=None, ge=0, le=100)
+    best_win: float | None = Field(default=None, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _scores_mean_done(self) -> "PlayItOutSent":
+        given = {s is not None for s in (self.start_win, self.end_win, self.best_win)}
+        if given != {self.outcome == "done"}:
+            raise ValueError("The three win chances are set exactly when the step is done.")
+        return self
+
+
 class AttemptBody(BaseModel):
     """The result of one item, sent when the item ends (solved or skipped).
 
@@ -234,6 +270,8 @@ class AttemptBody(BaseModel):
     why_check: WhySent | None = None
     # G12: set on own-game items with a hint arm. The server logs it with its own arm.
     human_hint: HumanHintSent | None = None
+    # G16: set on slide items with a play-it-out arm. The server logs it with its own arm.
+    play_it_out: PlayItOutSent | None = None
     # c9 PR A: how close a solving own-game move came, 1 within 2 points of best, 0 at 5.
     score: float | None = Field(default=None, ge=0, le=1)
 

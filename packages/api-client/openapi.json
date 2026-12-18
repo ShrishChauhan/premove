@@ -69,6 +69,16 @@
             "title": "Item Id",
             "type": "string"
           },
+          "play_it_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayItOutSent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "punishments_found": {
             "default": 0,
             "maximum": 50.0,
@@ -2063,6 +2073,110 @@
         ],
         "type": "string"
       },
+      "PlayArm": {
+        "enum": [
+          "play",
+          "control"
+        ],
+        "type": "string"
+      },
+      "PlayItOutSent": {
+        "description": "Row G16: the play-it-out step of a slide item. Win chances are the user's, 0 to 100.",
+        "properties": {
+          "best_win": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Win"
+          },
+          "end_win": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Win"
+          },
+          "moves": {
+            "default": 0,
+            "maximum": 8.0,
+            "minimum": 0.0,
+            "title": "Moves",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/PlayOutcome"
+          },
+          "start_win": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Win"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "PlayItOutSent",
+        "type": "object"
+      },
+      "PlayOut": {
+        "description": "Row G16: the slide item's play-it-out arm and the user's rounded rating.",
+        "properties": {
+          "arm": {
+            "$ref": "#/components/schemas/PlayArm"
+          },
+          "elo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elo"
+          }
+        },
+        "required": [
+          "arm"
+        ],
+        "title": "PlayOut",
+        "type": "object"
+      },
+      "PlayOutcome": {
+        "enum": [
+          "off",
+          "no-model",
+          "gate",
+          "no-rating",
+          "skipped",
+          "control",
+          "declined",
+          "failed",
+          "done"
+        ],
+        "type": "string"
+      },
       "PunishArm": {
         "enum": [
           "predict",
@@ -2627,6 +2741,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/NameQuiz"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "play_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayOut"
               },
               {
                 "type": "null"
@@ -4596,7 +4720,7 @@
     },
     "/sessions/today": {
       "get": {
-        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example. The G4 why arm comes after it, so worked items get none. The G12\nhint arm comes last, with the user's rating on human-arm items.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
+        "description": "Return today's session. The first call of the user's local day builds and saves it.\n\nA cached entry for the same local day answers with no session query. The empty\ncase is not cached, so the next open after an import builds. The entry is stored\nin a background task, which runs after `get_db` commits the row. Own-game items carry\ntheir D3 arm, set here so cached entries get it too. The D11 ghost is cleared here on\nnone-arm items. The D20 arm is set here inside the user's trial. The D17 rule ask and\nquote are read here too. So is the D21 naming quiz, name arm inside the trial only, and\nthe D23 worked example. The G4 why arm comes after it, so worked items get none. The G12\nhint arm comes last, with the user's rating on human-arm items. The G16 slide item gets\nthe same rating.\n\nRaises:\n    HTTPException: 409 when the user has not finished setup.",
         "operationId": "get_today_sessions_today_get",
         "responses": {
           "200": {

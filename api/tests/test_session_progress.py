@@ -14,9 +14,10 @@ from test_sessions_today import NOW, age_session, ready_user
 
 from premove.sessions.ghost import ghost_arm, ghost_props
 from premove.sessions.human_hint import hint_arm, hint_props
+from premove.sessions.play_it_out import play_arm, play_props
 from premove.sessions.punish import punish_arm, punish_props
 from premove.sessions.router import utc_now
-from premove.sessions.schemas import AttemptBody
+from premove.sessions.schemas import AttemptBody, PlayItOutSent
 from premove.settings import get_settings
 
 pytestmark = pytest.mark.anyio
@@ -640,6 +641,57 @@ async def test_today_gives_own_game_items_their_hint_arm_and_the_human_arm_a_rat
     assert items[0]["hint_arm"] == arm
     assert isinstance(items[0]["hint_elo"], int) == (arm == "human")
     assert {(item["hint_arm"], item["hint_elo"]) for item in items[1:]} == {(None, None)}
+
+
+# Play it out (row G16)
+
+
+async def play_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text("SELECT props FROM events WHERE user_id = :id AND name = 'play_it_out'"),
+        {"id": user_id},
+    )
+    return [row.props for row in result]
+
+
+async def test_a_play_it_out_report_logs_the_server_arm_on_own_game_items_only(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None
+) -> None:
+    user_id = await ready_user(db, api)
+    session_id, items = await started(api)
+    await make_own_game(db, user_id, items[0])
+    sent = {"outcome": "done", "moves": 8, "start_win": 52, "end_win": 41, "best_win": 63}
+
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[0], play_it_out=sent))
+    await api.post(f"/sessions/{session_id}/attempts", json=attempt(items[1], play_it_out=sent))
+
+    arm = play_arm(user_id, UUID(items[0]))
+    expected = play_props(arm, UUID(session_id), UUID(items[0]), PlayItOutSent.model_validate(sent))
+    assert await play_events(db, user_id) == [expected]
+
+
+async def test_today_gives_the_slide_item_its_play_arm_and_a_rating(
+    db: AsyncConnection, api: httpx.AsyncClient, at_now: None, today_cache: MemoryTodayCache
+) -> None:
+    user_id = await ready_user(db, api)
+    body = (await api.get("/sessions/today")).json()
+    slide = body["items"][0]["item_id"]
+    await make_own_game(db, user_id, slide)
+    await db.execute(
+        text(
+            "INSERT INTO events (user_id, name, props) SELECT :user, 'slide_item',"
+            " jsonb_build_object('day', :day, 'shown', true, 'game_id', origin_game_id::text,"
+            " 'ply', origin_ply) FROM items WHERE id = :id"
+        ),
+        {"user": user_id, "day": body["day"], "id": slide},
+    )
+    today_cache.entries.clear()
+
+    items = (await api.get("/sessions/today")).json()["items"]
+
+    assert items[0]["play_out"]["arm"] == play_arm(user_id, UUID(slide))
+    assert isinstance(items[0]["play_out"]["elo"], int)
+    assert {item["play_out"] is None for item in items[1:]} == {True}
 
 
 # Ghost of your past move (D11)

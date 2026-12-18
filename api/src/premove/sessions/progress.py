@@ -41,6 +41,8 @@ from premove.sessions.ghost import EVENT as GHOST_EVENT
 from premove.sessions.ghost import ghost_arm, ghost_props, has_ghost
 from premove.sessions.human_hint import EVENT as HINT_EVENT
 from premove.sessions.human_hint import hint_arm, hint_props
+from premove.sessions.play_it_out import EVENT as PLAY_EVENT
+from premove.sessions.play_it_out import play_arm, play_props
 from premove.sessions.punish import EVENT, punish_arm, punish_props
 from premove.sessions.retest_store import record_try
 from premove.sessions.schemas import AttemptBody, EndRating, NameBody, NameResult
@@ -61,6 +63,7 @@ _LOGGED_ONLY = {
     "worked",
     "why_check",
     "human_hint",
+    "play_it_out",
     "score",
 }
 """Body fields that go to events, or to `attempts` only through a server rule."""
@@ -119,7 +122,8 @@ async def save_attempt(
     A new attempt in a daily session inside the D20 trial writes one `how_sure` event. The
     confidence is stored only in the sure arm inside that trial. The G4 why arm and pick are
     stored by the arm the server computes. An own-game attempt with a G12 hint source writes
-    one `human_hint` event with the server's arm. The user's first rated attempt at an item moves
+    one `human_hint` event with the server's arm. A G16 play-it-out report writes one
+    `play_it_out` event the same way. The user's first rated attempt at an item moves
     the user's and the item's Elo ratings (row G8). In a daily session it writes one
     `success_target` event with the user's arm and the predicted success before the update.
     The same first rated try opens or reviews the retest cards of its themes (row G9).
@@ -205,6 +209,10 @@ async def save_attempt(
     if item.source == "user_game" and body.human_hint is not None:
         props = hint_props(hint_arm(user_id, body.item_id), session_id, body)
         await conn.execute(insert(Event).values(user_id=user_id, name=HINT_EVENT, props=props))
+    if item.source == "user_game" and body.play_it_out is not None:
+        sent = body.play_it_out
+        props = play_props(play_arm(user_id, body.item_id), session_id, body.item_id, sent)
+        await conn.execute(insert(Event).values(user_id=user_id, name=PLAY_EVENT, props=props))
     if sure_arm is not None:
         props = how_sure.how_sure_props(
             sure_arm, session_id, body.item_id, day, values["confidence"]

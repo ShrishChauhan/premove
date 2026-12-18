@@ -28,7 +28,9 @@ from test_session_store import (
 from premove.db.engine import asyncpg_url
 from premove.db.models import TrainingSession as Session
 from premove.sessions import local_day, session_seed, today_session
+from premove.sessions.play_it_out import play_arm
 from premove.sessions.router import utc_now
+from premove.sessions.schemas import PlayOut
 from premove.sessions.slide_items import slide_arm
 from premove.sessions.slide_mix import mix_arm
 from premove.sessions.today import _read_statement
@@ -534,6 +536,13 @@ async def test_a_slide_game_logs_the_arm_and_shows_only_in_the_slide_arm(
         {"ids": [item.item_id for item in body.items]},
     )
     assert ((game_id, 5) in [tuple(row) for row in origins]) == shown
+    marked = [item for item in body.items if item.play_out is not None]
+    assert len(marked) == int(shown)
+    for item in marked:
+        assert item.play_out == PlayOut(arm=play_arm(user_id, item.item_id))
+    # A saved-row read marks the same item.
+    again = await today_session(db, user_id, NOW, flag)
+    assert [i.play_out for i in again.items] == [i.play_out for i in body.items]
     assert await slide_events(db, user_id) == [
         {
             "day": DAY.isoformat(),

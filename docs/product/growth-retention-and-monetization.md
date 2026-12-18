@@ -904,6 +904,46 @@ GROUP BY x.arm
 ORDER BY x.arm;
 ```
 
+**Play it out (G16, c9 shape E):** the session's slide item (G14) gets an arm per user from SHA-256 of `g16/<user>/<item>`, play or control. In the play arm the browser offers the user 8 moves from the slide start against Maia-2 at their rating plus 200, on its top move. Stockfish scores the start, the end and the end of the best line, as the user's win chance. The build flag `NEXT_PUBLIC_PLAY_IT_OUT_ENABLED`, the Maia-2 kill switch and the H3 device gate keep it off. One `play_it_out` event per new attempt of the slide item logs `arm`, `outcome`, `moves`, `start_win`, `end_win` and `best_win`. Both arms log. Outcomes `control`, `declined`, `failed` and `done` mark an eligible user. Exposure: the first eligible event per user. Outcomes: the share with a completed daily session in the 7 local days after it, and in the play arm the done share and the mean of `end_win - best_win`. Guard: the play arm's completion of that day's daily session is not 3 or more points under control. Read it only after H3 part 3 lets devices pass the gate.
+
+```sql
+WITH first AS (
+  SELECT DISTINCT ON (user_id) user_id, props->>'arm' AS arm, created_at::date AS day
+  FROM events
+  WHERE name = 'play_it_out'
+    AND props->>'outcome' IN ('control', 'declined', 'failed', 'done')
+  ORDER BY user_id, created_at
+),
+play AS (
+  SELECT count(*) AS offered,
+         round(100.0 * avg((props->>'outcome' = 'done')::int), 1) AS done_pct,
+         round(avg((props->>'end_win')::numeric - (props->>'best_win')::numeric), 1)
+           AS end_minus_best
+  FROM events
+  WHERE name = 'play_it_out' AND props->>'arm' = 'play'
+    AND props->>'outcome' IN ('declined', 'failed', 'done')
+)
+SELECT f.arm, count(*) AS users,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN f.day + 1 AND f.day + 7
+       ))::int), 1) AS return_7d_pct,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for = f.day
+       ))::int), 1) AS same_day_pct,
+       max(p.offered) AS play_offered, max(p.done_pct) AS play_done_pct,
+       max(p.end_minus_best) AS play_end_minus_best
+FROM first f CROSS JOIN play p
+WHERE f.day + 7 < current_date
+GROUP BY f.arm
+ORDER BY f.arm;
+```
+
 ## Validation before building the full app
 Run a week of 10-minute sessions by hand with friends (positions chosen with Stockfish and Claude). If they don't return when run personally, an app won't fix it.
 
