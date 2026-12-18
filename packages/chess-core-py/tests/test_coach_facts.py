@@ -6,7 +6,15 @@ import chess
 import pytest
 
 from premove_chess import Cp, Eval, Mate
-from premove_chess.coach_facts import DictOracle, Fact, facts, material_gain, template_text
+from premove_chess.coach_facts import (
+    DictOracle,
+    Fact,
+    facts,
+    lasting_gain,
+    material_gain,
+    settled_line,
+    template_text,
+)
 from premove_chess.tablebase import DictTablebase
 
 FORK = "2r1k3/8/8/8/4N3/8/8/4K3 w - - 0 1"
@@ -85,6 +93,40 @@ def test_hanging_piece_and_blunder() -> None:
     assert "After Bg5, White's win chance is 50%." in text(found)
     assert "The engine's best move is Ke2." in text(found)
     assert {f.kind for f in found if f.against} == {"hanging", "quality", "material"}
+
+
+TRADE = "4k3/8/2p5/3p4/4P3/8/8/3RK3 w - - 0 1"
+"""exd5 cxd5 Rxd5 wins two pawns for one."""
+
+
+def test_a_settled_line_runs_until_the_captures_stop() -> None:
+    line = ["e4d5", "c6d5", "d1d5", "e8e7"]
+    assert settled_line(TRADE, line, plies=1) == line[:3]
+    assert settled_line(TRADE, line, plies=4) == line
+
+
+def test_a_line_that_stops_inside_a_trade_is_not_settled() -> None:
+    assert settled_line(TRADE, ["e4d5"], plies=1) is None
+    # Nothing takes back on d5, so the trade is over.
+    assert settled_line(TRADE, ["e4d5", "c6d5", "d1d5"], plies=1) == ["e4d5", "c6d5", "d1d5"]
+
+
+def test_a_gain_that_is_given_back_does_not_last() -> None:
+    grab = "4k3/p7/8/8/8/1r6/8/Q3K3 w - - 0 1"
+    kept = ["a1a7", "e8f8", "a7a4", "b3b1", "e1e2", "b1b2", "e2e3"]
+    assert lasting_gain(grab, kept) == 1
+    # The queen that took the pawn is lost on ply 8.
+    lost = ["a1a7", "e8f8", "a7a4", "b3b1", "e1e2", "b1b4", "e2e3", "b4a4"]
+    assert lasting_gain(grab, lost) is None
+
+
+def test_no_material_fact_inside_a_trade() -> None:
+    rows: dict[str, tuple[Eval, list[str]]] = {TRADE: (Cp(300), ["e4d5"])}
+    open_trade = facts(TRADE, "e4d5", oracle({**rows, after(TRADE, "e4d5"): (Cp(300), [])}))
+    assert "material" not in kinds(open_trade)
+    assert "quiet" not in kinds(open_trade)
+    done = {after(TRADE, "e4d5"): (Cp(300), ["c6d5", "d1d5", "e8e7"])}
+    assert "White wins 1 pawns of material" in text(facts(TRADE, "e4d5", oracle({**rows, **done})))
 
 
 def test_mate_in_one() -> None:

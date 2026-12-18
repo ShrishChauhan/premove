@@ -33,6 +33,7 @@ import chess
 from premove_chess import INACCURACY_DROP, Color, Mate
 from premove_chess.coach_facts import (
     BEST_DROP,
+    LASTING_PLIES,
     LINE_PLIES,
     Oracle,
     castling_gained,
@@ -40,6 +41,7 @@ from premove_chess.coach_facts import (
     develops,
     evaluate,
     material_gain,
+    settled_line,
 )
 from premove_chess.tablebase import Outcome, Tablebase, flip, probe
 from premove_chess.themes import THEMES, tag_line
@@ -707,7 +709,10 @@ def _check(
         if change not in ("wins", "loses"):
             raise _Malformed
         _, reply = evaluate(oracle, _boards(fen, played, "after")[0].fen())
-        gain = material_gain(fen, [played.uci(), *reply[:LINE_PLIES]])
+        line = settled_line(fen, [played.uci(), *reply], LASTING_PLIES)
+        if line is None:
+            return "unverifiable"
+        gain = material_gain(fen, line)
         if color != chess.Board(fen).turn:
             gain = -gain
         if change == "loses":
