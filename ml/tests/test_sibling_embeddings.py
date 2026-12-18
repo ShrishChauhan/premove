@@ -11,11 +11,14 @@ from premove_ml.sibling_embeddings import (
     Pool,
     build_inputs,
     chesslm_planes,
+    fallback_stats,
+    held_out_bit,
     motif_set,
     outside_set,
     paired_bootstrap,
     precision_at_k,
     rank_cosine,
+    rank_fallback,
     rank_keys,
     verdict,
 )
@@ -95,6 +98,55 @@ def test_rank_keys_returns_nothing_for_a_seed_without_themes() -> None:
 def test_rank_cosine_keeps_the_window_and_drops_the_seed() -> None:
     sim = np.array([1.0, 0.2, 0.5, 0.5, 0.9, 0.1, 0.99, 0.3])
     assert rank_cosine(_pool(), 0, 3, sim).tolist() == [4, 2, 3]
+
+
+# Fallback for seeds with no detector theme (c9)
+
+
+def _motif_pool() -> Pool:
+    quiet = ("deflection", "quietMove")
+    return Pool.from_rows(
+        [
+            _row(themes=(), lichess=quiet),  # 0: the seed
+            _row(themes=(), lichess=["deflection"]),  # 1: shares one motif, score 1
+            _row(themes=(), lichess=quiet, material="RvR"),  # 2: same motifs, score 2
+            _row(themes=("fork",), lichess=quiet),  # 3: same motifs and material, score 3
+            _row(themes=(), lichess=["promotion"]),  # 4: no shared motif
+            _row(themes=(), lichess=quiet, phase="endgame"),  # 5: other phase
+            _row(themes=(), lichess=quiet, rating=1800),  # 6: outside the window
+            _row(themes=(), lichess=["quietMove"]),  # 7: shares the other motif, score 1
+        ]
+    )
+
+
+def test_rank_fallback_shares_a_motif_and_keeps_the_key_order() -> None:
+    sim = np.array([1.0, 0.2, 0.0, 0.0, 0.9, 0.9, 0.9, 0.3])
+    assert rank_fallback(_motif_pool(), 0, 10, sim).tolist() == [3, 2, 7, 1]
+
+
+def test_rank_fallback_never_uses_a_hidden_motif() -> None:
+    pool = _motif_pool()
+    quiet_move = int(pool.motifs[7])
+    got = rank_fallback(pool, 0, 10, np.zeros(8), quiet_move)
+    # 7 shares only the hidden motif. 1 lacks it and still ranks level with 3, which has it.
+    assert got.tolist() == [1, 3, 2]
+
+
+def test_held_out_bit_needs_two_motifs_and_is_fixed() -> None:
+    assert held_out_bit("a", 0b100) is None and held_out_bit("a", 0) is None
+    assert held_out_bit("a", 0b101) in (0b001, 0b100)
+    assert held_out_bit("a", 0b101) == held_out_bit("a", 0b101)
+    assert {held_out_bit(str(i), 0b101) for i in range(20)} == {0b001, 0b100}
+
+
+def test_fallback_stats_scores_only_the_hidden_motif() -> None:
+    pool = _motif_pool()
+    report, lists = fallback_stats(pool, [str(i) for i in range(8)], [0, 1], np.eye(8))
+    assert report["seeds"] == 2 and report["hidden_seeds"] == 1
+    assert report["pool_under_k"] == 2
+    # Both same-motif siblings carry the hidden motif, whichever bit it is.
+    assert report["hidden_p10"]["fallback"] == 0.2
+    assert lists["fallback"][0].tolist()[:2] == [3, 2]
 
 
 # Metric
@@ -182,8 +234,8 @@ def test_build_inputs_filters_like_the_catalog_and_orders_by_md5(tmp_path: Path)
         table,
     )
     out = tmp_path / "out"
-    assert build_inputs(table, out, 10) == 2
+    assert build_inputs(table, out, 10, skip=0) == 2
     got = pq.read_table(out / "h6-puzzles.parquet").to_pylist()
     assert sorted(r["puzzle_id"] for r in got) == ["a", "b"]
     assert set(got[0]) == {"puzzle_id", "fen", "moves", "rating", "themes"}
-    assert build_inputs(table, out, 1) == 1
+    assert build_inputs(table, out, 10, skip=1) == 1

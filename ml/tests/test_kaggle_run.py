@@ -444,18 +444,18 @@ def test_push_siblings_installs_maia_and_the_chesslm_loader(
     meta = kernel_metadata(USER, "siblings")
     assert meta["dataset_sources"] == [
         f"{USER}/{CODE_DATASET}",
-        f"{USER}/premove-sibling-embeddings-v1",
+        f"{USER}/premove-sibling-embeddings-v2",
     ]
 
 
 def test_data_siblings_stages_the_input_file(data: Path, setup: Callable[..., FakeShell]) -> None:
     setup()
     assert main(["data", "--job", "siblings", "--user", USER]) == 1
-    inputs = data / "siblings" / "inputs-v1"
+    inputs = data / "siblings" / "inputs-v2"
     inputs.mkdir(parents=True)
     (inputs / "h6-puzzles.parquet").write_bytes(b"parquet")
     assert main(["data", "--job", "siblings", "--user", USER]) == 0
-    folder = data / "kaggle" / "premove-sibling-embeddings-v1"
+    folder = data / "kaggle" / "premove-sibling-embeddings-v2"
     assert sorted(p.name for p in folder.iterdir()) == [
         "dataset-metadata.json",
         "h6-puzzles.parquet",

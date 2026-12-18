@@ -29,9 +29,13 @@ import pyarrow.parquet as pq
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.theme_features import _write_json
 
-VERSION = "v1"
+VERSION = "v3"
+"""v2 added the motif fallback for seeds with no detector theme (c9). v3 scores the hidden motif
+fairly, on the next 20,000 puzzles."""
 PUZZLES_FILE = "h6-puzzles.parquet"
 SAMPLE = 20_000
+SKIP = 20_000
+"""Puzzles passed over: H6 and c9 round 1 used the first 20,000."""
 K = 10
 WINDOW = 200
 """The G7 rating window. Every method keeps it as a filter."""
@@ -155,6 +159,81 @@ def rank_keys(pool: Pool, seed: int, k: int, sim: Floats | None = None) -> Ints:
     return idx[np.lexsort((idx, tie, -score))][:k]
 
 
+def fallback_pool(pool: Pool, seed: int, motifs: int) -> Ints:
+    """Same phase, inside the window, and sharing one of the `motifs` bits."""
+    shared = (pool.motifs & np.uint64(motifs)) != 0
+    return np.flatnonzero(pool.window(seed) & shared & (pool.phase == pool.phase[seed]))
+
+
+def rank_fallback(pool: Pool, seed: int, k: int, sim: Floats, hidden: int = 0) -> Ints:
+    """The c9 backoff key: Lichess motifs stand in for the missing detector themes.
+
+    The order is the G7 one, with cosine as the tie-break. The key ignores the `hidden` motif
+    bit on both sides, so carrying it neither helps nor hurts a puzzle.
+    """
+    seen = ~np.uint64(hidden)
+    key = pool.motifs[seed] & seen
+    idx = fallback_pool(pool, seed, int(key))
+    score = (
+        2 * ((pool.motifs[idx] & seen) == key)
+        + (pool.material[idx] == pool.material[seed])
+        + ((pool.structures[idx] & pool.structures[seed]) != 0)
+    )
+    return idx[np.lexsort((idx, -sim[idx], -score))][:k]
+
+
+def held_out_bit(puzzle_id: str, motifs: int) -> int | None:
+    """The motif bit the key must not see, by SHA-256 of `c9/<id>`. None with one motif or none.
+
+    The key reads Lichess motifs, so a motif label is circular for it. A hidden motif is not.
+    """
+    bits = [1 << i for i in range(64) if motifs >> i & 1]
+    if len(bits) < 2:
+        return None
+    return bits[int(hashlib.sha256(f"c9/{puzzle_id}".encode()).hexdigest(), 16) % len(bits)]
+
+
+def fallback_stats(
+    pool: Pool, ids: Sequence[str], seeds: Sequence[int], maia: Floats
+) -> tuple[dict[str, Any], dict[str, list[Ints]]]:
+    """The fallback against Maia-2 cosine alone and random, on seeds with no detector theme.
+
+    Returns the hidden-motif report and the full-key lists per arm, for the board read.
+    """
+    lists: dict[str, list[Ints]] = {"fallback": [], "maia": []}
+    hits: dict[str, list[float]] = {"fallback": [], "maia": [], "random": []}
+    sizes = []
+    for s in seeds:
+        sim = maia @ maia[s]
+        own = int(pool.motifs[s])
+        sizes.append(len(fallback_pool(pool, s, own)))
+        lists["fallback"].append(rank_fallback(pool, s, K, sim))
+        lists["maia"].append(rank_cosine(pool, s, K, sim))
+        hidden = held_out_bit(ids[s], own)
+        if hidden is None:
+            continue
+        window = np.flatnonzero(pool.window(s))
+        tops = {
+            "fallback": rank_fallback(pool, s, K, sim, hidden),
+            "maia": lists["maia"][-1],
+            "random": np.random.default_rng(s).permutation(window)[:K],
+        }
+        for arm, top in tops.items():
+            hits[arm].append(float(((pool.motifs[top] & np.uint64(hidden)) != 0).sum() / K))
+    n = len(hits["fallback"])
+    report: dict[str, Any] = {
+        "seeds": len(seeds),
+        "pool_median": float(np.median(sizes)) if sizes else 0.0,
+        "pool_under_k": sum(size < K for size in sizes),
+        "hidden_seeds": n,
+        "hidden_p10": {a: round(float(np.mean(h)), 4) if n else 0.0 for a, h in hits.items()},
+    }
+    if n:
+        diff = paired_bootstrap(np.array(hits["fallback"]), np.array(hits["maia"]))
+        report["hidden_diff_to_maia"] = list(diff)
+    return report, lists
+
+
 def rank_cosine(pool: Pool, seed: int, k: int, sim: Floats) -> Ints:
     """The `k` most similar puzzles in the window. Ties by index."""
     idx = np.flatnonzero(pool.window(seed))
@@ -204,8 +283,8 @@ def verdict(arms: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     return {"winner": best[0] if best else "keys", "labels": labels, "passes": passes}
 
 
-def build_inputs(table: Path, out: Path, n: int = SAMPLE) -> int:
-    """Write `n` catalog puzzles in md5 order of the id. Returns the row count.
+def build_inputs(table: Path, out: Path, n: int = SAMPLE, skip: int = SKIP) -> int:
+    """Write `n` catalog puzzles in md5 order of the id, after `skip`. Returns the row count.
 
     The filter is the `puzzle_catalog` one: deviation 80 or less, popularity 90 or more and 500
     plays or more.
@@ -217,7 +296,7 @@ def build_inputs(table: Path, out: Path, n: int = SAMPLE) -> int:
     rows = con.sql(
         f"SELECT puzzle_id, fen, moves, rating, themes FROM {source}"
         " WHERE rating_deviation <= 80 AND popularity >= 90 AND nb_plays >= 500"
-        f" ORDER BY md5(puzzle_id) LIMIT {int(n)}"
+        f" ORDER BY md5(puzzle_id) LIMIT {int(n)} OFFSET {int(skip)}"
     ).to_arrow_table()
     pq.write_table(rows, out / PUZZLES_FILE)
     return int(rows.num_rows)
@@ -401,6 +480,19 @@ def run(puzzles: Path, out_dir: Path, limit: int | None, commit: str) -> dict[st
         },
         "timing": timing,
     }
+    report["fallback"], spare_lists = fallback_stats(pool, ids, uncovered, vectors["maia"])
+    read = [
+        {"seed": ids[s]}
+        | {a: [ids[i] for i in got[uncovered.index(s)]] for a, got in spare_lists.items()}
+        for s in board_seeds(ids, uncovered)
+    ]
+    shown = {i for row in read for a in spare_lists for i in (row["seed"], *row[a])}
+    boards = {
+        r["puzzle_id"]: {"fen": r["fen"], "moves": r["moves"], "rating": r["rating"]}
+        for r in rows
+        if r["puzzle_id"] in shown
+    }
+    _write_json(folder / "fallback-lists.json", {"seeds": read, "boards": boards})
     picked = board_seeds(ids, seeds)
     board = [
         {"seed": ids[s]}
@@ -470,7 +562,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--build", action="store_true", help="write the input from --table")
     parser.add_argument("--table", type=Path, default=DATA_DIR / "puzzles" / "puzzle_table.parquet")
-    parser.add_argument("--inputs", type=Path, default=DATA_DIR / "siblings" / "inputs-v1")
+    parser.add_argument("--inputs", type=Path, default=DATA_DIR / "siblings" / "inputs-v2")
     parser.add_argument("--puzzles", type=Path, help=f"the {PUZZLES_FILE} file (Kaggle run)")
     parser.add_argument("--out-dir", type=Path, default=DATA_DIR / "siblings")
     parser.add_argument("--workers", type=int, default=1, help="unused, the kernel passes it")
