@@ -55,6 +55,7 @@ from premove.sessions.end_card import EVENT as END_CARD
 from premove.sessions.how_sure import EVENT as HOW_SURE
 from premove.sessions.rating_map import lichess_scale
 from premove.sessions.retest_store import due_seeds
+from premove.sessions.retests import motif_of
 from premove.sessions.returns import MOVE_STEP, LastAttempt, due_returns
 from premove.sessions.schemas import Calibration, EndCard, TomorrowCard
 from premove.sessions.slide_items import slide_items
@@ -71,7 +72,7 @@ from premove.sessions.types import (
     SolvedItem,
 )
 from premove_chess import Cp, Eval, Mate
-from premove_chess.similarity import Keys
+from premove_chess.similarity import MOTIFS, Keys
 
 RECENT_GAMES = 20
 """Analyzed games the moves come from, newest first."""
@@ -168,7 +169,16 @@ async def load_inputs(conn: AsyncConnection, user_id: UUID, day: date) -> Planne
             seed.theme,
             seed.epd,
             seed.puzzle_id,
-            await sibling_puzzles(conn, user_id, seed.keys, target.core, day, seed.puzzle_id),
+            await sibling_puzzles(
+                conn,
+                user_id,
+                seed.keys,
+                target.core,
+                day,
+                seed.puzzle_id,
+                motif_of(seed.theme),
+                seed.motifs,
+            ),
         )
         for seed in await due_seeds(conn, user_id, day)
     ]
@@ -351,6 +361,8 @@ async def sibling_puzzles(
     target: float,
     day: date,
     exclude: str | None = None,
+    motif: str | None = None,
+    motifs: frozenset[str] = frozenset(),
 ) -> tuple[PuzzleRow, ...]:
     """Puzzles like the seed, best first, in one query. G9 re-tests a miss with them.
 
@@ -358,20 +370,29 @@ async def sibling_puzzles(
     `target`. Rank: exact theme set 2, same material 1, a shared structure 1, then the rating
     distance. A puzzle in one of the user's sessions of the 180 days before `day` stays out,
     and so does `exclude`, the seed puzzle. A seed with no theme has no siblings.
+
+    With `motif`, a sibling carries that Lichess motif instead of a detector theme (c9), and
+    the exact set compares the motifs with `motifs`, the seed's.
     """
-    if not seed.themes:
+    if not seed.themes and motif is None:
         return ()
     recent = _recent_entries(user_id, day - timedelta(days=USED_PUZZLE_DAYS))
     themes, structures = list(seed.themes), list(seed.structures)
+    if motif is None:
+        shares, exact = PuzzleKeys.themes.overlap(themes), PuzzleKeys.themes == themes
+    else:
+        tags = LichessPuzzle.themes
+        shares = tags.contains([motif])
+        exact = and_(tags.contains(sorted(motifs)), ~tags.overlap(sorted(MOTIFS - motifs)))
     score = (
-        2 * _one_if(PuzzleKeys.themes == themes)
+        2 * _one_if(exact)
         + _one_if(PuzzleKeys.material == seed.material)
         + _one_if(PuzzleKeys.structures.overlap(structures))
     )
     statement = (
         _pool_part(
             _fresh_puzzle(recent),
-            PuzzleKeys.themes.overlap(themes),
+            shares,
             PuzzleKeys.phase == seed.phase,
             LichessPuzzle.rating.between(target - SIBLING_WINDOW, target + SIBLING_WINDOW),
             true() if exclude is None else LichessPuzzle.puzzle_id != exclude,

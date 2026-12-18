@@ -7,6 +7,7 @@ from premove_chess.similarity import (
     Keys,
     board_phase,
     material_signature,
+    motif_set,
     puzzle_keys,
     similarity_keys,
 )
@@ -96,3 +97,8 @@ def test_puzzle_keys_play_the_opponent_move_first() -> None:
 def test_an_illegal_line_raises() -> None:
     with pytest.raises(ValueError, match="illegal move"):
         similarity_keys(chess.Board(START), ["e2e5"])
+
+
+def test_motif_set_keeps_motifs_and_drops_generic_themes() -> None:
+    themes = ["fork", "short", "mateIn2", "crushing", "deflection", "middlegame", "master"]
+    assert motif_set(themes) == {"fork", "deflection"}

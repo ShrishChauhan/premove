@@ -1,18 +1,20 @@
 """Sibling re-test rules (row G9): grade a try and schedule the theme's card. No database code.
 
 A miss on an item opens one card per detector theme of the item. A later first try at any
-item with that theme reviews the card. The grade comes from correctness and think time.
-FSRS-6 (`premove_chess.fsrs`) sets the next due day. A due card's seed keys find siblings.
+item with that theme reviews the card. A catalog puzzle with no detector theme opens a card
+per Lichess motif instead (c9), named `motif:<name>`. The grade comes from correctness and
+think time. FSRS-6 (`premove_chess.fsrs`) sets the next due day. A due card's seed keys find
+siblings.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 import chess
 
 from premove_chess.fsrs import AGAIN, EASY, GOOD, HARD, first_state, interval_days, review
-from premove_chess.similarity import Keys, similarity_keys
+from premove_chess.similarity import Keys, motif_set, similarity_keys
 
 EXPECTED_MOVE_MS = 5_000
 """Expected think time per solver move. E5's heuristic gives a critical position 0.33 of the
@@ -23,6 +25,9 @@ SLOW_FACTOR = 3
 
 MAX_DAYS = 30
 """The longest wait. FSRS default weights overrate recall (H1b), so a card stays in view."""
+
+MOTIF_PREFIX = "motif:"
+"""Starts the name of a motif card, so a Lichess `fork` never mixes with the detector's."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,13 +89,34 @@ def _due(day: date, stability: float) -> date:
     return day + timedelta(days=interval_days(stability, MAX_DAYS))
 
 
+def motif_of(theme: str) -> str | None:
+    """The Lichess motif of a motif card, or None for a detector card."""
+    return theme.removeprefix(MOTIF_PREFIX) if theme.startswith(MOTIF_PREFIX) else None
+
+
+def card_names(
+    detected: Iterable[str], lichess: Iterable[str]
+) -> tuple[frozenset[str], frozenset[str]]:
+    """The cards an item reviews, and the ones a miss may open.
+
+    Args:
+        detected: The detector themes of the item's line.
+        lichess: The Lichess themes of its catalog puzzle, empty for an own-game item.
+    """
+    themes = frozenset(detected)
+    motifs = frozenset(MOTIF_PREFIX + m for m in motif_set(lichess))
+    return themes | motifs, themes or motifs
+
+
 def seed_keys(
     theme: str, epd: str, line: Sequence[str], ply: int | None, stored: Keys | None
 ) -> Keys | None:
     """The seed item's G7 keys, narrowed to the card's theme, so every sibling shares it.
 
+    A motif card gets no theme: its siblings come from the Lichess motifs.
+
     Args:
-        theme: The card's detector theme.
+        theme: The card's name: a detector theme or a motif card.
         epd: The seed position. The solver is to move.
         line: The seed's solution line.
         ply: The origin ply of an own-game seed. It sets the move number for the phase.
@@ -107,4 +133,4 @@ def seed_keys(
             stored = similarity_keys(board, line)
         except ValueError:
             return None
-    return replace(stored, themes=(theme,))
+    return replace(stored, themes=() if motif_of(theme) else (theme,))

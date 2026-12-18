@@ -1,6 +1,7 @@
 """Sibling retrieval from `puzzle_keys` (G7)."""
 
 from datetime import date, timedelta
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -26,9 +27,10 @@ async def keyed(
     material: str = "RvR",
     structures: tuple[str, ...] = (),
     phase: str = "endgame",
+    lichess: tuple[str, ...] = (),
 ) -> None:
     """One catalog puzzle and its key row."""
-    await insert_puzzles(db, [puzzle(puzzle_id, rating)])
+    await insert_puzzles(db, [puzzle(puzzle_id, rating, lichess)])
     await db.execute(
         text(
             "INSERT INTO puzzle_keys (puzzle_id, themes, structures, material, phase, version)"
@@ -44,7 +46,7 @@ async def keyed(
     )
 
 
-async def ids(db: AsyncConnection, user_id: UUID, seed: Keys = SEED, **kwargs: str) -> list[str]:
+async def ids(db: AsyncConnection, user_id: UUID, seed: Keys = SEED, **kwargs: Any) -> list[str]:
     found = await sibling_puzzles(db, user_id, seed, 1500, DAY, **kwargs)
     return [row.puzzle_id for row in found]
 
@@ -123,3 +125,21 @@ async def test_siblings_stop_at_the_limit(db: AsyncConnection) -> None:
         await keyed(db, f"p{n:02}", 1500 + n, ("fork",))
 
     assert await ids(db, user_id) == [f"p{n:02}" for n in range(SIBLINGS)]
+
+
+async def test_motif_siblings_carry_the_motif_and_rank_by_the_motif_set(
+    db: AsyncConnection,
+) -> None:
+    user_id, _ = await insert_user(db)
+    seed = Keys(themes=(), structures=(), material="RvR", phase="endgame")
+    both = ("sacrifice", "quietMove")
+    await keyed(db, "exact", 1600, (), material="QvQ", lichess=(*both, "short"))
+    await keyed(db, "more", 1500, (), material="QvQ", lichess=(*both, "deflection"))
+    await keyed(db, "same", 1510, (), lichess=("sacrifice",))
+    await keyed(db, "other", 1500, (), lichess=("quietMove",))
+    await keyed(db, "phase", 1500, (), lichess=both, phase="middlegame")
+
+    found = await ids(db, user_id, seed, motif="sacrifice", motifs=frozenset(both))
+
+    # Exact motif set 2, same material 1, then the rating distance.
+    assert found == ["exact", "same", "more"]

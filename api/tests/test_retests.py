@@ -8,8 +8,10 @@ from premove.sessions.retests import (
     EXPECTED_MOVE_MS,
     MAX_DAYS,
     Card,
+    card_names,
     expected_ms,
     grade,
+    motif_of,
     new_card,
     next_card,
     seed_keys,
@@ -123,3 +125,29 @@ class TestSeedKeys:
 
     def test_an_illegal_line_has_no_keys(self) -> None:
         assert seed_keys("fork", BACK_RANK, ("e2e4",), ply=1, stored=None) is None
+
+    def test_a_motif_card_drops_the_themes(self) -> None:
+        keys = seed_keys("motif:sacrifice", BACK_RANK, ("a1a8",), ply=1, stored=None)
+
+        assert keys is not None
+        assert keys.themes == ()
+
+
+class TestCardNames:
+    def test_a_puzzle_with_no_detector_theme_opens_its_motifs(self) -> None:
+        names, opens = card_names((), ("sacrifice", "quietMove", "short", "endgame"))
+
+        assert names == opens == {"motif:sacrifice", "motif:quietMove"}
+
+    def test_a_detector_theme_reviews_motifs_but_opens_none(self) -> None:
+        names, opens = card_names(("fork",), ("fork", "sacrifice"))
+
+        assert names == {"fork", "motif:fork", "motif:sacrifice"}
+        assert opens == {"fork"}
+
+    def test_no_theme_and_no_motif_has_no_card(self) -> None:
+        assert card_names((), ("short", "endgame")) == (frozenset(), frozenset())
+
+    def test_motif_of_reads_the_prefix(self) -> None:
+        assert motif_of("motif:fork") == "fork"
+        assert motif_of("fork") is None

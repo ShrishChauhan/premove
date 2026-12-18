@@ -26,6 +26,7 @@ import numpy as np
 import numpy.typing as npt
 import pyarrow.parquet as pq
 
+from premove_chess.similarity import motif_set
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.theme_features import _write_json
 
@@ -55,21 +56,6 @@ DETECTOR_THEMES = frozenset(
     | {"fork", "pin", "skewer", "hangingPiece", "trappedPiece"}
 )
 """Lichess names the G7 detectors share. mateIn1 and mateIn2 are not motifs anyway."""
-MATE_PATTERNS = (
-    "anastasiaMate", "arabianMate", "backRankMate", "balestraMate", "blindSwineMate",
-    "bodenMate", "cornerMate", "doubleBishopMate", "dovetailMate", "epauletteMate",
-    "hookMate", "killBoxMate", "morphysMate", "operaMate", "pillsburysMate",
-    "smotheredMate", "swallowstailMate", "triangleMate", "vukovicMate",
-)  # fmt: skip
-MOTIFS = frozenset(
-    {"advancedPawn", "attackingF2F7", "attraction", "capturingDefender", "castling"}
-    | {"clearance", "defensiveMove", "deflection", "discoveredAttack", "discoveredCheck"}
-    | {"doubleCheck", "enPassant", "exposedKing", "fork", "hangingPiece", "interference"}
-    | {"intermezzo", "kingsideAttack", "pin", "promotion", "queensideAttack", "quietMove"}
-    | {"sacrifice", "skewer", "trappedPiece", "underPromotion", "xRayAttack", "zugzwang"}
-    | set(MATE_PATTERNS)
-)
-"""Lichess themes that name an idea. Length, result, phase, endgame type and source tags are out."""
 ARMS = ("keys", "chesslm", "maia", "keys+chesslm", "keys+maia", "random")
 CHALLENGERS = ("chesslm", "maia", "keys+chesslm", "keys+maia")
 PIECE_CODES = {chess.PAWN: 1, chess.KNIGHT: 2, chess.BISHOP: 3, chess.ROOK: 4}
@@ -78,11 +64,6 @@ PIECE_CODES |= {chess.QUEEN: 5, chess.KING: 6}
 type Floats = npt.NDArray[np.floating[Any]]
 type Ints = npt.NDArray[np.int64]
 type Masks = npt.NDArray[np.uint64]
-
-
-def motif_set(themes: Iterable[str]) -> frozenset[str]:
-    """The Lichess themes of a puzzle that name an idea."""
-    return frozenset(themes) & MOTIFS
 
 
 def outside_set(themes: Iterable[str]) -> frozenset[str]:

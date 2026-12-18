@@ -34,16 +34,23 @@ def at_now(app: FastAPI) -> None:
     app.dependency_overrides[utc_now] = lambda: NOW
 
 
-async def puzzle_item(db: AsyncConnection, position: tuple[str, list[str]]) -> UUID:
+async def puzzle_item(
+    db: AsyncConnection, position: tuple[str, list[str]], lichess: tuple[str, ...] = ()
+) -> UUID:
     """A puzzle item at the position, with its own catalog row, so each call is a new item."""
     puzzle_id = uuid4().hex[:8]
     await db.execute(
         text(
             "INSERT INTO lichess_puzzles"
             " (puzzle_id, fen, moves, rating, rating_deviation, popularity, nb_plays, themes)"
-            " VALUES (:id, :fen, :moves, 1500, 80, 90, 1000, '{}')"
+            " VALUES (:id, :fen, :moves, 1500, 80, 90, 1000, :themes)"
         ),
-        {"id": puzzle_id, "fen": f"{position[0]} 0 30", "moves": ["a2a3", *position[1]]},
+        {
+            "id": puzzle_id,
+            "fen": f"{position[0]} 0 30",
+            "moves": ["a2a3", *position[1]],
+            "themes": list(lichess),
+        },
     )
     result = await db.execute(
         text(
@@ -64,9 +71,10 @@ async def play(
     correct: bool,
     time_ms: int = 4_000,
     item_id: UUID | None = None,
+    lichess: tuple[str, ...] = (),
 ) -> UUID:
     """One attempt row on `day`, then the card update, as `save_attempt` runs it."""
-    item_id = item_id or await puzzle_item(db, position)
+    item_id = item_id or await puzzle_item(db, position, lichess)
     session_id = await insert_session(db, user_id, item_ids=[item_id], scheduled_for=day)
     await insert_attempt(db, user_id, session_id, item_id, correct=correct, time_ms=time_ms)
     await record_try(db, user_id, item_id, correct, time_ms, day)
@@ -133,6 +141,42 @@ async def test_a_solve_or_a_quiet_miss_opens_no_card(db: AsyncConnection) -> Non
     await play(db, user_id, QUIET, DAY + timedelta(days=1), correct=False)
 
     assert await cards(db, user_id) == {}
+
+
+async def test_a_miss_with_no_detector_theme_opens_a_card_per_motif(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+
+    await play(db, user_id, QUIET, DAY, correct=False, lichess=("quietMove", "zugzwang", "short"))
+
+    assert set(await cards(db, user_id)) == {"motif:quietMove", "motif:zugzwang"}
+
+
+async def test_a_detector_theme_reviews_a_motif_card_but_opens_none(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await play(db, user_id, QUIET, DAY, correct=False, lichess=("quietMove",))
+
+    later = DAY + timedelta(days=2)
+    missed = await play(db, user_id, FORK, later, correct=False, lichess=("quietMove", "sacrifice"))
+
+    found = await cards(db, user_id)
+    assert set(found) == {"fork", "motif:quietMove"}
+    card = found["motif:quietMove"]
+    assert (card.reviews, card.lapses, card.seed_item_id) == (1, 1, missed)
+
+
+async def test_a_due_motif_card_carries_the_seeds_motifs(db: AsyncConnection) -> None:
+    user_id = await insert_user(db)
+    await play(db, user_id, QUIET, DAY, correct=False, lichess=("quietMove", "short"))
+    due = new_card(DAY).due_on
+
+    seeds = await due_seeds(db, user_id, due)
+    assert [(s.theme, s.keys.themes, s.motifs) for s in seeds] == [
+        ("motif:quietMove", (), frozenset({"quietMove"}))
+    ]
+
+    # A catalog reload can drop the motif. The card then has no siblings to look for.
+    await db.execute(text("UPDATE lichess_puzzles SET themes = '{short}'"))
+    assert await due_seeds(db, user_id, due) == ()
 
 
 async def test_cards_are_per_user(db: AsyncConnection) -> None:
