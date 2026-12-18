@@ -16,7 +16,18 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Select, and_, delete, exists, insert, or_, select
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    String,
+    and_,
+    cast,
+    delete,
+    exists,
+    insert,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from premove.concepts.match import concepts_for
@@ -37,6 +48,7 @@ from premove.sessions.card import CARD_THEMES, card_items
 from premove.sessions.compose import compose
 from premove.sessions.ghost import has_ghost
 from premove.sessions.loss_review import critical_moments, review_key
+from premove.sessions.play_it_out import mark_slides
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
 from premove.sessions.slide_items import EVENT as SLIDE_EVENT
 from premove.sessions.slide_items import slide_arm
@@ -93,7 +105,8 @@ async def today_session(
     rebuilt in one savepoint. When two opens build at once, the second one's save finds
     the first one's row and returns it. With nothing to train, the answer has status
     `empty` and nothing is saved. When the first item is the last end card's unplayed
-    position, the answer names it in `left_off` (design row D18).
+    position, the answer names it in `left_off` (design row D18). The day's shown slide item
+    carries its G16 play-it-out arm.
 
     Args:
         conn: A connection in a READ COMMITTED transaction. The caller commits.
@@ -127,6 +140,8 @@ async def today_session(
             if built is None:
                 continue
             session = built
+        slide_ids = await _slide_ids(conn, user_id, day, [i.item_id for i in session.items])
+        session = mark_slides(session, user_id, slide_ids)
         left = await pending_left_off(conn, user_id)
         first = session.items[0].item_id if session.items else None
         if left is not None and first is not None and first == left.item.item_id:
@@ -350,6 +365,31 @@ async def _build(
     saved = await _read(conn, Session.id == session_id)
     assert saved is not None  # Saved in this transaction.
     return await _answer(conn, day, saved)
+
+
+async def _slide_ids(
+    conn: AsyncConnection, user_id: UUID, day: date, item_ids: list[UUID]
+) -> set[UUID]:
+    """The items that a shown `slide_item` event of the day names by game and ply (G16)."""
+    if not item_ids:
+        return set()
+    props = Event.props
+    statement = (
+        select(Item.id)
+        .join(
+            Event,
+            and_(
+                Event.user_id == user_id,
+                Event.name == SLIDE_EVENT,
+                props["day"].astext == day.isoformat(),
+                props["shown"].as_boolean(),
+                cast(Item.origin_game_id, String) == props["game_id"].astext,
+                Item.origin_ply == props["ply"].as_integer(),
+            ),
+        )
+        .where(Item.id.in_(item_ids))
+    )
+    return set((await conn.scalars(statement)).all())
 
 
 async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySession:
