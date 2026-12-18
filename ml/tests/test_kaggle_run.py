@@ -490,6 +490,30 @@ def test_data_concept_stages_the_input_file(data: Path, setup: Callable[..., Fak
     ]
 
 
+# The concept EBM job (c11)
+
+
+def test_push_ebm_installs_interpret(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--job", "ebm", "--user", USER, "--limit", "500"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.concept_ebm"
+    assert job["inputs"] == {"--rows": "rows.parquet"}
+    assert "interpret-core==0.7.8" in job["requirements"]
+    meta = kernel_metadata(USER, "ebm")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-concept-ebm-v1"]
+
+
+def test_data_ebm_stages_the_fetched_rows(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    rows = data / "concept" / "concept-rows-v1"
+    rows.mkdir(parents=True)
+    (rows / "rows.parquet").write_bytes(b"parquet")
+    assert main(["data", "--job", "ebm", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-concept-ebm-v1"
+    assert sorted(p.name for p in folder.iterdir()) == ["dataset-metadata.json", "rows.parquet"]
+
+
 # The play-it-out job (c9 shape E)
 
 

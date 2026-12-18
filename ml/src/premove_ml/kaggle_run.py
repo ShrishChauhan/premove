@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from premove_ml import (
+    concept_ebm,
     concept_rows,
     dump_extract,
     eval_traces,
@@ -65,6 +66,9 @@ SIBLINGS_DATASET = "premove-sibling-embeddings-v2"
 
 CONCEPT_DATASET = "premove-concept-rows-v1"
 """Private dataset with the c11 candidates from `concept_rows --build`."""
+
+EBM_DATASET = "premove-concept-ebm-v1"
+"""Private dataset with the c11 rows that the `concept` job wrote."""
 
 PLAYOUT_DATASET = "premove-play-it-out-v1"
 """Private dataset with the c9 shape E slide starts from `playout_audit --build`."""
@@ -200,6 +204,18 @@ JOBS = {
         args=("--engine", "/usr/games/stockfish"),
         apt=("stockfish",),
     ),
+    "ebm": Job(
+        kernel="premove-concept-ebm",
+        module="premove_ml.concept_ebm",
+        out="concept",
+        fetch_glob=f"concept-ebm-{concept_ebm.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=concept_ebm.log_manifest,
+        datasets=(EBM_DATASET,),
+        inputs={"--rows": concept_ebm.ROWS_FILE},
+        requirements=("interpret-core==0.7.8",),
+    ),
     "playout": Job(
         kernel="premove-play-it-out",
         module="premove_ml.playout_audit",
@@ -314,11 +330,12 @@ def data(user: str, job: str = "theme") -> None:
     The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
     siblings job uploads `sibling_embeddings --build`. The concept job uploads
-    `concept_rows --build`. The playout job uploads `playout_audit --build`.
+    `concept_rows --build`. The ebm job uploads the fetched `concept` rows. The playout job
+    uploads `playout_audit --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings", "concept", "playout"):
+    if job not in ("theme", "human", "traces", "siblings", "concept", "ebm", "playout"):
         raise KaggleError(
-            "data works with --job theme, human, traces, siblings, concept or playout."
+            "data works with --job theme, human, traces, siblings, concept, ebm or playout."
         )
     _check_cli()
     names: tuple[str, ...]
@@ -334,6 +351,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "concept":
         slug, source = CONCEPT_DATASET, DATA_DIR / "concept" / "inputs-v1"
         names = (concept_rows.POSITIONS_FILE,)
+    elif job == "ebm":
+        slug, source = EBM_DATASET, DATA_DIR / "concept" / f"concept-rows-{concept_rows.VERSION}"
+        names = (concept_ebm.ROWS_FILE,)
     elif job == "playout":
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
         names = (playout_audit.STARTS_FILE,)
