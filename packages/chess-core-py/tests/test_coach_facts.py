@@ -84,6 +84,7 @@ def test_hanging_piece_and_blunder() -> None:
     assert "Bg5 is a blunder. It costs White 25 points of win chance." in text(found)
     assert "After Bg5, White's win chance is 50%." in text(found)
     assert "The engine's best move is Ke2." in text(found)
+    assert {f.kind for f in found if f.against} == {"hanging", "quality", "material"}
 
 
 def test_mate_in_one() -> None:
@@ -362,6 +363,14 @@ def test_mate_needs_both_depths() -> None:
     assert [f for f in one if f.kind == "mate"] == []
     both = facts(FORK, "e4d6", oracle({**SHALLOW, **rows}), deep=oracle({**SHALLOW, **rows}))
     assert of(both, "mate") == ["After Nd6+, White mates in 3."]
+    assert not any(f.against for f in both)
+
+
+def test_a_mate_for_the_other_side_speaks_against_the_move() -> None:
+    found = facts(HANG, "c1g5", oracle({**HANG_ROWS, after(HANG, "c1g5"): (Mate(-3), ["h6g5"])}))
+    (mate,) = [f for f in found if f.kind == "mate"]
+    assert mate.text == "After Bg5, Black mates in 3."
+    assert mate.against
 
 
 # G2a2: typed claims on relation facts, and the hanging rule.
@@ -421,6 +430,7 @@ def test_tablebase_states_the_exact_result_and_the_change() -> None:
     (res,) = [f for f in found if f.kind == "result"]
     assert res.text == "Kd2 turns White's win into a loss."
     assert res.claim == {"type": "result", "color": "white", "from": "win", "to": "loss"}
+    assert res.against
     assert "win chance is" not in text(found)
 
 

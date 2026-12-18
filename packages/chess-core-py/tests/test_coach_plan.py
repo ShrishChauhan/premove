@@ -56,6 +56,24 @@ def test_plan_is_unclear_without_a_reason() -> None:
     assert [f.id for f in plan.facts] == ["F1", "F2", "F3", "F4", "F8"]
 
 
+def test_a_bad_move_gets_only_the_reasons_against_it() -> None:
+    blunder = Fact("F2", "quality", "Nd4 is a blunder.", impact=40.0, against=True)
+    loses = Fact("F6", "material", "White loses 3 pawns.", impact=25.0, against=True)
+
+    plan = answer_plan([MOVE, blunder, EVAL, LINE, FORK, loses, DEVELOPS], AFTER)
+
+    assert [f.id for f in plan.facts] == ["F1", "F2", "F6"]
+
+
+def test_a_bad_move_with_nothing_against_it_is_unclear() -> None:
+    blunder = Fact("F2", "quality", "Nd4 is a blunder.", impact=40.0, against=True)
+
+    plan = answer_plan([MOVE, blunder, EVAL, LINE, FORK], AFTER)
+
+    assert plan.unclear
+    assert [f.id for f in plan.facts] == ["F1", "F2", "F3", "F4"]
+
+
 def _reply(*sentences: tuple[str, list[str]]) -> str:
     return json.dumps({"sentences": [{"text": t, "facts": ids} for t, ids in sentences]})
 

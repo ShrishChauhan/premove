@@ -206,6 +206,7 @@ def test_refutation_of_a_blunder() -> None:
     assert fact.text == "Nxa5 refutes Ra5."
     assert fact.claim == {"type": "refutes", "color": "black", "move": "Nxa5"}
     assert fact.because
+    assert fact.against
     assert fact.impact >= 10
 
 
