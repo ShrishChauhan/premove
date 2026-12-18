@@ -2,8 +2,9 @@
 
 The laptop finds slide starts in dump games with the `slide_audit` rules (`--build`). Kaggle
 plays three arms from each start, 16 plies each: user (Maia-2 at R against R + 200), swap
-(ratings swapped) and best (Stockfish against R + 200). Depth 12 scores the start and the
-end. See `plans/c9f-play-it-out.md`.
+(ratings swapped) and best (Stockfish against R + 200). Round 2: the R + 200 side plays
+Maia-2's top move, the R side samples. Depth 12 scores the start and the end. See
+`plans/c9f-play-it-out.md`.
 
     uv run --package premove-ml python -m premove_ml.playout_audit --build --dump <positions-v2>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --job playout --user <name>
@@ -15,7 +16,7 @@ import random
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from statistics import mean
+from statistics import mean, stdev
 from typing import Any
 
 import chess
@@ -27,11 +28,11 @@ from premove_ml.slide_audit import BANDS, Row, _load, pick, sides
 from premove_ml.theme_features import _write_json
 from premove_ml.two_futures_audit import _win
 
-VERSION = "v1"
+VERSION = "v2"
 STARTS_FILE = "c9e-starts.json"
-BUCKET = 17
-SEED = 17
-"""Fresh sample. Buckets 6 to 15 and 20 went to earlier rounds."""
+BUCKET = 18
+SEED = 18
+"""Fresh sample. Buckets 6 to 15, 17 and 20 went to earlier rounds."""
 PER_BAND = 25
 GAP = 200
 PLIES = 16
@@ -103,6 +104,16 @@ def maia_player(maia: MaiaFn, elo_self: int, elo_oppo: int, rng: random.Random) 
     )
 
 
+def maia_top(maia: MaiaFn, elo_self: int, elo_oppo: int) -> MoveFn:
+    """A side that plays Maia-2's most likely move. A tie goes to the first move in UCI order."""
+
+    def move(board: chess.Board) -> chess.Move:
+        odds = maia(board.fen(), elo_self, elo_oppo)
+        return chess.Move.from_uci(min(odds, key=lambda m: (-odds[m], m)))
+
+    return move
+
+
 def playout(board: chess.Board, mover: MoveFn, partner: MoveFn) -> list[chess.Move]:
     """`PLIES` plies from `board`, or fewer when the game ends. The side to move is the mover."""
     board = board.copy(stack=False)
@@ -118,7 +129,10 @@ def playout(board: chess.Board, mover: MoveFn, partner: MoveFn) -> list[chess.Mo
 def play_start(
     start: Mapping[str, Any], maia: MaiaFn, best: MoveFn, score: ScoreFn, seed: int = SEED
 ) -> dict[str, Any]:
-    """Three arms from one start, each scored as the mover's win-chance change."""
+    """Three arms from one start, each scored as the mover's win-chance change.
+
+    The R + 200 side plays Maia-2's top move in every arm. The R side samples.
+    """
     board = chess.Board(start["start_fen"])
     color = board.turn
     low, high = start["rating"], start["rating"] + GAP
@@ -128,11 +142,11 @@ def play_start(
         return random.Random(f"{seed}:{start['game_id']}:{arm}")
 
     sides_by_arm: dict[str, tuple[MoveFn, MoveFn]] = {
-        "user": (maia_player(maia, low, high, rng("u")), maia_player(maia, high, low, rng("p"))),
-        "swap": (maia_player(maia, high, low, rng("s")), maia_player(maia, low, high, rng("q"))),
-        "best": (best, maia_player(maia, high, low, rng("b"))),
+        "user": (maia_player(maia, low, high, rng("u")), maia_top(maia, high, low)),
+        "swap": (maia_top(maia, high, low), maia_player(maia, low, high, rng("q"))),
+        "best": (best, maia_top(maia, high, low)),
     }
-    arms = {}
+    arms: dict[str, dict[str, Any]] = {}
     for arm, (mover, partner) in sides_by_arm.items():
         moves = playout(board, mover, partner)
         end = board.copy(stack=False)
@@ -154,6 +168,7 @@ def play_start(
     return {k: start[k] for k in keys if k in start} | {
         "start_win": round(begin, 1),
         "arms": arms,
+        "user_vs_best": round(arms["user"]["end_win"] - arms["best"]["end_win"], 1),
         "real_hits": hits,
         "real_n": len(start["real"]),
     }
@@ -163,14 +178,19 @@ def summarize(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """The gate numbers and the reported ones."""
     partner = {b: [-r["arms"]["user"]["change"] for r in rows if r["band"] == b] for b in BANDS}
     gains = [-r["arms"]["user"]["change"] for r in rows]
+    paired = [(r["arms"]["swap"]["change"] - r["arms"]["user"]["change"]) / 2 for r in rows]
+    vs_best = {b: [r["user_vs_best"] for r in rows if r["band"] == b] for b in BANDS}
     hits, n = sum(r["real_hits"] for r in rows), sum(r["real_n"] for r in rows)
     low, high = wilson(hits, n)
     return {
         "starts": len(rows),
         "strong_gain": round(mean(gains + [r["arms"]["swap"]["change"] for r in rows]), 2),
+        "strong_gain_se": round(stdev(paired) / len(paired) ** 0.5, 2) if len(rows) > 1 else None,
         "best_change": round(mean(r["arms"]["best"]["change"] for r in rows), 2),
         "partner_gain": {"all": round(mean(gains), 2)}
         | {b: round(mean(v), 2) for b, v in partner.items() if v},
+        "user_vs_best": {"all": round(mean(r["user_vs_best"] for r in rows), 2)}
+        | {b: round(mean(v), 2) for b, v in vs_best.items() if v},
         "partner_gain_5_share": round(sum(g >= GAIN_MIN for g in gains) / len(gains), 3),
         "game_over": {
             a: sum(r["arms"][a].get("plies", PLIES) < PLIES for r in rows)
@@ -236,6 +256,7 @@ def log_manifest(manifest: Mapping[str, Any], mlruns_dir: Path) -> None:
                 "strong_gain": summary["strong_gain"],
                 "best_change": summary["best_change"],
                 "partner_gain": summary["partner_gain"]["all"],
+                "user_vs_best": summary["user_vs_best"]["all"],
                 "gate_pass": float(manifest["gate"]["pass"]),
             }
         )

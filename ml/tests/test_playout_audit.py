@@ -10,6 +10,7 @@ from premove_ml.playout_audit import (
     PLIES,
     gate,
     maia_player,
+    maia_top,
     play_start,
     playout,
     real_plies,
@@ -47,6 +48,19 @@ def test_maia_player_passes_its_own_rating_first() -> None:
 
     assert move.uci() == "e1d1"
     assert calls == [(1800, 1600)]
+
+
+def test_maia_top_plays_the_most_likely_move_and_breaks_ties_by_uci() -> None:
+    calls: list[tuple[int, int]] = []
+
+    def maia(fen: str, elo_self: int, elo_oppo: int) -> dict[str, float]:
+        calls.append((elo_self, elo_oppo))
+        return {"e1d1": 0.2, "e1f1": 0.4, "e1e2": 0.4}
+
+    top = maia_top(maia, 1400, 1200)
+
+    assert top(chess.Board(KINGS)).uci() == "e1e2"
+    assert calls == [(1400, 1200)]
 
 
 def test_playout_gives_each_side_its_player_and_stops_at_sixteen_plies() -> None:
@@ -115,11 +129,51 @@ def test_play_start_runs_three_arms_and_the_realism_count() -> None:
     assert row["arms"]["user"]["plies"] == PLIES
     assert row["arms"]["best"]["line"].startswith("1. Kd1")
     assert row["real_hits"] == 1 and row["real_n"] == 1
+    assert row["user_vs_best"] == 0.0
+
+
+def test_play_start_gives_the_strong_side_the_top_move_in_every_arm() -> None:
+    def maia(fen: str, elo_self: int, elo_oppo: int) -> dict[str, float]:
+        board = chess.Board(fen)
+        moves = sorted(m.uci() for m in board.legal_moves)
+        if elo_self == 1400:
+            return {m: (0.9 if m == moves[-1] else 0.1 / len(moves)) for m in moves}
+        return dict.fromkeys(moves, 1.0)
+
+    start: dict[str, Any] = {
+        "game_id": "g",
+        "band": "1200",
+        "rating": 1200,
+        "start_fen": KINGS,
+        "real": [],
+    }
+    seen: dict[str, list[str]] = {}
+
+    def score(board: chess.Board, color: chess.Color) -> float:
+        return 50.0
+
+    row = play_start(start, maia, first_move, score, seed=1)
+    for arm in ("user", "swap", "best"):
+        board = chess.Board(KINGS)
+        strong = chess.BLACK if arm != "swap" else chess.WHITE
+        played = []
+        for san in row["arms"][arm]["line"].replace(".", " ").split():
+            if san.isdigit():
+                continue
+            move = board.parse_san(san)
+            if board.turn == strong:
+                played.append(move.uci())
+                top = max(sorted(m.uci() for m in board.legal_moves))
+                assert move.uci() == top, (arm, board.fen())
+            board.push(move)
+        seen[arm] = played
+
+    assert all(len(v) == PLIES // 2 for v in seen.values())
 
 
 def _row(band: str, user: float, swap: float, best: float) -> dict[str, Any]:
     arms = {"user": {"change": user}, "swap": {"change": swap}, "best": {"change": best}}
-    return {"band": band, "arms": arms, "real_hits": 1, "real_n": 2}
+    return {"band": band, "arms": arms, "real_hits": 1, "real_n": 2, "user_vs_best": user - best}
 
 
 def test_summarize_counts_the_strong_side_gain_in_both_arms() -> None:
@@ -130,6 +184,13 @@ def test_summarize_counts_the_strong_side_gain_in_both_arms() -> None:
     assert out["partner_gain"] == {"all": 4.0, "1200": 6.0, "1600": 2.0}
     assert out["partner_gain_5_share"] == 0.5
     assert out["realism"]["top1"] == 0.5
+    assert out["strong_gain_se"] == pytest.approx(0.0)
+
+
+def test_summarize_reports_the_user_arm_against_the_best_arm() -> None:
+    out = summarize([_row("1200", -6.0, 4.0, 0.0), _row("1600", -2.0, 8.0, -4.0)])
+
+    assert out["user_vs_best"] == {"all": -2.0, "1200": -6.0, "1600": 2.0}
 
 
 def test_gate_passes_at_five_and_holds_at_minus_two() -> None:
