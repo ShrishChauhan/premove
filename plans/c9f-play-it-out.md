@@ -130,3 +130,16 @@
 - Depth 12 evals disagree between runs. 100 playouts average that out.
 - Starts sit between 20 and 80. Swings near 50 move win chance the most.
 - Sampled moves make each playout one draw. The swap arm and the means carry the gate.
+
+## Round 2 (fixed before the run, 2026-12-18)
+- Branch `feat/play-it-out-r2` from main. Output `playout-v2`.
+- Fresh sample: dump positions v2, 2026-11, rapid, bucket 18, seed 18. Same 50 starts design, 25 per band.
+- One change: the R + 200 side plays Maia-2's top move in every arm. A tie goes to the first move in UCI order. The R side still samples.
+- Same three arms, same plies, same depth 12 score. Same bars: strong side gain 5 or more, best arm -2 or better.
+- Reported, not gated:
+  - Graded score, round 1's recommendation: the user arm's end minus the best arm's end, all and per band.
+  - The paired standard error of the strong side gain, for the sample size of a follow-up.
+  - The round 1 reported numbers, again.
+- Pass: plan the play-out session step as the next PR. No UI.
+- Fail: recommend between (a) the graded score and (b) a 1200-only item, with the sample size to confirm it.
+- Tests first: `maia_top` picks the top move and breaks ties by UCI. The strong side plays the top move in all three arms. `summarize` reports the graded score and the standard error.
