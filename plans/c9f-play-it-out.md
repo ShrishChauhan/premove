@@ -1,6 +1,6 @@
 # Plan: c9 shape E, play it out against Maia-2 at rating +200 (offline gate)
 
-- Status: planned 2026-12-18. Offline gate only. Gate and sample fixed before the run. Self-reviewed. Build thread, no Cowork step.
+- Status: built 2026-12-18. Gate fail: the R + 200 side gains 3.8 points, the bar is 5. Best play holds. Offline gate only. Gate and sample fixed before the run. Self-reviewed. Build thread, no Cowork step.
 - Source: PR E in `plans/research-c9-lesson-structures.md` (coach method T4).
 - Branch `feat/play-it-out` from main.
 - Read first: `plans/h3-maia-browser.md`, `ml/model-cards/maia-onnx.md`, `premove_ml/slide_audit.py`, `premove_ml/two_futures_audit.py`, `premove_ml/human_optimal.py` (`open_maia`).
@@ -86,6 +86,45 @@
 9. No speculative code: the module serves this gate only. Pass.
 10. Plain language: pass. No decision for Shrish before the run.
 11. Docs: named above. Pass.
+
+## Result (2026-12-18)
+- Kaggle kernel `premove-play-it-out` version 1, code commit be90589. 50 starts, 25 per band, 150 playouts.
+- Laptop: 50 of 51 slide games at 1200 and 50 of 92 at 1600 in bucket 17.
+- Gate: fail.
+
+| Measure | Value | Bar | Call |
+|---|---|---|---|
+| R + 200 side gain, user and swap arms (100 playouts) | 3.76 points | 5 or more | fail |
+| Same, paired per start: standard error | 2.4 points | | |
+| Mover change with Stockfish against R + 200 (best arm) | +26.9 points | -2 or better | pass |
+| Best arm starts that hold to -2 | 49 of 50 | | |
+
+- Reported, not gated:
+  - User arm alone: the partner gains 0.7 points on average. 2.5 at 1200 and -1.1 at 1600, in points. It gains 5 or more in 21 of 50 playouts and loses 5 or more in 16.
+  - Paired gain by band: 5.4 points at 1200 and 2.1 points at 1600. The research plan's own setting (1600 against 1800) is the weaker one.
+  - Swings: 17 of 50 user playouts and 18 of 50 swap playouts move 20 points or more. The playout spread is 24 points.
+  - Realism: Maia-2 top-1 matches the source game's move on 52.7% of 554 plies (95% interval 48.6 to 56.8%).
+  - Games over inside 16 plies: 0 user, 2 swap, 4 best.
+
+### Examples
+- `cXUTLSel` (1200, move 2): the user side plays 2. Qe2 and 3. Qd3, drops e4, and the partner forks with ...Nc3+ for a change of -45.6 points. A tactic decides it, not a slow squeeze.
+- `kV0OLZDS` (1200, move 10, Black): the 1400 partner lets ...Qxb2 and ...Qxc3 take two pawns. The user side gains 35.7 points. The stronger partner gives the edge back.
+- `Mhk2xlv3` (1600, move 22, Black): the user arm drops material after 22...Re2+ 23. Rd2 Ra2 24. Rxe2, a change of -51.4 points. The swap arm wins the b2 bishop with ...Rb4+, a change of +38.9 points. Same start, opposite result, both from one tactic.
+- `vcTnvnKc` (1600, move 5): an even open centre after 5. d4 d5 gives +4.6 points. It is the only quiet playout of the six.
+- `MUNX1EyE` (1600, move 26): every arm ends at 100. Depth 12 scored the start at 31.3 points and missed the mating net after Qe7. A start eval can be wrong by a whole result.
+- `gMO7Df5q` (1600, move 16): the one best-arm playout under -2 points. Stockfish keeps a closed position and the partner holds.
+
+### Miss reasons
+1. Tactics decide the playouts. A third swing 20 points or more. Sampled Maia-2 moves at 1200 to 1800 drop material on both sides. A quiet start does not stay quiet for 8 moves.
+2. 200 points is a small gap for Maia-2. The paired gain is 3.8 points, with a 95% interval of about -1 to 8.5 points. At 1600 it is 2.1 points.
+3. The partner gives edges back. In the user arm alone it gains 0.7 on average, and loses 5 or more in 16 of 50 playouts.
+4. Not a reason: the partner is beatable. Best play gains 27 points against it.
+
+### Recommendation
+- Do not plan the play-it-out session step yet.
+- Round 2, same gate, fresh bucket 18: the partner plays Maia-2's top move at R + 200 instead of a sampled one. The user side stays sampled. This removes most partner blunders and keeps human-like choices.
+- If round 2 fails, score the user's playout against the best arm's result (a graded play-out), not against the start. The partner then only needs to be realistic, which it is at 52.7% top-1.
+- 1200 users pass on their own, at 5.4 points. A 1200-only item is a fallback. It needs a larger sample to confirm.
 
 ## Risks
 - Depth 12 evals disagree between runs. 100 playouts average that out.
