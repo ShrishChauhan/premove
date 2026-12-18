@@ -51,7 +51,7 @@ from premove.sessions.loss_review import critical_moments, review_key
 from premove.sessions.play_it_out import mark_slides
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
 from premove.sessions.slide_items import EVENT as SLIDE_EVENT
-from premove.sessions.slide_items import slide_arm
+from premove.sessions.slide_items import slide_arm, with_ideas
 from premove.sessions.slide_mix import EVENT as MIX_EVENT
 from premove.sessions.slide_mix import mix_arm, positional_count
 from premove.sessions.store import (
@@ -64,6 +64,7 @@ from premove.sessions.store import (
     save_session,
 )
 from premove.sessions.types import PlannedItem, PuzzleRow
+from premove_chess.slide_ideas import SlideIdea
 
 BUILD_TRIES = 3
 """Builds per call. A parallel open that wins makes this call read its row and try again."""
@@ -106,7 +107,7 @@ async def today_session(
     the first one's row and returns it. With nothing to train, the answer has status
     `empty` and nothing is saved. When the first item is the last end card's unplayed
     position, the answer names it in `left_off` (design row D18). The day's shown slide item
-    carries its G16 play-it-out arm.
+    carries its G16 play-it-out arm and its c12c idea.
 
     Args:
         conn: A connection in a READ COMMITTED transaction. The caller commits.
@@ -140,8 +141,8 @@ async def today_session(
             if built is None:
                 continue
             session = built
-        slide_ids = await _slide_ids(conn, user_id, day, [i.item_id for i in session.items])
-        session = mark_slides(session, user_id, slide_ids)
+        shown = await _shown_slides(conn, user_id, day, [i.item_id for i in session.items])
+        session = with_ideas(mark_slides(session, user_id, shown), shown)
         left = await pending_left_off(conn, user_id)
         first = session.items[0].item_id if session.items else None
         if left is not None and first is not None and first == left.item.item_id:
@@ -344,6 +345,7 @@ async def _build(
                 "shown": shown,
                 "game_id": str(candidate.game_id),
                 "ply": candidate.ply,
+                "idea": candidate.slide_idea,
             }
             await conn.execute(insert(Event).values(user_id=user_id, name=SLIDE_EVENT, props=props))
         if not plan:
@@ -367,15 +369,18 @@ async def _build(
     return await _answer(conn, day, saved)
 
 
-async def _slide_ids(
+async def _shown_slides(
     conn: AsyncConnection, user_id: UUID, day: date, item_ids: list[UUID]
-) -> set[UUID]:
-    """The items that a shown `slide_item` event of the day names by game and ply (G16)."""
+) -> dict[UUID, SlideIdea | None]:
+    """The items that a shown `slide_item` event of the day names by game and ply, with their idea.
+
+    Events logged before c12c have no idea.
+    """
     if not item_ids:
-        return set()
+        return {}
     props = Event.props
     statement = (
-        select(Item.id)
+        select(Item.id, props["idea"].astext)
         .join(
             Event,
             and_(
@@ -389,7 +394,7 @@ async def _slide_ids(
         )
         .where(Item.id.in_(item_ids))
     )
-    return set((await conn.scalars(statement)).all())
+    return {item_id: idea for item_id, idea in await conn.execute(statement)}
 
 
 async def _answer(conn: AsyncConnection, day: date, saved: _Saved) -> TodaySession:

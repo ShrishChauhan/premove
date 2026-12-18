@@ -43,6 +43,7 @@ from premove.sessions.schemas import (
     TodaySession,
     WeekRhythm,
 )
+from premove.sessions.slide_items import without_ideas
 from premove.sessions.store import (
     calibration,
     current_rating,
@@ -99,23 +100,29 @@ async def get_today(
     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
     the D23 worked example. The G4 why arm comes after it, so worked items get none. The G12
     hint arm comes last, with the user's rating on human-arm items. The G16 slide item gets
-    the same rating.
+    the same rating, and its c12c idea only with that flag on.
 
     Raises:
         HTTPException: 409 when the user has not finished setup.
     """
     cached = await cache.get(user.user_id)
     if cached is not None and local_day(cached.timezone, now) == cached.day:
-        session = with_ghosts(with_arms(cached, user.user_id), user.user_id)
-        return await _with_extras(db, session, user.user_id)
+        return await _finish(db, cached, user.user_id, settings)
     try:
         entry = await today_session(db, user.user_id, now, settings.slide_items_enabled)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":
         background.add_task(cache.put, user.user_id, entry)
-    session = with_ghosts(with_arms(entry, user.user_id), user.user_id)
-    return await _with_extras(db, session, user.user_id)
+    return await _finish(db, entry, user.user_id, settings)
+
+
+async def _finish(db: Db, session: TodaySession, user_id: UUID, settings: Settings) -> TodaySession:
+    """The stored or cached session with its arms and extras. The c12c flag clears ideas."""
+    if not settings.slide_ideas_enabled:
+        session = without_ideas(session)
+    session = with_ghosts(with_arms(session, user_id), user_id)
+    return await _with_extras(db, session, user_id)
 
 
 async def _with_extras(db: Db, session: TodaySession, user_id: UUID) -> TodaySession:

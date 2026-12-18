@@ -863,7 +863,7 @@ export interface paths {
          *     quote are read here too. So is the D21 naming quiz, name arm inside the trial only, and
          *     the D23 worked example. The G4 why arm comes after it, so worked items get none. The G12
          *     hint arm comes last, with the user's rating on human-arm items. The G16 slide item gets
-         *     the same rating.
+         *     the same rating, and its c12c idea only with that flag on.
          *
          *     Raises:
          *         HTTPException: 409 when the user has not finished setup.
@@ -2205,6 +2205,8 @@ export interface components {
             status: "started" | "completed";
         };
         /** @enum {string} */
+        SlideIdea: "pair" | "development";
+        /** @enum {string} */
         Source: "user_game" | "lichess_puzzle";
         SquareName: string;
         /**
@@ -2311,6 +2313,7 @@ export interface components {
             /** Rule Ask */
             rule_ask?: string | null;
             rule_quote?: components["schemas"]["RuleQuote"] | null;
+            slide_idea?: components["schemas"]["SlideIdea"] | null;
             /** Solution Uci */
             solution_uci: string[];
             source: components["schemas"]["Source"];

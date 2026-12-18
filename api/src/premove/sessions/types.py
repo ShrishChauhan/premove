@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 from premove_chess import ErrorClass, Eval
+from premove_chess.slide_ideas import SlideIdea
 
 if TYPE_CHECKING:
     from premove.sessions.slide_mix import SlideShare
@@ -40,6 +41,7 @@ class MoveRow:
         eval_after: The eval after the played move, from White's view.
         error: The stored classification.
         tags: The stored tags, such as `phase:endgame` or `motif:hangs-piece`.
+        line: The engine's best line in `epd`, in UCI, as uploaded. Only its first move is checked.
     """
 
     game_id: UUID
@@ -52,6 +54,7 @@ class MoveRow:
     eval_after: Eval
     error: ErrorClass
     tags: tuple[str, ...] = ()
+    line: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +155,7 @@ class PlannedItem:
         puzzle_id: The Lichess puzzle, for puzzles.
         rating: The puzzle rating, for puzzles.
         item_id: Set only when the item reuses an existing item (the close item).
+        slide_idea: What went wrong over the slow slide, for slide items (c12c).
     """
 
     role: Role
@@ -165,3 +169,4 @@ class PlannedItem:
     puzzle_id: str | None = None
     rating: int | None = None
     item_id: UUID | None = None
+    slide_idea: SlideIdea | None = None
