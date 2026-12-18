@@ -81,6 +81,7 @@ Coach sources: [Find the Grandmaster Move](https://www.chess.com/article/view/th
   - Offline gate first: Maia-2 at 1600 plays 50 slide starts against Maia-2 at 1800, both sides. The 1800 side's net gain is 5 points or more on average, so the task can be lost slowly.
   - Phones need the H3 device gate. Desktop first.
   - Result (2026-12-18): gate fail, the 1800 side gains 3.8 points (bar 5). Best play holds (+27). Tactics decide a third of playouts. See `plans/c9f-play-it-out.md`.
+  - Round 2 (2026-12-18): gate pass, the top-move 1800 side gains 14.6 points (bar 5). Best play holds (+24). Next: plan the play-out session step.
 
 ## Files to change (named per PR plan)
 - Grader and planner in `api/src/premove/sessions/`, hint ladder in the web session player, facts in `packages/chess-core-py`. Exact paths go in each PR plan.
