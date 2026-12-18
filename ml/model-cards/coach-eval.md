@@ -407,3 +407,11 @@ uv run --package premove-ml python -m premove_ml.coach_eval audit-score --split 
 5. Theme claims use rules with F1 0.72. A true fork can be judged wrong. Theme rates are reported apart for this reason.
 6. `line` claims accept replies within 5 win-chance points of the engine's best. Borderline lines can flip between engine runs.
 7. 100 pairs from one CC0 source. The positions mirror ACT-Eval's mix but not its data.
+
+## Outside recall check (ACT-Eval, 2026-12-18)
+- Data: gold atoms of Textbook 75 and Candidates 50 from ACT-Eval (Hebbar, Sheng, Oh and Viswanath, arXiv 2608.04240), commit `4ffa8b3`, annotations CC BY 4.0.
+- Question: how many expert reasons does a certified fact cover? Claude marked all 252 atoms. Shrish's 20-mark check is pending.
+- Result: **fail**. Textbook 75 reaches 19.5% and Candidates 50 reaches 18.1%. The bar is 40% over both sets, and they reach 19.0%.
+- Four atoms contradict the `quiet` fact. An engine probe confirms two of those threats, with a third just under the threat bar.
+- The largest missing class is threat or defence, 49 atoms. It becomes the next detector target.
+- Details: `plans/c9h-act-eval-recall.md`.
