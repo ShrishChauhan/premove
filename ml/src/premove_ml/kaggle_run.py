@@ -71,7 +71,7 @@ CONCEPT_DATASET = "premove-concept-rows-v1"
 EBM_DATASET = "premove-concept-ebm-v1"
 """Private dataset with the c11 rows that the `concept` job wrote."""
 
-SLIDES_DATASET = "premove-slide-windows-v1"
+SLIDES_DATASET = "premove-slide-windows-v2"
 """Private dataset with the c11 quiet windows from `slide_model`."""
 
 PLAYOUT_DATASET = "premove-play-it-out-v1"
@@ -372,7 +372,7 @@ def data(user: str, job: str = "theme") -> None:
         slug, source = EBM_DATASET, DATA_DIR / "concept" / f"concept-rows-{concept_rows.VERSION}"
         names = (concept_ebm.ROWS_FILE,)
     elif job == "slides":
-        slug, source = SLIDES_DATASET, DATA_DIR / "concept" / "slide-windows-v1"
+        slug, source = SLIDES_DATASET, DATA_DIR / "concept" / "slide-windows-v2"
         names = (slide_names.TRAIN_FILE, slide_names.TEST_FILE)
     elif job == "playout":
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"

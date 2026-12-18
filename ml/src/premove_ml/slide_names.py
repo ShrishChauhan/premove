@@ -24,14 +24,25 @@ from premove_chess.concept_delta import CONCEPT_INPUTS
 from premove_chess.slides import OwnMove
 from premove_ml import concept_ebm, slide_model
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
-from premove_ml.slide_model import INPUTS
+from premove_ml.slide_model import ALL_INPUTS as INPUTS
 
-VERSION = "v1"
+VERSION = "v2"
+"""v2 adds the plan terms (c11c)."""
 TRAIN_FILE, TEST_FILE = "train-200000.parquet", "test-40000.parquet"
 LEAST = 0.5
 """Win-chance points a change must cost to become the name."""
 NEVER_NAMED = ("hole_own", "hole_opp")
-"""Their sign is wrong in the fit, most likely because no input measures space."""
+"""Their sign is wrong in the fit."""
+GROUPS = {
+    "development": ("undeveloped",),
+    "centre and space": ("centre_pawns", "centre_control", "space"),
+    "king safety": ("shelter", "king_files", "castling"),
+}
+"""Plan terms that make one idea. Both sides count together, because each idea is a race."""
+IDEAS = {n: (n,) for n in CONCEPT_INPUTS} | {
+    idea: tuple(f"{t}_{side}" for t in parts for side in ("own", "opp"))
+    for idea, parts in GROUPS.items()
+}
 
 
 def fit(train: Path, test: Path, out_dir: Path, workers: int, commit: str) -> dict[str, Any]:
@@ -69,12 +80,12 @@ def log_manifest(manifest: Mapping[str, Any], mlruns_dir: Path) -> None:
 
 def costs(terms: concept_ebm.Terms, row: Mapping[str, float]) -> dict[str, float]:
     """The points each changed idea costs the mover, most costly first."""
-    names = [n for n in CONCEPT_INPUTS if row[n] != 0]
-    x = np.array([[row[n] for n in INPUTS]] * (len(names) + 1))
-    for i, name in enumerate(names, 1):
-        x[i, INPUTS.index(name)] = 0
+    changed = {idea: ns for idea, ns in IDEAS.items() if any(row[n] != 0 for n in ns)}
+    x = np.array([[row[n] for n in INPUTS]] * (len(changed) + 1))
+    for i, names in enumerate(changed.values(), 1):
+        x[i, [INPUTS.index(n) for n in names]] = 0
     full, *rest = concept_ebm.predict(terms, x, INPUTS)
-    out = {n: round(float(full - r), 2) for n, r in zip(names, rest, strict=True)}
+    out = {idea: round(float(full - r), 2) for idea, r in zip(changed, rest, strict=True)}
     return dict(sorted(out.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
