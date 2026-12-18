@@ -82,7 +82,12 @@ PROGRESS_ERRORS: dict[int | str, dict[str, str]] = {
 
 @router.get("/today", responses={409: {"description": "Setup not done"}})
 async def get_today(
-    user: CurrentUser, db: Db, now: Now, cache: TodayCacheDep, background: BackgroundTasks
+    user: CurrentUser,
+    db: Db,
+    now: Now,
+    cache: TodayCacheDep,
+    background: BackgroundTasks,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> TodaySession:
     """Return today's session. The first call of the user's local day builds and saves it.
 
@@ -103,7 +108,7 @@ async def get_today(
         session = with_ghosts(with_arms(cached, user.user_id), user.user_id)
         return await _with_extras(db, session, user.user_id)
     try:
-        entry = await today_session(db, user.user_id, now)
+        entry = await today_session(db, user.user_id, now, settings.slide_items_enabled)
     except SetupMissing as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
     if entry.status != "empty":

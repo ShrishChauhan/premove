@@ -81,6 +81,8 @@ class Settings(AppMode):
     loss_review_enabled: bool = False
     # c9 PR A: store the graded score of own-game solves. Off ignores the sent score.
     graded_scoring_enabled: bool = False
+    # c8 PR 4: one slide item per daily session in the G14 slide arm. Both arms still log.
+    slide_items_enabled: bool = False
 
     @property
     def push_enabled(self) -> bool:

@@ -815,6 +815,34 @@ GROUP BY f.arm
 ORDER BY f.arm;
 ```
 
+**Slide items (G14, c8 PR 4):** each user gets one arm from SHA-256 of `g14/<user>`, slide or control. The setting `slide_items_enabled` keeps slide items out when false. A daily build looks for a slow slide in the newest 20 analyzed games. Its candidate is the worst own move of the newest slide, unused for 14 days and unsolved. A build with a candidate logs one `slide_item` event with `day`, `arm`, `flag`, `shown`, `game_id` and `ply`. It logs in both arms and with the flag off. Only `shown` builds put the item in the session, as one own-game core item. Exposure: the first flagged event per user. Outcome: the share of users with a completed daily session in the 7 local days after it. Guard: the slide arm's completion of that day's daily session is not 3 or more points under control. Read it after 3 weeks.
+
+```sql
+WITH first AS (
+  SELECT DISTINCT ON (user_id) user_id, props->>'arm' AS arm, (props->>'day')::date AS day
+  FROM events
+  WHERE name = 'slide_item' AND (props->>'flag')::boolean
+  ORDER BY user_id, created_at
+)
+SELECT f.arm, count(*) AS users,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for BETWEEN f.day + 1 AND f.day + 7
+       ))::int), 1) AS return_7d_pct,
+       round(100.0 * avg((EXISTS (
+         SELECT 1 FROM sessions s
+         WHERE s.user_id = f.user_id AND s.status = 'completed'
+           AND s.guest_upload_id IS NULL AND s.concept_key IS NULL
+           AND s.scheduled_for = f.day
+       ))::int), 1) AS same_day_pct
+FROM first f
+WHERE f.day + 7 < current_date
+GROUP BY f.arm
+ORDER BY f.arm;
+```
+
 **Human-optimal hint (G12):** each own-game item gets an arm per user from SHA-256 of `g12/<user>/<item>`, human or engine. In the human arm the hint ladder points at a move Maia-2 proposes at the user's rating and Stockfish confirms within 50 cp. The engine hint stands in on any fallback: the kill switch, no model, the H3 device gate, a slow or failed Maia-2, or no confirmed move. One `human_hint` event per new own-game attempt logs `arm`, `source`, `fallback`, `hints_used` and `skipped`. Both arms log. Exposure is the first hinted attempt per user and item. Outcomes: the share finished without a skip, and the re-test correct share 3 or more days later. Also read the human source share in the human arm. Guard: the human arm's finish share is not 3 or more points under the engine arm. Read it only after H3 part 3 lets devices pass the gate.
 
 ```sql

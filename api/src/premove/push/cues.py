@@ -234,16 +234,18 @@ async def day_reminder(
     return row.arm, Message(row.message, row.body, url)
 
 
-async def prewarm(connect: Connect, cache: TodayCache, user_id: UUID, cue_at: datetime) -> None:
+async def prewarm(
+    connect: Connect, cache: TodayCache, user_id: UUID, cue_at: datetime, slides: bool = False
+) -> None:
     """Build and cache the session of the cue's local day, so the first open is fast.
 
     `cue_at` picks the day, so a prewarm at 23:40 for a 00:10 cue builds the next day.
     The cache entry is stored after the commit. A user with nothing to train or no setup
-    gets nothing.
+    gets nothing. `slides` is the `slide_items_enabled` flag.
     """
     try:
         async with connect() as conn:
-            entry = await today_session(conn, user_id, cue_at)
+            entry = await today_session(conn, user_id, cue_at, slides)
     except SetupMissing:
         logger.info("prewarm skipped: user %s has no setup", user_id)
         return

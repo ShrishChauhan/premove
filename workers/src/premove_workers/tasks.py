@@ -121,7 +121,11 @@ async def cue_tick(context: Annotated[Context, TaskiqDepends()]) -> dict[str, in
 async def prewarm_session(user_id: str, cue_at: str) -> None:
     """Build and cache one user's session before their cue."""
     await cues.prewarm(
-        resources.connect, resources.cache, UUID(user_id), datetime.fromisoformat(cue_at)
+        resources.connect,
+        resources.cache,
+        UUID(user_id),
+        datetime.fromisoformat(cue_at),
+        get_settings().slide_items_enabled,
     )
 
 

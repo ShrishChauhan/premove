@@ -111,6 +111,8 @@ class PlannerInput:
         focus: The agreed training focus, or None. It steers the core items.
         left_off: Tomorrow's item from the last end card (design row D18). It opens the session.
         retests: Theme cards due for a re-test, earliest due first (row G9).
+        slide: The worst move of a slow slide, unused and unsolved (c8 PR 4). The daily build
+            clears it unless the flag is on and the user is in the G14 slide arm.
     """
 
     moves: tuple[MoveRow, ...] = ()
@@ -124,6 +126,7 @@ class PlannerInput:
     focus: Focus | None = None
     left_off: "PlannedItem | None" = None
     retests: tuple[DueRetest, ...] = ()
+    slide: "PlannedItem | None" = None
 
 
 @dataclass(frozen=True, slots=True)
