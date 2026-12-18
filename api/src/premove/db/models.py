@@ -674,7 +674,7 @@ class RetestCard(Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    # A detector theme from `premove_chess.themes`.
+    # A detector theme from `premove_chess.themes`, or `motif:<name>` for a Lichess motif (c9).
     theme: Mapped[str] = mapped_column(primary_key=True)
     # The newest missed item with the theme. Its keys seed the sibling query.
     seed_item_id: Mapped[UUID] = mapped_column(

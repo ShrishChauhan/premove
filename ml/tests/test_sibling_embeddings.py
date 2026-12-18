@@ -13,7 +13,6 @@ from premove_ml.sibling_embeddings import (
     chesslm_planes,
     fallback_stats,
     held_out_bit,
-    motif_set,
     outside_set,
     paired_bootstrap,
     precision_at_k,
@@ -37,11 +36,6 @@ def _row(**kw: Any) -> dict[str, Any]:
 
 
 # Labels
-
-
-def test_motif_set_keeps_motifs_and_drops_generic_themes() -> None:
-    themes = ["fork", "short", "mateIn2", "crushing", "deflection", "middlegame", "master"]
-    assert motif_set(themes) == {"fork", "deflection"}
 
 
 def test_outside_set_drops_the_detector_themes() -> None:

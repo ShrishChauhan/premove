@@ -12,7 +12,7 @@ same pieces and the same pawn structure. The keys reuse the existing detectors:
 The rating window is not a key. Retrieval filters on the stored puzzle rating.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 import chess
@@ -31,6 +31,23 @@ OPENING_MOVES = 12
 """The last move number of the opening, when the board is no endgame."""
 
 
+MATE_PATTERNS = (
+    "anastasiaMate", "arabianMate", "backRankMate", "balestraMate", "blindSwineMate",
+    "bodenMate", "cornerMate", "doubleBishopMate", "dovetailMate", "epauletteMate",
+    "hookMate", "killBoxMate", "morphysMate", "operaMate", "pillsburysMate",
+    "smotheredMate", "swallowstailMate", "triangleMate", "vukovicMate",
+)  # fmt: skip
+MOTIFS = frozenset(
+    {"advancedPawn", "attackingF2F7", "attraction", "capturingDefender", "castling"}
+    | {"clearance", "defensiveMove", "deflection", "discoveredAttack", "discoveredCheck"}
+    | {"doubleCheck", "enPassant", "exposedKing", "fork", "hangingPiece", "interference"}
+    | {"intermezzo", "kingsideAttack", "pin", "promotion", "queensideAttack", "quietMove"}
+    | {"sacrifice", "skewer", "trappedPiece", "underPromotion", "xRayAttack", "zugzwang"}
+    | set(MATE_PATTERNS)
+)
+"""Lichess themes that name an idea. Length, result, phase, endgame type and source tags are out."""
+
+
 @dataclass(frozen=True)
 class Keys:
     """The similarity keys of one position and its solution line."""
@@ -39,6 +56,11 @@ class Keys:
     structures: tuple[str, ...]
     material: str
     phase: Phase
+
+
+def motif_set(themes: Iterable[str]) -> frozenset[str]:
+    """The Lichess themes of a puzzle that name an idea."""
+    return frozenset(themes) & MOTIFS
 
 
 def _side(board: chess.Board, color: chess.Color) -> str:
