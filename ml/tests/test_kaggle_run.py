@@ -553,3 +553,16 @@ def test_data_playout_stages_the_starts(data: Path, setup: Callable[..., FakeShe
     assert main(["data", "--job", "playout", "--user", USER]) == 0
     folder = data / "kaggle" / "premove-play-it-out-v1"
     assert sorted(p.name for p in folder.iterdir()) == ["c9e-starts.json", "dataset-metadata.json"]
+
+
+# The teaching value job (research c6)
+
+
+def test_push_teaching_installs_maia_only(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    assert main(["push", "--job", "teaching", "--user", USER]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.teaching_value"
+    assert job["inputs"] == {"--positions": "teaching-positions.jsonl"}
+    assert job["no_deps"] == ["maia2==0.11.0"]
+    assert "apt" not in job

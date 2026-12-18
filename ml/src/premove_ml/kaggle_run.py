@@ -41,6 +41,7 @@ from premove_ml import (
     playout_audit,
     sibling_embeddings,
     slide_names,
+    teaching_value,
     theme_features,
 )
 from premove_ml.features import FEATURES_VERSION
@@ -76,6 +77,9 @@ SLIDES_DATASET = "premove-slide-windows-v2"
 
 PLAYOUT_DATASET = "premove-play-it-out-v1"
 """Private dataset with the c9 shape E slide starts from `playout_audit --build`."""
+
+TEACHING_DATASET = "premove-teaching-positions-v1"
+"""Private dataset with the labelled positions from `teaching_value --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -248,6 +252,19 @@ JOBS = {
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
         apt=("stockfish",),
     ),
+    "teaching": Job(
+        kernel="premove-teaching-value",
+        module="premove_ml.teaching_value",
+        out="teaching",
+        fetch_glob=f"teaching-{teaching_value.VERSION}*",
+        workers=1,  # One serial pass over about 520 positions.
+        limit_flag="--limit",
+        log_manifest=teaching_value.log_manifest,
+        datasets=(TEACHING_DATASET,),
+        inputs={"--positions": teaching_value.POSITIONS_FILE},
+        no_deps=("maia2==0.11.0",),
+        requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
+    ),
 }
 
 
@@ -348,11 +365,22 @@ def data(user: str, job: str = "theme") -> None:
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
     siblings job uploads `sibling_embeddings --build`. The concept job uploads
     `concept_rows --build`. The ebm job uploads the fetched `concept` rows. The slides job
-    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`.
+    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`. The
+    teaching job uploads `teaching_value --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings", "concept", "ebm", "slides", "playout"):
+    if job not in (
+        "theme",
+        "human",
+        "traces",
+        "siblings",
+        "concept",
+        "ebm",
+        "slides",
+        "playout",
+        "teaching",
+    ):
         raise KaggleError(
-            "data works with --job theme, human, traces, siblings, concept, ebm, slides or playout."
+            "data works with --job theme, human, traces, siblings, concept, ebm, slides, playout or teaching."
         )
     _check_cli()
     names: tuple[str, ...]
@@ -377,6 +405,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "playout":
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
         names = (playout_audit.STARTS_FILE,)
+    elif job == "teaching":
+        slug, source = TEACHING_DATASET, DATA_DIR / "teaching" / "inputs-v1"
+        names = (teaching_value.POSITIONS_FILE,)
     elif job == "siblings":
         slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v2"
         names = (sibling_embeddings.PUZZLES_FILE,)
