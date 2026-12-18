@@ -8,6 +8,9 @@ reason word needs a cited certified fact (`Fact.because`, G2e1). Check v3 (G2f3)
 facts to name each idea, outcome and piece, and a cause to join two facts. A failed or missing
 item gets its template sentence, so every plan fact is said.
 
+A mistake or blunder gets only the reasons against it. "b5 attacks the knight" is true of a
+blunder too, but it reads as praise.
+
 Held kinds (`HELD_KINDS`) never reach the plan: `facts` drops them. That agreement gate is the
 light calibration. Full conformal calibration comes with G2f.
 """
@@ -163,9 +166,14 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
 def answer_plan(
     found: Sequence[Fact], after: chess.Board, probes: Mapping[str, float] | None = None
 ) -> Plan:
-    """The facts to say: the slot, then reasons by impact (design section 3.4)."""
+    """The facts to say: the slot, then reasons by impact (design section 3.4).
+
+    After a mistake or blunder, only facts against the move are reasons. With none, the plan is
+    unclear and says the eval and the engine line.
+    """
     slot = [f for f in found if f.kind in SLOT_KINDS]
-    scored = [(impact(f, after, probes), f) for f in found]
+    bad = any(f.kind == "quality" and f.against for f in found)
+    scored = [(impact(f, after, probes), f) for f in found if f.against or not bad]
     reasons = sorted(
         ((s, f) for s, f in scored if f.kind not in (*SLOT_KINDS, *CONTEXT_KINDS) and s > 0),
         key=lambda x: -x[0],

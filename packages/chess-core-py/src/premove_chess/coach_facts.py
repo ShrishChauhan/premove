@@ -200,6 +200,9 @@ class Fact:
     because: bool = False
     """A certified reason (G2e1): an engine outcome, a probe fact, or a relation the threat or
     the stopped threat runs through. Only these may back "because" in an answer."""
+    against: bool = False
+    """Speaks against the move: a mistake or blunder grade, a refutation, material lost, a piece
+    the reply takes, a mate for the other side or a worse exact result."""
 
 
 def stake(pawns: float) -> float:
@@ -653,6 +656,7 @@ def facts(
     far = near if deep is None else _view(deep, board, after)
     tactic = False
     impacts: dict[str, float] = {"mate": 100.0}
+    against = {"refutes", "hanging"}
 
     if after.is_checkmate():
         texts.append(("mate", f"{san} is checkmate."))
@@ -693,6 +697,8 @@ def facts(
         score = {"win": 100.0, "draw": 50.0, "loss": 0.0}
         impacts["eval"] = abs(score[now] - 50)
         impacts["result"] = abs(score[now] - score[before]) if before else 0.0
+        if before and score[now] < score[before]:
+            against.add("result")
     elif abs(far.now - near.now) <= EVAL_AGREE:
         impacts["eval"] = abs(far.now - 50)
         texts.append(("eval", f"After {san}, {side}'s win chance is {far.now:.0f}%."))
@@ -702,6 +708,8 @@ def facts(
         tactic = True
         if mate == near.after_eval:
             winner = "White" if mate.mate > 0 else "Black"
+            if winner == other:
+                against.add("mate")
             texts.append(("mate", f"After {san}, {winner} mates in {abs(mate.mate)}."))
     elif isinstance(near.after_eval, Mate) and near.after_eval.mate != 0:
         tactic = True
@@ -716,6 +724,8 @@ def facts(
     if len(gains) == 1 and (gain := gains.pop()):
         impacts["material"] = stake(abs(gain))
         verb = "wins" if gain > 0 else "loses"
+        if gain < 0:
+            against.add("material")
         texts.append(("material", f"In that line, {side} {verb} {abs(gain)} pawns of material."))
 
     # A piece hangs only when the engine's reply takes it, at both depths (G2a2).
@@ -740,6 +750,8 @@ def facts(
     from premove_chess.coach_why import claim_squares, why
 
     bad = grade == quality(near.drop) and grade in ("mistake", "blunder")
+    if bad:
+        against.add("quality")
     probes = why(board, move, san, [o for o in (oracle, deep) if o is not None], bad)
     texts += probes.items
     impacts |= probes.gains
@@ -767,7 +779,7 @@ def facts(
         through = t[0] in REASON_KINDS and bool(claim_squares(claim) & marks)
         because = t[0] in CERTAIN_KINDS or through
         weight = top if through else impacts.get(t[0], 0.0)
-        out.append(Fact(f"F{i}", t[0], t[1], claim, weight, because))
+        out.append(Fact(f"F{i}", t[0], t[1], claim, weight, because, t[0] in against))
     return out
 
 
