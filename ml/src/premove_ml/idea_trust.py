@@ -23,120 +23,63 @@ from typing import Any
 import chess
 
 from premove_chess.plan_terms import undeveloped
+from premove_chess.slide_ideas import (
+    IdeaMove,
+    fell_behind,
+    gave_up_pair,
+    give_up,
+    home_lag,
+    wasted,
+)
 from premove_chess.slides import Slide
 from premove_ml.slide_audit import BANDS, _load, pick, run, sides
 from premove_ml.think_lines import ENGINE_JS
 
-COST = 3.0
-"""Win-chance points a move must cost to count against the mover."""
 CHEAP = 1.0
 """Under this cost the give-up move makes a decoy."""
 SHOWN, DECOYS = 30, 15
-WASTED = 2
-"""Costly moves that did not develop, at least, to show the development idea."""
-HOME = 2
-"""Knights and bishops still at home at the end, at least, to show the development idea."""
 
 
-def has_pair(board: chess.Board, color: chess.Color) -> bool:
-    """Bishops on both square colors."""
-    bishops = board.pieces(chess.BISHOP, color)
-    return bool(bishops & chess.BB_LIGHT_SQUARES) and bool(bishops & chess.BB_DARK_SQUARES)
-
-
-def give_up(row: Mapping[str, Any]) -> tuple[int, chess.Board] | None:
-    """The index of the own move that gave up the pair for good, and the board before it."""
-    board = chess.Board(row["start_fen"])
-    mover = board.turn
-    boards = [board.copy(stack=False)]
-    for i, san in enumerate(row["line"].split(), 1):
-        board.push_san(san)
-        if i % 2 == 0:
-            boards.append(board.copy(stack=False))
-    if has_pair(boards[-1], mover):
-        return None
-    held = [i for i, b in enumerate(boards) if has_pair(b, mover)]
-    return (held[-1], boards[held[-1]]) if held else None
-
-
-def _sans(line: str) -> list[str]:
-    """The moves of a numbered SAN line. A Black first move is one token: "1...e5"."""
-    return [san for token in line.split() if (san := token.rpartition(".")[2])]
-
-
-def keeps_pair(board: chess.Board, line: str) -> bool:
-    """The mover still has the pair at the end of a numbered SAN line."""
-    mover, end = board.turn, board.copy(stack=False)
-    for san in _sans(line):
-        end.push_san(san)
-    return has_pair(end, mover)
-
-
-def fewer_bishops(row: Mapping[str, Any]) -> bool:
-    """The opponent ends the slide with more bishops, so the trade was not bishop for bishop."""
-    mover, end = chess.Board(row["start_fen"]).turn, chess.Board(row["end_fen"])
-    own, other = (len(end.pieces(chess.BISHOP, c)) for c in (mover, not mover))
-    return own < other
-
-
-def pair_verdict(row: Mapping[str, Any]) -> str | None:
-    """`shown` when the rule holds, `decoy` when the give-up was cheap, else None."""
-    found = give_up(row)
-    if found is None:
-        return None
-    move = row["moves"][found[0]]
-    costly = move["drop"] >= COST and keeps_pair(found[1], move["best_line"])
-    if costly and fewer_bishops(row):
-        return "shown"
-    return "decoy" if move["drop"] < CHEAP else None
-
-
-def develops(board: chess.Board, move: chess.Move) -> bool:
-    """A knight or bishop leaves home, or the king castles."""
-    if board.is_castling(move):
-        return True
-    after = board.copy(stack=False)
-    after.push(move)
-    return undeveloped(after, board.turn) < undeveloped(board, board.turn)
-
-
-def line_develops(board: chess.Board, line: str) -> bool:
-    """The side to move develops somewhere in a numbered SAN line."""
-    mover, at = board.turn, board.copy(stack=False)
-    for san in _sans(line):
-        move = at.parse_san(san)
-        if at.turn == mover and develops(at, move):
-            return True
-        at.push(move)
-    return False
-
-
-def wasted(row: Mapping[str, Any]) -> int:
-    """Own moves that cost `COST` or more and did not develop when the engine's line did."""
-    board, count = chess.Board(row["start_fen"]), 0
+def own_moves(row: Mapping[str, Any]) -> list[IdeaMove]:
+    """The slide's own moves, with the engine's SAN lines as UCI."""
+    board, out = chess.Board(row["start_fen"]), []
     for i, san in enumerate(row["line"].split()):
         move = board.parse_san(san)
         if i % 2 == 0:
             own = row["moves"][i // 2]
-            count += (
-                own["drop"] >= COST
-                and not develops(board, move)
-                and line_develops(board, own["best_line"])
-            )
+            line = _ucis(board, own["best_line"])
+            out.append(IdeaMove(board.fen(), move.uci(), own["drop"], line))
         board.push(move)
-    return count
+    return out
+
+
+def _ucis(board: chess.Board, line: str) -> tuple[str, ...]:
+    """The moves of a numbered SAN line. A Black first move is one token: "1...e5"."""
+    at = board.copy(stack=False)
+    return tuple(
+        at.push_san(san).uci() for token in line.split() if (san := token.rpartition(".")[2])
+    )
+
+
+def pair_verdict(row: Mapping[str, Any]) -> str | None:
+    """`shown` when the rule holds, `decoy` when the give-up was cheap, else None."""
+    moves = own_moves(row)
+    index = give_up(moves, row["end_fen"])
+    if index is None:
+        return None
+    if gave_up_pair(moves, row["end_fen"]):
+        return "shown"
+    return "decoy" if moves[index].drop < CHEAP else None
 
 
 def development_verdict(row: Mapping[str, Any]) -> str | None:
     """`shown` when the rule holds, `decoy` when the mover wasted nothing and is not behind."""
-    start, end = chess.Board(row["start_fen"]), chess.Board(row["end_fen"])
-    mover = start.turn
-    home = undeveloped(end, mover)
-    before, after = (undeveloped(b, mover) - undeveloped(b, not mover) for b in (start, end))
-    count = wasted(row)
-    if count >= WASTED and home >= HOME and after >= 1 and after >= before:
+    moves, end = own_moves(row), chess.Board(row["end_fen"])
+    if fell_behind(moves, row["end_fen"]):
         return "shown"
-    return "decoy" if count == 0 and home >= 1 and after <= 0 else None
+    mover = chess.Board(row["start_fen"]).turn
+    level = undeveloped(end, mover) >= 1 and home_lag(row["end_fen"], mover) <= 0
+    return "decoy" if level and wasted(moves) == 0 else None
 
 
 def _pair_gone(slide: Slide) -> bool:
