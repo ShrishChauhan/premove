@@ -4,6 +4,7 @@ Run from the repo root. `--job theme` (the default) runs the theme feature job. 
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
 the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
 runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
+`--job playout` plays the c9 shape E starts against Maia-2.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -36,6 +37,7 @@ from premove_ml import (
     eval_traces,
     human_optimal,
     maia_onnx,
+    playout_audit,
     sibling_embeddings,
     theme_features,
 )
@@ -63,6 +65,9 @@ SIBLINGS_DATASET = "premove-sibling-embeddings-v1"
 
 CONCEPT_DATASET = "premove-concept-rows-v1"
 """Private dataset with the c11 candidates from `concept_rows --build`."""
+
+PLAYOUT_DATASET = "premove-play-it-out-v1"
+"""Private dataset with the c9 shape E slide starts from `playout_audit --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -195,6 +200,21 @@ JOBS = {
         args=("--engine", "/usr/games/stockfish"),
         apt=("stockfish",),
     ),
+    "playout": Job(
+        kernel="premove-play-it-out",
+        module="premove_ml.playout_audit",
+        out="playout",
+        fetch_glob=f"playout-{playout_audit.VERSION}*",
+        workers=1,  # The run is serial, under 15 minutes.
+        limit_flag="--limit",
+        log_manifest=playout_audit.log_manifest,
+        datasets=(PLAYOUT_DATASET,),
+        inputs={"--starts": playout_audit.STARTS_FILE},
+        args=("--engine", "/usr/games/stockfish"),
+        no_deps=("maia2==0.11.0",),
+        requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
+        apt=("stockfish",),
+    ),
 }
 
 
@@ -294,10 +314,12 @@ def data(user: str, job: str = "theme") -> None:
     The theme job uploads the laptop's puzzle Parquet and manifest. The human job uploads the
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
     siblings job uploads `sibling_embeddings --build`. The concept job uploads
-    `concept_rows --build`.
+    `concept_rows --build`. The playout job uploads `playout_audit --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings", "concept"):
-        raise KaggleError("data works with --job theme, human, traces, siblings or concept.")
+    if job not in ("theme", "human", "traces", "siblings", "concept", "playout"):
+        raise KaggleError(
+            "data works with --job theme, human, traces, siblings, concept or playout."
+        )
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -312,6 +334,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "concept":
         slug, source = CONCEPT_DATASET, DATA_DIR / "concept" / "inputs-v1"
         names = (concept_rows.POSITIONS_FILE,)
+    elif job == "playout":
+        slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
+        names = (playout_audit.STARTS_FILE,)
     elif job == "siblings":
         slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v1"
         names = (sibling_embeddings.PUZZLES_FILE,)
