@@ -488,3 +488,31 @@ def test_data_concept_stages_the_input_file(data: Path, setup: Callable[..., Fak
         "c11-positions.parquet",
         "dataset-metadata.json",
     ]
+
+
+# The play-it-out job (c9 shape E)
+
+
+def test_push_playout_installs_maia_and_stockfish(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "playout", "--user", USER, "--limit", "2"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.playout_audit"
+    assert job["inputs"] == {"--starts": "c9e-starts.json"}
+    assert job["no_deps"] == ["maia2==0.11.0"]
+    assert job["apt"] == ["stockfish"]
+    assert job["args"] == ["--engine", "/usr/games/stockfish", "--limit", "2"]
+    meta = kernel_metadata(USER, "playout")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-play-it-out-v1"]
+
+
+def test_data_playout_stages_the_starts(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    inputs = data / "playout" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "c9e-starts.json").write_text("[]")
+    assert main(["data", "--job", "playout", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-play-it-out-v1"
+    assert sorted(p.name for p in folder.iterdir()) == ["c9e-starts.json", "dataset-metadata.json"]
