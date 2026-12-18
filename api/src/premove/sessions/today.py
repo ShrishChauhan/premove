@@ -40,6 +40,8 @@ from premove.sessions.loss_review import critical_moments, review_key
 from premove.sessions.schemas import LeftOff, TodayEntry, TodayItem, TodaySession
 from premove.sessions.slide_items import EVENT as SLIDE_EVENT
 from premove.sessions.slide_items import slide_arm
+from premove.sessions.slide_mix import EVENT as MIX_EVENT
+from premove.sessions.slide_mix import mix_arm, positional_count
 from premove.sessions.store import (
     SessionExists,
     card_puzzles,
@@ -97,7 +99,8 @@ async def today_session(
         conn: A connection in a READ COMMITTED transaction. The caller commits.
         user_id: The user.
         now: The current instant, with a timezone.
-        slides: The `slide_items_enabled` flag (c8 PR 4). The build logs the G14 arm either way.
+        slides: The `slide_items_enabled` flag (c8 PR 4, c9 shape D). The build logs the G14
+            and G15 arms either way.
 
     Returns:
         The session plus the timezone that chose its day, for the cache.
@@ -280,8 +283,9 @@ async def _build(
     """Deletes a stale row, then plans and saves a session, in one savepoint.
 
     A slide candidate stays only with the flag on, in the G14 slide arm. A build with a
-    candidate logs `slide_item` in both arms. Returns None when a parallel open got there
-    first. The caller then reads its row.
+    candidate logs `slide_item` in both arms. The slide share stays only with the flag on, in
+    the G15 mix arm. A build with analyzed games logs `slide_mix` in both arms. Returns None
+    when a parallel open got there first. The caller then reads its row.
     """
     savepoint = await conn.begin_nested()
     try:
@@ -294,11 +298,28 @@ async def _build(
                 await savepoint.rollback()
                 return None
         inputs = await load_inputs(conn, user_id, day)
-        candidate = inputs.slide
-        arm = slide_arm(user_id)
+        candidate, share = inputs.slide, inputs.mix
+        arm, mixed = slide_arm(user_id), mix_arm(user_id)
         if not (slides and arm == "slide"):
             inputs = replace(inputs, slide=None)
+        if not (slides and mixed == "mix"):
+            inputs = replace(inputs, mix=None)
         plan = compose(inputs, minutes, session_seed(user_id, day))
+        if share is not None and share.games > 0:
+            applied = inputs.mix is not None and inputs.focus is None
+            mix_props = {
+                "day": day.isoformat(),
+                "arm": mixed,
+                "flag": slides,
+                "applied": applied and share.positional is not None,
+                "games": share.games,
+                "slide_games": share.slide_games,
+                "sudden_games": share.sudden_games,
+                "positional": positional_count(plan, inputs.slide),
+            }
+            await conn.execute(
+                insert(Event).values(user_id=user_id, name=MIX_EVENT, props=mix_props)
+            )
         if candidate is not None:
             shown = inputs.slide is not None and inputs.slide in plan
             props = {

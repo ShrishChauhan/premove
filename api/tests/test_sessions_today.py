@@ -30,6 +30,7 @@ from premove.db.models import TrainingSession as Session
 from premove.sessions import local_day, session_seed, today_session
 from premove.sessions.router import utc_now
 from premove.sessions.slide_items import slide_arm
+from premove.sessions.slide_mix import mix_arm
 from premove.sessions.today import _read_statement
 
 pytestmark = pytest.mark.anyio
@@ -551,3 +552,46 @@ async def test_no_slide_logs_no_event(db: AsyncConnection, api: httpx.AsyncClien
     await today_session(db, user_id, NOW, True)
 
     assert await slide_events(db, user_id) == []
+
+
+# Item mix by slide share (c9 shape D, arm G15)
+
+
+async def mix_events(db: AsyncConnection, user_id: UUID) -> list[dict[str, Any]]:
+    result = await db.execute(
+        text("SELECT props FROM events WHERE user_id = :u AND name = 'slide_mix'"),
+        {"u": user_id},
+    )
+    return [row.props for row in result]
+
+
+@pytest.mark.parametrize("flag", [True, False])
+async def test_a_build_logs_the_slide_share_in_both_arms(
+    db: AsyncConnection, api: httpx.AsyncClient, flag: bool
+) -> None:
+    user_id = await ready_user(db, api)
+    await add_slide_game(db, user_id)
+
+    await today_session(db, user_id, NOW, flag)
+
+    arm = mix_arm(user_id)
+    assert await mix_events(db, user_id) == [
+        {
+            "day": DAY.isoformat(),
+            "arm": arm,
+            "flag": flag,
+            "applied": flag and arm == "mix",
+            "games": 1,
+            "slide_games": 1,
+            "sudden_games": 0,
+            "positional": int(flag and slide_arm(user_id) == "slide"),
+        }
+    ]
+
+
+async def test_no_games_log_no_slide_share(db: AsyncConnection, api: httpx.AsyncClient) -> None:
+    user_id = await ready_user(db, api)
+
+    await today_session(db, user_id, NOW, True)
+
+    assert await mix_events(db, user_id) == []

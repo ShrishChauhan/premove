@@ -23,6 +23,7 @@ from session_builders import (
 from premove.sessions.candidates import puzzle_item
 from premove.sessions.compose import compose, predicted_success, targets
 from premove.sessions.difficulty import target_rating
+from premove.sessions.slide_mix import SlideShare, positional_slots
 from premove.sessions.success_target import SUCCESS_TARGETS
 from premove.sessions.types import (
     DueRetest,
@@ -602,3 +603,49 @@ def test_a_slide_item_keeps_the_focus_slots_after_it() -> None:
     own = [item.kind for item in core(items) if item.source == "user_game"]
     assert SLIDE in core(items)
     assert own.count("which_blunder") == 1
+
+
+# Item mix by slide share (c9 shape D, arm G15)
+
+EVEN_MIX = SlideShare(games=10, slide_games=3, sudden_games=3)
+SUDDEN_MIX = SlideShare(games=10, slide_games=1, sudden_games=9)
+
+
+def positional_count(items: list[PlannedItem]) -> int:
+    own = [item for item in core(items) if item.source == "user_game"]
+    return sum(item == SLIDE or item.kind == "anything_here" for item in own)
+
+
+def test_the_mix_gives_positional_sources_their_slot_count() -> None:
+    for seed in range(20):
+        items = compose(planner_input(moves=MANY_MOVES, slide=SLIDE, mix=EVEN_MIX), 10, seed)
+        own = [item for item in core(items) if item.source == "user_game"]
+        assert len(own) == 3
+        assert positional_count(items) == positional_slots(3, 0.5, seed)
+
+
+def test_a_sudden_loser_gets_mostly_tactical_items() -> None:
+    for seed in range(20):
+        items = compose(planner_input(moves=MANY_MOVES, slide=SLIDE, mix=SUDDEN_MIX), 10, seed)
+        assert positional_count(items) == positional_slots(3, 0.15, seed)
+
+
+def test_tactical_sources_fill_when_positional_ones_run_out() -> None:
+    moves = tuple(move for move in MANY_MOVES if move != QUIET)
+    for seed in range(20):
+        items = compose(planner_input(moves=moves, mix=EVEN_MIX), 10, seed)
+        own = [item for item in core(items) if item.source == "user_game"]
+        assert len(own) == 3
+        assert positional_count(items) == 0
+
+
+def test_a_focus_wins_over_the_mix() -> None:
+    focused = planner_input(moves=MANY_MOVES, slide=SLIDE, focus="conversion")
+    assert compose(replace(focused, mix=EVEN_MIX), 10, SEED) == compose(focused, 10, SEED)
+
+
+def test_the_mix_keeps_the_puzzle_picks() -> None:
+    plain = planner_input(moves=MANY_MOVES, slide=SLIDE)
+    mixed = compose(replace(plain, mix=EVEN_MIX), 10, SEED)
+    puzzles = {item.epd for item in compose(plain, 10, SEED) if item.source == "lichess_puzzle"}
+    assert puzzles == {item.epd for item in mixed if item.source == "lichess_puzzle"}
