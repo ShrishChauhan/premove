@@ -3,6 +3,7 @@ import type { Eval, Line } from "@premove/chess-core";
 import { Chess } from "chess.js";
 import { describe, expect, it } from "vitest";
 
+import type { PlayOutcome } from "@/lib/session/play-out";
 import {
   attemptResult,
   canSetConfidence,
@@ -818,5 +819,50 @@ describe("two futures (c9 PR D)", () => {
     expect(run(playing({ ghost: GHOST }, START_LINES), move("e2e4"), NEXT).phase.name).toBe("done");
     expect(run(on({ ghost: null }, START_LINES), move("e2e4")).phase.name).toBe("done");
     expect(run(on({ ghost: GHOST }, START_LINES), { type: "skip" }).phase.name).toBe("done");
+  });
+});
+
+describe("play it out (G16)", () => {
+  const PLAY = { play_out: { arm: "play" as const, elo: 1500 } };
+  const GHOST = { uci: "d2d4", played_at: "2026-12-02T18:30:00Z" };
+  const SENT = { outcome: "done" as const, moves: 8, start_win: 55, end_win: 40, best_win: 60 };
+  type Block = (skipped: boolean) => PlayOutcome | undefined;
+  const offer: Block = () => undefined;
+  const blocked: Block = (skipped) => (skipped ? "skipped" : "control");
+  const on = (fields: Partial<TodayItem>, block = offer, futures = false) =>
+    run(initPlayer(item(fields), false, futures, block), searched(START_LINES));
+
+  it("comes last after an answered slide item and sends the step's report", () => {
+    let state = run(on(PLAY), move("e2e4"));
+    expect(state.phase).toEqual({ name: "play-out" });
+    state = run(state, { type: "played-out", sent: SENT });
+    expect(state.phase).toEqual({ name: "done" });
+    expect(attemptResult(state).play_it_out).toEqual(SENT);
+  });
+
+  it("comes after the ghost and the two futures", () => {
+    const NEXT: PlayerAction = { type: "next" };
+    const state = run(on({ ...PLAY, ghost: GHOST }, offer, true), move("e2e4"), NEXT);
+    expect(state.phase).toEqual({ name: "futures", played: "d2d4" });
+    expect(run(state, NEXT).phase).toEqual({ name: "play-out" });
+  });
+
+  it("sends why it was not offered", () => {
+    const control = run(on(PLAY, blocked), move("e2e4"));
+    expect(control.phase.name).toBe("done");
+    expect(attemptResult(control).play_it_out).toEqual({ outcome: "control", moves: 0 });
+    const skipped = run(on(PLAY, offer), { type: "skip" });
+    expect(attemptResult(skipped).play_it_out).toEqual({ outcome: "skipped", moves: 0 });
+    const off = run(
+      on(PLAY, () => "off"),
+      { type: "skip" },
+    );
+    expect(attemptResult(off).play_it_out).toEqual({ outcome: "off", moves: 0 });
+  });
+
+  it("never shows or sends on items without play_out", () => {
+    const state = run(on({}), move("e2e4"));
+    expect(state.phase.name).toBe("done");
+    expect(attemptResult(state).play_it_out).toBeUndefined();
   });
 });

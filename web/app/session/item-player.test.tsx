@@ -365,3 +365,15 @@ test("the G4 off arm opens the board with no question and sends unpicked", async
   await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
   expect(onDone.mock.calls[0]?.[0]).toMatchObject({ correct: true, why_check: "unpicked" });
 });
+
+test("a slide item reports the play-it-out step off while its flag is off", async () => {
+  const onDone = vi.fn();
+  const slide = item({ play_out: { arm: "play", elo: 1500 } });
+  render(<ItemPlayer item={slide} engine={fakeEngine()} onDone={onDone} />);
+  await play("e2e4");
+  await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  expect(onDone).toHaveBeenCalledWith(
+    expect.objectContaining({ play_it_out: { outcome: "off", moves: 0 } }),
+    { dropped: false },
+  );
+});

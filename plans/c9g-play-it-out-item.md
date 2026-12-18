@@ -1,6 +1,6 @@
 # Plan: the play-it-out session step (c9 shape E, row G16)
 
-- Status: PR 1 built 2026-12-18. PR 2 is built on a local branch. It waits for PR 1 to merge. Self-reviewed. Build thread, no Cowork step.
+- Status: PR 1 and PR 2 merged 2026-12-18. PR 3 built 2026-12-18. Self-reviewed. Build thread, no Cowork step.
 - Source: "Next step" in `plans/c9f-play-it-out.md`. The round 2 gate passed at 14.6 points.
 - Follows `plans/c8c-slide-items.md` (the slide item, arm G14) and `plans/c9e-slide-mix.md`.
 - Out of bounds: the coach path (`premove_chess.coach_*`, `coach_eval.py`, `coach_claims.py`, the coach endpoint).
@@ -50,7 +50,7 @@
   - `playOutText(end, best)`: the end text, rounded percentages.
 - `web/lib/session/play-out.test.ts`: the move loop (turns, the user count, the 16-ply stop, mate stops early, illegal moves), the partner pick and its tie rule, the scores for both colours, mate and draw ends, the reference line cap, the block order and the end text.
 
-## PR 3: the step (plan only)
+## PR 3: the step
 - `web/app/session/play-out.tsx`: an offer card with "Play it out" and "Not now", then the board, then the end text with "Continue". It reuses `Board` and the two-futures button pattern.
   - Maia-2 runs through the shared client from `human-hint.ts`. The partner plays `eloSelf = elo + 200`, `eloOppo = elo`.
   - Searches: `searchDeep(start, 1)`, `searchDeep(end, 1)` and `searchDeep(referenceFen, 1)`. The engine queue runs them one at a time.
@@ -61,6 +61,36 @@
 - `.env.example`: `NEXT_PUBLIC_PLAY_IT_OUT_ENABLED=false`.
 - Tests: `play-out.test.tsx` (offer, decline, a full loop with fakes, the end text, a failure), `player.test.ts` (the phase only on slide items with the flag, the body field in each case).
 - Size: about 330 lines with tests.
+
+### Built (PR 3, 2026-12-18)
+- `web/app/session/play-out.tsx`: `PlayOutStep`. Offer card, then the board, then the end text and "Continue".
+  - The start search runs on accept, beside the game. It gives the start score and the best line.
+  - The reference end and the game end get one depth 12 search each. A finished game needs no search.
+  - The status line reads "Your move, n of 8.", "Your partner is thinking" or "Scoring the game".
+  - The offer names the gap: a partner 200 points above the user's rating.
+- `web/lib/session/human-hint.ts`: `sharedMaia()` exports the one page client. The hint uses it too.
+- `web/lib/session/player.ts`: `initPlayer` takes a block function. It reads both cases once, answered and skipped.
+  - The `play-out` phase follows the two futures, or the answer when no futures show.
+  - `played-out` stores the step's report. `attemptResult` sends it, else the block outcome with 0 moves.
+- `web/app/session/item-player.tsx`: reads the flag, the Maia-2 config and the device gate. Renders the step. The clock stays stopped.
+- `.env.example`: `NEXT_PUBLIC_PLAY_IT_OUT_ENABLED=false`.
+- Tests: `play-out.test.tsx` (offer and decline, a partner reply at 1700 against 1500, a mate end, a Maia-2 failure). `player.test.ts` (the phase, its order after futures, each block outcome). `item-player.test.tsx` (the flag off sends `off`).
+- No Playwright spec. The two-futures step has none either.
+- Size: 428 changed lines, 157 of them tests.
+
+### Self-review (PR 3, docs/process/review-checklist.md)
+1. Scope: the step, the phase and the flag. No coach change, no API change. Pass.
+2. Fixed decisions: Stockfish WASM scores. Maia-2 runs in the browser and only plays. No LLM. Pass.
+3. Dependencies: none new. Pass.
+4. License: own code. The Board is the project's own. Pass.
+5. Security: no new endpoint. The attempt goes through the existing authed route. Pass.
+6. Tests: named above. The pure rules were tested first in PR 2. Pass.
+7. Done means: vitest on the session folders, eslint, prettier and tsc pass locally. CI runs the build and Playwright. Pass.
+8. Size: 428 lines with tests, about the 400 line bar. Pass.
+9. No speculative code: every field serves G16. Pass.
+10. Plain language: the end text names no concept, only two win chances. Pass.
+11. Docs: this plan, design notes and the session log. Pass.
+12. Reduced motion: the board swaps with no animation. Pass.
 
 ## Metric (G16)
 - `docs/product/growth-retention-and-monetization.md`: a G16 paragraph and a query.

@@ -5,6 +5,7 @@ import { Chess } from "chess.js";
 import { blunderChoices, type Choice } from "@/lib/session/choices";
 import { hint1, hint2, hint3, hintSquares, humanHint3 } from "@/lib/session/hints";
 import type { HumanHint } from "@/lib/session/human-hint";
+import type { PlayOutcome } from "@/lib/session/play-out";
 import { isOwnGameCorrect, ownGameScore } from "@/lib/session/judge";
 import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
@@ -18,6 +19,8 @@ export type Confidence = components["schemas"]["Confidence"];
 export type WhySent = components["schemas"]["WhySent"];
 /** Row G12: the hint source sent with the attempt. */
 export type HumanHintSent = components["schemas"]["HumanHintSent"];
+/** Row G16: the play-it-out report sent with the attempt. */
+export type PlayItOutSent = components["schemas"]["PlayItOutSent"];
 
 /** The item search: MultiPV lines in the item position, best first. */
 export type ItemSearch = {
@@ -54,6 +57,8 @@ export type Phase =
   | { name: "ghost" }
   /** c9 PR D: the game move line and the engine line, after the answer. */
   | { name: "futures"; played: string }
+  /** Row G16: the play-it-out offer and game, after the two futures. */
+  | { name: "play-out" }
   | { name: "done" };
 
 /** One item in play. */
@@ -106,6 +111,11 @@ export type PlayerState = {
   hintMove?: string;
   /** c9 PR D: the user's game move, set only with the two-futures flag on. */
   gameMove?: string;
+  /**
+   * Row G16: set only on items with `play_out`. Why the step is not offered after an answer
+   * (undefined offers it) and after a skip, then what the step reported.
+   */
+  playOut?: { answered?: PlayOutcome; skipped: PlayOutcome; sent?: PlayItOutSent };
 };
 
 /** Everything that can happen to an item: user input and engine answers. */
@@ -126,7 +136,9 @@ export type PlayerAction =
   /** D20: "Play, sure" or "Play, guessing", before the first try. A second tap clears it. */
   | { type: "confidence"; value: Confidence }
   /** Row G12: the human hint search result. Taken in any phase, once. */
-  | { type: "human-hint"; hint: HumanHint };
+  | { type: "human-hint"; hint: HumanHint }
+  /** Row G16: the play-it-out step ended: declined, failed or done. */
+  | { type: "played-out"; sent: PlayItOutSent };
 
 /** The result fields of an attempt. The caller adds `item_id` and `time_ms`. */
 export type AttemptResult = {
@@ -145,6 +157,8 @@ export type AttemptResult = {
   human_hint?: HumanHintSent;
   /** c9 PR A: set on an own-game solve. The server stores it only with its flag on. */
   score?: number;
+  /** Row G16: set on every attempt of an item with `play_out`. */
+  play_it_out?: PlayItOutSent;
 };
 
 const MAX_HINTS = 3;
@@ -156,9 +170,15 @@ const DONE: Phase = { name: "done" };
  * @param item - The item from today's session.
  * @param howSure - True in the D20 sure arm. Which-blunder picks get no confidence.
  * @param futures - True with the two-futures flag on. Items with a game move end in `futures`.
+ * @param playOutBlock - Row G16: why the step is not offered, given a skip. Read once here.
  * @returns The state before any move.
  */
-export function initPlayer(item: TodayItem, howSure = false, futures = false): PlayerState {
+export function initPlayer(
+  item: TodayItem,
+  howSure = false,
+  futures = false,
+  playOutBlock?: (skipped: boolean) => PlayOutcome | undefined,
+): PlayerState {
   const fen = toFen(item.epd);
   const mode: Mode =
     item.kind === "puzzle" ? "puzzle" : item.kind === "which_blunder" ? "pick" : "own";
@@ -179,6 +199,10 @@ export function initPlayer(item: TodayItem, howSure = false, futures = false): P
     dropped: false,
     ...(howSure && mode !== "pick" && { confidence: null }),
     ...(futures && { gameMove: gameMove(item) }),
+    ...(item.play_out &&
+      playOutBlock && {
+        playOut: { answered: playOutBlock(false), skipped: playOutBlock(true) ?? "skipped" },
+      }),
   };
 }
 
@@ -188,10 +212,16 @@ function gameMove(item: TodayItem): string | undefined {
   return item.ghost?.uci;
 }
 
-// The end of an answered item: the two futures when there is a game move, else done.
+// The end of an answered item: the two futures when there is a game move, else afterFutures.
 function end(state: PlayerState): PlayerState {
   const played = state.gameMove;
-  return { ...state, phase: played ? { name: "futures", played } : DONE };
+  return played ? { ...state, phase: { name: "futures", played } } : afterFutures(state);
+}
+
+// G16: an answered item with the step open offers it last.
+function afterFutures(state: PlayerState): PlayerState {
+  const offer = state.playOut && !state.skipped && state.playOut.answered === undefined;
+  return { ...state, phase: offer ? { name: "play-out" } : DONE };
 }
 
 // The line for hint 3: the search line that starts with the target, else the target alone.
@@ -454,7 +484,11 @@ function step(state: PlayerState, action: PlayerAction): PlayerState {
     case "ghost":
       return action.type === "next" ? end(state) : state;
     case "futures":
-      return action.type === "next" ? { ...state, phase: DONE } : state;
+      return action.type === "next" ? afterFutures(state) : state;
+    case "play-out": {
+      if (action.type !== "played-out" || !state.playOut) return state;
+      return { ...state, playOut: { ...state.playOut, sent: action.sent }, phase: DONE };
+    }
     case "done":
       return state;
   }
@@ -516,7 +550,15 @@ export function attemptResult(state: PlayerState): AttemptResult {
     ...(correct &&
       state.mode === "own" &&
       state.moveScore !== undefined && { score: state.moveScore }),
+    ...(state.playOut && { play_it_out: playItOut(state.playOut, skipped) }),
   };
+}
+
+// G16: the step's own report, else why it was not offered.
+function playItOut(playOut: NonNullable<PlayerState["playOut"]>, skipped: boolean): PlayItOutSent {
+  if (playOut.sent) return playOut.sent;
+  const outcome = skipped ? playOut.skipped : (playOut.answered ?? "failed");
+  return { outcome, moves: 0 };
 }
 
 function whySent({ check, picked }: NonNullable<PlayerState["reason"]>): WhySent {
