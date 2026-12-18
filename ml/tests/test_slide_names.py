@@ -3,7 +3,7 @@
 import pytest
 
 from premove_ml import slide_names as sn
-from premove_ml.slide_model import INPUTS
+from premove_ml.slide_model import ALL_INPUTS as INPUTS
 
 TERMS = {
     "intercept": 1.0,
@@ -51,3 +51,14 @@ def test_slide_row_counts_own_moves_and_the_net_loss() -> None:
     assert got["bishop_pair_own"] == -1
     assert got["doubled_own"] == 2
     assert got["loss"] == pytest.approx(14.3)
+
+
+def test_a_plan_idea_sums_both_sides_and_its_parts() -> None:
+    terms = {
+        "intercept": 0.0,
+        "terms": [
+            {"inputs": ["shelter_own"], "edges": [[-0.5]], "scores": [1.0, 0.0]},
+            {"inputs": ["king_files_opp"], "edges": [[0.5]], "scores": [0.0, -0.25]},
+        ],
+    }
+    assert sn.costs(terms, row(shelter_own=-1, king_files_opp=1)) == {"king safety": 0.75}
