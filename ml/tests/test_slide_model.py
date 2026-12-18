@@ -1,6 +1,7 @@
 """Quiet windows: the rules, the pick and the row."""
 
 import chess
+import numpy as np
 import pytest
 
 from premove_chess.slides import OwnMove
@@ -50,7 +51,7 @@ def test_choose_is_fixed_by_the_key() -> None:
 def test_row_holds_changes_and_a_signed_loss() -> None:
     moves = [*own(3, win=40.0), OwnMove(9, OPEN, 46.0, 0.0)]
     row = sm.window_row(moves, 0, 3)
-    assert set(row) == {*sm.INPUTS, "loss"}
+    assert set(row) == {*sm.ALL_INPUTS, "loss"}
     assert row["loss"] == pytest.approx(-6.0)
     assert row["length"] == 3
     assert row["pieces"] == 32
@@ -62,3 +63,22 @@ def test_values_read_the_board_from_the_side_to_move() -> None:
     black = sm.values("4k3/8/8/3p4/8/8/8/4K3 b - - 0 1")
     assert white["passed_opp"] == 1 and white["passed_own"] == 0
     assert black["passed_own"] == 1 and black["passed_opp"] == 0
+
+
+def test_row_holds_plan_term_changes_for_both_sides() -> None:
+    # White develops a knight, Black gives up castling.
+    end = "rnbq1bnr/ppppkppp/8/8/8/5N2/PPPP1PPP/RNBQKB1R w KQ - 2 6"
+    row = sm.window_row([*own(3), OwnMove(9, end, 50.0, 0.0)], 0, 3)
+    assert row["undeveloped_own"] == -1
+    assert row["undeveloped_opp"] == 0
+    assert row["castling_opp"] == -2
+    assert row["castling_own"] == 0
+
+
+def test_margin_interval_holds_the_margin() -> None:
+    rng = np.random.default_rng(0)
+    y = rng.normal(size=2000)
+    full, base = y + rng.normal(size=2000) * 0.5, np.zeros(2000)
+    low, high = sm.margin_interval([str(i // 2) for i in range(2000)], y, full, base)
+    assert low < 0.75 < high
+    assert high - low < 0.1

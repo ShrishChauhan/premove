@@ -27,6 +27,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from premove_chess import plan_terms
 from premove_chess.concept_delta import CONCEPT_INPUTS, _side_values
 from premove_chess.move_tags import MISTAKE_DROP
 from premove_chess.slides import (
@@ -38,7 +39,7 @@ from premove_chess.slides import (
     find_slides,
     material,
 )
-from premove_ml.concept_ebm import fit_lightgbm, r_squared
+from premove_ml.concept_ebm import SEED, fit_lightgbm, r_squared
 from premove_ml.paths import DATA_DIR
 from premove_ml.slide_audit import Row, own_moves
 
@@ -55,6 +56,12 @@ CHANGES = (
 LEVELS = ("start_win", "length", "pieces", "phase")
 OTHER = (*CHANGES, *LEVELS)
 INPUTS = (*CONCEPT_INPUTS, *OTHER)
+TERM_INPUTS = tuple(f"{t}_{side}" for t in plan_terms.TERMS for side in ("own", "opp"))
+"""Changes in the plan terms (c11c): development, centre, space and king shelter."""
+ALL_INPUTS = (*INPUTS, *TERM_INPUTS)
+TERM_GATE, TERM_LOW = 0.03, 0.02
+"""c11c gate 1: the least margin of the plan terms, and the least lower end of its interval."""
+DRAWS = 500
 
 
 def windows(mine: Sequence[OwnMove], theirs: Sequence[OwnMove]) -> list[tuple[int, int]]:
@@ -90,6 +97,17 @@ def values(fen: str) -> dict[str, float]:
     return _side_values(board, mover)
 
 
+def term_values(fen: str) -> dict[str, float]:
+    """The plan terms of the side to move and its opponent."""
+    board = chess.Board(fen)
+    sides = {"own": board.turn, "opp": not board.turn}
+    return {
+        f"{t}_{side}": float(v)
+        for side, color in sides.items()
+        for t, v in plan_terms.terms(board, color).items()
+    }
+
+
 def window_row(moves: Sequence[OwnMove], start: int, end: int) -> dict[str, float]:
     """The inputs and the target of one window."""
     first, last = moves[start], moves[end]
@@ -98,6 +116,8 @@ def window_row(moves: Sequence[OwnMove], start: int, end: int) -> dict[str, floa
     pieces = chess.Board(first.fen).piece_map().values()
     row |= {"start_win": first.win, "length": float(end - start), "pieces": float(len(pieces))}
     row["phase"] = float(sum(p.piece_type not in (chess.PAWN, chess.KING) for p in pieces))
+    a, b = term_values(first.fen), term_values(last.fen)
+    row |= {k: b[k] - a[k] for k in TERM_INPUTS}
     row["loss"] = max(-CLIP, min(CLIP, first.win - last.win))
     return row
 
@@ -114,7 +134,8 @@ def game_rows(game: str, rows: Sequence[Row]) -> Iterator[dict[str, Any]]:
         slide = any(
             s.first_ply < mine[end].ply and s.last_ply >= mine[start].ply for s in find_slides(mine)
         )
-        yield {"game_id": game, "slide": slide} | window_row(mine, start, end)
+        fens = {"start_fen": mine[start].fen, "end_fen": mine[end].fen}
+        yield {"game_id": game, "slide": slide} | fens | window_row(mine, start, end)
 
 
 def dump_games(dump: Path, split: str) -> Iterator[tuple[str, list[Row]]]:
@@ -179,12 +200,57 @@ def gate_one(train: pa.Table, test: pa.Table) -> dict[str, Any]:
     }
 
 
+def margin_interval(
+    games: Sequence[str], y: np.ndarray, full: np.ndarray, base: np.ndarray
+) -> tuple[float, float]:
+    """95% bootstrap interval of the R squared margin, resampling whole games."""
+    _, at = np.unique(np.array(games), return_inverse=True)
+    rng, n, out = np.random.default_rng(SEED), int(at.max()) + 1, []
+    for _ in range(DRAWS):
+        w = np.bincount(rng.integers(0, n, n), minlength=n)[at]
+        spread = np.sum(w * (y - np.average(y, weights=w)) ** 2)
+        out.append(np.sum(w * ((y - base) ** 2 - (y - full) ** 2)) / spread)
+    low, high = np.percentile(out, [2.5, 97.5])
+    return round(float(low), 4), round(float(high), 4)
+
+
+def term_gate(train: pa.Table, test: pa.Table) -> dict[str, Any]:
+    """c11c gate 1: what the plan terms add to the c11b inputs, and what each term adds."""
+    y = _xy(test, INPUTS)[1]
+
+    def predict(names: Sequence[str]) -> np.ndarray:
+        booster = fit_lightgbm(*_xy(train, names), 2)
+        return np.asarray(booster.predict(_xy(test, names)[0]))
+
+    full, base = predict(ALL_INPUTS), predict(INPUTS)
+    best = r_squared(y, full)
+    margin = best - r_squared(y, base)
+    low, high = margin_interval(test["game_id"].to_pylist(), y, full, base)
+    return {
+        "r2": {"all": round(best, 4), "c11b": round(r_squared(y, base), 4)},
+        "margin": round(margin, 4),
+        "interval": [low, high],
+        "pass": bool(margin >= TERM_GATE and low > TERM_LOW),
+        "lost_without": {
+            t: round(
+                best
+                - r_squared(
+                    y, predict([n for n in ALL_INPUTS if n not in (f"{t}_own", f"{t}_opp")])
+                ),
+                4,
+            )
+            for t in plan_terms.TERMS
+        },
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Build the windows once, then score gate 1."""
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--dump", type=Path, required=True, help="dump positions v2, one month")
-    p.add_argument("--out", type=Path, default=DATA_DIR / "concept" / "slide-windows-v1")
+    p.add_argument("--out", type=Path, default=DATA_DIR / "concept" / "slide-windows-v2")
     p.add_argument("--limit", type=int, help="windows per split")
+    p.add_argument("--terms", action="store_true", help="score the plan terms (c11c)")
     args = p.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     tables: dict[str, pa.Table] = {}
@@ -195,8 +261,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             pq.write_table(build(dump_games(args.dump, split), n), path)
         tables[split] = pq.read_table(path)
         print(f"{split}: {len(tables[split])} windows", flush=True)
-    report: Mapping[str, Any] = gate_one(tables["train"], tables["test"])
-    (args.out / "gate-1.json").write_text(json.dumps(report, indent=1), "utf-8", newline="\n")
+    score = term_gate if args.terms else gate_one
+    report: Mapping[str, Any] = score(tables["train"], tables["test"])
+    name = "gate-terms.json" if args.terms else "gate-1.json"
+    (args.out / name).write_text(json.dumps(report, indent=1), "utf-8", newline="\n")
     print(json.dumps(report, indent=1))
     return 0
 
