@@ -60,8 +60,8 @@ HUMAN_DATASET = "premove-human-optimal-v1"
 TRACES_DATASET = "premove-eval-traces-v1"
 """Private dataset with the H5 input file from `eval_traces --build`."""
 
-SIBLINGS_DATASET = "premove-sibling-embeddings-v1"
-"""Private dataset with the H6 input file from `sibling_embeddings --build`."""
+SIBLINGS_DATASET = "premove-sibling-embeddings-v2"
+"""Private dataset with the c9 round 2 input file from `sibling_embeddings --build`."""
 
 CONCEPT_DATASET = "premove-concept-rows-v1"
 """Private dataset with the c11 candidates from `concept_rows --build`."""
@@ -338,7 +338,7 @@ def data(user: str, job: str = "theme") -> None:
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
         names = (playout_audit.STARTS_FILE,)
     elif job == "siblings":
-        slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v1"
+        slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v2"
         names = (sibling_embeddings.PUZZLES_FILE,)
     else:
         hm = human_optimal

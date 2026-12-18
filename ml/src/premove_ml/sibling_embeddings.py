@@ -29,10 +29,13 @@ import pyarrow.parquet as pq
 from premove_ml.paths import DATA_DIR, MLRUNS_DIR
 from premove_ml.theme_features import _write_json
 
-VERSION = "v2"
-"""v2 adds the motif fallback for seeds with no detector theme (c9)."""
+VERSION = "v3"
+"""v2 added the motif fallback for seeds with no detector theme (c9). v3 scores the hidden motif
+fairly, on the next 20,000 puzzles."""
 PUZZLES_FILE = "h6-puzzles.parquet"
 SAMPLE = 20_000
+SKIP = 20_000
+"""Puzzles passed over: H6 and c9 round 1 used the first 20,000."""
 K = 10
 WINDOW = 200
 """The G7 rating window. Every method keeps it as a filter."""
@@ -162,16 +165,17 @@ def fallback_pool(pool: Pool, seed: int, motifs: int) -> Ints:
     return np.flatnonzero(pool.window(seed) & shared & (pool.phase == pool.phase[seed]))
 
 
-def rank_fallback(pool: Pool, seed: int, k: int, sim: Floats, motifs: int | None = None) -> Ints:
+def rank_fallback(pool: Pool, seed: int, k: int, sim: Floats, hidden: int = 0) -> Ints:
     """The c9 backoff key: Lichess motifs stand in for the missing detector themes.
 
-    The order is the G7 one, with cosine as the tie-break. `motifs` replaces the seed's own
-    motif bits, so a test can hide one of them from the key.
+    The order is the G7 one, with cosine as the tie-break. The key ignores the `hidden` motif
+    bit on both sides, so carrying it neither helps nor hurts a puzzle.
     """
-    key = int(pool.motifs[seed]) if motifs is None else motifs
-    idx = fallback_pool(pool, seed, key)
+    seen = ~np.uint64(hidden)
+    key = pool.motifs[seed] & seen
+    idx = fallback_pool(pool, seed, int(key))
     score = (
-        2 * (pool.motifs[idx] == np.uint64(key))
+        2 * ((pool.motifs[idx] & seen) == key)
         + (pool.material[idx] == pool.material[seed])
         + ((pool.structures[idx] & pool.structures[seed]) != 0)
     )
@@ -210,7 +214,7 @@ def fallback_stats(
             continue
         window = np.flatnonzero(pool.window(s))
         tops = {
-            "fallback": rank_fallback(pool, s, K, sim, own & ~hidden),
+            "fallback": rank_fallback(pool, s, K, sim, hidden),
             "maia": lists["maia"][-1],
             "random": np.random.default_rng(s).permutation(window)[:K],
         }
@@ -279,8 +283,8 @@ def verdict(arms: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     return {"winner": best[0] if best else "keys", "labels": labels, "passes": passes}
 
 
-def build_inputs(table: Path, out: Path, n: int = SAMPLE) -> int:
-    """Write `n` catalog puzzles in md5 order of the id. Returns the row count.
+def build_inputs(table: Path, out: Path, n: int = SAMPLE, skip: int = SKIP) -> int:
+    """Write `n` catalog puzzles in md5 order of the id, after `skip`. Returns the row count.
 
     The filter is the `puzzle_catalog` one: deviation 80 or less, popularity 90 or more and 500
     plays or more.
@@ -292,7 +296,7 @@ def build_inputs(table: Path, out: Path, n: int = SAMPLE) -> int:
     rows = con.sql(
         f"SELECT puzzle_id, fen, moves, rating, themes FROM {source}"
         " WHERE rating_deviation <= 80 AND popularity >= 90 AND nb_plays >= 500"
-        f" ORDER BY md5(puzzle_id) LIMIT {int(n)}"
+        f" ORDER BY md5(puzzle_id) LIMIT {int(n)} OFFSET {int(skip)}"
     ).to_arrow_table()
     pq.write_table(rows, out / PUZZLES_FILE)
     return int(rows.num_rows)
@@ -558,7 +562,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--build", action="store_true", help="write the input from --table")
     parser.add_argument("--table", type=Path, default=DATA_DIR / "puzzles" / "puzzle_table.parquet")
-    parser.add_argument("--inputs", type=Path, default=DATA_DIR / "siblings" / "inputs-v1")
+    parser.add_argument("--inputs", type=Path, default=DATA_DIR / "siblings" / "inputs-v2")
     parser.add_argument("--puzzles", type=Path, help=f"the {PUZZLES_FILE} file (Kaggle run)")
     parser.add_argument("--out-dir", type=Path, default=DATA_DIR / "siblings")
     parser.add_argument("--workers", type=int, default=1, help="unused, the kernel passes it")

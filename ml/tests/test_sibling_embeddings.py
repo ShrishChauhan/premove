@@ -126,9 +126,10 @@ def test_rank_fallback_shares_a_motif_and_keeps_the_key_order() -> None:
 
 def test_rank_fallback_never_uses_a_hidden_motif() -> None:
     pool = _motif_pool()
-    deflection = int(pool.motifs[1])
-    got = rank_fallback(pool, 0, 10, np.zeros(8), deflection)
-    assert set(got.tolist()) == {1, 2, 3}
+    quiet_move = int(pool.motifs[7])
+    got = rank_fallback(pool, 0, 10, np.zeros(8), quiet_move)
+    # 7 shares only the hidden motif. 1 lacks it and still ranks level with 3, which has it.
+    assert got.tolist() == [1, 3, 2]
 
 
 def test_held_out_bit_needs_two_motifs_and_is_fixed() -> None:
@@ -233,8 +234,8 @@ def test_build_inputs_filters_like_the_catalog_and_orders_by_md5(tmp_path: Path)
         table,
     )
     out = tmp_path / "out"
-    assert build_inputs(table, out, 10) == 2
+    assert build_inputs(table, out, 10, skip=0) == 2
     got = pq.read_table(out / "h6-puzzles.parquet").to_pylist()
     assert sorted(r["puzzle_id"] for r in got) == ["a", "b"]
     assert set(got[0]) == {"puzzle_id", "fen", "moves", "rating", "themes"}
-    assert build_inputs(table, out, 1) == 1
+    assert build_inputs(table, out, 10, skip=1) == 1
