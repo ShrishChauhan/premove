@@ -31,6 +31,7 @@ from typing import Any
 import chess
 
 from premove_chess.coach_facts import _reasons
+from premove_chess.guards import guarded
 from premove_ml.evidence_bank import load_bank
 from premove_ml.public_annotations import TAGS, confirms
 
@@ -74,8 +75,13 @@ def _confirms(tag: str, board: chess.Board, move: chess.Move, _: Evidence | None
     return confirms(board, move, tag)
 
 
+def _guards(board: chess.Board, move: chess.Move, _: Evidence | None) -> bool:
+    return bool(guarded(board, move))
+
+
 DETECTORS: dict[str, tuple[str, Detector]] = {
     **{f"fact {k}": (idea, partial(_has_fact, k)) for k, idea in FACT_IDEAS.items()},
+    "rule guards": ("defends", _guards),
     **{f"check {t}": (t, partial(_confirms, t)) for t in TAGS},
 }
 """Name to the idea it claims and the detector: the shipped rules."""
