@@ -7,7 +7,7 @@ from typing import Any
 import chess
 import pytest
 
-from premove_ml.detector_bench import DETECTORS, Score, bench, half_of, main, table
+from premove_ml.detector_bench import DETECTORS, Evidence, Score, bench, half_of, main, table
 
 START = chess.STARTING_FEN
 DRAFT = next(a for a in map(str, range(99)) if half_of(a) == "draft")
@@ -18,7 +18,7 @@ def row(move: str, tags: list[str], account: str = DRAFT, fen: str = START) -> d
     return {"fen": fen, "move": move, "account": account, "tags": tags}
 
 
-def knight(board: chess.Board, move: chess.Move) -> bool:
+def knight(board: chess.Board, move: chess.Move, _: Evidence | None) -> bool:
     return board.piece_type_at(move.from_square) == chess.KNIGHT
 
 
@@ -79,3 +79,33 @@ def test_table_and_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     assert main(["--rows", str(path), "--half", "draft"]) == 0
     assert "fact develops" in capsys.readouterr().out
     assert main(["--rows", str(tmp_path / "none.jsonl")]) == 1
+
+
+RULE_FILE = """
+def checks(board, move, evidence):
+    return evidence["n"] > 1
+
+DETECTORS = {"mine": ("development", checks)}
+"""
+
+
+def test_a_rule_file_reads_the_bank_and_gets_one_judge_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = [row("g1f3", ["development"], JUDGE), row("e2e4", ["centre"], JUDGE)]
+    rows.append(row("a2a4", ["space"], JUDGE))
+    path, rules = tmp_path / "rows.jsonl", tmp_path / "mine.py"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    rules.write_text(RULE_FILE, encoding="utf-8")
+    (tmp_path / "evidence").mkdir()
+    bank = [{"key": [START, "g1f3"], "n": 2}, {"key": [START, "e2e4"], "n": 1}]
+    (tmp_path / "evidence" / "part-0.jsonl").write_text(
+        "".join(json.dumps(b) + "\n" for b in bank), encoding="utf-8"
+    )
+    run = ["--rows", str(path), "--rules", str(rules), "--bank", "--half", "judge"]
+    assert main(run) == 0
+    # The a2a4 row has no evidence, so it drops out.
+    assert "| mine | development | 1 | 100% | 0% |" in capsys.readouterr().out
+    assert main(run) == 1
+    assert "already judged: mine" in capsys.readouterr().err
+    assert main([*run[:-1], "draft"]) == 0

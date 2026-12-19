@@ -6,14 +6,20 @@ moves. Accounts are split in two halves: draft a rule on one, judge it once on t
 Read the lift, not the fire rate. A comment can name an idea about another move, so even "develops a
 piece" fires on only a third of the moves that name development.
 
+A new rule lives in its own file until it passes. The file holds `DETECTORS`, name to (idea,
+function). The function gets the board, the move and the evidence row of the move (`evidence_bank`),
+or None without `--bank`. Each new rule gets one run on the judge half. `judged.jsonl` records it.
+
 Usage:
-    uv run --package premove-ml python -m premove_ml.detector_bench --half judge
+    uv run --package premove-ml python -m premove_ml.detector_bench --half draft
+    uv run --package premove-ml python -m premove_ml.detector_bench --rules my_rules.py --bank
 """
 
 import argparse
 import hashlib
 import json
 import math
+import runpy
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -25,13 +31,15 @@ from typing import Any
 import chess
 
 from premove_chess.coach_facts import _reasons
+from premove_ml.evidence_bank import load_bank
 from premove_ml.public_annotations import TAGS, confirms
 
 ROWS = Path("ml/data/study-reasons-v2/rows.jsonl")
 MIN_LIFT = 1.5
 """A detector follows its idea when the 95% interval of its lift lies above this."""
 
-Detector = Callable[[chess.Board, chess.Move], bool]
+Evidence = Mapping[str, Any]
+Detector = Callable[[chess.Board, chess.Move, Evidence | None], bool]
 
 FACT_IDEAS = {
     "saves": "defends",
@@ -58,11 +66,11 @@ def fact_kinds(board: chess.Board, move: chess.Move) -> frozenset[str]:
     return _kinds(board.fen(), move.uci())
 
 
-def _has_fact(kind: str, board: chess.Board, move: chess.Move) -> bool:
+def _has_fact(kind: str, board: chess.Board, move: chess.Move, _: Evidence | None) -> bool:
     return kind in fact_kinds(board, move)
 
 
-def _confirms(tag: str, board: chess.Board, move: chess.Move) -> bool:
+def _confirms(tag: str, board: chess.Board, move: chess.Move, _: Evidence | None) -> bool:
     return confirms(board, move, tag)
 
 
@@ -70,7 +78,7 @@ DETECTORS: dict[str, tuple[str, Detector]] = {
     **{f"fact {k}": (idea, partial(_has_fact, k)) for k, idea in FACT_IDEAS.items()},
     **{f"check {t}": (t, partial(_confirms, t)) for t in TAGS},
 }
-"""Name to the idea it claims and the detector. Add a new rule here to score it."""
+"""Name to the idea it claims and the detector: the shipped rules."""
 
 
 @dataclass(frozen=True)
@@ -123,8 +131,12 @@ def bench(
     rows: Iterable[Mapping[str, Any]],
     half: str,
     detectors: Mapping[str, tuple[str, Detector]] = DETECTORS,
+    bank: Mapping[tuple[str, str], Evidence] | None = None,
 ) -> list[Score]:
-    """Score every detector on the rows of one half. Rows with an invalid board drop out."""
+    """Score every detector on the rows of one half. Rows with an invalid board drop out.
+
+    With a bank, rows without evidence drop out too.
+    """
     moves: Counter[str] = Counter()
     fires: Counter[tuple[str, bool]] = Counter()
     total = 0
@@ -135,11 +147,14 @@ def bench(
         move = chess.Move.from_uci(row["move"])
         if not board.is_valid() or move not in board.legal_moves:
             continue
+        evidence = None if bank is None else bank.get((row["fen"], row["move"]))
+        if bank is not None and evidence is None:
+            continue
         total += 1
         named = set(row["tags"])
         moves.update(named)
         for name, (idea, detect) in detectors.items():
-            if detect(board, move):
+            if detect(board, move, evidence):
                 fires[name, idea in named] += 1
     out = []
     for name, (idea, _) in detectors.items():
@@ -162,6 +177,27 @@ def table(scores: Sequence[Score]) -> str:
     return "\n".join(lines)
 
 
+def load_rules(path: Path) -> dict[str, tuple[str, Detector]]:
+    """The `DETECTORS` of a rule file. Run only files written in this project."""
+    rules: dict[str, tuple[str, Detector]] = runpy.run_path(str(path))["DETECTORS"]
+    return rules
+
+
+def judged_before(log: Path, names: Iterable[str]) -> list[str]:
+    """The names that already had their run on the judge half."""
+    if not log.exists():
+        return []
+    lines = log.read_text(encoding="utf-8").splitlines()
+    return sorted({json.loads(line)["name"] for line in lines} & set(names))
+
+
+def record(log: Path, scores: Iterable[Score]) -> None:
+    """Note the judge run of each rule."""
+    with log.open("a", encoding="utf-8", newline="\n") as f:
+        for s in scores:
+            f.write(json.dumps({"name": s.name, "idea": s.idea, "verdict": s.verdict}) + "\n")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Print the score table of one half."""
     parser = argparse.ArgumentParser(
@@ -169,12 +205,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--rows", type=Path, default=ROWS)
     parser.add_argument("--half", choices=("draft", "judge"), default="draft")
+    parser.add_argument("--rules", type=Path, help="score the rules of this file instead")
+    parser.add_argument("--bank", action="store_true", help="pass the evidence rows to the rules")
     args = parser.parse_args(argv)
     if not args.rows.exists():
         print(f"error: {args.rows} not found. It is local data, not in the repo.", file=sys.stderr)
         return 1
+    detectors = load_rules(args.rules) if args.rules else DETECTORS
+    log = args.rows.with_name("judged.jsonl")
+    new_judge = bool(args.rules) and args.half == "judge"
+    if new_judge and (seen := judged_before(log, detectors)):
+        print(f"error: already judged: {', '.join(seen)}. Draft a new rule.", file=sys.stderr)
+        return 1
+    bank = load_bank(args.rows.with_name("evidence")) if args.bank else None
     with args.rows.open(encoding="utf-8") as f:
-        print(table(bench(map(json.loads, f), args.half)))
+        scores = bench(map(json.loads, f), args.half, detectors, bank)
+    if new_judge:
+        record(log, scores)
+    print(table(scores))
     return 0
 
 
