@@ -170,6 +170,31 @@ def test_attacks_names_a_hanging_target_of_lower_value() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("fen", "move", "expected"),
+    [
+        # c15b: the b6 pawn is loose, so the new attack on it counts.
+        (
+            "4k3/8/1p6/8/8/8/8/R3K3 w - - 0 1",
+            "a1b1",
+            ["After Rb1, the rook on b1 attacks Black's pawn on b6."],
+        ),
+        # The a7 pawn guards b6, so White cannot win it.
+        ("4k3/p7/1p6/8/8/8/8/R3K3 w - - 0 1", "a1b1", []),
+        # The rook attacked b6 before the move too.
+        ("4k3/8/1p6/8/8/8/8/1R2K3 w - - 0 1", "b1b2", []),
+        # A capture has its own reason.
+        ("4k3/8/1p6/8/8/8/8/Rn2K3 w - - 0 1", "a1b1", []),
+        # A check must be answered first.
+        ("8/6k1/8/8/p7/8/8/3QK3 w - - 0 1", "d1d4", []),
+    ],
+)
+def test_attacks_names_a_pawn_only_when_the_attack_is_new_and_wins(
+    fen: str, move: str, expected: list[str]
+) -> None:
+    assert facts_of(fen, move, "attacks") == expected
+
+
 def test_tactical_reasoning_facts_end_the_quiet_fact() -> None:
     assert kinds(facts(SAVE, "e4c3", Flat()))[-1] != "quiet"
     found = facts(START, "g1f3", Flat())

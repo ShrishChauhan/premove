@@ -35,6 +35,7 @@ from premove_chess.relations import (
     skewers,
     sole_defenders,
     threatened,
+    win,
 )
 from premove_chess.tablebase import Outcome, Tablebase, flip, probe
 from premove_chess.themes import PIECE_VALUES, tag_line
@@ -301,6 +302,8 @@ def new_attacks(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     """Enemy pieces, not the king, that the moved piece attacks after the move.
 
     Only targets the mover would win next move, or worth more than the moved piece, count.
+    A pawn counts when the attack on it is new, the mover would win it next move, and the move
+    is not a capture or a check (c15b).
     """
     if board.is_castling(move):
         return []
@@ -308,12 +311,20 @@ def new_attacks(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     after.push(move)
     mover = after.piece_type_at(move.to_square) or chess.PAWN
     loose = {h.square for h in threatened(after, not board.turn)}
+    before = board.attacks(move.from_square)
+    passed: chess.Board | None = None
+    if not board.is_capture(move) and not after.is_check():
+        passed = after.copy(stack=False)
+        passed.push(chess.Move.null())
     out = []
     for target in after.attacks(move.to_square):
         piece = after.piece_at(target)
         if piece is None or piece.color == board.turn or piece.piece_type == chess.KING:
             continue
-        if target in loose or (PIECE_VALUES[piece.piece_type] > PIECE_VALUES[mover]):
+        if piece.piece_type == chess.PAWN:
+            if passed is not None and target not in before and win(passed, target) > 0:
+                out.append(target)
+        elif target in loose or PIECE_VALUES[piece.piece_type] > PIECE_VALUES[mover]:
             out.append(target)
     return out
 
