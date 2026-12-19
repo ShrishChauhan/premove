@@ -45,6 +45,11 @@ LINE_PLIES = 4
 LASTING_PLIES = 7
 """A material gain must be the same this many plies into the line (c13d). On 732 fresh moves
 that cut wrong material claims from 12.8% to 5.4%, against a depth 20 search."""
+MIN_GAIN = 2
+"""The smallest material gain, in pawns, the coach states (c15a)."""
+GAIN_FIT = 0.75
+"""The share of a gain the eval must show (c15a). With `MIN_GAIN`, 2 of 279 claims were wrong
+on 4,400 fresh positions, against a depth 20 search. The lasting gain alone was wrong on 15.7%."""
 BEST_DROP = 2
 """A move that loses under this many points counts as the engine's best (`FLEXIBLE_GAP`)."""
 EVAL_AGREE = 5
@@ -307,6 +312,22 @@ def lasting_gain(fen: str, line: Sequence[str]) -> int | None:
         return None
     gain = material_gain(fen, early)
     return gain if gain == material_gain(fen, late) else None
+
+
+def fits_eval(board: chess.Board, gain: int, after_eval: Eval) -> bool:
+    """Whether a material gain is large enough to state and the eval after the move agrees.
+
+    The eval must move from the material balance before the move toward the gain, by
+    `GAIN_FIT` of it or more. One pawn often comes back later, so it never counts.
+    """
+    if abs(gain) < MIN_GAIN:
+        return False
+    sign = 1 if board.turn == chess.WHITE else -1
+    if isinstance(after_eval, Mate):
+        return after_eval.mate * sign * gain > 0
+    balance = material(board, board.turn) - material(board, not board.turn)
+    moved = after_eval.cp * sign / 100 - balance
+    return moved * (1 if gain > 0 else -1) >= GAIN_FIT * abs(gain)
 
 
 def quality(drop: float) -> str:
@@ -763,7 +784,8 @@ def facts(
     if gains != {0}:
         tactic = True
     impacts["quality"] = float(far.cost)
-    if len(gains) == 1 and (gain := gains.pop()):
+    gain = gains.pop() if len(gains) == 1 else None
+    if gain and fits_eval(board, gain, far.after_eval):
         impacts["material"] = stake(abs(gain))
         verb = "wins" if gain > 0 else "loses"
         if gain < 0:
