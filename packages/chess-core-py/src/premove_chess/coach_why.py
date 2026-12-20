@@ -32,6 +32,7 @@ from premove_chess.coach_facts import (
     Item,
     Oracle,
     evaluate,
+    lasting_gain,
     material_gain,
 )
 from premove_chess.win_chance import win_chance
@@ -82,6 +83,29 @@ def _wins(oracle: Oracle, board: chess.Board, move: chess.Move) -> bool | None:
         if winner == board.turn:
             return True
     return material_gain(board.fen(), [move.uci(), *reply[:LINE_PLIES]]) > 0
+
+
+def _settled_gain(oracle: Oracle, board: chess.Board, move: chess.Move) -> int | None:
+    """What `move` wins once the trades are over. None when unknown or when it does not last."""
+    nxt = board.copy(stack=False)
+    nxt.push(move)
+    found = _known(oracle, nxt.fen())
+    if found is None:
+        return None
+    if isinstance(found[0], Mate):
+        return 0 if _wins(oracle, board, move) is False else 100
+    return lasting_gain(board.fen(), [move.uci(), *found[1]])
+
+
+def _ends(oracle: Oracle, passed: chess.Board, after: chess.Board, threat: chess.Move) -> bool:
+    """The threat wins lasting material with a free turn, and nothing after the move."""
+    before = _settled_gain(oracle, passed, threat)
+    if before is None or before <= 0:
+        return False
+    if threat not in after.legal_moves:
+        return True
+    later = _settled_gain(oracle, after, threat)
+    return later is not None and later <= 0 and _wins(oracle, after, threat) is False
 
 
 def _threat(oracles: Sequence[Oracle], board: chess.Board) -> tuple[chess.Move, float] | None:
@@ -190,8 +214,7 @@ def why(
         y, gain = stop
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
-        stopped = y not in after.legal_moves or all(_wins(o, after, y) is False for o in oracles)
-        if stopped:
+        if all(_ends(o, passed, after, y) for o in oracles):
             y_san = passed.san(y)
             claim = {"type": "prevents", "color": other.lower(), "threat": y_san}
             items.append(("prevents", f"{san} stops {other}'s threat {y_san}.", claim))
