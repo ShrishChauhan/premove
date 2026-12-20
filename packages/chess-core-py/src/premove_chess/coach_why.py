@@ -129,6 +129,33 @@ def _refutation(after: chess.Board, oracles: Sequence[Oracle]) -> tuple[chess.Mo
     return replies.pop(), min(gains)
 
 
+def _falls(oracle: Oracle, board: chess.Board, square: chess.Square) -> bool | None:
+    """Whether the side to move wins material by a capture on the square. None when unknown."""
+    answers = [_wins(oracle, board, m) for m in board.legal_moves if m.to_square == square]
+    if True in answers:
+        return True
+    return None if None in answers else False
+
+
+def really_saved(
+    board: chess.Board, move: chess.Move, square: chess.Square, oracles: Sequence[Oracle]
+) -> bool:
+    """The engine confirms at every depth that the man was lost before and is safe after.
+
+    The exchange count alone was wrong on 4 of 72 study moves: the man only looked lost. In check
+    no man can be taken next, so nothing is saved.
+    """
+    if board.is_check() or not oracles:
+        return False
+    passed, after = board.copy(stack=False), board.copy(stack=False)
+    passed.push(chess.Move.null())
+    after.push(move)
+    now = move.to_square if square == move.from_square else square
+    return all(
+        _falls(o, passed, square) is True and _falls(o, after, now) is False for o in oracles
+    )
+
+
 def why(
     board: chess.Board,
     move: chess.Move,

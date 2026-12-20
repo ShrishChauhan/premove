@@ -482,6 +482,12 @@ def _map_reasons(board: chess.Board, after: chess.Board, move: chess.Move, san: 
     return out
 
 
+def _claimed(item: Item) -> chess.Square:
+    """The square that the claim of an item names."""
+    claim = item[2] if len(item) == 3 else {}
+    return chess.parse_square(str(claim["square"]))
+
+
 def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[Item]:
     """The reasoning facts of one move, in `REASON_KINDS` order."""
     side, other = _color(board.turn), _color(not board.turn)
@@ -770,10 +776,16 @@ def facts(
             )
         )
 
-    reasons = _reasons(board, move, san)
+    from premove_chess.coach_why import claim_squares, really_saved, why
+
+    oracles = [o for o in (oracle, deep) if o is not None]
+    reasons = [
+        r
+        for r in _reasons(board, move, san)
+        if r[0] != "saves" or really_saved(board, move, _claimed(r), oracles)
+    ]
     texts += reasons
     tactic = tactic or any(r[0] in TACTIC_REASONS for r in reasons)
-    from premove_chess.coach_why import claim_squares, why
 
     bad = grade == quality(near.drop) and grade in ("mistake", "blunder")
     if bad:
@@ -782,7 +794,6 @@ def facts(
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
-    oracles = [o for o in (oracle, deep) if o is not None]
     from premove_chess.coach_reasons import positional_reasons
 
     top_move = _shared(near.best_line[:1], far.best_line[:1])
