@@ -74,6 +74,7 @@ CLAIM_TYPES = (
     "prevents",
     "refutes",
     "purpose",
+    "missed",
     "other",
 )
 REASON_TYPES = ("defends", "threat", "prevents", "refutes", "purpose")
@@ -486,16 +487,16 @@ def _check_positional(
         target = _square(f.get("target"))
         return _verdict(_held(board, us, target) and not _held(after, us, target))
     if purpose == "king_side":
-        step = chess.square_file(to) - chess.square_file(move.from_square)
-        outward = step < 0 if chess.square_file(to) < 4 else step > 0
+        files = chess.square_file(to) - chess.square_file(move.from_square)
+        outward = files < 0 if chess.square_file(to) < 4 else files > 0
         return _verdict(after.king(us) == to and outward and not board.is_castling(move))
     if purpose == "cover":
-        squares, king = [_square(s) for s in f["squares"]], after.king(us)
+        squares, home = [_square(s) for s in f["squares"]], after.king(us)
         guard = [
             [bool(b.attackers(us, s) & b.pieces(chess.PAWN, us)) for s in squares]
             for b in (board, after)
         ]
-        near = king is not None and all(chess.square_distance(s, king) <= 2 for s in squares)
+        near = home is not None and all(chess.square_distance(s, home) <= 2 for s in squares)
         return _verdict(bool(squares) and near and all(guard[0]) and not any(guard[1]))
     if purpose == "luft":
         king, out = board.king(us), _square(f.get("square"))
@@ -553,10 +554,10 @@ def _check_positional(
         if _drop(oracle, after, capture) >= INACCURACY_DROP:
             return "correct"
         # Already lost before the capture: it is still unsafe when it leaves them lost.
-        taken = after.copy(stack=False)
-        taken.push(capture)
+        settled = after.copy(stack=False)
+        settled.push(capture)
         turn: Color = "white" if us == chess.WHITE else "black"
-        value, _ = evaluate(oracle, taken.fen())
+        value, _ = evaluate(oracle, settled.fen())
         white = win_chance(value, "white")
         return _verdict((white if turn == "white" else 100 - white) >= 90)
     san = f.get("follow")
@@ -865,6 +866,15 @@ def _check(
     if kind == "eval" and probe(tablebase, _boards(fen, played, "after")[0]) is not None:
         assert tablebase is not None
         return _check_exact(claim, fen, played, tablebase)
+    if kind == "missed":
+        # The named move is good, the played one is not, and the reason holds for the named one.
+        start, better = chess.Board(fen), chess.Move.from_uci(str(f["move"]))
+        if better not in start.legal_moves or _drop(oracle, start, better) >= INACCURACY_DROP:
+            return "incorrect"
+        if _drop(oracle, start, played) < INACCURACY_DROP:
+            return "incorrect"
+        inner = {k: v for k, v in f["claim"].items() if k != "type"}
+        return _check(Claim(1, f["claim"]["type"], inner), fen, better, oracle, tablebase)
     if kind in REASON_TYPES:
         return _check_reason(claim, fen, played, oracle)
     if kind in ("fork", "skewer", "battery", "sole_defender", "overloaded", "blocks"):

@@ -184,6 +184,8 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
     if fact.kind == "check":
         return CHECK_IMPACT
     claim = fact.claim or {}
+    if fact.kind == "missed":
+        return fact.impact
     fields = _STAKE_FIELDS.get(str(claim.get("type")))
     if fields is None:
         if claim.get("type") == "battery":

@@ -681,7 +681,7 @@ def facts(
     far = near if deep is None else _view(deep, board, after)
     tactic = False
     impacts: dict[str, float] = {"mate": 100.0}
-    against = {"refutes", "hanging"}
+    against = {"refutes", "hanging", "missed"}
 
     if after.is_checkmate():
         texts.append(("mate", f"{san} is checkmate."))
@@ -781,10 +781,20 @@ def facts(
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
-    if grade == "good" and quality(near.drop) == "good":
-        from premove_chess.coach_reasons import positional_reasons
+    oracles = [o for o in (oracle, deep) if o is not None]
+    from premove_chess.coach_reasons import positional_reasons
 
-        oracles = [o for o in (oracle, deep) if o is not None]
+    top_move = _shared(near.best_line[:1], far.best_line[:1])
+    if bad and top_move:
+        from premove_chess.missed import missed_chance
+
+        same = {r[0] for r in (*reasons, *positional_reasons(board, move, san, oracles, False))}
+        best_move = chess.Move.from_uci(top_move[0])
+        chance = missed_chance(fen, best_move, same, oracle, deep, tablebase)
+        if chance is not None:
+            texts.append(chance[0])
+            impacts["missed"] = chance[1]
+    if grade == "good" and quality(near.drop) == "good":
         alone = not probes.items and all(r[0] in SOFT_REASONS for r in reasons)
         positional = positional_reasons(board, move, san, oracles, alone)
         if any(item[0] == "prevents" for item in probes.items):

@@ -179,4 +179,4 @@ def test_a_loosened_cover_is_a_cost_and_never_stands_alone() -> None:
     cost = "The cost of g4: no pawn guards f3 or h3 near White's king any more."
     with_more = positional_reasons(board, move, "g4", [], alone=False)
     assert with_more[-1][1] == cost
-    assert cost not in [t for _, t, _ in positional_reasons(board, move, "g4", [], alone=True)]
+    assert cost not in [item[1] for item in positional_reasons(board, move, "g4", [], alone=True)]
