@@ -80,6 +80,7 @@ def test_threat_after_the_move() -> None:
     assert threat.text == "After Ra5, White threatens Rxh5."
     assert threat.claim == {"type": "threat", "color": "white", "move": "Rxh5"}
     assert threat.because
+    assert "next" not in kinds(found), "the threat is the follow-up, so it is said once"
     assert threat.impact >= 10
 
 

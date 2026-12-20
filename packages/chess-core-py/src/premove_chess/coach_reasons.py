@@ -56,8 +56,6 @@ NEW_KINDS = (
     "next",
     "cover",
 )
-SHARP_KINDS = frozenset({"poison", "castles", "guards", "stops", "tempo", "trade", "unpins"})
-"""Kinds that say enough alone. The other kinds leave room for the follow-up."""
 """Fact kinds of this module, in the order the coach states them.
 
 On draft accounts an author names the idea on 30% of the guards, 45% of the trades, 16% of the
@@ -503,8 +501,11 @@ def positional_reasons(
         move: A legal move of the side to move.
         san: The move in SAN.
         oracles: The engine at each depth. A position one of them does not hold gives no fact.
-        alone: No sharper reason was found. Only then is the follow-up stated: it exists after
-            most moves, so it says little beside a sharper reason.
+        alone: No sharper reason was found. Then a loosened king cover is not stated by itself.
+
+    The follow-up is stated beside any other reason (c20). Held back, it named the planned move of
+    the author on 5 of 20 draft moves, although its step was right on 10. A move that
+    gains time is the exception: the man it hits moves away.
     """
     side, other = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
     out = _poison(board, move, san, side, other, oracles)
@@ -522,7 +523,7 @@ def positional_reasons(
     out += _open_file(board, move, san, side)
     out += _squares(board, move, san, side, other, oracles)
     out += _king_side(board, move, san, side)
-    if alone and not any(item[0] in SHARP_KINDS for item in out):
+    if not any(item[0] == "tempo" for item in out):  # The follow-up takes a man that will move.
         out += _next(board, move, san, side, oracles)
     if out or not alone:  # A cost is never the only thing said for a good move.
         out += _cover(board, move, san, side)

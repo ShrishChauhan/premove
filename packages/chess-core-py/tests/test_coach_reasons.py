@@ -6,7 +6,7 @@ import pytest
 from premove_chess import Cp
 from premove_chess.coach_facts import Analysis, DictOracle, Fact, facts
 from premove_chess.coach_plan import answer_plan
-from premove_chess.coach_reasons import NEW_KINDS, SHARP_KINDS, positional_reasons
+from premove_chess.coach_reasons import positional_reasons
 
 
 class Level:
@@ -86,7 +86,7 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
     ],
 )
 def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:
-    assert texts(fen, san) == expected
+    assert [t for t in texts(fen, san) if "can follow up" not in t] == expected
 
 
 GUARD = "3rk3/8/8/8/3N4/8/2P5/6K1 w - - 0 1"
@@ -101,16 +101,15 @@ def test_a_guard_needs_the_engine_to_confirm_it() -> None:
     assert texts(GUARD, "c3") == []
 
 
-def test_the_follow_up_is_stated_only_alone() -> None:
+def test_the_follow_up_is_stated_beside_other_reasons() -> None:
     fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
     board = chess.Board(fen)
     board.push_san("h3")
     board.push(chess.Move.null())
     oracle = Level({board.fen(): (Cp(900), ["a1a8"])})
-    assert texts(fen, "h3", oracle, alone=True) == [
-        "After h3, White can follow up with Ra8#, which is checkmate."
-    ]
-    assert texts(fen, "h3", oracle) == []
+    follow = "After h3, White can follow up with Ra8#, which is checkmate."
+    assert texts(fen, "h3", oracle, alone=True) == [follow]
+    assert texts(fen, "h3", oracle) == [follow]
 
 
 def test_unknown_positions_give_no_engine_reason() -> None:
@@ -141,12 +140,6 @@ def test_an_attack_outweighs_a_trade_only_when_certified(because: bool, expected
     assert answer_plan(found, board).facts[0].kind == expected
 
 
-def test_a_quiet_reason_leaves_room_for_the_follow_up() -> None:
-    """Only a kind in `SHARP_KINDS` silences the follow-up."""
-    assert {"lever", "space", "luft", "open_file"}.isdisjoint(SHARP_KINDS)
-    assert set(NEW_KINDS) >= SHARP_KINDS
-
-
 TEMPO = "3qk3/8/8/8/8/8/8/2B1K2N w - - 0 1"
 
 
@@ -156,7 +149,7 @@ def test_a_hit_that_the_engine_answers_by_moving_the_piece_gains_time() -> None:
     moves = Level({board.fen(): (Cp(0), ["d8d5"])})
     stays = Level({board.fen(): (Cp(0), ["e8f7"])})
     assert texts(TEMPO, "Bg5", moves) == ["Bg5 attacks Black's queen on d8, which has to move."]
-    assert texts(TEMPO, "Bg5", stays) == []
+    assert texts(TEMPO, "Bg5", stays) == ["After Bg5, White can follow up with Bxd8."]
 
 
 def test_a_needed_guard_pressure_and_a_diagonal_are_stated() -> None:

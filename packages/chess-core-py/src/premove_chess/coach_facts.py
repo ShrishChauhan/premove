@@ -111,7 +111,7 @@ TACTIC_REASONS = (
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
 SOFT_REASONS = ("battery", "develops", "castling", "connects")
-"""Reason kinds that still leave room for the follow-up of the move (c16g)."""
+"""Reason kinds too mild to stand beside a cost of the move (c16g)."""
 HELD_KINDS: tuple[str, ...] = ("hanging",)
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
@@ -874,6 +874,12 @@ def facts(
         positional = positional_reasons(board, move, san, oracles, alone)
         if any(item[0] == "prevents" for item in probes.items):
             positional = [item for item in positional if item[0] != "stops"]
+        threats = {i[2]["move"] for i in probes.items if len(i) == 3 and i[0] == "threat"}
+        positional = [
+            item
+            for item in positional
+            if item[0] != "next" or len(item) < 3 or item[2]["follow"] not in threats
+        ]
         texts += positional
         tactic = tactic or any(t[0] in ("guards", "poison") for t in positional)
 
