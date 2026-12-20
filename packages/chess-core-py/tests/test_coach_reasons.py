@@ -76,7 +76,7 @@ def test_the_follow_up_is_stated_only_alone() -> None:
     board.push_san("h3")
     board.push(chess.Move.null())
     oracle = Level({board.fen(): (Cp(900), ["a1a8"])})
-    assert texts(fen, "h3", oracle, alone=True) == ["After h3, White wants to play Ra8# next."]
+    assert texts(fen, "h3", oracle, alone=True) == ["After h3, White can follow up with Ra8#."]
     assert texts(fen, "h3", oracle) == []
 
 

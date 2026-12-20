@@ -134,7 +134,7 @@ def _next(
     if idea is None:
         return []
     claim = {"type": "purpose", "purpose": "next", "follow": idea.san}
-    return [("next", f"After {san}, {side} wants to play {idea.san} next.", claim)]
+    return [("next", f"After {san}, {side} can follow up with {idea.san}.", claim)]
 
 
 def positional_reasons(

@@ -357,7 +357,8 @@ def _check_positional(
         follow = free.parse_san(clean_san(san))
     except ValueError:
         return "incorrect"
-    return _verdict(_drop(oracle, free, follow) < BEST_DROP)
+    # "Can follow up with" claims a good move, not the best one.
+    return _verdict(_drop(oracle, free, follow) < INACCURACY_DROP)
 
 
 def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
