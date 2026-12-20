@@ -36,17 +36,21 @@ SHARE = 0.8
 PURPOSE_IMPACT = 2.0
 """A develop, castle, connect or battery fact: positional, so a small fixed stake."""
 PURPOSE_IMPACTS = {
+    "tempo": 3.0,
+    "castles": 2.6,
     "develops": 2.5,
     "trades": 2.4,
+    "unpins": 2.3,
     "next": 2.2,
     "prepares_castling": 2.1,
+    "luft": 2.0,
     "bishop_pair": 1.9,
     "open_file": 1.8,
     "connects_rooks": 1.7,
 }
 """The order of positional reasons (c16g): how often study authors name the idea when its
-detector fires, on draft accounts. A trained ranker did not beat this fixed order. The place of
-`next` is a choice, not a measurement."""
+detector fires, on draft accounts. A trained ranker did not beat this fixed order. The places
+of `next`, `tempo`, `unpins` and `luft` are choices, not measurements."""
 BATTERY_IMPACT = 1.5
 LOOSE_KINDS = ("attacks", "sole_defender", "overloaded")
 """Relations that win nothing by themselves. Without a certificate (`Fact.because`) they count

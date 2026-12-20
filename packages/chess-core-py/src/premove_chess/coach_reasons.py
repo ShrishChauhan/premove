@@ -1,4 +1,4 @@
-"""Positional reasons for the coach: guards, trades, the bishop pair, open files, follow-ups (c16g).
+"""Positional reasons for the coach: guards, trades, open files, follow-ups and more (c16g).
 
 Each detector passed a test on study moves of authors kept back for it. The reasons state board
 facts, or facts the engine confirms at every depth. Only good moves get them: `coach_plan` drops
@@ -9,14 +9,25 @@ from collections.abc import Sequence
 
 import chess
 
-from premove_chess.coach_facts import Item, Oracle
+from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
 from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
+from premove_chess.relations import pins, win
 from premove_chess.trades import TRADE_VALUES, Trade, pair_change, trades
 
-NEW_KINDS = ("guards", "trade", "bishop_pair", "open_file", "next")
+NEW_KINDS = (
+    "castles",
+    "guards",
+    "tempo",
+    "trade",
+    "unpins",
+    "luft",
+    "bishop_pair",
+    "open_file",
+    "next",
+)
 """Fact kinds of this module, in the order the coach states them.
 
 On draft accounts an author names the idea on 30% of the guards, 45% of the trades, 16% of the
@@ -113,6 +124,97 @@ def _open_file(board: chess.Board, move: chess.Move, san: str, side: str) -> lis
     return [("open_file", text, {"type": "purpose", "purpose": "open_file"})]
 
 
+def _pushed(board: chess.Board, move: chess.Move) -> chess.Board:
+    after = board.copy(stack=False)
+    after.push(move)
+    return after
+
+
+def _castles(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    if not board.is_castling(move):
+        return []
+    king = chess.square_name(move.to_square)
+    file = 5 if chess.square_file(move.to_square) == 6 else 3
+    rook = chess.square_name(chess.square(file, chess.square_rank(move.to_square)))
+    text = f"{san} castles: {side}'s king goes to {king} and the rook to {rook}."
+    return [("castles", text, {"type": "purpose", "purpose": "castles"})]
+
+
+def _unpins(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    """Own men that were pinned and are free after a quiet move of another man."""
+    if board.is_capture(move):
+        return []
+    after = _pushed(board, move)
+    before = {p.pinned for p in pins(board) if p.color == board.turn} - {move.from_square}
+    free = before - {p.pinned for p in pins(after) if p.color == board.turn}
+    return [
+        (
+            "unpins",
+            f"After {san}, {side}'s {_on(after, s)} is no longer pinned.",
+            {"type": "purpose", "purpose": "unpins", "target": chess.square_name(s)},
+        )
+        for s in sorted(free)
+    ]
+
+
+def _exits(board: chess.Board, color: chess.Color) -> set[chess.Square]:
+    """Free squares off the back rank that the king can step to, with no enemy guard."""
+    king = board.king(color)
+    if king is None or chess.square_rank(king) != (0 if color else 7):
+        return set()
+    return {
+        s
+        for s in board.attacks(king)
+        if chess.square_rank(s) != chess.square_rank(king)
+        and not board.piece_at(s)
+        and not board.is_attacked_by(not color, s)
+    }
+
+
+def _luft(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    """A pawn move that gives a king shut in on its back rank its first way out."""
+    us, king = board.turn, board.king(board.turn)
+    quiet_pawn = board.piece_type_at(move.from_square) == chess.PAWN and not board.is_capture(move)
+    heavy = board.pieces(chess.ROOK, not us) | board.pieces(chess.QUEEN, not us)
+    if king is None or not quiet_pawn or not heavy or board.is_check():
+        return []
+    if chess.square_file(king) in (3, 4) or chess.square_rank(king) != (0 if us else 7):
+        return []
+    found = _exits(_pushed(board, move), us)
+    if _exits(board, us) or not found:
+        return []
+    out = chess.square_name(min(found))
+    text = f"{san} gives {side}'s king on {chess.square_name(king)} a way out on {out}."
+    return [("luft", text, {"type": "purpose", "purpose": "luft", "square": out})]
+
+
+def _tempo(
+    board: chess.Board, move: chess.Move, san: str, other: str, oracles: Sequence[Oracle]
+) -> list[Item]:
+    """A quiet move hits a better piece, which is lost if it stays, and the reply moves it."""
+    if board.is_capture(move) or board.gives_check(move) or not oracles:
+        return []
+    after = _pushed(board, move)
+    lines = [known[1][:1] if (known := _known(o, after.fen())) else [] for o in oracles]
+    replies = _shared(lines[0], lines[-1])
+    if not replies:
+        return []
+    reply = chess.Move.from_uci(replies[0])
+    hit = reply.from_square
+    piece, mover = after.piece_type_at(hit), board.piece_type_at(move.from_square)
+    if piece in (None, chess.PAWN, chess.KING) or mover is None or after.is_capture(reply):
+        return []
+    if TRADE_VALUES[piece or chess.PAWN] <= TRADE_VALUES[mover]:
+        return []
+    if hit not in after.attacks(move.to_square) or (not board.is_check() and win(board, hit) > 0):
+        return []
+    if win(_pushed(after, chess.Move.null()), hit) <= 0:
+        return []
+    text = f"{san} attacks {other}'s {_on(after, hit)}, which has to move."
+    claim = {"type": "purpose", "purpose": "tempo", "target": chess.square_name(hit)}
+    return [("tempo", text, claim)]
+
+
 def _next(
     board: chess.Board, move: chess.Move, san: str, side: str, oracles: Sequence[Oracle]
 ) -> list[Item]:
@@ -151,8 +253,12 @@ def positional_reasons(
             most moves, so it says little beside a sharper reason.
     """
     side, other = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
-    out = _guards(board, move, san, side, oracles)
+    out = _castles(board, move, san, side)
+    out += _guards(board, move, san, side, oracles)
+    out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
+    out += _unpins(board, move, san, side)
+    out += _luft(board, move, san, side)
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
     if alone and not out:

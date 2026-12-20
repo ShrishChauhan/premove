@@ -87,6 +87,10 @@ PURPOSES = (
     "bishop_pair",
     "open_file",
     "next",
+    "castles",
+    "unpins",
+    "luft",
+    "tempo",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -329,6 +333,23 @@ def _even_trade(board: chess.Board, square: chess.Square) -> bool:
     )
 
 
+def _held(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
+    """Whether an enemy slider looks through the man on the square at a better man or the king.
+
+    Taking the man off the board shows it: a slider then attacks a man it did not attack before.
+    """
+    man = board.piece_type_at(square) or chess.PAWN
+    bare = board.copy(stack=False)
+    bare.remove_piece_at(square)
+    return any(
+        s != square
+        and (_VALUES[kind] > _VALUES[man] or not board.attackers(color, s))
+        and bool(bare.attackers(not color, s) & ~board.attackers(not color, s))
+        for kind in chess.PIECE_TYPES
+        for s in board.pieces(kind, color)
+    )
+
+
 def _check_positional(
     purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
 ) -> Verdict:
@@ -351,6 +372,21 @@ def _check_positional(
     if purpose == "open_file":
         file = chess.BB_FILES[chess.square_file(to)]
         return _verdict(after.piece_type_at(to) == chess.ROOK and not after.pawns & file)
+    if purpose == "castles":
+        return _verdict(board.is_castling(move))
+    if purpose == "unpins":
+        target = _square(f.get("target"))
+        return _verdict(_held(board, us, target) and not _held(after, us, target))
+    if purpose == "luft":
+        king, out = board.king(us), _square(f.get("square"))
+        step = chess.Move(king if king is not None else out, out)
+        free = _passed(after)
+        return _verdict(step in free.legal_moves and step not in board.legal_moves)
+    if purpose == "tempo":
+        stay = _square(f.get("target"))
+        _, line = evaluate(oracle, after.fen())
+        moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
+        return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
     san = f.get("follow")
     free = _passed(after)
     try:
@@ -402,7 +438,7 @@ def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) ->
         return _verdict(bool(connects(board, move)))
     if purpose == "prepares_castling":
         return _verdict(bool(castling_gained(board, move)))
-    if purpose in ("trades", "bishop_pair", "open_file", "next"):
+    if purpose in PURPOSES[4:]:
         return _check_positional(purpose, f, board, move, oracle)
     if "square" not in f:
         raise _Malformed

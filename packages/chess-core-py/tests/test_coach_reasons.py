@@ -52,6 +52,22 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             ["Ng5 offers to trade White's knight for Black's knight."],
         ),
         ("6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1", "h3", []),
+        (
+            "r3k3/8/8/8/8/8/5PPP/6K1 w - - 0 1",
+            "h3",
+            ["h3 gives White's king on g1 a way out on h2."],
+        ),
+        ("r3k3/8/8/8/8/7P/5PP1/6K1 w - - 0 1", "g4", []),
+        (
+            "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",
+            "O-O",
+            ["O-O castles: White's king goes to g1 and the rook to f1."],
+        ),
+        (
+            "4k3/8/4r3/8/8/4N3/8/4K3 w - - 0 1",
+            "Kf1",
+            ["After Kf1, White's knight on e3 is no longer pinned."],
+        ),
     ],
 )
 def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:
@@ -106,3 +122,15 @@ def test_an_attack_outweighs_a_trade_only_when_certified(because: bool, expected
         Fact("F2", "trades", "", {"type": "purpose", "purpose": "trades"}),
     ]
     assert answer_plan(found, board).facts[0].kind == expected
+
+
+TEMPO = "3qk3/8/8/8/8/8/8/2B1K2N w - - 0 1"
+
+
+def test_a_hit_that_the_engine_answers_by_moving_the_piece_gains_time() -> None:
+    board = chess.Board(TEMPO)
+    board.push_san("Bg5")
+    moves = Level({board.fen(): (Cp(0), ["d8d5"])})
+    stays = Level({board.fen(): (Cp(0), ["e8f7"])})
+    assert texts(TEMPO, "Bg5", moves) == ["Bg5 attacks Black's queen on d8, which has to move."]
+    assert texts(TEMPO, "Bg5", stays) == []
