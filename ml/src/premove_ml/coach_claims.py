@@ -507,8 +507,31 @@ def _check_positional(
         follow = free.parse_san(clean_san(san))
     except ValueError:
         return "incorrect"
+    if f.get("why") and not _has_purpose(str(f["why"]), free, follow):
+        return "incorrect"
     # "Can follow up with" claims a good move, not the best one.
     return _verdict(_drop(oracle, free, follow) < INACCURACY_DROP)
+
+
+def _has_purpose(why: str, board: chess.Board, follow: chess.Move) -> bool:
+    """The clause of a follow-up, read from its SAN and the replies."""
+    san, home = board.san(follow), chess.square_name(follow.from_square)
+    if why in ("mates", "castles"):
+        return san.endswith("#") if why == "mates" else san.startswith("O-O")
+    if why == "pushes_passer":
+        return "x" not in san and _free_path(board, follow.from_square)
+    if why == "centre":
+        return san[:2] in ("d4", "e4", "d5", "e5") or san[1:4] in ("xd4", "xe4", "xd5", "xe5")
+    if why == "develops":
+        return home[1] in "18" and home[0] in {"N": "bg", "B": "cf"}.get(san[0], "")
+    if why == "trades":
+        gone = board.piece_type_at(follow.to_square)
+        after = board.copy(stack=False)
+        after.push(follow)
+        back = any(m.to_square == follow.to_square for m in after.legal_moves)
+        ours = board.piece_type_at(follow.from_square)
+        return bool(gone and ours and back and _VALUES[gone] == _VALUES[ours])
+    return False
 
 
 def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:

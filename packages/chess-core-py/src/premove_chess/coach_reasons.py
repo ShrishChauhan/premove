@@ -22,6 +22,7 @@ from premove_chess.good_squares import (
 )
 from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
+from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
@@ -407,7 +408,12 @@ def _next(
     if idea is None:
         return []
     claim = {"type": "purpose", "purpose": "next", "follow": idea.san}
-    return [("next", f"After {san}, {side} can follow up with {idea.san}.", claim)]
+    text = f"After {san}, {side} can follow up with {idea.san}"
+    why = next_purpose(board, move, idea.move)
+    if why is not None:
+        claim["why"] = why
+        text += f", {clause(_pushed(board, move), idea.move, why)}"
+    return [("next", f"{text}.", claim)]
 
 
 def positional_reasons(
