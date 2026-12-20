@@ -24,6 +24,7 @@ from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
+from premove_chess.pawn_support import opened_diagonals, pressed_pawns, supported_pawns
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
 from premove_chess.stops import stopped
@@ -37,8 +38,11 @@ NEW_KINDS = (
     "tempo",
     "trade",
     "unpins",
+    "support",
     "centre",
     "passer",
+    "press",
+    "diagonal",
     "lever",
     "luft",
     "outpost",
@@ -98,6 +102,43 @@ def _guards(
         )
         for s in guarded(board, move)
         if _proven(board, move, s, oracles)
+    ]
+
+
+def _pawn_support(
+    board: chess.Board,
+    move: chess.Move,
+    san: str,
+    side: str,
+    other: str,
+    oracles: Sequence[Oracle],
+) -> list[Item]:
+    """A needed guard, a new attacker of a weak pawn and an opened diagonal.
+
+    The moved man must not be taken in the first plies of any line.
+    """
+    found = [
+        ("support", f"{san} defends {side}'s pawn on {chess.square_name(s)}.", s)
+        for s in supported_pawns(board, move)
+        if not _proven(board, move, s, oracles)
+    ]
+    found += [
+        ("press", f"{san} puts pressure on {other}'s pawn on {chess.square_name(s)}.", s)
+        for s in pressed_pawns(board, move)
+    ]
+    after = _pushed(board, move)
+    found += [
+        ("diagonal", f"{san} opens the diagonal of {side}'s {_on(after, s)}.", s)
+        for s in opened_diagonals(board, move)
+    ]
+    if not found:
+        return []
+    known = [_known(o, after.fen()) for o in oracles]
+    if not stands(move.to_square, [k[1] if k else [] for k in known]):
+        return []
+    return [
+        (kind, text, {"type": "purpose", "purpose": kind, "target": chess.square_name(s)})
+        for kind, text, s in found
     ]
 
 
@@ -433,6 +474,7 @@ def positional_reasons(
     out = _poison(board, move, san, side, other, oracles)
     out += _castles(board, move, san, side)
     out += _guards(board, move, san, side, oracles)
+    out += _pawn_support(board, move, san, side, other, oracles)
     out += _stops(board, move, san, other, oracles)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)

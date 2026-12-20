@@ -154,3 +154,11 @@ def test_a_hit_that_the_engine_answers_by_moving_the_piece_gains_time() -> None:
     stays = Level({board.fen(): (Cp(0), ["e8f7"])})
     assert texts(TEMPO, "Bg5", moves) == ["Bg5 attacks Black's queen on d8, which has to move."]
     assert texts(TEMPO, "Bg5", stays) == []
+
+
+def test_a_needed_guard_pressure_and_a_diagonal_are_stated() -> None:
+    held = "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1"
+    assert "Nc3 defends White's pawn on e4." in texts(held, "Nc3", Level())
+    assert "Nf3 puts pressure on Black's pawn on e5." in texts(held, "Nf3", Level())
+    opened = texts("4k3/8/8/8/8/8/4P3/4KB2 w - - 0 1", "e4", Level())
+    assert "e4 opens the diagonal of White's bishop on f1." in opened

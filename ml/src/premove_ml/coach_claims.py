@@ -102,6 +102,9 @@ PURPOSES = (
     "space",
     "stops",
     "centre",
+    "support",
+    "press",
+    "diagonal",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -416,6 +419,43 @@ def _good_square(purpose: str, board: chess.Board, after: chess.Board, move: che
     return kind == chess.PAWN and rank >= 3 and bool(reach(ours) & ~reach(before))
 
 
+def _pawn_work(
+    purpose: str, board: chess.Board, after: chess.Board, move: chess.Move, target: chess.Square
+) -> bool:
+    """A needed guard, a new attacker of a weak pawn, or an opened diagonal, by tracing rays."""
+    us, to = board.turn, move.to_square
+    man = after.piece_at(target)
+    if man is None or board.is_capture(move):
+        return False
+
+    def bears(position: chess.Board, color: chess.Color) -> int:
+        """Men of `color` that could take on the target if an enemy man stood there."""
+        probe = position.copy(stack=False)
+        probe.set_piece_at(target, chess.Piece(chess.PAWN, not color))
+        return sum(
+            target in probe.attacks(s) for s, p in probe.piece_map().items() if p.color == color
+        )
+
+    if purpose == "diagonal":
+        if man.color != us or man.piece_type not in (chess.BISHOP, chess.QUEEN) or target == to:
+            return False
+        file, rank = chess.square_file(target), chess.square_rank(target)
+        lines = chess.SquareSet(
+            s
+            for s in chess.SQUARES
+            if abs(chess.square_file(s) - file) == abs(chess.square_rank(s) - rank) != 0
+        )
+        gained = len(after.attacks(target) & lines) - len(board.attacks(target) & lines)
+        return gained >= 2
+    if man.piece_type != chess.PAWN or target not in after.attacks(to):
+        return False
+    if purpose == "support":
+        needed = bears(board, not us) >= bears(board, us) and bears(board, not us) > 0
+        return man.color == us and needed and bears(after, us) > 0
+    attackers, guards = bears(after, us), bears(after, not us)
+    return man.color != us and (guards == 0 or (attackers >= 2 and attackers >= guards))
+
+
 def _check_positional(
     purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
 ) -> Verdict:
@@ -457,6 +497,10 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
         return _verdict(_good_square(purpose, board, after, move) and not taken)
+    if purpose in ("support", "press", "diagonal"):
+        _, line = evaluate(oracle, after.fen())
+        taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
+        return _verdict(_pawn_work(purpose, board, after, move, _square(f["target"])) and not taken)
     if purpose == "lever":
         target = _square(f.get("target"))
         pawns = after.pieces(chess.PAWN, us) & after.attackers(us, target)
