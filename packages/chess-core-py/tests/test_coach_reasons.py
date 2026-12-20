@@ -4,7 +4,7 @@ import chess
 import pytest
 
 from premove_chess import Cp
-from premove_chess.coach_facts import Analysis, DictOracle, facts
+from premove_chess.coach_facts import Analysis, DictOracle, Fact, facts
 from premove_chess.coach_plan import answer_plan
 from premove_chess.coach_reasons import positional_reasons
 
@@ -91,9 +91,18 @@ def test_facts_hold_the_new_reasons_for_a_good_move() -> None:
     assert {"trade", "open_file"} <= {f.kind for f in found}
 
 
-def test_the_plan_puts_a_trade_before_an_open_file() -> None:
-    board = chess.Board("2r5/3k1ppp/8/8/8/8/5PPP/R4RK1 w - - 0 1")
-    found = facts(board.fen(), "a1c1", Level())
-    board.push_uci("a1c1")
-    kinds = [f.kind for f in answer_plan(found, board).facts]
-    assert kinds.index("trade") < (kinds.index("open_file") if "open_file" in kinds else 99)
+def test_the_plan_prefers_a_trade_to_an_open_file() -> None:
+    board = chess.Board()
+    claims = [{"type": "purpose", "purpose": p} for p in ("open_file", "trades")]
+    found = [Fact(f"F{i}", p["purpose"], "", p) for i, p in enumerate(claims, 1)]
+    assert [f.kind for f in answer_plan(found, board).facts] == ["trades"]
+
+
+@pytest.mark.parametrize(("because", "expected"), [(False, "trades"), (True, "attacks")])
+def test_an_attack_outweighs_a_trade_only_when_certified(because: bool, expected: str) -> None:
+    board = chess.Board()
+    found = [
+        Fact("F1", "attacks", "", {"type": "attacks", "target": "d8"}, because=because),
+        Fact("F2", "trades", "", {"type": "purpose", "purpose": "trades"}),
+    ]
+    assert answer_plan(found, board).facts[0].kind == expected

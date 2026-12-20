@@ -48,6 +48,10 @@ PURPOSE_IMPACTS = {
 detector fires, on draft accounts. A trained ranker did not beat this fixed order. The place of
 `next` is a choice, not a measurement."""
 BATTERY_IMPACT = 1.5
+LOOSE_KINDS = ("attacks", "sole_defender", "overloaded")
+"""Relations that win nothing by themselves. Without a certificate (`Fact.because`) they count
+as a small positional reason (c16g): study authors named 4% of the attacks, and the full stake
+of the target pushed out trades, which they named 40% of the time."""
 CHECK_IMPACT = 5.0
 KING_PAWNS = 9.0
 """A king named as a target counts as a queen."""
@@ -166,6 +170,8 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
             return BATTERY_IMPACT
         fixed = PURPOSE_IMPACTS.get(str(claim.get("purpose")), PURPOSE_IMPACT)
         return fixed if claim else fact.impact
+    if fact.kind in LOOSE_KINDS and not fact.because:
+        return PURPOSE_IMPACT
     names: list[str] = []
     for f in fields:
         value = claim.get(f)
