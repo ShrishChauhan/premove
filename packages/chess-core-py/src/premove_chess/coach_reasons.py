@@ -24,12 +24,14 @@ from premove_chess.next_idea import Search, next_idea
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
+from premove_chess.stops import stopped
 from premove_chess.trades import TRADE_VALUES, Trade, pair_change, trades
 
 NEW_KINDS = (
     "poison",
     "castles",
     "guards",
+    "stops",
     "tempo",
     "trade",
     "unpins",
@@ -44,7 +46,7 @@ NEW_KINDS = (
     "space",
     "next",
 )
-SHARP_KINDS = frozenset({"poison", "castles", "guards", "tempo", "trade", "unpins"})
+SHARP_KINDS = frozenset({"poison", "castles", "guards", "stops", "tempo", "trade", "unpins"})
 """Kinds that say enough alone. The other kinds leave room for the follow-up."""
 """Fact kinds of this module, in the order the coach states them.
 
@@ -148,6 +150,33 @@ def _pushed(board: chess.Board, move: chess.Move) -> chess.Board:
     return after
 
 
+def _search(
+    oracle: Oracle, color: chess.Color
+) -> Callable[[chess.Board], tuple[float, Sequence[str]]]:
+    """One engine depth as win chance for `color` and the line. Raises when it has no answer."""
+
+    def run(position: chess.Board) -> tuple[float, Sequence[str]]:
+        known = _known(oracle, position.fen())
+        if known is None:
+            raise _Unknown
+        return _chance(known[0], position, color), known[1]
+
+    return run
+
+
+def _stops(
+    board: chess.Board, move: chess.Move, san: str, other: str, oracles: Sequence[Oracle]
+) -> list[Item]:
+    try:
+        wish = stopped(board, move, [_search(o, board.turn) for o in oracles])
+    except _Unknown:
+        return []
+    if wish is None:
+        return []
+    text = f"{san} stops {other}'s {wish}, which would now lose material."
+    return [("stops", text, {"type": "purpose", "purpose": "stops", "wish": wish})]
+
+
 def _poison(
     board: chess.Board,
     move: chess.Move,
@@ -157,16 +186,6 @@ def _poison(
     oracles: Sequence[Oracle],
 ) -> list[Item]:
     """The captures that fail, most costly first. One is enough for a sentence."""
-
-    def search(oracle: Oracle) -> Callable[[chess.Board], tuple[float, Sequence[str]]]:
-        def run(position: chess.Board) -> tuple[float, Sequence[str]]:
-            known = _known(oracle, position.fen())
-            if known is None:
-                raise _Unknown
-            return _chance(known[0], position, board.turn), known[1]
-
-        return run
-
     after = _pushed(board, move)
     pinned = pinned_taker(board, move)
     if pinned:
@@ -175,7 +194,7 @@ def _poison(
         claim = {"type": "purpose", "purpose": "pinned_taker"}
         return [("poison", f"{text}{to}.", claim | {"target": chess.square_name(pinned[0])})]
     try:
-        found = poisoned(board, move, [search(o) for o in oracles])
+        found = poisoned(board, move, [_search(o, board.turn) for o in oracles])
     except _Unknown:
         return []
     if not found:
@@ -395,6 +414,7 @@ def positional_reasons(
     out = _poison(board, move, san, side, other, oracles)
     out += _castles(board, move, san, side)
     out += _guards(board, move, san, side, oracles)
+    out += _stops(board, move, san, other, oracles)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
     out += _unpins(board, move, san, side)

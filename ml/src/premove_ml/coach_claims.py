@@ -100,6 +100,7 @@ PURPOSES = (
     "seventh",
     "half_open",
     "space",
+    "stops",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -468,6 +469,18 @@ def _check_positional(
         taker = _square(f.get("target"))
         takes = any(m.from_square == taker and m.to_square == to for m in after.legal_moves)
         return _verdict(to in after.attacks(taker) and not takes)
+    if purpose == "stops":
+        # The wish was sound before the move, costs material after it, and the material stays won.
+        wish = clean_san(f.get("wish"))
+        try:
+            early, late = _passed(board).parse_san(wish), after.parse_san(wish)
+        except ValueError:
+            return "incorrect"
+        sound = _drop(oracle, _passed(board), early) < INACCURACY_DROP
+        tried = after.copy(stack=False)
+        tried.push(late)
+        wins = _wins_piece(tried, late.to_square, oracle, pawns=True)
+        return _verdict(sound and wins and _drop(oracle, after, late) >= INACCURACY_DROP)
     if purpose == "poison":
         try:
             capture = after.parse_san(clean_san(f.get("capture")))
@@ -553,14 +566,16 @@ _VALUES = {
 _HANG_TYPES = (chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
 
 
-def _wins_piece(board: chess.Board, square: chess.Square, oracle: Oracle) -> bool:
+def _wins_piece(
+    board: chess.Board, square: chess.Square, oracle: Oracle, pawns: bool = False
+) -> bool:
     """The other side wins the piece on `square` by a legal capture and the verifier's line.
 
     The capturing side must be able to move next. When the piece's own side is to move, it
     passes with a null move, unless it is in check: then nothing can be won now.
     """
     piece = board.piece_at(square)
-    if piece is None or piece.piece_type not in _HANG_TYPES:
+    if piece is None or piece.piece_type not in (*_HANG_TYPES, *([chess.PAWN] if pawns else [])):
         return False
     if board.turn == piece.color:
         if board.is_check():

@@ -64,6 +64,7 @@ REASON_KINDS = (
     "poison",
     "castles",
     "guards",
+    "stops",
     "tempo",
     "trade",
     "unpins",
@@ -780,6 +781,8 @@ def facts(
         oracles = [o for o in (oracle, deep) if o is not None]
         alone = not probes.items and all(r[0] in SOFT_REASONS for r in reasons)
         positional = positional_reasons(board, move, san, oracles, alone)
+        if any(item[0] == "prevents" for item in probes.items):
+            positional = [item for item in positional if item[0] != "stops"]
         texts += positional
         tactic = tactic or any(t[0] in ("guards", "poison") for t in positional)
 

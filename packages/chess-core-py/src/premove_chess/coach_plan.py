@@ -39,6 +39,7 @@ PURPOSE_IMPACTS = {
     "poison": 10.0,
     "pinned_taker": 10.0,
     "tempo": 3.0,
+    "stops": 2.9,
     "develops": 2.5,
     "trades": 2.4,
     "castles": 2.35,
@@ -59,7 +60,7 @@ PURPOSE_IMPACTS = {
 }
 """The order of positional reasons (c16g): how often study authors name the idea when its
 detector fires, on draft accounts. A trained ranker did not beat this fixed order. The places
-of `poison`, `next`, `tempo`, `unpins` and `luft` are choices, not measurements."""
+of `poison`, `next`, `tempo`, `stops`, `unpins` and `luft` are choices, not measurements."""
 BATTERY_IMPACT = 1.5
 LOOSE_KINDS = ("attacks", "sole_defender", "overloaded")
 """Relations that win nothing by themselves. Without a certificate (`Fact.because`) they count
