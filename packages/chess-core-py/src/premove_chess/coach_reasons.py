@@ -13,6 +13,7 @@ from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
 from premove_chess.good_squares import (
+    centre_pawn,
     gains_space,
     knight_outpost,
     rook_on_seventh,
@@ -35,6 +36,7 @@ NEW_KINDS = (
     "tempo",
     "trade",
     "unpins",
+    "centre",
     "passer",
     "lever",
     "luft",
@@ -299,7 +301,18 @@ def _squares(
         ),
         ("space", gains_space, f"{san} gains space for {side} {_WINGS[to[0]]}."),
     )
-    found = [(kind, text) for kind, rule, text in rules if rule(board, move)]
+    centre = centre_pawn(board, move)
+    found = [
+        (kind, text)
+        for kind, rule, text in rules
+        if rule(board, move) and not (kind == "space" and centre)
+    ]
+    if centre:
+        names = [chess.square_name(s) for s in centre]
+        taken = names[0] == to
+        covers = " and ".join(names[1:] if taken else names)
+        does = [f"takes {to}"] * taken + [f"covers {covers}"] * bool(covers)
+        found.append(("centre", f"{san} fights for the centre: the pawn {' and '.join(does)}."))
     if not found:
         return []
     known = [_known(o, _pushed(board, move).fen()) for o in oracles]

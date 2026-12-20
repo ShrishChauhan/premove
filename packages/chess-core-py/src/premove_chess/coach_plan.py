@@ -41,6 +41,7 @@ PURPOSE_IMPACTS = {
     "tempo": 3.0,
     "stops": 2.9,
     "develops": 2.5,
+    "centre": 2.45,
     "trades": 2.4,
     "castles": 2.35,
     "unpins": 2.3,

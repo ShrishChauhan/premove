@@ -13,6 +13,9 @@ KEEP_PLIES = 4
 OUTPOST_RANKS = range(3, 6)
 """The fourth to the sixth rank from the player's side, counted from 0."""
 SPACE_RANK = 3
+CENTRE = chess.SquareSet([chess.D4, chess.E4, chess.D5, chess.E5])
+EARLY_MEN = 26
+"""The centre rule speaks only while this many men are on the board."""
 
 
 def _rank(square: chess.Square, color: chess.Color) -> int:
@@ -75,6 +78,21 @@ def gains_space(board: chess.Board, move: chess.Move) -> bool:
         return sum(_rank(s, us) > SPACE_RANK for s in seen)
 
     return covered(_pushed(board, move)) > covered(board)
+
+
+def centre_pawn(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """Central squares an early quiet pawn move takes or newly covers, the taken square first.
+
+    Authors who spoke of the centre did so 5 times as often when this fired. The same rule for
+    knights and bishops failed its test.
+    """
+    if board.piece_type_at(move.from_square) != chess.PAWN or board.is_capture(move):
+        return []
+    if len(board.piece_map()) < EARLY_MEN:
+        return []
+    to = move.to_square
+    covered = chess.BB_PAWN_ATTACKS[board.turn][to]
+    return [to] * (to in CENTRE) + list(CENTRE & covered)
 
 
 def rook_on_seventh(board: chess.Board, move: chess.Move) -> bool:

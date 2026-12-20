@@ -4,6 +4,7 @@ import chess
 import pytest
 
 from premove_chess.good_squares import (
+    centre_pawn,
     gains_space,
     knight_outpost,
     rook_on_seventh,
@@ -56,3 +57,13 @@ def test_stands() -> None:
     assert not stands(chess.D5, [["e8d8", "e1d1"], ["c6d5"]])
     assert not stands(chess.D5, [["e8d8", "d5f6", "g7f6"]])
     assert not stands(chess.D5, [])
+
+
+def test_centre_pawn() -> None:
+    board = chess.Board()
+    assert centre_pawn(board, board.parse_san("e4")) == [chess.E4, chess.D5]
+    assert centre_pawn(board, board.parse_san("c4")) == [chess.D5]
+    assert centre_pawn(board, board.parse_san("a4")) == []
+    assert centre_pawn(board, board.parse_san("Nf3")) == []
+    late = chess.Board("4k3/pppppppp/8/8/8/8/PPPPPPPP/4K3 w - - 0 1")
+    assert centre_pawn(late, late.parse_san("e4")) == []

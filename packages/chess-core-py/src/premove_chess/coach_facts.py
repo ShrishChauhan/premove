@@ -68,6 +68,7 @@ REASON_KINDS = (
     "tempo",
     "trade",
     "unpins",
+    "centre",
     "passer",
     "lever",
     "luft",

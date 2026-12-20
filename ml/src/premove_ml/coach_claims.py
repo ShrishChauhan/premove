@@ -101,6 +101,7 @@ PURPOSES = (
     "half_open",
     "space",
     "stops",
+    "centre",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -402,6 +403,11 @@ def _good_square(purpose: str, board: chess.Board, after: chess.Board, move: che
             kind == chess.KNIGHT and 3 <= rank <= 5 and bool(guard) and not theirs & ahead & beside
         )
 
+    if purpose == "centre":
+        centre = chess.BB_D4 | chess.BB_E4 | chess.BB_D5 | chess.BB_E5
+        bears = chess.BB_SQUARES[to] | chess.BB_PAWN_ATTACKS[chess.WHITE][to]
+        return kind == chess.PAWN and bool(centre & bears)
+
     def reach(pawns: int) -> int:
         left, right = (pawns & ~chess.BB_FILE_A) << 7, (pawns & ~chess.BB_FILE_H) << 9
         return (left | right) & sum(chess.BB_RANKS[r] for r in range(4, 8))
@@ -447,7 +453,7 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
-    if purpose in ("outpost", "seventh", "half_open", "space"):
+    if purpose in ("outpost", "seventh", "half_open", "space", "centre"):
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
         return _verdict(_good_square(purpose, board, after, move) and not taken)
