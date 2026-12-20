@@ -67,6 +67,8 @@ REASON_KINDS = (
     "tempo",
     "trade",
     "unpins",
+    "passer",
+    "lever",
     "luft",
     "bishop_pair",
     "open_file",

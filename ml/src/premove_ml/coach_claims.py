@@ -93,6 +93,9 @@ PURPOSES = (
     "tempo",
     "poison",
     "pinned_taker",
+    "passer",
+    "pushes_passer",
+    "lever",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -353,6 +356,24 @@ def _held(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
     return False
 
 
+def _free_path(board: chess.Board, square: chess.Square) -> bool:
+    """Whether the man is a pawn that no pawn can stop, by walking it to the last rank."""
+    piece = board.piece_at(square)
+    if piece is None or piece.piece_type != chess.PAWN:
+        return False
+    step = 8 if piece.color == chess.WHITE else -8
+    enemy = board.pieces(chess.PAWN, not piece.color)
+    ahead = square + step
+    while 0 <= ahead < 64:
+        if board.piece_type_at(ahead) == chess.PAWN:
+            return False
+        beside = [s for s in (ahead - 1, ahead + 1) if chess.square_distance(s, ahead) == 1]
+        if any(s in enemy for s in beside):
+            return False
+        ahead += step
+    return True
+
+
 def _check_positional(
     purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
 ) -> Verdict:
@@ -390,6 +411,20 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
+    if purpose == "lever":
+        target = _square(f.get("target"))
+        pawns = after.pieces(chess.PAWN, us) & after.attackers(us, target)
+        return _verdict(to in pawns and target in after.pieces(chess.PAWN, not us))
+    if purpose == "pushes_passer":
+        walks = chess.square_file(move.from_square) == chess.square_file(to)
+        return _verdict(walks and _free_path(board, move.from_square))
+    if purpose == "passer":
+        target = _square(f.get("target"))
+        old = move.from_square if target == to else target
+        _, line = evaluate(oracle, after.fen())
+        taken = any(chess.Move.from_uci(u).to_square == target for u in line[:1])
+        was = old in board.pieces(chess.PAWN, us) and _free_path(board, old)
+        return _verdict(_free_path(after, target) and not was and not taken)
     if purpose == "pinned_taker":
         taker = _square(f.get("target"))
         takes = any(m.from_square == taker and m.to_square == to for m in after.legal_moves)

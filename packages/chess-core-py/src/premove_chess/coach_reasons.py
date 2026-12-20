@@ -14,6 +14,7 @@ from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
 from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
+from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
 from premove_chess.trades import TRADE_VALUES, Trade, pair_change, trades
@@ -25,6 +26,8 @@ NEW_KINDS = (
     "tempo",
     "trade",
     "unpins",
+    "passer",
+    "lever",
     "luft",
     "bishop_pair",
     "open_file",
@@ -222,6 +225,33 @@ def _unpins(board: chess.Board, move: chess.Move, san: str, side: str) -> list[I
     ]
 
 
+def _passer(
+    board: chess.Board, move: chess.Move, san: str, side: str, oracles: Sequence[Oracle]
+) -> list[Item]:
+    """A passed pawn that the move makes or pushes. The most advanced one is enough."""
+    if advances_passer(board, move):
+        text = f"{san} pushes {side}'s passed pawn to {chess.square_name(move.to_square)}."
+        return [("passer", text, {"type": "purpose", "purpose": "pushes_passer"})]
+    after = _pushed(board, move)
+    known = [_known(o, after.fen()) for o in oracles]
+    found = new_passers(board, move, [k[1] if k else [] for k in known])
+    if not found:
+        return []
+    ahead = max if board.turn == chess.WHITE else min
+    square = chess.square_name(ahead(found, key=chess.square_rank))
+    text = f"After {san}, {side} has a new passed pawn on {square}."
+    return [("passer", text, {"type": "purpose", "purpose": "passer", "target": square})]
+
+
+def _lever(board: chess.Board, move: chess.Move, san: str, other: str) -> list[Item]:
+    found = contacts(board, move)
+    if not found:
+        return []
+    square = chess.square_name(found[0])
+    text = f"{san} attacks {other}'s pawn on {square} with a pawn."
+    return [("lever", text, {"type": "purpose", "purpose": "lever", "target": square})]
+
+
 def _exits(board: chess.Board, color: chess.Color) -> set[chess.Square]:
     """Free squares off the back rank that the king can step to, with no enemy guard."""
     king = board.king(color)
@@ -324,6 +354,8 @@ def positional_reasons(
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
     out += _unpins(board, move, san, side)
+    out += _passer(board, move, san, side, oracles)
+    out += _lever(board, move, san, other)
     out += _luft(board, move, san, side)
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
