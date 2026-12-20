@@ -336,20 +336,21 @@ def _even_trade(board: chess.Board, square: chess.Square) -> bool:
 
 
 def _held(board: chess.Board, color: chess.Color, square: chess.Square) -> bool:
-    """Whether an enemy slider looks through the man on the square at a better man or the king.
+    """Whether an enemy slider looks through the man at the king or at a man it could win.
 
     Taking the man off the board shows it: a slider then attacks a man it did not attack before.
+    It wins a man worth more than itself, or one without a guard.
     """
-    man = board.piece_type_at(square) or chess.PAWN
     bare = board.copy(stack=False)
     bare.remove_piece_at(square)
-    return any(
-        s != square
-        and (_VALUES[kind] > _VALUES[man] or not board.attackers(color, s))
-        and bool(bare.attackers(not color, s) & ~board.attackers(not color, s))
-        for kind in chess.PIECE_TYPES
-        for s in board.pieces(kind, color)
-    )
+    for s, piece in bare.piece_map().items():
+        if piece.color != color:
+            continue
+        for slider in bare.attackers(not color, s) & ~board.attackers(not color, s):
+            taker = _VALUES[board.piece_type_at(slider) or chess.PAWN]
+            if _VALUES[piece.piece_type] > taker or not bare.attackers(color, s):
+                return True
+    return False
 
 
 def _check_positional(

@@ -68,6 +68,8 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             "Kf1",
             ["After Kf1, White's knight on e3 is no longer pinned."],
         ),
+        # The d5 pawn now shields the rook on f7 instead of the king.
+        ("r2q1rk1/1bp1n1pp/1p6/1Q1p4/p2P4/P5P1/BPPN3P/2KRR3 b - - 0 19", "Rf7", []),
     ],
 )
 def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:

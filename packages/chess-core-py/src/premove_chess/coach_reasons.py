@@ -180,13 +180,38 @@ def _castles(board: chess.Board, move: chess.Move, san: str, side: str) -> list[
     return [("castles", text, {"type": "purpose", "purpose": "castles"})]
 
 
+def _shields(board: chess.Board, square: chess.Square) -> bool:
+    """Whether moving the man off its line would cost its side the king or material behind it.
+
+    That holds for the king, a man worth more than the slider, and a man nobody guards.
+    """
+    color = board.color_at(square)
+    for slider in board.attackers(not color, square):
+        if board.piece_type_at(slider) not in (chess.BISHOP, chess.ROOK, chess.QUEEN):
+            continue
+        beyond = chess.SquareSet(chess.ray(slider, square)) & board.occupied_co[bool(color)]
+        for behind in beyond:
+            line = chess.SquareSet(chess.between(slider, behind)) & board.occupied
+            if line != chess.SquareSet([square]):
+                continue
+            kind = board.piece_type_at(behind)
+            worth, taker = _worth(board, behind), _worth(board, slider)
+            if kind == chess.KING or worth > taker or not board.attackers(bool(color), behind):
+                return True
+    return False
+
+
+def _worth(board: chess.Board, square: chess.Square) -> int:
+    return TRADE_VALUES.get(board.piece_type_at(square) or chess.PAWN, 100)
+
+
 def _unpins(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
     """Own men that were pinned and are free after a quiet move of another man."""
     if board.is_capture(move):
         return []
     after = _pushed(board, move)
     before = {p.pinned for p in pins(board) if p.color == board.turn} - {move.from_square}
-    free = before - {p.pinned for p in pins(after) if p.color == board.turn}
+    free = {s for s in before if not _shields(after, s)}
     return [
         (
             "unpins",
