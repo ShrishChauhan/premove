@@ -245,6 +245,23 @@ uv run --package premove-ml python -m premove_ml.sibling_embeddings --score ml/d
 2. The kernel installs maia2 with `--no-deps`, and loads ChessLM from the Hugging Face Hub. No vectors leave Kaggle.
 3. `--score` adds the board-read P@10 and the verdict to `report.json`.
 
+### The plan views job (c20)
+
+`--job plans` runs `premove_ml.plan_views` in the private kernel `premove-plan-views`. It gives the engine's view of what the mover wants next, for the plan chain test.
+
+```
+uv run --package premove-ml python -m premove_ml.plan_views --build
+uv run --package premove-ml python -m premove_ml.kaggle_run data --job plans
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job plans --limit 20
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job plans
+uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job plans
+```
+
+1. `--build` reads `ml/data/study-fresh/rows.jsonl`. It keeps pool-half authors only: moves with `steps`, and 250 unlabelled moves. It writes `ml/data/plan-views/inputs-v1/c20-pool-steps.jsonl` and prints counts.
+2. The kernel installs Stockfish with apt and runs 4 workers, one engine thread each, at 60,000 nodes per line.
+3. The laptop's draft views used the product's engine build. Kaggle uses Debian's Stockfish, so compare pool runs with each other, not with the draft views.
+4. `fetch` places `views.jsonl` and the manifest under `ml/data/plan-views/` and logs the `plan-views` MLflow run.
+
 ## Train the theme models
 
 ```
