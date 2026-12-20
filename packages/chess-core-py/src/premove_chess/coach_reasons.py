@@ -5,7 +5,7 @@ facts, or facts the engine confirms at every depth. Only good moves get them: `c
 every fact that does not speak against a mistake or blunder.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import chess
 
@@ -14,10 +14,12 @@ from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
 from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
+from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
 from premove_chess.trades import TRADE_VALUES, Trade, pair_change, trades
 
 NEW_KINDS = (
+    "poison",
     "castles",
     "guards",
     "tempo",
@@ -128,6 +130,44 @@ def _pushed(board: chess.Board, move: chess.Move) -> chess.Board:
     after = board.copy(stack=False)
     after.push(move)
     return after
+
+
+def _poison(
+    board: chess.Board,
+    move: chess.Move,
+    san: str,
+    side: str,
+    other: str,
+    oracles: Sequence[Oracle],
+) -> list[Item]:
+    """The captures that fail, most costly first. One is enough for a sentence."""
+
+    def search(oracle: Oracle) -> Callable[[chess.Board], tuple[float, Sequence[str]]]:
+        def run(position: chess.Board) -> tuple[float, Sequence[str]]:
+            known = _known(oracle, position.fen())
+            if known is None:
+                raise _Unknown
+            return _chance(known[0], position, board.turn), known[1]
+
+        return run
+
+    after = _pushed(board, move)
+    pinned = pinned_taker(board, move)
+    if pinned:
+        text = f"After {san}, {other}'s {_on(after, pinned[0])} is pinned and cannot take on "
+        to = chess.square_name(move.to_square)
+        claim = {"type": "purpose", "purpose": "pinned_taker"}
+        return [("poison", f"{text}{to}.", claim | {"target": chess.square_name(pinned[0])})]
+    try:
+        found = poisoned(board, move, [search(o) for o in oracles])
+    except _Unknown:
+        return []
+    if not found:
+        return []
+    best = max(found, key=lambda p: p.gain)
+    take, answer = after.san(best.capture), _pushed(after, best.capture).san(best.answer)
+    text = f"After {san}, {other} cannot safely play {take}, because {side} answers {answer}."
+    return [("poison", text, {"type": "purpose", "purpose": "poison", "capture": take})]
 
 
 def _castles(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
@@ -253,7 +293,8 @@ def positional_reasons(
             most moves, so it says little beside a sharper reason.
     """
     side, other = ("White", "Black") if board.turn == chess.WHITE else ("Black", "White")
-    out = _castles(board, move, san, side)
+    out = _poison(board, move, san, side, other, oracles)
+    out += _castles(board, move, san, side)
     out += _guards(board, move, san, side, oracles)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)

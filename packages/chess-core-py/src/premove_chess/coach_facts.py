@@ -61,6 +61,7 @@ REASON_KINDS = (
     "develops",
     "castling",
     "connects",
+    "poison",
     "castles",
     "guards",
     "tempo",
@@ -774,7 +775,7 @@ def facts(
         alone = not probes.items and all(r[0] in SOFT_REASONS for r in reasons)
         positional = positional_reasons(board, move, san, oracles, alone)
         texts += positional
-        tactic = tactic or any(t[0] == "guards" for t in positional)
+        tactic = tactic or any(t[0] in ("guards", "poison") for t in positional)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:

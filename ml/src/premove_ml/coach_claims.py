@@ -91,6 +91,8 @@ PURPOSES = (
     "unpins",
     "luft",
     "tempo",
+    "poison",
+    "pinned_taker",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -387,6 +389,24 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
+    if purpose == "pinned_taker":
+        taker = _square(f.get("target"))
+        takes = any(m.from_square == taker and m.to_square == to for m in after.legal_moves)
+        return _verdict(to in after.attacks(taker) and not takes)
+    if purpose == "poison":
+        try:
+            capture = after.parse_san(clean_san(f.get("capture")))
+        except ValueError:
+            return "incorrect"
+        if _drop(oracle, after, capture) >= INACCURACY_DROP:
+            return "correct"
+        # Already lost before the capture: it is still unsafe when it leaves them lost.
+        taken = after.copy(stack=False)
+        taken.push(capture)
+        turn: Color = "white" if us == chess.WHITE else "black"
+        value, _ = evaluate(oracle, taken.fen())
+        white = win_chance(value, "white")
+        return _verdict((white if turn == "white" else 100 - white) >= 90)
     san = f.get("follow")
     free = _passed(after)
     try:
