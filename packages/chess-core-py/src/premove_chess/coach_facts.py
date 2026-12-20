@@ -865,7 +865,7 @@ def facts(
 
         same = {r[0] for r in (*reasons, *positional_reasons(board, move, san, oracles, False))}
         best_move = chess.Move.from_uci(top_move[0])
-        chance = missed_chance(fen, best_move, same, oracle, deep, tablebase)
+        chance = missed_chance(fen, best_move, same, far.cost, oracle, deep, tablebase)
         if chance is not None:
             texts.append(chance[0])
             impacts["missed"] = chance[1]

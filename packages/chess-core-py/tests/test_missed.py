@@ -48,3 +48,9 @@ def test_an_oracle_without_the_position_gives_no_chance() -> None:
     board.push_uci("d5b4")
     oracle = DictOracle({FORK: (Cp(600), ["d5c7"]), board.fen(): (Cp(0), [])})
     assert "missed" not in {f.kind for f in facts(FORK, "d5b4", oracle)}
+
+
+def test_a_small_reason_does_not_explain_a_big_mistake() -> None:
+    fen = "4k3/8/8/8/8/8/6PP/R5K1 w - - 0 1"
+    found = facts(fen, "g1f1", Scripted(fen, "Re1+", "e8d7"))
+    assert "missed" not in {f.kind for f in found}

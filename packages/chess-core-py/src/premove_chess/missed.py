@@ -13,6 +13,9 @@ from premove_chess.tablebase import Tablebase
 
 LEFT_OUT = frozenset({"next", "cover", "battery"})
 """Kinds too weak to explain what a bad move missed."""
+MIN_SHARE = 0.5
+"""The share of the bad move's cost a reason must hold. On study moves a smaller reason was true
+but beside the point: "h4 gains space" does not explain a lost piece."""
 
 
 def _told(fact: Fact, best: str, side: str) -> tuple[str, dict[str, object]] | None:
@@ -34,6 +37,7 @@ def missed_chance(
     fen: str,
     best: chess.Move,
     said: Collection[str],
+    cost: float,
     oracle: Oracle,
     deep: Oracle | None = None,
     tablebase: Tablebase | None = None,
@@ -44,6 +48,7 @@ def missed_chance(
         fen: The position before the bad move.
         best: The move both depths call best.
         said: Fact kinds that hold for the played move too. It missed none of those.
+        cost: Win chance points the bad move costs.
         oracle: The engine.
         deep: The deeper engine.
         tablebase: Exact outcomes.
@@ -73,6 +78,8 @@ def missed_chance(
     if not ranked:
         return None
     score, text, claim = max(ranked, key=lambda r: r[0])
+    if score < MIN_SHARE * cost:
+        return None
     item = (
         "missed",
         f"The better move was {san}. {text}",
