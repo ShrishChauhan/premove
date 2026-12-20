@@ -69,7 +69,11 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             ["After Kf1, White's knight on e3 is no longer pinned."],
         ),
         # The queen on e2 guards d1 all along, so the bishop on d4 was never held.
-        ("3rk2r/pp3ppp/4pn2/2bq4/3B4/2P5/PP2QPPP/RN1R2K1 w k - 1 13", "Na3", []),
+        (
+            "3rk2r/pp3ppp/4pn2/2bq4/3B4/2P5/PP2QPPP/RN1R2K1 w k - 1 13",
+            "Na3",
+            ["Na3 offers to trade White's knight for Black's bishop."],
+        ),
         # The d5 pawn now shields the rook on f7 instead of the king.
         ("r2q1rk1/1bp1n1pp/1p6/1Q1p4/p2P4/P5P1/BPPN3P/2KRR3 b - - 0 19", "Rf7", []),
     ],
