@@ -78,7 +78,16 @@ CLAIM_TYPES = (
 )
 REASON_TYPES = ("defends", "threat", "prevents", "refutes", "purpose")
 """Claim types that say why a move helps. Any claim with `reason: true` is a reason too."""
-PURPOSES = ("develops", "connects_rooks", "prepares_castling", "controls")
+PURPOSES = (
+    "develops",
+    "connects_rooks",
+    "prepares_castling",
+    "controls",
+    "trades",
+    "bishop_pair",
+    "open_file",
+    "next",
+)
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
@@ -310,6 +319,44 @@ def _check_refutes(f: Mapping[str, Any], after: chess.Board, oracle: Oracle) -> 
     return _verdict(without - with_reply >= REFUTE_SLACK)
 
 
+def _even_trade(board: chess.Board, square: chess.Square) -> bool:
+    """Whether a man of the side to move can take a piece of equal value on the square."""
+    target = board.piece_type_at(square) or chess.PAWN
+    return target != chess.PAWN and any(
+        m.to_square == square
+        and _VALUES[board.piece_type_at(m.from_square) or chess.PAWN] == _VALUES[target]
+        for m in board.generate_legal_captures()
+    )
+
+
+def _check_positional(
+    purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
+) -> Verdict:
+    """The purposes of `coach_reasons`, checked with no detector code (c16g)."""
+    us, to = board.turn, move.to_square
+    after = board.copy(stack=False)
+    after.push(move)
+    if purpose == "trades":
+        ok = _even_trade(after, to)
+        if board.is_capture(move):
+            taker, taken = board.piece_type_at(move.from_square), board.piece_type_at(to)
+            return _verdict(_VALUES[taker or chess.PAWN] == _VALUES[taken or chess.PAWN])
+        if not ok and not after.is_check():
+            free = _passed(after)
+            ok = any(_even_trade(free, s) for s in free.attacks(to))
+        return _verdict(ok)
+    if purpose == "bishop_pair":
+        pairs = [len(b.pieces(chess.BISHOP, us)) == 2 for b in (board, after)]
+        return _verdict(board.is_capture(move) and any(pairs))
+    if purpose == "open_file":
+        file = chess.BB_FILES[chess.square_file(to)]
+        return _verdict(after.piece_type_at(to) == chess.ROOK and not after.pawns & file)
+    san = f.get("follow")
+    free = _passed(after)
+    _, line = evaluate(oracle, free.fen())
+    return _verdict(bool(line) and free.san(chess.Move.from_uci(line[0])) == san)
+
+
 def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:
     f = claim.fields
     before = chess.Board(fen)
@@ -351,6 +398,8 @@ def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) ->
         return _verdict(bool(connects(board, move)))
     if purpose == "prepares_castling":
         return _verdict(bool(castling_gained(board, move)))
+    if purpose in ("trades", "bishop_pair", "open_file", "next"):
+        return _check_positional(purpose, f, board, move, oracle)
     if "square" not in f:
         raise _Malformed
     nxt = board.copy(stack=False)

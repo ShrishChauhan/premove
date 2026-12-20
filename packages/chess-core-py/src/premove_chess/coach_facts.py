@@ -61,6 +61,11 @@ REASON_KINDS = (
     "develops",
     "castling",
     "connects",
+    "guards",
+    "trade",
+    "bishop_pair",
+    "open_file",
+    "next",
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
@@ -79,6 +84,8 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
+SOFT_REASONS = ("battery", "develops", "castling", "connects")
+"""Reason kinds that still leave room for the follow-up of the move (c16g)."""
 HELD_KINDS: tuple[str, ...] = ("hanging", "saves", "prevents")
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
@@ -756,6 +763,14 @@ def facts(
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
+    if grade == "good" and quality(near.drop) == "good":
+        from premove_chess.coach_reasons import positional_reasons
+
+        oracles = [o for o in (oracle, deep) if o is not None]
+        alone = not probes.items and all(r[0] in SOFT_REASONS for r in reasons)
+        positional = positional_reasons(board, move, san, oracles, alone)
+        texts += positional
+        tactic = tactic or any(t[0] == "guards" for t in positional)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
