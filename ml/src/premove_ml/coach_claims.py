@@ -353,8 +353,11 @@ def _check_positional(
         return _verdict(after.piece_type_at(to) == chess.ROOK and not after.pawns & file)
     san = f.get("follow")
     free = _passed(after)
-    _, line = evaluate(oracle, free.fen())
-    return _verdict(bool(line) and free.san(chess.Move.from_uci(line[0])) == san)
+    try:
+        follow = free.parse_san(clean_san(san))
+    except ValueError:
+        return "incorrect"
+    return _verdict(_drop(oracle, free, follow) < BEST_DROP)
 
 
 def _check_reason(claim: Claim, fen: str, played: chess.Move, oracle: Oracle) -> Verdict:

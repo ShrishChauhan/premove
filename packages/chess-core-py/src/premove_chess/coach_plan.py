@@ -35,6 +35,19 @@ SHARE = 0.8
 """Reasons are added until they hold this share of the largest stake."""
 PURPOSE_IMPACT = 2.0
 """A develop, castle, connect or battery fact: positional, so a small fixed stake."""
+PURPOSE_IMPACTS = {
+    "develops": 2.5,
+    "trades": 2.4,
+    "next": 2.2,
+    "prepares_castling": 2.1,
+    "bishop_pair": 1.9,
+    "open_file": 1.8,
+    "connects_rooks": 1.7,
+}
+"""The order of positional reasons (c16g): how often study authors name the idea when its
+detector fires, on draft accounts. A trained ranker did not beat this fixed order. The place of
+`next` is a choice, not a measurement."""
+BATTERY_IMPACT = 1.5
 CHECK_IMPACT = 5.0
 KING_PAWNS = 9.0
 """A king named as a target counts as a queen."""
@@ -48,6 +61,7 @@ _STAKE_FIELDS = {
     "attacks": ("target",),
     "blocks": ("target",),
     "hanging": ("square",),
+    "defends": ("target",),
 }
 _PAWNS = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
@@ -148,7 +162,10 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
     claim = fact.claim or {}
     fields = _STAKE_FIELDS.get(str(claim.get("type")))
     if fields is None:
-        return PURPOSE_IMPACT if claim else fact.impact
+        if claim.get("type") == "battery":
+            return BATTERY_IMPACT
+        fixed = PURPOSE_IMPACTS.get(str(claim.get("purpose")), PURPOSE_IMPACT)
+        return fixed if claim else fact.impact
     names: list[str] = []
     for f in fields:
         value = claim.get(f)
