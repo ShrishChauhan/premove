@@ -112,12 +112,12 @@ TACTIC_REASONS = (
 """Reason kinds that count as a tactic, so the position is not called quiet."""
 SOFT_REASONS = ("battery", "develops", "castling", "connects")
 """Reason kinds that still leave room for the follow-up of the move (c16g)."""
-HELD_KINDS: tuple[str, ...] = ("hanging", "prevents")
+HELD_KINDS: tuple[str, ...] = ("hanging",)
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
-Hanging: 80.0% (24 of 30) on eval positions (`ml/data/coach-eval/agreement-v4.json`). Prevents:
-96.4% (106 of 110) on study moves, before it asked for a lasting gain. After a stricter proof,
-saves passed 110 of 110 and stops 83 of 83. Every other relation kind passed at 98% or more."""
+Hanging: 80.0% (24 of 30) on eval positions (`ml/data/coach-eval/agreement-v4.json`). Prevents
+is free since it counts the lasting gain of the stopped move: 98.2% (108 of 110) on study moves.
+"""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
