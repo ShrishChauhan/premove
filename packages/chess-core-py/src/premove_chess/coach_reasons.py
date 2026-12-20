@@ -21,6 +21,7 @@ from premove_chess.good_squares import (
     stands,
 )
 from premove_chess.guards import guarded, proven
+from premove_chess.king_cover import king_to_side, loosens_cover
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
@@ -51,7 +52,9 @@ NEW_KINDS = (
     "open_file",
     "half_open",
     "space",
+    "king_side",
     "next",
+    "cover",
 )
 SHARP_KINDS = frozenset({"poison", "castles", "guards", "stops", "tempo", "trade", "unpins"})
 """Kinds that say enough alone. The other kinds leave room for the follow-up."""
@@ -401,6 +404,39 @@ def _luft(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Ite
     return [("luft", text, {"type": "purpose", "purpose": "luft", "square": out})]
 
 
+def _king_side(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    """The king goes further from the centre on its first two ranks while a queen can hunt it."""
+    us, to = board.turn, move.to_square
+    if not king_to_side(board, move) or not board.pieces(chess.QUEEN, not us):
+        return []
+    far = [abs(2 * chess.square_file(s) - 7) for s in (move.from_square, to)]
+    rank = chess.square_rank(to) if us else 7 - chess.square_rank(to)
+    if far[1] <= far[0] or rank > 1:
+        return []
+    text = f"{san} moves {side}'s king further away from the centre."
+    return [("king_side", text, {"type": "purpose", "purpose": "king_side"})]
+
+
+def _pawn_guards(board: chess.Board, color: chess.Color) -> chess.SquareSet:
+    out = chess.SquareSet()
+    for pawn in board.pieces(chess.PAWN, color):
+        out |= board.attacks(pawn)
+    return out
+
+
+def _cover(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    """What a pawn move in front of the own king costs: squares that no pawn guards any more."""
+    us, king = board.turn, board.king(board.turn)
+    if king is None or not loosens_cover(board, move):
+        return []
+    gone = _pawn_guards(board, us) - _pawn_guards(_pushed(board, move), us)
+    lost = [chess.square_name(s) for s in gone if chess.square_distance(s, king) <= 2]
+    if not lost:
+        return []
+    text = f"The cost of {san}: no pawn guards {' or '.join(lost)} near {side}'s king any more."
+    return [("cover", text, {"type": "purpose", "purpose": "cover", "squares": lost})]
+
+
 def _tempo(
     board: chess.Board, move: chess.Move, san: str, other: str, oracles: Sequence[Oracle]
 ) -> list[Item]:
@@ -485,6 +521,9 @@ def positional_reasons(
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
     out += _squares(board, move, san, side, other, oracles)
+    out += _king_side(board, move, san, side)
     if alone and not any(item[0] in SHARP_KINDS for item in out):
         out += _next(board, move, san, side, oracles)
+    if out or not alone:  # A cost is never the only thing said for a good move.
+        out += _cover(board, move, san, side)
     return out

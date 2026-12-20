@@ -105,6 +105,8 @@ PURPOSES = (
     "support",
     "press",
     "diagonal",
+    "king_side",
+    "cover",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -483,6 +485,18 @@ def _check_positional(
     if purpose == "unpins":
         target = _square(f.get("target"))
         return _verdict(_held(board, us, target) and not _held(after, us, target))
+    if purpose == "king_side":
+        step = chess.square_file(to) - chess.square_file(move.from_square)
+        outward = step < 0 if chess.square_file(to) < 4 else step > 0
+        return _verdict(after.king(us) == to and outward and not board.is_castling(move))
+    if purpose == "cover":
+        squares, king = [_square(s) for s in f["squares"]], after.king(us)
+        guard = [
+            [bool(b.attackers(us, s) & b.pieces(chess.PAWN, us)) for s in squares]
+            for b in (board, after)
+        ]
+        near = king is not None and all(chess.square_distance(s, king) <= 2 for s in squares)
+        return _verdict(bool(squares) and near and all(guard[0]) and not any(guard[1]))
     if purpose == "luft":
         king, out = board.king(us), _square(f.get("square"))
         step = chess.Move(king if king is not None else out, out)

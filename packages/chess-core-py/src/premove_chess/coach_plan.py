@@ -60,7 +60,9 @@ PURPOSE_IMPACTS = {
     "pushes_passer": 1.75,
     "seventh": 1.74,
     "outpost": 1.73,
+    "king_side": 1.72,
     "connects_rooks": 1.7,
+    "cover": 1.6,
 }
 """The order of positional reasons (c16g): how often study authors name the idea when its
 detector fires, on draft accounts. A trained ranker did not beat this fixed order. The places

@@ -81,7 +81,9 @@ REASON_KINDS = (
     "open_file",
     "half_open",
     "space",
+    "king_side",
     "next",
+    "cover",
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""

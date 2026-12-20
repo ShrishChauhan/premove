@@ -60,7 +60,10 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
         (
             "r3k3/8/8/8/8/7P/5PP1/6K1 w - - 0 1",
             "g4",
-            ["g4 gains space for White on the kingside."],
+            [
+                "g4 gains space for White on the kingside.",
+                "The cost of g4: no pawn guards f3 or h3 near White's king any more.",
+            ],
         ),
         (
             "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",
@@ -162,3 +165,18 @@ def test_a_needed_guard_pressure_and_a_diagonal_are_stated() -> None:
     assert "Nf3 puts pressure on Black's pawn on e5." in texts(held, "Nf3", Level())
     opened = texts("4k3/8/8/8/8/8/4P3/4KB2 w - - 0 1", "e4", Level())
     assert "e4 opens the diagonal of White's bishop on f1." in opened
+
+
+def test_a_king_leaves_the_centre_only_while_a_queen_can_hunt_it() -> None:
+    told = "Kb1 moves White's king further away from the centre."
+    assert told in texts("3qk3/8/8/8/8/8/8/2K5 w - - 0 1", "Kb1", Level())
+    assert told not in texts("3rk3/8/8/8/8/8/8/2K5 w - - 0 1", "Kb1", Level())
+
+
+def test_a_loosened_cover_is_a_cost_and_never_stands_alone() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/5PPP/6K1 w - - 0 1")
+    move = board.parse_san("g4")
+    cost = "The cost of g4: no pawn guards f3 or h3 near White's king any more."
+    with_more = positional_reasons(board, move, "g4", [], alone=False)
+    assert with_more[-1][1] == cost
+    assert cost not in [t for _, t, _ in positional_reasons(board, move, "g4", [], alone=True)]
