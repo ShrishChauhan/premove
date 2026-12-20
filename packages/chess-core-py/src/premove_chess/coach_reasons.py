@@ -214,7 +214,7 @@ def _unpins(board: chess.Board, move: chess.Move, san: str, side: str) -> list[I
         return []
     after = _pushed(board, move)
     before = {p.pinned for p in pins(board) if p.color == board.turn} - {move.from_square}
-    free = {s for s in before if not _shields(after, s)}
+    free = {s for s in before if _shields(board, s) and not _shields(after, s)}
     return [
         (
             "unpins",
