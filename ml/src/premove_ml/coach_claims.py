@@ -96,6 +96,10 @@ PURPOSES = (
     "passer",
     "pushes_passer",
     "lever",
+    "outpost",
+    "seventh",
+    "half_open",
+    "space",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
@@ -374,6 +378,37 @@ def _free_path(board: chess.Board, square: chess.Square) -> bool:
     return True
 
 
+def _good_square(purpose: str, board: chess.Board, after: chess.Board, move: chess.Move) -> bool:
+    """Squares of knights, rooks and pawns, read from bitboards seen from White's side."""
+    if board.turn == chess.BLACK:
+        flip = chess.Move(
+            chess.square_mirror(move.from_square), chess.square_mirror(move.to_square)
+        )
+        return _good_square(purpose, board.mirror(), after.mirror(), flip)
+    to, kind = move.to_square, after.piece_type_at(move.to_square)
+    ours, theirs = (int(after.pieces(chess.PAWN, c)) for c in (chess.WHITE, chess.BLACK))
+    file, rank = chess.BB_FILES[chess.square_file(to)], chess.square_rank(to)
+    if purpose == "half_open":
+        return kind == chess.ROOK and bool(theirs & file) and not ours & file
+    if purpose == "seventh":
+        back = after.pieces(chess.KING, chess.BLACK) & chess.BB_RANK_8
+        return kind == chess.ROOK and rank == 6 and bool(back or theirs & chess.BB_RANK_7)
+    if purpose == "outpost":
+        ahead = sum(chess.BB_RANKS[r] for r in range(rank + 1, 8))
+        beside = sum(chess.BB_FILES[f] for f in range(8) if abs(f - chess.square_file(to)) == 1)
+        guard = chess.BB_PAWN_ATTACKS[chess.BLACK][to] & ours
+        return (
+            kind == chess.KNIGHT and 3 <= rank <= 5 and bool(guard) and not theirs & ahead & beside
+        )
+
+    def reach(pawns: int) -> int:
+        left, right = (pawns & ~chess.BB_FILE_A) << 7, (pawns & ~chess.BB_FILE_H) << 9
+        return (left | right) & sum(chess.BB_RANKS[r] for r in range(4, 8))
+
+    before = int(board.pieces(chess.PAWN, chess.WHITE))
+    return kind == chess.PAWN and rank >= 3 and bool(reach(ours) & ~reach(before))
+
+
 def _check_positional(
     purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
 ) -> Verdict:
@@ -411,6 +446,10 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
+    if purpose in ("outpost", "seventh", "half_open", "space"):
+        _, line = evaluate(oracle, after.fen())
+        taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
+        return _verdict(_good_square(purpose, board, after, move) and not taken)
     if purpose == "lever":
         target = _square(f.get("target"))
         pawns = after.pieces(chess.PAWN, us) & after.attackers(us, target)

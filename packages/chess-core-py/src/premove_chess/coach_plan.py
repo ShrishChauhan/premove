@@ -50,7 +50,11 @@ PURPOSE_IMPACTS = {
     "bishop_pair": 1.9,
     "lever": 1.85,
     "open_file": 1.8,
+    "space": 1.79,
+    "half_open": 1.78,
     "pushes_passer": 1.75,
+    "seventh": 1.74,
+    "outpost": 1.73,
     "connects_rooks": 1.7,
 }
 """The order of positional reasons (c16g): how often study authors name the idea when its

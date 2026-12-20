@@ -12,6 +12,13 @@ import chess
 from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
+from premove_chess.good_squares import (
+    gains_space,
+    knight_outpost,
+    rook_on_seventh,
+    rook_to_half_open,
+    stands,
+)
 from premove_chess.guards import guarded, proven
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
@@ -29,10 +36,16 @@ NEW_KINDS = (
     "passer",
     "lever",
     "luft",
+    "outpost",
+    "seventh",
     "bishop_pair",
     "open_file",
+    "half_open",
+    "space",
     "next",
 )
+SHARP_KINDS = frozenset({"poison", "castles", "guards", "tempo", "trade", "unpins"})
+"""Kinds that say enough alone. The other kinds leave room for the follow-up."""
 """Fact kinds of this module, in the order the coach states them.
 
 On draft accounts an author names the idea on 30% of the guards, 45% of the trades, 16% of the
@@ -252,6 +265,37 @@ def _lever(board: chess.Board, move: chess.Move, san: str, other: str) -> list[I
     return [("lever", text, {"type": "purpose", "purpose": "lever", "target": square})]
 
 
+def _squares(
+    board: chess.Board, move: chess.Move, san: str, side: str, other: str, oracles: Sequence[Oracle]
+) -> list[Item]:
+    """Outpost, seventh rank, half-open file and space. The man must stand in every line."""
+    to = chess.square_name(move.to_square)
+    rules = (
+        ("outpost", knight_outpost, f"No pawn of {other} can attack {side}'s knight on {to}."),
+        ("seventh", rook_on_seventh, f"{san} puts {side}'s rook on the seventh rank."),
+        (
+            "half_open",
+            rook_to_half_open,
+            f"{san} puts {side}'s rook on the half-open {to[0]}-file.",
+        ),
+        ("space", gains_space, f"{san} gains space for {side} {_WINGS[to[0]]}."),
+    )
+    found = [(kind, text) for kind, rule, text in rules if rule(board, move)]
+    if not found:
+        return []
+    known = [_known(o, _pushed(board, move).fen()) for o in oracles]
+    if not stands(move.to_square, [k[1] if k else [] for k in known]):
+        return []
+    return [(kind, text, {"type": "purpose", "purpose": kind}) for kind, text in found]
+
+
+_WINGS = {
+    **dict.fromkeys("abc", "on the queenside"),
+    **dict.fromkeys("de", "in the centre"),
+    **dict.fromkeys("fgh", "on the kingside"),
+}
+
+
 def _exits(board: chess.Board, color: chess.Color) -> set[chess.Square]:
     """Free squares off the back rank that the king can step to, with no enemy guard."""
     king = board.king(color)
@@ -359,6 +403,7 @@ def positional_reasons(
     out += _luft(board, move, san, side)
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
-    if alone and not out:
-        out = _next(board, move, san, side, oracles)
+    out += _squares(board, move, san, side, other, oracles)
+    if alone and not any(item[0] in SHARP_KINDS for item in out):
+        out += _next(board, move, san, side, oracles)
     return out

@@ -6,7 +6,7 @@ import pytest
 from premove_chess import Cp
 from premove_chess.coach_facts import Analysis, DictOracle, Fact, facts
 from premove_chess.coach_plan import answer_plan
-from premove_chess.coach_reasons import positional_reasons
+from premove_chess.coach_reasons import NEW_KINDS, SHARP_KINDS, positional_reasons
 
 
 class Level:
@@ -57,7 +57,11 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             "h3",
             ["h3 gives White's king on g1 a way out on h2."],
         ),
-        ("r3k3/8/8/8/8/7P/5PP1/6K1 w - - 0 1", "g4", []),
+        (
+            "r3k3/8/8/8/8/7P/5PP1/6K1 w - - 0 1",
+            "g4",
+            ["g4 gains space for White on the kingside."],
+        ),
         (
             "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",
             "O-O",
@@ -130,6 +134,12 @@ def test_an_attack_outweighs_a_trade_only_when_certified(because: bool, expected
         Fact("F2", "trades", "", {"type": "purpose", "purpose": "trades"}),
     ]
     assert answer_plan(found, board).facts[0].kind == expected
+
+
+def test_a_quiet_reason_leaves_room_for_the_follow_up() -> None:
+    """Only a kind in `SHARP_KINDS` silences the follow-up."""
+    assert {"lever", "space", "luft", "open_file"}.isdisjoint(SHARP_KINDS)
+    assert set(NEW_KINDS) >= SHARP_KINDS
 
 
 TEMPO = "3qk3/8/8/8/8/8/8/2B1K2N w - - 0 1"

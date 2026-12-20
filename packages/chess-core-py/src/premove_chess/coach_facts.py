@@ -70,8 +70,12 @@ REASON_KINDS = (
     "passer",
     "lever",
     "luft",
+    "outpost",
+    "seventh",
     "bishop_pair",
     "open_file",
+    "half_open",
+    "space",
     "next",
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
