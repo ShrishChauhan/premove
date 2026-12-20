@@ -10,7 +10,9 @@ from collections.abc import Callable, Sequence
 import chess
 
 from premove_chess.relations import win
+from premove_chess.trades import TRADE_VALUES
 
+LINE_PLIES = 6
 MIN_LOSS = 5.0
 """Win chance points the stopped move must cost the opponent after our move, at every depth."""
 
@@ -35,11 +37,29 @@ def _guards_against(board: chess.Board, move: chess.Move, wanted: chess.Move) ->
     return win(_pushed(after, wanted), square) > 0 >= win(_pushed(passed, wanted), square)
 
 
+def _balance(board: chess.Board, color: chess.Color) -> int:
+    return sum(
+        (1 if piece.color == color else -1) * TRADE_VALUES[piece.piece_type]
+        for piece in board.piece_map().values()
+        if piece.piece_type != chess.KING
+    )
+
+
+def _wins_there(after: chess.Board, wanted: chess.Move, answer: Sequence[str]) -> bool:
+    """The answer takes the wanted man at once, and the line ends with more material for us."""
+    us, board = not after.turn, _pushed(after, wanted)
+    if not answer or chess.Move.from_uci(answer[0]).to_square != wanted.to_square:
+        return False
+    for uci in answer[:LINE_PLIES]:
+        board.push_uci(uci)
+    return _balance(board, us) > _balance(after, us)
+
+
 def stopped(board: chess.Board, move: chess.Move, searches: Sequence[Search]) -> str | None:
     """The quiet move in SAN that the opponent would like to play and that `move` stops.
 
     The opponent's wish is the best move at some depth if the player passes. After `move` the
-    same wish must cost `MIN_LOSS` or more at every depth.
+    same wish must cost `MIN_LOSS` or more at every depth, and the answer must win the man.
 
     Args:
         board: The position before the move.
@@ -56,8 +76,12 @@ def stopped(board: chess.Board, move: chess.Move, searches: Sequence[Search]) ->
         if wanted is None or not _guards_against(board, move, wanted):
             continue
         tried = _pushed(after, wanted)
-        if not tried.is_game_over() and all(
-            search(tried)[0] - search(after)[0] >= MIN_LOSS for search in searches
+        if tried.is_game_over():
+            continue
+        found = [(search(after)[0], *search(tried)) for search in searches]
+        if all(
+            now - was >= MIN_LOSS and _wins_there(after, wanted, answer)
+            for was, now, answer in found
         ):
             return passed.san(wanted)
     return None
