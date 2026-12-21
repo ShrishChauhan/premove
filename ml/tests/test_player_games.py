@@ -62,6 +62,7 @@ def test_measures_match_a_game_counted_by_hand(dumps: Path, tmp_path: Path) -> N
     build(find_shards(dumps), tmp_path / "out", min_games=1, memory="300MB")
     table = (tmp_path / "out" / "player-games.parquet").as_posix()
     rows = duckdb.sql(f"select * from '{table}' where game_id = 'g1' order by color desc")
+    assert rows is not None
     white, black = rows.to_arrow_table().to_pylist()
     assert white["mover_id"] == player_key("Ann")
     assert white["opening"] == "e2e4 e7e5 d2d4 d7d6"
