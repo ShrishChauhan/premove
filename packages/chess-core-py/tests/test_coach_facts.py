@@ -463,7 +463,7 @@ def test_hanging_needs_the_reply_to_take_the_piece() -> None:
         HANG: (Cp(300), ["e1e2"]),
         after(HANG, "c1g5"): (Cp(0), ["h6g5"]),
     }
-    other: dict[str, tuple[Eval, list[str]]] = {**took, after(HANG, "c1g5"): (Cp(0), ["e8e7"])}
+    other: dict[str, tuple[Eval, list[str]]] = {**took, after(HANG, "c1g5"): (Cp(0), ["e8f7"])}
     kept = facts(HANG, "c1g5", oracle(took))
     assert [f.claim for f in kept if f.kind == "hanging"] == [
         {"type": "hanging", "square": "g5", "when": "after"}

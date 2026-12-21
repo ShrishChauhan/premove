@@ -69,6 +69,35 @@ REASON_KINDS = (
     "develops",
     "castling",
     "connects",
+    "poison",
+    "castles",
+    "guards",
+    "stops",
+    "tempo",
+    "trade",
+    "avoids_trade",
+    "unpins",
+    "support",
+    "support_piece",
+    "centre",
+    "push",
+    "passer",
+    "press",
+    "diagonal",
+    "lever",
+    "luft",
+    "outpost",
+    "seventh",
+    "bishop_pair",
+    "open_file",
+    "half_open",
+    "space",
+    "opens_file",
+    "regroups",
+    "doubles",
+    "next",
+    "cover",
+    "own_doubled",
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
@@ -87,6 +116,8 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
+SOFT_REASONS = ("battery", "develops", "castling", "connects")
+"""Reason kinds too mild to stand beside a cost of the move (c16g)."""
 HELD_KINDS: tuple[str, ...] = ("hanging",)
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
@@ -836,16 +867,31 @@ def facts(
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
+    from premove_chess.coach_reasons import positional_reasons
+
     top_move = _shared(near.best_line[:1], far.best_line[:1])
     if missed and bad and top_move:
         from premove_chess.missed import missed_chance
 
+        same = {r[0] for r in (*reasons, *positional_reasons(board, move, san, oracles, False))}
         best_move = chess.Move.from_uci(top_move[0])
-        same = {r[0] for r in reasons}
         chance = missed_chance(fen, best_move, same, far.cost, oracle, deep, tablebase)
         if chance is not None:
             texts.append(chance[0])
             impacts["missed"] = chance[1]
+    if grade == "good" and quality(near.drop) == "good":
+        alone = not probes.items and all(r[0] in SOFT_REASONS for r in reasons)
+        positional = positional_reasons(board, move, san, oracles, alone)
+        if any(item[0] == "prevents" for item in probes.items):
+            positional = [item for item in positional if item[0] != "stops"]
+        threats = {i[2]["move"] for i in probes.items if len(i) == 3 and i[0] == "threat"}
+        positional = [
+            item
+            for item in positional
+            if item[0] != "next" or len(item) < 3 or item[2]["follow"] not in threats
+        ]
+        texts += positional
+        tactic = tactic or any(t[0] in ("guards", "poison") for t in positional)
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
