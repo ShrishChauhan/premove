@@ -36,6 +36,7 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             [
                 "Bxc6 trades White's bishop for Black's knight.",
                 "Bxc6 gives up one of White's two bishops for a knight.",
+                "If a pawn takes back after Bxc6, Black has doubled pawns on the c-file.",
             ],
         ),
         (
@@ -209,9 +210,58 @@ def test_a_move_stops_their_centre_push() -> None:
 
 
 def test_a_needed_guard_of_a_piece_is_stated() -> None:
-    fen = "4k3/8/8/8/1b6/2N5/8/R3K3 w - - 0 1"
+    fen = "4k3/8/8/6b1/1b6/2N5/8/R3K3 w - - 0 1"
     assert "Rc1 defends White's knight on c3." in texts(fen, "Rc1")
     board = chess.Board(fen)
     board.push_san("Rc1")
-    taken = Level({board.fen(): (Cp(0), ["b4c1"])})
+    taken = Level({board.fen(): (Cp(0), ["g5c1"])})
     assert "Rc1 defends White's knight on c3." not in texts(fen, "Rc1", taken)
+
+
+@pytest.mark.parametrize(
+    ("fen", "san", "told"),
+    [
+        ("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1", "Qe2+", "Qe2+ avoids a trade of queens."),
+        (
+            "4k3/8/8/6n1/4B3/5P2/8/4K3 w - - 0 1",
+            "Bb7",
+            "Bb7 avoids a trade of White's bishop for Black's knight.",
+        ),
+        (
+            "4k3/8/8/8/8/2N5/8/4K3 w - - 0 1",
+            "Ne2",
+            "Ne2 reroutes White's knight from c3 to e2.",
+        ),
+        (
+            "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+            "Bxc6",
+            "If a pawn takes back after Bxc6, Black has doubled pawns on the c-file.",
+        ),
+    ],
+)
+def test_the_reopened_ideas_are_stated(fen: str, san: str, told: str) -> None:
+    assert told in texts(fen, san)
+
+
+def test_own_doubled_pawns_are_a_cost_and_never_stand_alone() -> None:
+    fen = "4k3/8/8/3p4/2P5/3P4/8/4K3 w - - 0 1"
+    board = chess.Board(fen)
+    move = board.parse_san("cxd5")
+    cost = "The cost of cxd5: White has doubled pawns on the d-file."
+    assert cost in texts(fen, "cxd5")
+    kinds = [i[0] for i in positional_reasons(board, move, "cxd5", [], alone=True)]
+    assert kinds == []
+
+
+def test_a_file_is_named_only_when_every_depth_opens_it() -> None:
+    fen = "4k3/8/4p3/3p4/8/2P5/8/2R1K3 w - - 0 1"
+    board = chess.Board(fen)
+    move = board.parse_san("c4")
+    after = board.copy()
+    after.push(move)
+    opens = Level({after.fen(): (Cp(0), ["e8d7", "c4d5", "e6d5"])})
+    told = "After c4, the c-file can open for White's rook."
+    both = positional_reasons(board, move, "c4", [opens, opens], False)
+    assert told in [item[1] for item in both]
+    split = positional_reasons(board, move, "c4", [opens, Level()], False)
+    assert told not in [item[1] for item in split]

@@ -44,11 +44,14 @@ PURPOSE_IMPACTS = {
     "centre": 2.45,
     "push": 2.44,
     "trades": 2.4,
+    "avoids_trade": 2.38,
     "support": 2.37,
     "support_piece": 2.36,
     "castles": 2.35,
     "unpins": 2.3,
+    "opens_file": 2.25,
     "next": 2.2,
+    "regroups": 2.05,
     "prepares_castling": 2.1,
     "luft": 2.0,
     "passer": 1.95,
@@ -63,7 +66,9 @@ PURPOSE_IMPACTS = {
     "seventh": 1.74,
     "outpost": 1.73,
     "connects_rooks": 1.7,
+    "doubles": 1.65,
     "cover": 1.6,
+    "own_doubled": 1.55,
 }
 """The order of positional reasons (c16g): how often study authors name the idea when its
 detector fires, on draft accounts. A trained ranker did not beat this fixed order. The places

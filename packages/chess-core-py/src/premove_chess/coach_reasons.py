@@ -9,20 +9,24 @@ from collections.abc import Callable, Sequence
 
 import chess
 
+from premove_chess.avoided_trades import avoided_trade
 from premove_chess.centre_push import centre_push, stopped_push
 from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
+from premove_chess.doubled_pawns import accepts_doubled, inflicts_doubled
 from premove_chess.good_squares import (
     centre_pawn,
     gains_space,
     knight_outpost,
+    regroups,
     rook_on_seventh,
     rook_to_half_open,
     stands,
 )
 from premove_chess.guards import guarded, proven
 from premove_chess.king_cover import loosens_cover
+from premove_chess.line_effects import file_opened_for_rook
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
@@ -44,6 +48,7 @@ NEW_KINDS = (
     "stops",
     "tempo",
     "trade",
+    "avoids_trade",
     "unpins",
     "support",
     "support_piece",
@@ -60,8 +65,12 @@ NEW_KINDS = (
     "open_file",
     "half_open",
     "space",
+    "opens_file",
+    "regroups",
+    "doubles",
     "next",
     "cover",
+    "own_doubled",
 )
 """Fact kinds of this module, in the order the coach states them.
 
@@ -508,6 +517,63 @@ def _next(
     return [("next", f"{text}.", claim)]
 
 
+def _avoids_trade(
+    board: chess.Board, move: chess.Move, san: str, side: str, other: str
+) -> list[Item]:
+    found = avoided_trade(board, move)
+    if found is None:
+        return []
+    ours, theirs = (chess.piece_name(board.piece_type_at(s) or chess.PAWN) for s in found)
+    if ours == theirs:
+        text = f"{san} avoids a trade of {ours}s."
+    else:
+        text = f"{san} avoids a trade of {side}'s {ours} for {other}'s {theirs}."
+    claim = {"type": "purpose", "purpose": "avoids_trade", "target": chess.square_name(found[1])}
+    return [("avoids_trade", text, claim)]
+
+
+def _opens_file(
+    board: chess.Board, move: chess.Move, san: str, side: str, oracles: Sequence[Oracle]
+) -> list[Item]:
+    """The same file opens for an own rook in the line of every depth."""
+    after = _pushed(board, move)
+    known = [_known(o, after.fen()) for o in oracles]
+    rooks = [file_opened_for_rook(board, move, k[1]) if k else None for k in known]
+    files = {None if s is None else chess.square_file(s) for s in rooks}
+    if len(files) != 1 or None in files:
+        return []
+    file = chess.FILE_NAMES[next(f for f in files if f is not None)]
+    text = f"After {san}, the {file}-file can open for {side}'s rook."
+    return [("opens_file", text, {"type": "purpose", "purpose": "opens_file", "file": file})]
+
+
+def _regroups(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    if not regroups(board, move):
+        return []
+    piece = chess.piece_name(board.piece_type_at(move.from_square) or chess.PAWN)
+    start, to = chess.square_name(move.from_square), chess.square_name(move.to_square)
+    text = f"{san} reroutes {side}'s {piece} from {start} to {to}."
+    return [("regroups", text, {"type": "purpose", "purpose": "regroups"})]
+
+
+def _doubles(board: chess.Board, move: chess.Move, san: str, other: str) -> list[Item]:
+    pair = inflicts_doubled(board, move)
+    if not pair:
+        return []
+    file = chess.FILE_NAMES[chess.square_file(pair[0])]
+    text = f"If a pawn takes back after {san}, {other} has doubled pawns on the {file}-file."
+    return [("doubles", text, {"type": "purpose", "purpose": "doubles", "file": file})]
+
+
+def _own_doubled(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
+    pair = accepts_doubled(board, move)
+    if not pair:
+        return []
+    file = chess.FILE_NAMES[chess.square_file(pair[0])]
+    text = f"The cost of {san}: {side} has doubled pawns on the {file}-file."
+    return [("own_doubled", text, {"type": "purpose", "purpose": "own_doubled", "file": file})]
+
+
 def positional_reasons(
     board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle], alone: bool
 ) -> list[Item]:
@@ -533,6 +599,7 @@ def positional_reasons(
     out += _centre_push(board, move, san, oracles)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
+    out += _avoids_trade(board, move, san, side, other)
     out += _unpins(board, move, san, side)
     out += _passer(board, move, san, side, oracles)
     out += _lever(board, move, san, other)
@@ -540,10 +607,14 @@ def positional_reasons(
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
     out += _squares(board, move, san, side, other, oracles)
+    out += _opens_file(board, move, san, side, oracles)
+    out += _regroups(board, move, san, side)
+    out += _doubles(board, move, san, other)
     if not any(item[0] == "tempo" for item in out):  # The follow-up takes a man that will move.
         pushes = [item[2].get("push") for item in out if len(item) == 3 and item[0] == "push"]
         follow = _next(board, move, san, side, oracles)
         out += [i for i in follow if len(i) < 3 or i[2].get("follow") not in pushes]
     if out or not alone:  # A cost is never the only thing said for a good move.
         out += _cover(board, move, san, side)
+        out += _own_doubled(board, move, san, side)
     return out

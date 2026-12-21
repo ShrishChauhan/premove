@@ -111,10 +111,17 @@ PURPOSES = (
     "press",
     "diagonal",
     "cover",
+    "avoids_trade",
+    "opens_file",
+    "regroups",
+    "doubles",
+    "own_doubled",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
+FILE_LINE_PLIES = 8
+"""A file must open this many plies into the deeper line. The rule itself reads 6."""
 BETTER, WORSE = 55.0, 45.0
 """Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
 TABLEBASE_WIN, TABLEBASE_LOSS, TABLEBASE_DRAW_SLACK = 70.0, 30.0, 15.0
@@ -474,6 +481,47 @@ def _pawn_work(
     return man.color != us and (guards == 0 or (attackers >= 2 and attackers >= guards))
 
 
+def _doubled(board: chess.Board, color: chess.Color, file: int) -> bool:
+    return len(board.pieces(chess.PAWN, color) & chess.BB_FILES[file]) > 1
+
+
+def _check_reopened(
+    purpose: str,
+    f: Mapping[str, Any],
+    board: chess.Board,
+    after: chess.Board,
+    move: chess.Move,
+    oracle: Oracle,
+) -> Verdict:
+    """The ideas brought back in c22: trades avoided, files that open, routes, doubled pawns."""
+    us, start, to = board.turn, move.from_square, move.to_square
+    if purpose == "avoids_trade":
+        return _verdict(_even_trade(_passed(board), start) and not _even_trade(after, to))
+    if purpose == "regroups":
+        man = board.piece_type_at(start) in (chess.KNIGHT, chess.BISHOP)
+        return _verdict(man and not board.is_capture(move) and after.color_at(to) == us)
+    file = chess.FILE_NAMES.index(str(f["file"]))
+    if purpose == "own_doubled":
+        return _verdict(_doubled(after, us, file) and not _doubled(board, us, file))
+    if purpose == "doubles":
+        for reply in after.legal_moves:
+            if reply.to_square == to and after.piece_type_at(reply.from_square) == chess.PAWN:
+                end = after.copy(stack=False)
+                end.push(reply)
+                if _doubled(end, not us, file) and not _doubled(board, not us, file):
+                    return "correct"
+        return "incorrect"
+    _, line = evaluate(oracle, after.fen())
+    end = after.copy(stack=False)
+    for uci in line[:FILE_LINE_PLIES]:
+        end.push_uci(uci)
+    column = chess.BB_FILES[file]
+    open_now = not end.pieces(chess.PAWN, us) & column and bool(
+        board.pieces(chess.PAWN, us) & column
+    )
+    return _verdict(open_now and bool(end.pieces(chess.ROOK, us) & column))
+
+
 def _check_positional(
     purpose: str, f: Mapping[str, Any], board: chess.Board, move: chess.Move, oracle: Oracle
 ) -> Verdict:
@@ -519,6 +567,8 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
+    if purpose in ("avoids_trade", "opens_file", "regroups", "doubles", "own_doubled"):
+        return _check_reopened(purpose, f, board, after, move, oracle)
     if purpose in ("outpost", "seventh", "half_open", "space", "centre"):
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to

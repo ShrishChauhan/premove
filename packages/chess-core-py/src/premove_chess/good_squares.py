@@ -95,6 +95,21 @@ def centre_pawn(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     return [to] * (to in CENTRE) + list(CENTRE & covered)
 
 
+def regroups(board: chess.Board, move: chess.Move) -> bool:
+    """A knight or bishop that nobody attacks takes a new route behind its own lines (c22).
+
+    The move is quiet, starts from a developed square or the wrong home square, and both squares
+    are on the first three ranks. On held-out authors it fired 3.5 times as often when the author
+    wrote about improving or rerouting a piece (99% range 2.2 to 5.4, 52 hits from 15 authors).
+    """
+    us, start, to = board.turn, move.from_square, move.to_square
+    if board.piece_type_at(start) not in (chess.KNIGHT, chess.BISHOP) or board.is_capture(move):
+        return False
+    ranks = [chess.square_rank(s) if us else 7 - chess.square_rank(s) for s in (start, to)]
+    early = ranks[0] == 0 and len(board.piece_map()) >= 24
+    return max(ranks) <= 2 and not early and not board.is_attacked_by(not us, start)
+
+
 def rook_on_seventh(board: chess.Board, move: chess.Move) -> bool:
     """A rook reaches the seventh rank with the enemy king behind it or a pawn on that rank."""
     us = board.turn

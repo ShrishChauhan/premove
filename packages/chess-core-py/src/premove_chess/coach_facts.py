@@ -75,6 +75,7 @@ REASON_KINDS = (
     "stops",
     "tempo",
     "trade",
+    "avoids_trade",
     "unpins",
     "support",
     "support_piece",
@@ -91,8 +92,12 @@ REASON_KINDS = (
     "open_file",
     "half_open",
     "space",
+    "opens_file",
+    "regroups",
+    "doubles",
     "next",
     "cover",
+    "own_doubled",
 )
 """Fact kinds that say why a move helps. The claim check also counts `hanging`, `material`,
 `mate` and `theme` as reasons."""
