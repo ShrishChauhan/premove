@@ -5,7 +5,7 @@ study moves of new authors kept back for the test, authors who named the centre 
 often when either fired, and all 8 squares they named were the square of the push. With the
 engine's proof our own push was right on 108 of 110 unread moves. The mirror
 was right on 91 of 94 with a loose bound on what the push cost before. With `MAX_SPENT` it is held
-to a stricter bound and was checked again on 300 claims from real games. A knight that only covers a centre square had no link with what authors say.
+to a stricter bound, and was right on 298 of 300 claims from real games. A knight that only covers a centre square had no link with what authors say.
 """
 
 from collections.abc import Sequence
