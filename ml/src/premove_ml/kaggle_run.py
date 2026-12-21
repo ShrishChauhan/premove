@@ -38,6 +38,7 @@ from premove_ml import (
     eval_traces,
     human_optimal,
     maia_onnx,
+    plan_views,
     playout_audit,
     sibling_embeddings,
     slide_names,
@@ -76,6 +77,9 @@ SLIDES_DATASET = "premove-slide-windows-v2"
 
 PLAYOUT_DATASET = "premove-play-it-out-v1"
 """Private dataset with the c9 shape E slide starts from `playout_audit --build`."""
+
+PLANS_DATASET = "premove-plan-views-v1"
+"""Private dataset with the c20 pool rows from `plan_views --build`."""
 
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
@@ -248,6 +252,19 @@ JOBS = {
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
         apt=("stockfish",),
     ),
+    "plans": Job(
+        kernel="premove-plan-views",
+        module="premove_ml.plan_views",
+        out="plan-views",
+        fetch_glob=f"views-{plan_views.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=plan_views.log_manifest,
+        datasets=(PLANS_DATASET,),
+        inputs={"--rows": plan_views.ROWS_FILE},
+        args=("--engine", "/usr/games/stockfish"),
+        apt=("stockfish",),
+    ),
 }
 
 
@@ -348,12 +365,12 @@ def data(user: str, job: str = "theme") -> None:
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
     siblings job uploads `sibling_embeddings --build`. The concept job uploads
     `concept_rows --build`. The ebm job uploads the fetched `concept` rows. The slides job
-    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`.
+    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`. The
+    plans job uploads `plan_views --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings", "concept", "ebm", "slides", "playout"):
-        raise KaggleError(
-            "data works with --job theme, human, traces, siblings, concept, ebm, slides or playout."
-        )
+    jobs = ("theme", "human", "traces", "siblings", "concept", "ebm", "slides", "playout", "plans")
+    if job not in jobs:
+        raise KaggleError(f"data works with --job {', '.join(jobs)}.")
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -377,6 +394,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "playout":
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
         names = (playout_audit.STARTS_FILE,)
+    elif job == "plans":
+        slug, source = PLANS_DATASET, DATA_DIR / "plan-views" / "inputs-v1"
+        names = (plan_views.ROWS_FILE,)
     elif job == "siblings":
         slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v2"
         names = (sibling_embeddings.PUZZLES_FILE,)
