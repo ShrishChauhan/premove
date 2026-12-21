@@ -226,24 +226,14 @@ def _stops(
 
 
 def _centre_push(
-    board: chess.Board,
-    move: chess.Move,
-    san: str,
-    other: str,
-    oracles: Sequence[Oracle],
-    told: bool,
+    board: chess.Board, move: chess.Move, san: str, oracles: Sequence[Oracle]
 ) -> list[Item]:
-    """Our centre push made safe, or theirs stopped unless `told` already names a stopped move."""
     try:
-        found = centre_push(board, move, [_search(o, board.turn) for o in oracles])
+        push = centre_push(board, move, [_search(o, board.turn) for o in oracles])
     except _Unknown:
         return []
-    if found is None or (found.kind == "stops" and told):
+    if push is None:
         return []
-    push = found.push
-    if found.kind == "stops":
-        text = f"{san} stops {other}'s {push}, which would now lose material."
-        return [("stops", text, {"type": "purpose", "purpose": "stops", "wish": push})]
     text = f"{san} prepares {push}, which would have lost material before."
     return [("push", text, {"type": "purpose", "purpose": "prepares_push", "push": push})]
 
@@ -539,8 +529,7 @@ def positional_reasons(
     out += _guards(board, move, san, side, oracles)
     out += _pawn_support(board, move, san, side, other, oracles)
     out += _stops(board, move, san, other, oracles)
-    told = any(item[0] == "stops" for item in out)
-    out += _centre_push(board, move, san, other, oracles, told)
+    out += _centre_push(board, move, san, oracles)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
     out += _unpins(board, move, san, side)

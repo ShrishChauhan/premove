@@ -1,12 +1,12 @@
-"""A move that makes our centre pawn push safe, or makes theirs lose material (c21).
+"""A move that makes our own centre pawn push safe (c21).
 
 On study moves of new authors kept back for the test, authors who named the centre did so 5 times
 as often when the board part fired, and all 8 squares they named were the square of the push.
-A knight that only covers a contested centre square had no link with what authors say.
+A knight that only covers a contested centre square had no link with what authors say. The mirror
+rule, a move that stops their push, was wrong on 3 of 94 unread moves and is left out.
 """
 
 from collections.abc import Sequence
-from typing import Literal, NamedTuple
 
 import chess
 
@@ -14,13 +14,6 @@ from premove_chess.good_squares import CENTRE, EARLY_MEN
 from premove_chess.move_tags import INACCURACY_DROP
 from premove_chess.relations import win
 from premove_chess.stops import MIN_LOSS, Search, _pushed, _wins_there
-
-
-class CentrePush(NamedTuple):
-    """Our push in SAN that the move `prepares`, or the opponent's push that it `stops`."""
-
-    kind: Literal["prepares", "stops"]
-    push: str
 
 
 def _pushes(board: chess.Board, square: chess.Square) -> list[chess.Move]:
@@ -40,49 +33,26 @@ def _proves(search: Search, loses: chess.Board, works: chess.Board, push: chess.
     return lost >= MIN_LOSS and spent < INACCURACY_DROP and _wins_there(loses, push, answer)
 
 
-def _turned(
-    loses: chess.Board, works: chess.Board, squares: chess.SquareSet, searches: Sequence[Search]
-) -> str | None:
-    """A push in SAN to one of the squares that loses its pawn in one position but not the other."""
-    for square in squares:
-        for push in _pushes(loses, square):
-            if loses.is_capture(push) or push not in works.legal_moves:
-                continue
-            if _keeps(loses, push) or not _keeps(works, push):
-                continue
-            if all(_proves(search, loses, works, push) for search in searches):
-                return loses.san(push)
-    return None
-
-
-def centre_push(
-    board: chess.Board, move: chess.Move, searches: Sequence[Search]
-) -> CentrePush | None:
-    """The centre pawn push that `move` makes safe for us or costly for the opponent.
+def centre_push(board: chess.Board, move: chess.Move, searches: Sequence[Search]) -> str | None:
+    """Our centre pawn push in SAN that lost its pawn before `move` and is sound after it.
 
     Args:
         board: The position before the move.
-        move: A legal move of the side to move. Our own push is told before theirs.
+        move: A legal move of the side to move.
         searches: One search per engine depth, at least one, for the player who moves.
     """
     if not searches or board.is_check() or len(board.piece_map()) < EARLY_MEN:
         return None
-    after, passed = _pushed(board, move), _pushed(board, chess.Move.null())
-    if after.is_check() or after.is_game_over() or passed.is_game_over():
+    after = _pushed(board, move)
+    if after.is_check() or after.is_game_over() or win(after, move.to_square) > 0:
         return None
-    if win(after, move.to_square) > 0:
-        return None
-    ours = _turned(board, _pushed(after, chess.Move.null()), CENTRE, searches)
-    if ours:
-        return CentrePush("prepares", ours)
-
-    def theirs(search: Search) -> Search:
-        def run(position: chess.Board) -> tuple[float, Sequence[str]]:
-            chance, line = search(position)
-            return 100.0 - chance, line
-
-        return run
-
-    half = chess.BB_RANK_5 if board.turn == chess.WHITE else chess.BB_RANK_4
-    stops = _turned(after, passed, CENTRE & half, [theirs(s) for s in searches])
-    return CentrePush("stops", stops) if stops else None
+    ready = _pushed(after, chess.Move.null())
+    for square in CENTRE:
+        for push in _pushes(board, square):
+            if board.is_capture(push) or push not in ready.legal_moves:
+                continue
+            if _keeps(board, push) or not _keeps(ready, push):
+                continue
+            if all(_proves(search, board, ready, push) for search in searches):
+                return board.san(push)
+    return None
