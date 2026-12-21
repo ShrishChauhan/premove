@@ -68,7 +68,7 @@ def test_the_bishop_move_must_be_sound_before_and_lose_the_man_after() -> None:
     h3 = board.parse_san("h3")
     assert denied(board, h3, []) is None
     assert denied(board, h3, [bishop_engine(), bishop_engine(lost=2.0)]) is None
-    assert denied(board, h3, [bishop_engine(spent=8.0)]) is None
+    assert denied(board, h3, [bishop_engine(spent=3.0)]) is None
     assert denied(board, h3, [bishop_engine(answer="f3d4")]) is None
 
 

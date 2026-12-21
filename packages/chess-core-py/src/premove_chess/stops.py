@@ -9,7 +9,6 @@ from collections.abc import Callable, Sequence
 
 import chess
 
-from premove_chess.move_tags import INACCURACY_DROP
 from premove_chess.relations import win
 from premove_chess.trades import TRADE_VALUES
 
@@ -17,6 +16,10 @@ LINE_PLIES = 6
 MIN_LOSS = 10.0
 """Win chance points the stopped move must cost the opponent after our move, at every depth.
 At 5 points a deeper search disagreed on 2 of 57 unread moves, at 10 on none of 83."""
+
+MAX_SPENT = 2.5
+"""Win chance points a denied move may cost the opponent before our move. With 5, the bound of an
+inaccuracy, a deeper search disagreed on 9 of 110 unread moves."""
 
 Search = Callable[[chess.Board], tuple[float, Sequence[str]]]
 """Win chance, 0 to 100, of the player whose move we explain, and the best line in UCI."""
@@ -130,7 +133,7 @@ def denied(board: chess.Board, move: chess.Move, searches: Sequence[Search]) -> 
         spent = search(_pushed(passed, wanted))[0] - search(passed)[0]
         chance, answer = search(_pushed(after, wanted))
         lost = chance - search(after)[0]
-        return spent < INACCURACY_DROP and lost >= MIN_LOSS and _wins_there(after, wanted, answer)
+        return spent < MAX_SPENT and lost >= MIN_LOSS and _wins_there(after, wanted, answer)
 
     found = [w for w in _denied(board, move) if all(proves(s, w) for s in searches)]
     if not found:
