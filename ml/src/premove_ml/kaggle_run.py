@@ -6,7 +6,7 @@ the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity.
 runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
 `--job playout` plays the c9 shape E starts against Maia-2. `--job players` builds the
 per-game style table from the output of the two dump kernels. `--job types` runs the player
-types study on that table.
+types study on that table. `--job placing` scores the type classifier on it.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -41,6 +41,7 @@ from premove_ml import (
     human_optimal,
     maia_onnx,
     plan_views,
+    player_classifier,
     player_games,
     player_types,
     playout_audit,
@@ -291,6 +292,18 @@ JOBS = {
         workers=KAGGLE_WORKERS,
         limit_flag="--limit",
         log_manifest=player_types.log_manifest,
+        inputs={"--games": player_types.GAMES_FILE},
+        kernels=(PLAYERS_KERNEL,),
+    ),
+    "placing": Job(
+        kernel="premove-player-placing",
+        module="premove_ml.player_classifier",
+        out="player-types",
+        fetch_glob=f"placing-{player_classifier.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_classifier.log_manifest,
+        args=("--method", "archetypes", "--types", "5"),
         inputs={"--games": player_types.GAMES_FILE},
         kernels=(PLAYERS_KERNEL,),
     ),

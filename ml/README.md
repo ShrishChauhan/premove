@@ -262,6 +262,14 @@ uv run --package premove-ml python -m premove_ml.kaggle_run fetch --job plans
 3. The laptop's draft views used the product's engine build. Kaggle uses Debian's Stockfish, so compare pool runs with each other, not with the draft views.
 4. `fetch` places `views.jsonl` and the manifest under `ml/data/plan-views/` and logs the `plan-views` MLflow run.
 
+The player types study runs three jobs in order. Each job reads the output of the one before it on Kaggle, so nothing uploads from the laptop. Results: `model-cards/player-types.md`.
+
+```
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job players
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job types
+uv run --package premove-ml python -m premove_ml.kaggle_run push --job placing
+```
+
 ## Train the theme models
 
 ```
