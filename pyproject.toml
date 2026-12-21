@@ -60,6 +60,11 @@ ignore_missing_imports = true
 module = ["onnxruntime", "onnxruntime.*", "onnxmltools", "onnxmltools.*"]
 ignore_missing_imports = true
 
+# scikit-learn, scipy and joblib ship no type hints.
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*", "scipy", "scipy.*", "joblib"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["api/tests", "workers/tests"]
 
