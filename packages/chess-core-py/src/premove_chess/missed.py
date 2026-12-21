@@ -61,7 +61,7 @@ def missed_chance(
     board = chess.Board(fen)
     san, side = board.san(best), "white" if board.turn == chess.WHITE else "black"
     try:
-        found = facts(fen, best.uci(), oracle, deep=deep, tablebase=tablebase)
+        found = facts(fen, best.uci(), oracle, deep=deep, tablebase=tablebase, missed=False)
     except KeyError:
         return None
     if not any(f.kind == "quality" and " good move" in f.text for f in found):

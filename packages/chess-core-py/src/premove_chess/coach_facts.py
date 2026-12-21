@@ -689,6 +689,7 @@ def facts(
     deep: Oracle | None = None,
     tablebase: Tablebase | None = None,
     held: Sequence[str] | None = None,
+    missed: bool = True,
 ) -> list[Fact]:
     """The facts for one move.
 
@@ -704,6 +705,8 @@ def facts(
             fact states the result with best play instead of a win chance, and a `result`
             fact says when the move changes the result.
         held: Fact kinds never stated. Default `HELD_KINDS`. The calibration passes none.
+        missed: Name the better move after a mistake. The best move itself is checked with
+            False, so an engine that calls every move bad cannot recurse.
 
     Returns:
         Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
@@ -834,7 +837,7 @@ def facts(
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
     top_move = _shared(near.best_line[:1], far.best_line[:1])
-    if bad and top_move:
+    if missed and bad and top_move:
         from premove_chess.missed import missed_chance
 
         best_move = chess.Move.from_uci(top_move[0])
