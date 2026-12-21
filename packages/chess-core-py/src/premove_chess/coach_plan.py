@@ -35,6 +35,49 @@ SHARE = 0.8
 """Reasons are added until they hold this share of the largest stake."""
 PURPOSE_IMPACT = 2.0
 """A develop, castle, connect or battery fact: positional, so a small fixed stake."""
+PURPOSE_IMPACTS = {
+    "poison": 10.0,
+    "pinned_taker": 10.0,
+    "tempo": 3.0,
+    "stops": 2.9,
+    "develops": 2.5,
+    "centre": 2.45,
+    "push": 2.44,
+    "trades": 2.4,
+    "avoids_trade": 2.38,
+    "support": 2.37,
+    "support_piece": 2.36,
+    "castles": 2.35,
+    "unpins": 2.3,
+    "opens_file": 2.25,
+    "next": 2.2,
+    "regroups": 2.05,
+    "prepares_castling": 2.1,
+    "luft": 2.0,
+    "passer": 1.95,
+    "bishop_pair": 1.9,
+    "lever": 1.85,
+    "press": 1.82,
+    "diagonal": 1.81,
+    "open_file": 1.8,
+    "space": 1.79,
+    "half_open": 1.78,
+    "pushes_passer": 1.75,
+    "seventh": 1.74,
+    "outpost": 1.73,
+    "connects_rooks": 1.7,
+    "doubles": 1.65,
+    "cover": 1.6,
+    "own_doubled": 1.55,
+}
+"""The order of positional reasons (c16g): how often study authors name the idea when its
+detector fires, on draft accounts. A trained ranker did not beat this fixed order. The places
+of `poison`, `next`, `tempo`, `stops`, `unpins` and `luft` are choices, not measurements."""
+BATTERY_IMPACT = 1.5
+LOOSE_KINDS = ("attacks", "sole_defender", "overloaded")
+"""Relations that win nothing by themselves. Without a certificate (`Fact.because`) they count
+as a small positional reason (c16g): study authors named 4% of the attacks, and the full stake
+of the target pushed out trades, which they named 40% of the time."""
 CHECK_IMPACT = 5.0
 KING_PAWNS = 9.0
 """A king named as a target counts as a queen."""
@@ -48,6 +91,7 @@ _STAKE_FIELDS = {
     "attacks": ("target",),
     "blocks": ("target",),
     "hanging": ("square",),
+    "defends": ("target",),
 }
 _PAWNS = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
@@ -150,7 +194,12 @@ def impact(fact: Fact, after: chess.Board, probes: Mapping[str, float] | None = 
         return fact.impact
     fields = _STAKE_FIELDS.get(str(claim.get("type")))
     if fields is None:
-        return PURPOSE_IMPACT if claim else fact.impact
+        if claim.get("type") == "battery":
+            return BATTERY_IMPACT
+        fixed = PURPOSE_IMPACTS.get(str(claim.get("purpose")), PURPOSE_IMPACT)
+        return fixed if claim else fact.impact
+    if fact.kind in LOOSE_KINDS and not fact.because:
+        return PURPOSE_IMPACT
     names: list[str] = []
     for f in fields:
         value = claim.get(f)

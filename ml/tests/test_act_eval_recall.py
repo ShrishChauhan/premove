@@ -65,7 +65,9 @@ def test_fact_row_keeps_concepts_apart_and_marks_new_ones() -> None:
     assert got["san"] == "exd5"
     assert got["certified"][0] == "White plays exd5."
     assert {"text": "White passed pawn d5", "new": True} in got["concepts"]
-    assert not any("passed pawn" in text for text in got["certified"])
+    assert "White passed pawn d5" not in got["certified"]
+    # The coach states the passer itself, with its engine check (c16g).
+    assert "After exd5, White has a new passed pawn on d5." in got["certified"]
     assert "- a-0#0: Wins a pawn" in sheet([got])
 
 
