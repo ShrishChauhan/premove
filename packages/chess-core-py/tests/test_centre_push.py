@@ -1,8 +1,8 @@
-"""Tests for moves that make our centre pawn push safe."""
+"""Tests for moves that make our centre pawn push safe, or make theirs lose material."""
 
 import chess
 
-from premove_chess.centre_push import centre_push
+from premove_chess.centre_push import centre_push, stopped_push
 from premove_chess.stops import Search
 
 HOME = "rnbqkbnr/pp1ppppp/8/2p5/8/5N2/PPPPPPPP/RNBQKB1R"
@@ -74,3 +74,29 @@ def test_the_rule_is_silent_late_and_in_check() -> None:
     assert centre_push(late, late.parse_san("Nc3"), [engine(set())]) is None
     check = chess.Board("rnb1kbnr/pppp1ppp/8/8/7q/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 1")
     assert centre_push(check, check.parse_san("g3"), [engine(set())]) is None
+
+
+def their_push(spent: float = 0.0, lost: float = 20.0) -> Search:
+    """White's win chance when Black plays e5: `spent` for Black before Nf3, `lost` after it."""
+
+    def run(board: chess.Board) -> tuple[float, list[str]]:
+        if not board.piece_at(chess.E5):
+            return 50.0, []
+        return (50.0 + lost, ["f3e5"]) if board.piece_at(chess.F3) else (50.0 + spent, [])
+
+    return run
+
+
+def test_a_knight_move_stops_their_push() -> None:
+    board = chess.Board()
+    knight = board.parse_san("Nf3")
+    assert stopped_push(board, knight, [their_push(), their_push()]) == "e5"
+    assert stopped_push(board, knight, []) is None
+    assert stopped_push(board, board.parse_san("Nc3"), [their_push()]) is None
+
+
+def test_their_push_must_be_sound_before_and_costly_after() -> None:
+    board = chess.Board()
+    knight = board.parse_san("Nf3")
+    assert stopped_push(board, knight, [their_push(), their_push(spent=3.0)]) is None
+    assert stopped_push(board, knight, [their_push(), their_push(lost=5.0)]) is None

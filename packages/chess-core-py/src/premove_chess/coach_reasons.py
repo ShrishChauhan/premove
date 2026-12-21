@@ -9,7 +9,7 @@ from collections.abc import Callable, Sequence
 
 import chess
 
-from premove_chess.centre_push import centre_push
+from premove_chess.centre_push import centre_push, stopped_push
 from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
@@ -216,7 +216,11 @@ def _stops(
 ) -> list[Item]:
     try:
         searches = [_search(o, board.turn) for o in oracles]
-        wish = stopped(board, move, searches) or denied(board, move, searches)
+        wish = (
+            stopped(board, move, searches)
+            or denied(board, move, searches)
+            or stopped_push(board, move, searches)
+        )
     except _Unknown:
         return []
     if wish is None:

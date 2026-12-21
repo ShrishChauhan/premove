@@ -196,3 +196,10 @@ def test_a_move_prepares_a_centre_push_and_the_follow_up_is_not_repeated() -> No
     assert "Nc3 prepares e4, which would have lost material before." in told
     assert not [t for t in told if "follow up" in t]
     assert not [t for t in texts(E4_LOSES, "Nc3") if "prepares" in t]
+
+
+def test_a_move_stops_their_centre_push() -> None:
+    start = chess.STARTING_FEN
+    oracle = Level({after(start, "Nf3", "e5"): (Cp(300), ["f3e5"])})
+    told = [t for t in texts(start, "Nf3", oracle) if "stops" in t]
+    assert told == ["Nf3 stops Black's e5, which would now lose material."]
