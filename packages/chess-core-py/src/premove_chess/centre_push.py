@@ -1,9 +1,10 @@
 """A move that makes our own centre pawn push safe (c21).
 
-On study moves of new authors kept back for the test, authors who named the centre did so 5 times
-as often when the board part fired, and all 8 squares they named were the square of the push.
-A knight that only covers a contested centre square had no link with what authors say. The mirror
-rule, a move that stops their push, was wrong on 3 of 94 unread moves and is left out.
+The board part was tested together with its mirror, a move that stops the opponent's push. On
+study moves of new authors kept back for the test, authors who named the centre did so 5 times as
+often when either fired, and all 8 squares they named were the square of the push. With the
+engine's proof our own push was right on 108 of 110 unread moves. The mirror was wrong on 3 of 94
+and is left out. A knight that only covers a centre square had no link with what authors say.
 """
 
 from collections.abc import Sequence
