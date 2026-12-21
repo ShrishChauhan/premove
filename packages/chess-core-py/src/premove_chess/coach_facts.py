@@ -121,8 +121,9 @@ SOFT_REASONS = ("battery", "develops", "castling", "connects")
 HELD_KINDS: tuple[str, ...] = ("hanging",)
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
-Hanging: 80.0% (24 of 30) on eval positions (`ml/data/coach-eval/agreement-v4.json`). Prevents
-is free since it counts the lasting gain of the stopped move: 98.2% (108 of 110) on study moves.
+Hanging: 80.0% (24 of 30) on eval positions (`ml/data/coach-eval/agreement-v4.json`). Saves is
+free since the engine confirms the man was lost (`really_saved`). Prevents is free since it
+counts the lasting gain of the stopped move: 98.2% (108 of 110) on study moves.
 """
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
@@ -719,6 +720,7 @@ def facts(
     deep: Oracle | None = None,
     tablebase: Tablebase | None = None,
     held: Sequence[str] | None = None,
+    missed: bool = True,
 ) -> list[Fact]:
     """The facts for one move.
 
@@ -734,6 +736,8 @@ def facts(
             fact states the result with best play instead of a win chance, and a `result`
             fact says when the move changes the result.
         held: Fact kinds never stated. Default `HELD_KINDS`. The calibration passes none.
+        missed: Name the better move after a mistake. The best move itself is checked with
+            False, so an engine that calls every move bad cannot recurse.
 
     Returns:
         Facts in a fixed order, with ids F1, F2, ... Reasoning facts come after the hanging
@@ -866,7 +870,7 @@ def facts(
     from premove_chess.coach_reasons import positional_reasons
 
     top_move = _shared(near.best_line[:1], far.best_line[:1])
-    if bad and top_move:
+    if missed and bad and top_move:
         from premove_chess.missed import missed_chance
 
         same = {r[0] for r in (*reasons, *positional_reasons(board, move, san, oracles, False))}

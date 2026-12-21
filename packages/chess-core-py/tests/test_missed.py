@@ -54,3 +54,15 @@ def test_a_small_reason_does_not_explain_a_big_mistake() -> None:
     fen = "4k3/8/8/8/8/8/6PP/R5K1 w - - 0 1"
     found = facts(fen, "g1f1", Scripted(fen, "Re1+", "e8d7"))
     assert "missed" not in {f.kind for f in found}
+
+
+class Gloomy:
+    """Calls the start good for White and every later position lost."""
+
+    def analyse(self, fen: str) -> Analysis:
+        return (Cp(600), ["d5c7"]) if fen == FORK else (Cp(-400), [])
+
+
+def test_an_engine_that_calls_every_move_bad_does_not_recurse() -> None:
+    found = facts(FORK, "d5b4", Gloomy())
+    assert not [f for f in found if f.kind == "missed"]
