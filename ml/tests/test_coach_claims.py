@@ -194,8 +194,9 @@ def test_every_claim_type_has_a_true_and_a_false_case() -> None:
 
     for kind in CLAIM_TYPES:
         # result needs a tablebase (test_result_claims). refutes needs a forbid probe
-        # (test_refutation_holds_when_the_reply_matters).
-        if kind in ("other", "result", "refutes"):
+        # (test_refutation_holds_when_the_reply_matters). missed needs a bad move
+        # (test_a_missed_chance_is_checked_on_the_better_move).
+        if kind in ("other", "result", "refutes", "missed"):
             continue
         verdicts = {v for _, k, _, v in CASES if k == kind}
         assert {"correct", "incorrect"} <= verdicts, kind
@@ -387,3 +388,34 @@ def test_guard_keeps_san_pieces_and_trims_square_lists() -> None:
     assert out[1].fields == {"square": "d6", "targets": ["e8", "c8"]}
     stray = Claim(1, "fork", {"square": "d6", "targets": ["e8"]})
     assert guard_claims([stray], sentences)[0].fields == {}
+
+
+def test_a_missed_chance_is_checked_on_the_better_move() -> None:
+    fen = "q3k3/8/8/3N4/8/8/8/4K3 w - - 0 1"
+    board = chess.Board(fen)
+    board.push_san("Nc7+")
+
+    class Oracle:
+        def analyse(self, position: str) -> Any:
+            if position == fen:
+                return Cp(600), ["d5c7"]
+            return (Cp(600), ["e8d7"]) if position == board.fen() else (Cp(0), [])
+
+    fork = {"type": "fork", "square": "c7", "targets": ["a8", "e8"], "when": "after"}
+    claim = Claim(1, "missed", {"move": "d5c7", "claim": fork})
+    assert verify(claim, fen, "d5b4", Oracle()) == "correct"
+    assert verify(claim, fen, "d5c7", Oracle()) == "incorrect"
+    wrong = Claim(1, "missed", {"move": "d5b4", "claim": fork})
+    assert verify(wrong, fen, "d5b4", Oracle()) == "incorrect"
+
+
+def test_a_prepared_push_must_have_cost_material_before() -> None:
+    fen = "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
+    lost = {after(fen, "e2e4"): (Cp(-300), ["f6e4"]), after(fen, "e2e4", "f6e4"): (Cp(-300), [])}
+    claim = Claim(1, "purpose", {"purpose": "prepares_push", "push": "e4"})
+    assert verify(claim, fen, "b1c3", Rows(lost)) == "correct"
+    assert verify(claim, fen, "b1c3", Rows({})) == "incorrect"
+    risky = {**lost, after(fen, "b1c3", "0000", "e2e4"): (Cp(-300), ["f6e4"])}
+    assert verify(claim, fen, "b1c3", Rows(risky)) == "incorrect"
+    unknown = Claim(1, "purpose", {"purpose": "prepares_push", "push": "e5"})
+    assert verify(unknown, fen, "b1c3", Rows(lost)) == "incorrect"
