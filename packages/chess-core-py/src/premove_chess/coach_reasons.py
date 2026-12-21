@@ -29,7 +29,7 @@ from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
 from premove_chess.pawn_support import opened_diagonals, pressed_pawns, supported_pawns
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
-from premove_chess.stops import stopped
+from premove_chess.stops import denied, stopped
 from premove_chess.trades import TRADE_VALUES, Trade, pair_change, trades
 
 NEW_KINDS = (
@@ -215,7 +215,8 @@ def _stops(
     board: chess.Board, move: chess.Move, san: str, other: str, oracles: Sequence[Oracle]
 ) -> list[Item]:
     try:
-        wish = stopped(board, move, [_search(o, board.turn) for o in oracles])
+        searches = [_search(o, board.turn) for o in oracles]
+        wish = stopped(board, move, searches) or denied(board, move, searches)
     except _Unknown:
         return []
     if wish is None:
