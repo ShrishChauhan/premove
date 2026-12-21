@@ -46,3 +46,8 @@ def test_a_pinned_pawn_cannot_take_back() -> None:
     assert inflicts_doubled(board, board.parse_san("Bxc6")) == [chess.C7, chess.C6]
     pinned = chess.Board("3k4/2pp4/2n5/B7/B7/8/8/3RK3 w - - 0 1")
     assert inflicts_doubled(pinned, pinned.parse_san("Bxc6")) == []
+
+
+def test_a_pawn_that_promotes_on_the_square_doubles_nothing() -> None:
+    board = chess.Board("8/1p3pkp/8/8/8/8/p5K1/1n3R2 w - - 0 1")
+    assert inflicts_doubled(board, board.parse_san("Rxb1")) == []

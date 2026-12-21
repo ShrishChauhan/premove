@@ -25,6 +25,8 @@ def accepts_doubled(board: chess.Board, move: chess.Move) -> list[chess.Square]:
     us = board.turn
     if board.piece_type_at(move.from_square) != chess.PAWN or not board.is_capture(move):
         return []
+    if move.promotion:
+        return []
     standing = _on_file(board, us, move.to_square)
     if len(standing) != 1:
         return []
