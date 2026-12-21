@@ -8,6 +8,14 @@ times out of 37 for a guard and 38 out of 42 for an attacker.
 
 import chess
 
+_VALUE = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+    chess.KING: 99,
+}
 NEW_SQUARES = 3
 """A diagonal counts as open when the piece on it gains this many squares."""
 
@@ -42,6 +50,33 @@ def supported_pawns(board: chess.Board, move: chess.Move) -> list[chess.Square]:
         if square != move.to_square
         and len(board.attackers(not us, square)) >= max(1, len(board.attackers(us, square)))
     ]
+
+
+def supported_pieces(board: chess.Board, move: chess.Move) -> list[chess.Square]:
+    """Own pieces that a quiet move newly guards, when they needed it (c22).
+
+    A piece needs a guard when at least as many enemy men attacked it as own men guarded it. An
+    attacker worth less than the piece takes it anyway, so a guard does not help there. On 408
+    study authors the rule fired 7.2 times as often when the author named a defended piece (99%
+    range 3.8 to 10.0). The new authors alone gave 8 hits, too few to settle it.
+    """
+    us = board.turn
+    if board.is_capture(move) or board.is_castling(move):
+        return []
+    after = _after(board, move)
+    if after.is_pinned(us, move.to_square):
+        return []
+    out = []
+    for square in after.attacks(move.to_square) & ~board.attacks(move.from_square):
+        kind = after.piece_type_at(square)
+        if after.color_at(square) != us or kind in (None, chess.PAWN, chess.KING):
+            continue
+        enemies = board.attackers(not us, square)
+        cheapest = min((_VALUE[board.piece_type_at(s) or chess.KING] for s in enemies), default=0)
+        needed = len(enemies) >= max(1, len(board.attackers(us, square)))
+        if needed and cheapest >= _VALUE[kind]:
+            out.append(square)
+    return out
 
 
 def pressed_pawns(board: chess.Board, move: chess.Move) -> list[chess.Square]:

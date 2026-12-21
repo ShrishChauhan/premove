@@ -2,7 +2,12 @@
 
 import chess
 
-from premove_chess.pawn_support import opened_diagonals, pressed_pawns, supported_pawns
+from premove_chess.pawn_support import (
+    opened_diagonals,
+    pressed_pawns,
+    supported_pawns,
+    supported_pieces,
+)
 
 
 def names(squares: list[chess.Square]) -> list[str]:
@@ -58,3 +63,19 @@ def test_a_rank_or_file_is_not_a_diagonal() -> None:
     assert opened_diagonals(board, board.parse_san("a4")) == []
     board = chess.Board("4k3/8/8/8/8/8/N7/Q3K3 w - - 0 1")
     assert opened_diagonals(board, board.parse_san("Nc3")) == []
+
+
+def test_a_piece_attacked_as_often_as_guarded_is_supported() -> None:
+    board = chess.Board("4k3/8/8/8/1b6/2N5/8/R3K3 w - - 0 1")
+    assert names(supported_pieces(board, board.parse_san("Ra3"))) == ["c3"]
+    assert supported_pieces(board, board.parse_san("Ra2")) == []
+
+
+def test_a_guard_does_not_help_against_a_cheaper_attacker() -> None:
+    board = chess.Board("4k3/8/8/8/1b6/2R5/8/R3K3 w - - 0 1")
+    assert supported_pieces(board, board.parse_san("Ra3")) == []
+
+
+def test_a_piece_nobody_attacks_needs_no_support() -> None:
+    board = chess.Board("4k3/8/8/8/8/2N5/8/R3K3 w - - 0 1")
+    assert supported_pieces(board, board.parse_san("Ra3")) == []
