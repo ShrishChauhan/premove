@@ -109,7 +109,6 @@ PURPOSES = (
     "support",
     "press",
     "diagonal",
-    "king_side",
     "cover",
 )
 """Purposes code can check. Any other purpose is unverifiable."""
@@ -489,10 +488,6 @@ def _check_positional(
     if purpose == "unpins":
         target = _square(f.get("target"))
         return _verdict(_held(board, us, target) and not _held(after, us, target))
-    if purpose == "king_side":
-        files = chess.square_file(to) - chess.square_file(move.from_square)
-        outward = files < 0 if chess.square_file(to) < 4 else files > 0
-        return _verdict(after.king(us) == to and outward and not board.is_castling(move))
     if purpose == "cover":
         squares, home = [_square(s) for s in f["squares"]], after.king(us)
         guard = [

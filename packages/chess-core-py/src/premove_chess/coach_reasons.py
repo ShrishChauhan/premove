@@ -22,7 +22,7 @@ from premove_chess.good_squares import (
     stands,
 )
 from premove_chess.guards import guarded, proven
-from premove_chess.king_cover import king_to_side, loosens_cover
+from premove_chess.king_cover import loosens_cover
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
@@ -54,7 +54,6 @@ NEW_KINDS = (
     "open_file",
     "half_open",
     "space",
-    "king_side",
     "next",
     "cover",
 )
@@ -422,19 +421,6 @@ def _luft(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Ite
     return [("luft", text, {"type": "purpose", "purpose": "luft", "square": out})]
 
 
-def _king_side(board: chess.Board, move: chess.Move, san: str, side: str) -> list[Item]:
-    """The king goes further from the centre on its first two ranks while a queen can hunt it."""
-    us, to = board.turn, move.to_square
-    if not king_to_side(board, move) or not board.pieces(chess.QUEEN, not us):
-        return []
-    far = [abs(2 * chess.square_file(s) - 7) for s in (move.from_square, to)]
-    rank = chess.square_rank(to) if us else 7 - chess.square_rank(to)
-    if far[1] <= far[0] or rank > 1:
-        return []
-    text = f"{san} moves {side}'s king further away from the centre."
-    return [("king_side", text, {"type": "purpose", "purpose": "king_side"})]
-
-
 def _pawn_guards(board: chess.Board, color: chess.Color) -> chess.SquareSet:
     out = chess.SquareSet()
     for pawn in board.pieces(chess.PAWN, color):
@@ -543,7 +529,6 @@ def positional_reasons(
     out += _pair(board, move, san, side, other)
     out += _open_file(board, move, san, side)
     out += _squares(board, move, san, side, other, oracles)
-    out += _king_side(board, move, san, side)
     if not any(item[0] == "tempo" for item in out):  # The follow-up takes a man that will move.
         pushes = [item[2].get("push") for item in out if len(item) == 3 and item[0] == "push"]
         follow = _next(board, move, san, side, oracles)

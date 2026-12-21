@@ -61,7 +61,6 @@ PURPOSE_IMPACTS = {
     "pushes_passer": 1.75,
     "seventh": 1.74,
     "outpost": 1.73,
-    "king_side": 1.72,
     "connects_rooks": 1.7,
     "cover": 1.6,
 }

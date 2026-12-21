@@ -90,7 +90,6 @@ REASON_KINDS = (
     "open_file",
     "half_open",
     "space",
-    "king_side",
     "next",
     "cover",
 )
