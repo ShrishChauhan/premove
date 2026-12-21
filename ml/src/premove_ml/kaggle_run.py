@@ -4,7 +4,8 @@ Run from the repo root. `--job theme` (the default) runs the theme feature job. 
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
 the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
 runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
-`--job playout` plays the c9 shape E starts against Maia-2.
+`--job playout` plays the c9 shape E starts against Maia-2. `--job players` builds the
+per-game style table from the output of the two dump kernels.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -39,6 +40,7 @@ from premove_ml import (
     human_optimal,
     maia_onnx,
     plan_views,
+    player_games,
     playout_audit,
     sibling_embeddings,
     slide_names,
@@ -116,6 +118,8 @@ class Job:
     """Packages pip installs with --no-deps and --ignore-requires-python."""
     apt: tuple[str, ...] = ()
     """Debian packages the kernel installs."""
+    kernels: tuple[str, ...] = ()
+    """Kernels whose output is attached under /kaggle/input."""
 
 
 JOBS = {
@@ -265,6 +269,17 @@ JOBS = {
         args=("--engine", "/usr/games/stockfish"),
         apt=("stockfish",),
     ),
+    "players": Job(
+        kernel="premove-player-games",
+        module="premove_ml.player_games",
+        out="players",
+        fetch_glob=f"player-games-{player_games.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_games.log_manifest,
+        args=("--dumps", "/kaggle/input", "--memory", "5GB"),
+        kernels=(DUMP_KERNEL, f"{DUMP_KERNEL}-2026-11"),
+    ),
 }
 
 
@@ -326,7 +341,7 @@ def kernel_metadata(user: str, job: str = "theme", month: str | None = None) -> 
         "enable_internet": True,
         "dataset_sources": [f"{user}/{d}" for d in (CODE_DATASET, *spec.datasets)],
         "competition_sources": [],
-        "kernel_sources": [],
+        "kernel_sources": [f"{user}/{k}" for k in spec.kernels],
         "model_sources": [],
     }
 
