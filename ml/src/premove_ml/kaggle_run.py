@@ -4,7 +4,9 @@ Run from the repo root. `--job theme` (the default) runs the theme feature job. 
 runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job traces` runs
 the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
 runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
-`--job playout` plays the c9 shape E starts against Maia-2.
+`--job playout` plays the c9 shape E starts against Maia-2. `--job players` builds the
+per-game style table from the output of the two dump kernels. `--job types` runs the player
+types study on that table. `--job placing` scores the type classifier on it.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -38,6 +40,10 @@ from premove_ml import (
     eval_traces,
     human_optimal,
     maia_onnx,
+    plan_views,
+    player_classifier,
+    player_games,
+    player_types,
     playout_audit,
     sibling_embeddings,
     slide_names,
@@ -77,9 +83,13 @@ SLIDES_DATASET = "premove-slide-windows-v2"
 PLAYOUT_DATASET = "premove-play-it-out-v1"
 """Private dataset with the c9 shape E slide starts from `playout_audit --build`."""
 
+PLANS_DATASET = "premove-plan-views-v1"
+"""Private dataset with the c20 pool rows from `plan_views --build`."""
+
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
 DUMP_MONTH = "2026-10"
+PLAYERS_KERNEL = "premove-player-games"
 DUMP_STOP_AFTER_S = 39_600
 """11 hours. The job stops cleanly before Kaggle's 12 hour limit, so Kaggle keeps the output."""
 
@@ -112,6 +122,8 @@ class Job:
     """Packages pip installs with --no-deps and --ignore-requires-python."""
     apt: tuple[str, ...] = ()
     """Debian packages the kernel installs."""
+    kernels: tuple[str, ...] = ()
+    """Kernels whose output is attached under /kaggle/input."""
 
 
 JOBS = {
@@ -248,6 +260,53 @@ JOBS = {
         requirements=("einops", "gdown", "pyyaml", "pyzstd", "pandas", "tqdm"),
         apt=("stockfish",),
     ),
+    "plans": Job(
+        kernel="premove-plan-views",
+        module="premove_ml.plan_views",
+        out="plan-views",
+        fetch_glob=f"views-{plan_views.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=plan_views.log_manifest,
+        datasets=(PLANS_DATASET,),
+        inputs={"--rows": plan_views.ROWS_FILE},
+        args=("--engine", "/usr/games/stockfish"),
+        apt=("stockfish",),
+    ),
+    "players": Job(
+        kernel=PLAYERS_KERNEL,
+        module="premove_ml.player_games",
+        out="players",
+        fetch_glob=f"player-games-{player_games.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_games.log_manifest,
+        args=("--dumps", "/kaggle/input", "--memory", "5GB"),
+        kernels=(DUMP_KERNEL, f"{DUMP_KERNEL}-2026-11"),
+    ),
+    "types": Job(
+        kernel="premove-player-types",
+        module="premove_ml.player_types",
+        out="player-types",
+        fetch_glob=f"discover-{player_types.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_types.log_manifest,
+        inputs={"--games": player_types.GAMES_FILE},
+        kernels=(PLAYERS_KERNEL,),
+    ),
+    "placing": Job(
+        kernel="premove-player-placing",
+        module="premove_ml.player_classifier",
+        out="player-types",
+        fetch_glob=f"placing-{player_classifier.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_classifier.log_manifest,
+        args=("--method", "archetypes", "--types", "5"),
+        inputs={"--games": player_types.GAMES_FILE},
+        kernels=(PLAYERS_KERNEL,),
+    ),
 }
 
 
@@ -309,7 +368,7 @@ def kernel_metadata(user: str, job: str = "theme", month: str | None = None) -> 
         "enable_internet": True,
         "dataset_sources": [f"{user}/{d}" for d in (CODE_DATASET, *spec.datasets)],
         "competition_sources": [],
-        "kernel_sources": [],
+        "kernel_sources": [f"{user}/{k}" for k in spec.kernels],
         "model_sources": [],
     }
 
@@ -348,12 +407,12 @@ def data(user: str, job: str = "theme") -> None:
     three files from `human_optimal --build`. The traces job uploads `eval_traces --build`. The
     siblings job uploads `sibling_embeddings --build`. The concept job uploads
     `concept_rows --build`. The ebm job uploads the fetched `concept` rows. The slides job
-    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`.
+    uploads the `slide_model` windows. The playout job uploads `playout_audit --build`. The
+    plans job uploads `plan_views --build`.
     """
-    if job not in ("theme", "human", "traces", "siblings", "concept", "ebm", "slides", "playout"):
-        raise KaggleError(
-            "data works with --job theme, human, traces, siblings, concept, ebm, slides or playout."
-        )
+    jobs = ("theme", "human", "traces", "siblings", "concept", "ebm", "slides", "playout", "plans")
+    if job not in jobs:
+        raise KaggleError(f"data works with --job {', '.join(jobs)}.")
     _check_cli()
     names: tuple[str, ...]
     if job == "theme":
@@ -377,6 +436,9 @@ def data(user: str, job: str = "theme") -> None:
     elif job == "playout":
         slug, source = PLAYOUT_DATASET, DATA_DIR / "playout" / "inputs-v1"
         names = (playout_audit.STARTS_FILE,)
+    elif job == "plans":
+        slug, source = PLANS_DATASET, DATA_DIR / "plan-views" / "inputs-v1"
+        names = (plan_views.ROWS_FILE,)
     elif job == "siblings":
         slug, source = SIBLINGS_DATASET, DATA_DIR / "siblings" / "inputs-v2"
         names = (sibling_embeddings.PUZZLES_FILE,)

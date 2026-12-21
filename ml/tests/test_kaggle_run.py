@@ -553,3 +553,48 @@ def test_data_playout_stages_the_starts(data: Path, setup: Callable[..., FakeShe
     assert main(["data", "--job", "playout", "--user", USER]) == 0
     folder = data / "kaggle" / "premove-play-it-out-v1"
     assert sorted(p.name for p in folder.iterdir()) == ["c9e-starts.json", "dataset-metadata.json"]
+
+
+# The plan views job (c20)
+
+
+def test_push_plans_runs_stockfish_on_four_cores(
+    data: Path, setup: Callable[..., FakeShell]
+) -> None:
+    setup()
+    assert main(["push", "--job", "plans", "--user", USER, "--limit", "20"]) == 0
+    job = json.loads((data / "kaggle" / "code" / "job.json").read_text("utf-8"))
+    assert job["module"] == "premove_ml.plan_views"
+    assert job["inputs"] == {"--rows": "c20-pool-steps.jsonl"}
+    assert job["workers"] == 4
+    assert job["apt"] == ["stockfish"]
+    assert job["args"] == ["--engine", "/usr/games/stockfish", "--limit", "20"]
+    meta = kernel_metadata(USER, "plans")
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}", f"{USER}/premove-plan-views-v1"]
+
+
+def test_data_plans_stages_the_pool_rows(data: Path, setup: Callable[..., FakeShell]) -> None:
+    setup()
+    inputs = data / "plan-views" / "inputs-v1"
+    inputs.mkdir(parents=True)
+    (inputs / "c20-pool-steps.jsonl").write_text("")
+    assert main(["data", "--job", "plans", "--user", USER]) == 0
+    folder = data / "kaggle" / "premove-plan-views-v1"
+    names = sorted(p.name for p in folder.iterdir())
+    assert names == ["c20-pool-steps.jsonl", "dataset-metadata.json"]
+
+
+def test_push_players_attaches_both_dump_kernels() -> None:
+    meta = kernel_metadata(USER, "players")
+    assert meta["kernel_sources"] == [
+        f"{USER}/premove-dump-extract",
+        f"{USER}/premove-dump-extract-2026-11",
+    ]
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}"]
+    assert kernel_metadata(USER)["kernel_sources"] == []
+
+
+def test_player_types_jobs_read_the_player_games_kernel() -> None:
+    for job in ("types", "placing"):
+        assert kernel_metadata(USER, job)["kernel_sources"] == [f"{USER}/premove-player-games"]
+        assert kaggle_run.JOBS[job].inputs == {"--games": "player-games.parquet"}
