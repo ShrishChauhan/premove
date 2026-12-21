@@ -82,7 +82,11 @@ def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) 
             ["Na3 offers to trade White's knight for Black's bishop."],
         ),
         # The d5 pawn now shields the rook on f7 instead of the king.
-        ("r2q1rk1/1bp1n1pp/1p6/1Q1p4/p2P4/P5P1/BPPN3P/2KRR3 b - - 0 19", "Rf7", []),
+        (
+            "r2q1rk1/1bp1n1pp/1p6/1Q1p4/p2P4/P5P1/BPPN3P/2KRR3 b - - 0 19",
+            "Rf7",
+            ["Rf7 defends Black's knight on e7."],
+        ),
     ],
 )
 def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:
@@ -92,13 +96,18 @@ def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:
 GUARD = "3rk3/8/8/8/3N4/8/2P5/6K1 w - - 0 1"
 
 
-def test_a_guard_needs_the_engine_to_confirm_it() -> None:
+def test_the_engine_decides_between_a_proven_guard_and_plain_support() -> None:
     board = chess.Board(GUARD)
     board.push(chess.Move.null())
     board.push_san("Rxd4")
     confirmed = Level({board.fen(): (Cp(-500), [])})
-    assert texts(GUARD, "c3", confirmed) == ["c3 defends White's knight on d4."]
-    assert texts(GUARD, "c3") == []
+    told = "c3 defends White's knight on d4."
+    board = chess.Board(GUARD)
+    move = board.parse_san("c3")
+    proven = positional_reasons(board, move, "c3", [confirmed], False)
+    assert [item[:2] for item in proven] == [("guards", told)]
+    plain = positional_reasons(board, move, "c3", [Level()], False)
+    assert [item[:2] for item in plain] == [("support_piece", told)]
 
 
 def test_the_follow_up_is_stated_beside_other_reasons() -> None:
@@ -197,3 +206,12 @@ def test_a_move_stops_their_centre_push() -> None:
     oracle = Level({after(start, "Nf3", "e5"): (Cp(300), ["f3e5"])})
     told = [t for t in texts(start, "Nf3", oracle) if "stops" in t]
     assert told == ["Nf3 stops Black's e5, which would now lose material."]
+
+
+def test_a_needed_guard_of_a_piece_is_stated() -> None:
+    fen = "4k3/8/8/8/1b6/2N5/8/R3K3 w - - 0 1"
+    assert "Rc1 defends White's knight on c3." in texts(fen, "Rc1")
+    board = chess.Board(fen)
+    board.push_san("Rc1")
+    taken = Level({board.fen(): (Cp(0), ["b4c1"])})
+    assert "Rc1 defends White's knight on c3." not in texts(fen, "Rc1", taken)

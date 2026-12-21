@@ -45,6 +45,7 @@ PURPOSE_IMPACTS = {
     "push": 2.44,
     "trades": 2.4,
     "support": 2.37,
+    "support_piece": 2.36,
     "castles": 2.35,
     "unpins": 2.3,
     "next": 2.2,

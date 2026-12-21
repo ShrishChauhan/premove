@@ -26,7 +26,12 @@ from premove_chess.king_cover import loosens_cover
 from premove_chess.next_idea import Search, next_idea
 from premove_chess.next_purpose import clause, next_purpose
 from premove_chess.pawn_ideas import advances_passer, contacts, new_passers
-from premove_chess.pawn_support import opened_diagonals, pressed_pawns, supported_pawns
+from premove_chess.pawn_support import (
+    opened_diagonals,
+    pressed_pawns,
+    supported_pawns,
+    supported_pieces,
+)
 from premove_chess.poison import pinned_taker, poisoned
 from premove_chess.relations import pins, win
 from premove_chess.stops import denied, stopped
@@ -41,6 +46,7 @@ NEW_KINDS = (
     "trade",
     "unpins",
     "support",
+    "support_piece",
     "centre",
     "push",
     "passer",
@@ -115,13 +121,18 @@ def _pawn_support(
     other: str,
     oracles: Sequence[Oracle],
 ) -> list[Item]:
-    """A needed guard, a new attacker of a weak pawn and an opened diagonal.
+    """A needed guard of a pawn or piece, a new attacker of a weak pawn, an opened diagonal.
 
     The moved man must not be taken in the first plies of any line.
     """
     found = [
         ("support", f"{san} defends {side}'s pawn on {chess.square_name(s)}.", s)
         for s in supported_pawns(board, move)
+        if not _proven(board, move, s, oracles)
+    ]
+    found += [
+        ("support_piece", f"{san} defends {side}'s {_on(board, s)}.", s)
+        for s in supported_pieces(board, move)
         if not _proven(board, move, s, oracles)
     ]
     found += [

@@ -107,6 +107,7 @@ PURPOSES = (
     "centre",
     "prepares_push",
     "support",
+    "support_piece",
     "press",
     "diagonal",
     "cover",
@@ -452,7 +453,19 @@ def _pawn_work(
         )
         gained = len(after.attacks(target) & lines) - len(board.attacks(target) & lines)
         return gained >= 2
-    if man.piece_type != chess.PAWN or target not in after.attacks(to):
+    if target not in after.attacks(to):
+        return False
+    if purpose == "support_piece":
+        worth = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+        price = worth.get(man.piece_type, 0)
+        hits = [
+            worth.get(p.piece_type, 99)
+            for s, p in board.piece_map().items()
+            if p.color != us and target in board.attacks(s)
+        ]
+        needed = bool(hits) and len(hits) >= bears(board, us) and min(hits) >= price
+        return man.color == us and price > 1 and needed and bears(after, us) > 0
+    if man.piece_type != chess.PAWN:
         return False
     if purpose == "support":
         needed = bears(board, not us) >= bears(board, us) and bears(board, not us) > 0
@@ -510,7 +523,7 @@ def _check_positional(
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
         return _verdict(_good_square(purpose, board, after, move) and not taken)
-    if purpose in ("support", "press", "diagonal"):
+    if purpose in ("support", "support_piece", "press", "diagonal"):
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to
         return _verdict(_pawn_work(purpose, board, after, move, _square(f["target"])) and not taken)

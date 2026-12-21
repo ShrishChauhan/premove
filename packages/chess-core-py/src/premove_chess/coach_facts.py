@@ -77,6 +77,7 @@ REASON_KINDS = (
     "trade",
     "unpins",
     "support",
+    "support_piece",
     "centre",
     "push",
     "passer",
