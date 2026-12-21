@@ -538,12 +538,13 @@ def _opens_file(
     """The same file opens for an own rook in the line of every depth."""
     after = _pushed(board, move)
     known = [_known(o, after.fen()) for o in oracles]
-    rooks = [file_opened_for_rook(board, move, k[1]) if k else None for k in known]
-    files = {None if s is None else chess.square_file(s) for s in rooks}
-    if len(files) != 1 or None in files:
+    found = {file_opened_for_rook(board, move, k[1]) if k else None for k in known}
+    if len(found) != 1 or (opened := found.pop()) is None:
         return []
-    file = chess.FILE_NAMES[next(f for f in files if f is not None)]
+    file, now = chess.FILE_NAMES[opened[0]], opened[1]
     text = f"After {san}, the {file}-file can open for {side}'s rook."
+    if now:
+        text = f"{san} opens the {file}-file for {side}'s rook."
     return [("opens_file", text, {"type": "purpose", "purpose": "opens_file", "file": file})]
 
 

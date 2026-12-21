@@ -512,14 +512,14 @@ def _check_reopened(
                     return "correct"
         return "incorrect"
     _, line = evaluate(oracle, after.fen())
-    end = after.copy(stack=False)
-    for uci in line[:FILE_LINE_PLIES]:
-        end.push_uci(uci)
-    column = chess.BB_FILES[file]
-    open_now = not end.pieces(chess.PAWN, us) & column and bool(
-        board.pieces(chess.PAWN, us) & column
-    )
-    return _verdict(open_now and bool(end.pieces(chess.ROOK, us) & column))
+    end, column = after.copy(stack=False), chess.BB_FILES[file]
+    seen = bool(board.pieces(chess.PAWN, us) & column)
+    for uci in [None, *line[:FILE_LINE_PLIES]]:
+        if uci is not None:
+            end.push_uci(uci)
+        if not end.pieces(chess.PAWN, us) & column and end.pieces(chess.ROOK, us) & column:
+            return _verdict(seen)
+    return "incorrect"
 
 
 def _check_positional(
