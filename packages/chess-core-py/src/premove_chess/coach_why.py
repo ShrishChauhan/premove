@@ -32,6 +32,7 @@ from premove_chess.coach_facts import (
     Item,
     Oracle,
     evaluate,
+    lasting_gain,
     material_gain,
 )
 from premove_chess.win_chance import win_chance
@@ -84,6 +85,29 @@ def _wins(oracle: Oracle, board: chess.Board, move: chess.Move) -> bool | None:
     return material_gain(board.fen(), [move.uci(), *reply[:LINE_PLIES]]) > 0
 
 
+def _settled_gain(oracle: Oracle, board: chess.Board, move: chess.Move) -> int | None:
+    """What `move` wins once the trades are over. None when unknown or when it does not last."""
+    nxt = board.copy(stack=False)
+    nxt.push(move)
+    found = _known(oracle, nxt.fen())
+    if found is None:
+        return None
+    if isinstance(found[0], Mate):
+        return 0 if _wins(oracle, board, move) is False else 100
+    return lasting_gain(board.fen(), [move.uci(), *found[1]])
+
+
+def _ends(oracle: Oracle, passed: chess.Board, after: chess.Board, threat: chess.Move) -> bool:
+    """The threat wins lasting material with a free turn, and nothing after the move."""
+    before = _settled_gain(oracle, passed, threat)
+    if before is None or before <= 0:
+        return False
+    if threat not in after.legal_moves:
+        return True
+    later = _settled_gain(oracle, after, threat)
+    return later is not None and later <= 0 and _wins(oracle, after, threat) is False
+
+
 def _threat(oracles: Sequence[Oracle], board: chess.Board) -> tuple[chess.Move, float] | None:
     """The threat of the side not to move: its best move with a free turn, at every depth."""
     if board.is_check():
@@ -129,6 +153,33 @@ def _refutation(after: chess.Board, oracles: Sequence[Oracle]) -> tuple[chess.Mo
     return replies.pop(), min(gains)
 
 
+def _falls(oracle: Oracle, board: chess.Board, square: chess.Square) -> bool | None:
+    """Whether the side to move wins material by a capture on the square. None when unknown."""
+    answers = [_wins(oracle, board, m) for m in board.legal_moves if m.to_square == square]
+    if True in answers:
+        return True
+    return None if None in answers else False
+
+
+def really_saved(
+    board: chess.Board, move: chess.Move, square: chess.Square, oracles: Sequence[Oracle]
+) -> bool:
+    """The engine confirms at every depth that the man was lost before and is safe after.
+
+    The exchange count alone was wrong on 4 of 72 study moves: the man only looked lost. In check
+    no man can be taken next, so nothing is saved.
+    """
+    if board.is_check() or not oracles:
+        return False
+    passed, after = board.copy(stack=False), board.copy(stack=False)
+    passed.push(chess.Move.null())
+    after.push(move)
+    now = move.to_square if square == move.from_square else square
+    return all(
+        _falls(o, passed, square) is True and _falls(o, after, now) is False for o in oracles
+    )
+
+
 def why(
     board: chess.Board,
     move: chess.Move,
@@ -163,8 +214,7 @@ def why(
         y, gain = stop
         passed = board.copy(stack=False)
         passed.push(chess.Move.null())
-        stopped = y not in after.legal_moves or all(_wins(o, after, y) is False for o in oracles)
-        if stopped:
+        if all(_ends(o, passed, after, y) for o in oracles):
             y_san = passed.san(y)
             claim = {"type": "prevents", "color": other.lower(), "threat": y_san}
             items.append(("prevents", f"{san} stops {other}'s threat {y_san}.", claim))

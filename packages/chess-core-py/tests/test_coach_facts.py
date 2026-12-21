@@ -36,7 +36,7 @@ def test_default_held_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
     from premove_chess import coach_facts
 
     monkeypatch.undo()
-    assert coach_facts.HELD_KINDS == ("hanging", "saves", "prevents")
+    assert coach_facts.HELD_KINDS == ("hanging",)
     assert "hanging" not in [f.kind for f in facts(HANG, "c1g5", oracle(HANG_ROWS))]
 
 

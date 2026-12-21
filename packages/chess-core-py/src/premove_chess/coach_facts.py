@@ -87,12 +87,13 @@ TACTIC_REASONS = (
     "blocks",
 )
 """Reason kinds that count as a tactic, so the position is not called quiet."""
-HELD_KINDS: tuple[str, ...] = ("hanging", "saves", "prevents")
+HELD_KINDS: tuple[str, ...] = ("hanging",)
 """Fact kinds whose agreement with their judge check is under 98% (G2a2). Never stated.
 
-Measured on 210 eval positions (`ml/data/coach-eval/agreement-v4.json`): hanging 80.0% (24 of
-30), saves 97.96% (48 of 49). Every other relation kind passed at 100%. G2e1 adds prevents:
-97.1% (67 of 69) in `agreement-v7.json`. Threat passed at 100% (45 of 45)."""
+Hanging: 80.0% (24 of 30) on eval positions (`ml/data/coach-eval/agreement-v4.json`). Saves is
+free since the engine confirms the man was lost (`really_saved`). Prevents is free since it
+counts the lasting gain of the stopped move: 98.2% (108 of 110) on study moves.
+"""
 _START_MINORS = {
     chess.WHITE: chess.BB_B1 | chess.BB_G1 | chess.BB_C1 | chess.BB_F1,
     chess.BLACK: chess.BB_B8 | chess.BB_G8 | chess.BB_C8 | chess.BB_F8,
@@ -517,6 +518,12 @@ def _map_reasons(board: chess.Board, after: chess.Board, move: chess.Move, san: 
     return out
 
 
+def _claimed(item: Item) -> chess.Square:
+    """The square that the claim of an item names."""
+    claim = item[2] if len(item) == 3 else {}
+    return chess.parse_square(str(claim["square"]))
+
+
 def _reasons(board: chess.Board, move: chess.Move, san: str) -> list[Item]:
     """The reasoning facts of one move, in `REASON_KINDS` order."""
     side, other = _color(board.turn), _color(not board.turn)
@@ -717,7 +724,7 @@ def facts(
     far = near if deep is None else _view(deep, board, after)
     tactic = False
     impacts: dict[str, float] = {"mate": 100.0}
-    against = {"refutes", "hanging"}
+    against = {"refutes", "hanging", "missed"}
 
     if after.is_checkmate():
         texts.append(("mate", f"{san} is checkmate."))
@@ -808,10 +815,16 @@ def facts(
             )
         )
 
-    reasons = _reasons(board, move, san)
+    from premove_chess.coach_why import claim_squares, really_saved, why
+
+    oracles = [o for o in (oracle, deep) if o is not None]
+    reasons = [
+        r
+        for r in _reasons(board, move, san)
+        if r[0] != "saves" or really_saved(board, move, _claimed(r), oracles)
+    ]
     texts += reasons
     tactic = tactic or any(r[0] in TACTIC_REASONS for r in reasons)
-    from premove_chess.coach_why import claim_squares, why
 
     bad = grade == quality(near.drop) and grade in ("mistake", "blunder")
     if bad:
@@ -820,6 +833,16 @@ def facts(
     texts += probes.items
     impacts |= probes.gains
     tactic = tactic or bool(probes.items)
+    top_move = _shared(near.best_line[:1], far.best_line[:1])
+    if bad and top_move:
+        from premove_chess.missed import missed_chance
+
+        best_move = chess.Move.from_uci(top_move[0])
+        same = {r[0] for r in reasons}
+        chance = missed_chance(fen, best_move, same, far.cost, oracle, deep, tablebase)
+        if chance is not None:
+            texts.append(chance[0])
+            impacts["missed"] = chance[1]
 
     near_themes, far_themes = (_themes(board, line) for line in lines)
     if near_themes or far_themes:
