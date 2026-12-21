@@ -582,3 +582,13 @@ def test_data_plans_stages_the_pool_rows(data: Path, setup: Callable[..., FakeSh
     folder = data / "kaggle" / "premove-plan-views-v1"
     names = sorted(p.name for p in folder.iterdir())
     assert names == ["c20-pool-steps.jsonl", "dataset-metadata.json"]
+
+
+def test_push_players_attaches_both_dump_kernels() -> None:
+    meta = kernel_metadata(USER, "players")
+    assert meta["kernel_sources"] == [
+        f"{USER}/premove-dump-extract",
+        f"{USER}/premove-dump-extract-2026-11",
+    ]
+    assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}"]
+    assert kernel_metadata(USER)["kernel_sources"] == []
