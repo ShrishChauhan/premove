@@ -5,7 +5,8 @@ runs the dump extraction. `--job human` runs the H4 human-optimal study. `--job 
 the H5 eval term traces. `--job maia` runs the H3 Maia-2 ONNX export and parity. `--job siblings`
 runs the H6 sibling keys against embeddings. `--job concept` labels the c11 concept EBM rows.
 `--job playout` plays the c9 shape E starts against Maia-2. `--job players` builds the
-per-game style table from the output of the two dump kernels.
+per-game style table from the output of the two dump kernels. `--job types` runs the player
+types study on that table.
 
     uv run --package premove-ml python -m premove_ml.kaggle_run data --user <name>
     uv run --package premove-ml python -m premove_ml.kaggle_run push --user <name>
@@ -41,6 +42,7 @@ from premove_ml import (
     maia_onnx,
     plan_views,
     player_games,
+    player_types,
     playout_audit,
     sibling_embeddings,
     slide_names,
@@ -86,6 +88,7 @@ PLANS_DATASET = "premove-plan-views-v1"
 KERNEL = "premove-theme-features"
 DUMP_KERNEL = "premove-dump-extract"
 DUMP_MONTH = "2026-10"
+PLAYERS_KERNEL = "premove-player-games"
 DUMP_STOP_AFTER_S = 39_600
 """11 hours. The job stops cleanly before Kaggle's 12 hour limit, so Kaggle keeps the output."""
 
@@ -270,7 +273,7 @@ JOBS = {
         apt=("stockfish",),
     ),
     "players": Job(
-        kernel="premove-player-games",
+        kernel=PLAYERS_KERNEL,
         module="premove_ml.player_games",
         out="players",
         fetch_glob=f"player-games-{player_games.VERSION}*",
@@ -279,6 +282,17 @@ JOBS = {
         log_manifest=player_games.log_manifest,
         args=("--dumps", "/kaggle/input", "--memory", "5GB"),
         kernels=(DUMP_KERNEL, f"{DUMP_KERNEL}-2026-11"),
+    ),
+    "types": Job(
+        kernel="premove-player-types",
+        module="premove_ml.player_types",
+        out="player-types",
+        fetch_glob=f"discover-{player_types.VERSION}*",
+        workers=KAGGLE_WORKERS,
+        limit_flag="--limit",
+        log_manifest=player_types.log_manifest,
+        inputs={"--games": player_types.GAMES_FILE},
+        kernels=(PLAYERS_KERNEL,),
     ),
 }
 

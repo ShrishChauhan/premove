@@ -592,3 +592,9 @@ def test_push_players_attaches_both_dump_kernels() -> None:
     ]
     assert meta["dataset_sources"] == [f"{USER}/{CODE_DATASET}"]
     assert kernel_metadata(USER)["kernel_sources"] == []
+
+
+def test_player_types_jobs_read_the_player_games_kernel() -> None:
+    for job in ("types",):
+        assert kernel_metadata(USER, job)["kernel_sources"] == [f"{USER}/premove-player-games"]
+        assert kaggle_run.JOBS[job].inputs == {"--games": "player-games.parquet"}
