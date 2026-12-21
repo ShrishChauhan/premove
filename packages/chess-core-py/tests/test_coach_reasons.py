@@ -1,4 +1,4 @@
-"""Positional reasons for the coach (c16g)."""
+"""Positional reasons in the coach facts (c16g)."""
 
 import chess
 import pytest
@@ -20,10 +20,10 @@ class Level:
         return self.known.get(fen, (Cp(0), [first.uci()] if first else []))
 
 
-def texts(fen: str, san: str, oracle: Level | None = None) -> list[str]:
+def texts(fen: str, san: str, oracle: Level | None = None, alone: bool = False) -> list[str]:
     board = chess.Board(fen)
     move = board.parse_san(san)
-    return [t[1] for t in positional_reasons(board, move, san, [oracle or Level()])]
+    return [t[1] for t in positional_reasons(board, move, san, [oracle or Level()], alone)]
 
 
 @pytest.mark.parametrize(
@@ -35,6 +35,7 @@ def texts(fen: str, san: str, oracle: Level | None = None) -> list[str]:
             [
                 "Bxc6 trades White's bishop for Black's knight.",
                 "Bxc6 gives up one of White's two bishops for a knight.",
+                "If a pawn takes back after Bxc6, Black has doubled pawns on the c-file.",
             ],
         ),
         (
@@ -51,6 +52,19 @@ def texts(fen: str, san: str, oracle: Level | None = None) -> list[str]:
             ["Ng5 offers to trade White's knight for Black's knight."],
         ),
         ("6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 1", "h3", []),
+        (
+            "r3k3/8/8/8/8/8/5PPP/6K1 w - - 0 1",
+            "h3",
+            ["h3 gives White's king on g1 a way out on h2."],
+        ),
+        (
+            "r3k3/8/8/8/8/7P/5PP1/6K1 w - - 0 1",
+            "g4",
+            [
+                "g4 gains space for White on the kingside.",
+                "The cost of g4: no pawn guards f3 or h3 near White's king any more.",
+            ],
+        ),
         (
             "4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1",
             "O-O",
@@ -76,7 +90,7 @@ def texts(fen: str, san: str, oracle: Level | None = None) -> list[str]:
     ],
 )
 def test_board_reasons(fen: str, san: str, expected: list[str]) -> None:
-    assert texts(fen, san) == expected
+    assert [t for t in texts(fen, san) if "can follow up" not in t] == expected
 
 
 GUARD = "3rk3/8/8/8/3N4/8/2P5/6K1 w - - 0 1"
@@ -90,16 +104,27 @@ def test_the_engine_decides_between_a_proven_guard_and_plain_support() -> None:
     told = "c3 defends White's knight on d4."
     board = chess.Board(GUARD)
     move = board.parse_san("c3")
-    proven = positional_reasons(board, move, "c3", [confirmed])
+    proven = positional_reasons(board, move, "c3", [confirmed], False)
     assert [item[:2] for item in proven] == [("guards", told)]
-    plain = positional_reasons(board, move, "c3", [Level()])
+    plain = positional_reasons(board, move, "c3", [Level()], False)
     assert [item[:2] for item in plain] == [("support_piece", told)]
+
+
+def test_the_follow_up_is_stated_beside_other_reasons() -> None:
+    fen = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"
+    board = chess.Board(fen)
+    board.push_san("h3")
+    board.push(chess.Move.null())
+    oracle = Level({board.fen(): (Cp(900), ["a1a8"])})
+    follow = "After h3, White can follow up with Ra8#, which is checkmate."
+    assert texts(fen, "h3", oracle, alone=True) == [follow]
+    assert texts(fen, "h3", oracle) == [follow]
 
 
 def test_unknown_positions_give_no_engine_reason() -> None:
     board = chess.Board(GUARD)
     move = board.parse_san("c3")
-    assert positional_reasons(board, move, "c3", [DictOracle({})]) == []
+    assert positional_reasons(board, move, "c3", [DictOracle({})], True) == []
 
 
 TEMPO = "3qk3/8/8/8/8/8/8/2B1K2N w - - 0 1"
@@ -111,7 +136,7 @@ def test_a_hit_that_the_engine_answers_by_moving_the_piece_gains_time() -> None:
     moves = Level({board.fen(): (Cp(0), ["d8d5"])})
     stays = Level({board.fen(): (Cp(0), ["e8f7"])})
     assert texts(TEMPO, "Bg5", moves) == ["Bg5 attacks Black's queen on d8, which has to move."]
-    assert texts(TEMPO, "Bg5", stays) == []
+    assert texts(TEMPO, "Bg5", stays) == ["After Bg5, White can follow up with Bxd8."]
 
 
 def test_a_needed_guard_pressure_and_a_diagonal_are_stated() -> None:
@@ -120,6 +145,15 @@ def test_a_needed_guard_pressure_and_a_diagonal_are_stated() -> None:
     assert "Nf3 puts pressure on Black's pawn on e5." in texts(held, "Nf3", Level())
     opened = texts("4k3/8/8/8/8/8/4P3/4KB2 w - - 0 1", "e4", Level())
     assert "e4 opens the diagonal of White's bishop on f1." in opened
+
+
+def test_a_loosened_cover_is_a_cost_and_never_stands_alone() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/5PPP/6K1 w - - 0 1")
+    move = board.parse_san("g4")
+    cost = "The cost of g4: no pawn guards f3 or h3 near White's king any more."
+    with_more = positional_reasons(board, move, "g4", [], alone=False)
+    assert with_more[-1][1] == cost
+    assert cost not in [item[1] for item in positional_reasons(board, move, "g4", [], alone=True)]
 
 
 E4_LOSES = "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
@@ -132,7 +166,7 @@ def after(fen: str, *moves: str) -> str:
     return board.fen()
 
 
-def test_a_move_prepares_a_centre_push() -> None:
+def test_a_move_prepares_a_centre_push_and_the_follow_up_is_not_repeated() -> None:
     oracle = Level(
         {
             after(E4_LOSES, "e4"): (Cp(-300), ["f6e4"]),
@@ -141,6 +175,7 @@ def test_a_move_prepares_a_centre_push() -> None:
     )
     told = texts(E4_LOSES, "Nc3", oracle)
     assert "Nc3 prepares e4, which would have lost material before." in told
+    assert not [t for t in told if "follow up" in t]
     assert not [t for t in texts(E4_LOSES, "Nc3") if "prepares" in t]
 
 
@@ -158,3 +193,51 @@ def test_a_needed_guard_of_a_piece_is_stated() -> None:
     board.push_san("Rc1")
     taken = Level({board.fen(): (Cp(0), ["g5c1"])})
     assert "Rc1 defends White's knight on c3." not in texts(fen, "Rc1", taken)
+
+
+@pytest.mark.parametrize(
+    ("fen", "san", "told"),
+    [
+        ("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1", "Qe2+", "Qe2+ avoids a trade of queens."),
+        (
+            "4k3/8/8/6n1/4B3/5P2/8/4K3 w - - 0 1",
+            "Bb7",
+            "Bb7 avoids a trade of White's bishop for Black's knight.",
+        ),
+        (
+            "4k3/8/8/8/8/2N5/8/4K3 w - - 0 1",
+            "Ne2",
+            "Ne2 reroutes White's knight from c3 to e2.",
+        ),
+        (
+            "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+            "Bxc6",
+            "If a pawn takes back after Bxc6, Black has doubled pawns on the c-file.",
+        ),
+    ],
+)
+def test_the_reopened_ideas_are_stated(fen: str, san: str, told: str) -> None:
+    assert told in texts(fen, san)
+
+
+def test_own_doubled_pawns_are_a_cost_and_never_stand_alone() -> None:
+    fen = "4k3/8/8/3p4/2P5/3P4/8/4K3 w - - 0 1"
+    board = chess.Board(fen)
+    move = board.parse_san("cxd5")
+    cost = "The cost of cxd5: White has doubled pawns on the d-file."
+    assert cost in texts(fen, "cxd5")
+    kinds = [i[0] for i in positional_reasons(board, move, "cxd5", [], alone=True)]
+    assert kinds == []
+
+
+def test_a_file_is_named_only_when_a_rook_uses_it_at_every_depth() -> None:
+    board = chess.Board("4k3/8/4p3/3p4/2P5/8/8/3RK3 w - - 0 1")
+    move = board.parse_san("cxd5")
+    after = board.copy()
+    after.push(move)
+    used = Level({after.fen(): (Cp(0), ["e6d5", "d1c1"])})
+    told = "cxd5 opens the c-file for White: no white pawn is left on it."
+    both = positional_reasons(board, move, "cxd5", [used, used], False)
+    assert told in [item[1] for item in both]
+    split = positional_reasons(board, move, "cxd5", [used, Level()], False)
+    assert told not in [item[1] for item in split]
