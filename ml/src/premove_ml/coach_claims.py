@@ -105,6 +105,7 @@ PURPOSES = (
     "space",
     "stops",
     "centre",
+    "prepares_push",
     "support",
     "press",
     "diagonal",
@@ -548,6 +549,18 @@ def _check_positional(
         tried.push(late)
         wins = _wins_piece(tried, late.to_square, oracle, pawns=True)
         return _verdict(sound and wins and _drop(oracle, after, late) >= INACCURACY_DROP)
+    if purpose == "prepares_push":
+        # The push cost material before the move, and is sound once the move is played.
+        wish, free = clean_san(f.get("push")), _passed(after)
+        try:
+            early, late = board.parse_san(wish), free.parse_san(wish)
+        except ValueError:
+            return "incorrect"
+        tried = board.copy(stack=False)
+        tried.push(early)
+        lost = _wins_piece(tried, early.to_square, oracle, pawns=True)
+        cost = _drop(oracle, board, early) >= INACCURACY_DROP
+        return _verdict(lost and cost and _drop(oracle, free, late) < INACCURACY_DROP)
     if purpose == "poison":
         try:
             capture = after.parse_san(clean_san(f.get("capture")))

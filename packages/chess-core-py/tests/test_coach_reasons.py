@@ -173,3 +173,33 @@ def test_a_loosened_cover_is_a_cost_and_never_stands_alone() -> None:
     with_more = positional_reasons(board, move, "g4", [], alone=False)
     assert with_more[-1][1] == cost
     assert cost not in [item[1] for item in positional_reasons(board, move, "g4", [], alone=True)]
+
+
+E4_LOSES = "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
+
+
+def after(fen: str, *moves: str) -> str:
+    board = chess.Board(fen)
+    for san in moves:
+        board.push(chess.Move.null()) if san == "--" else board.push_san(san)
+    return board.fen()
+
+
+def test_a_move_prepares_a_centre_push_and_the_follow_up_is_not_repeated() -> None:
+    oracle = Level(
+        {
+            after(E4_LOSES, "e4"): (Cp(-300), ["f6e4"]),
+            after(E4_LOSES, "Nc3", "--"): (Cp(0), ["e2e4"]),
+        }
+    )
+    told = texts(E4_LOSES, "Nc3", oracle)
+    assert "Nc3 prepares e4, which would have lost material before." in told
+    assert not [t for t in told if "follow up" in t]
+    assert not [t for t in texts(E4_LOSES, "Nc3") if "prepares" in t]
+
+
+def test_a_move_stops_their_centre_push_once() -> None:
+    start = chess.STARTING_FEN
+    oracle = Level({after(start, "Nf3", "e5"): (Cp(300), ["f3e5"])})
+    told = [t for t in texts(start, "Nf3", oracle) if "stops" in t]
+    assert told == ["Nf3 stops Black's e5, which would now lose material."]

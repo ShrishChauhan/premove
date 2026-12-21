@@ -78,6 +78,7 @@ REASON_KINDS = (
     "unpins",
     "support",
     "centre",
+    "push",
     "passer",
     "press",
     "diagonal",

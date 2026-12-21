@@ -407,3 +407,15 @@ def test_a_missed_chance_is_checked_on_the_better_move() -> None:
     assert verify(claim, fen, "d5c7", Oracle()) == "incorrect"
     wrong = Claim(1, "missed", {"move": "d5b4", "claim": fork})
     assert verify(wrong, fen, "d5b4", Oracle()) == "incorrect"
+
+
+def test_a_prepared_push_must_have_cost_material_before() -> None:
+    fen = "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 1"
+    lost = {after(fen, "e2e4"): (Cp(-300), ["f6e4"]), after(fen, "e2e4", "f6e4"): (Cp(-300), [])}
+    claim = Claim(1, "purpose", {"purpose": "prepares_push", "push": "e4"})
+    assert verify(claim, fen, "b1c3", Rows(lost)) == "correct"
+    assert verify(claim, fen, "b1c3", Rows({})) == "incorrect"
+    risky = {**lost, after(fen, "b1c3", "0000", "e2e4"): (Cp(-300), ["f6e4"])}
+    assert verify(claim, fen, "b1c3", Rows(risky)) == "incorrect"
+    unknown = Claim(1, "purpose", {"purpose": "prepares_push", "push": "e5"})
+    assert verify(unknown, fen, "b1c3", Rows(lost)) == "incorrect"

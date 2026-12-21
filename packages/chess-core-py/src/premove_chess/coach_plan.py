@@ -42,6 +42,7 @@ PURPOSE_IMPACTS = {
     "stops": 2.9,
     "develops": 2.5,
     "centre": 2.45,
+    "push": 2.44,
     "trades": 2.4,
     "support": 2.37,
     "castles": 2.35,

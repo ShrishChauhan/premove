@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 
 import chess
 
+from premove_chess.centre_push import centre_push
 from premove_chess.coach_facts import Item, Oracle, _shared
 from premove_chess.coach_why import _chance, _known
 from premove_chess.concepts import rooks_on_open_files
@@ -41,6 +42,7 @@ NEW_KINDS = (
     "unpins",
     "support",
     "centre",
+    "push",
     "passer",
     "press",
     "diagonal",
@@ -220,6 +222,29 @@ def _stops(
         return []
     text = f"{san} stops {other}'s {wish}, which would now lose material."
     return [("stops", text, {"type": "purpose", "purpose": "stops", "wish": wish})]
+
+
+def _centre_push(
+    board: chess.Board,
+    move: chess.Move,
+    san: str,
+    other: str,
+    oracles: Sequence[Oracle],
+    told: bool,
+) -> list[Item]:
+    """Our centre push made safe, or theirs stopped unless `told` already names a stopped move."""
+    try:
+        found = centre_push(board, move, [_search(o, board.turn) for o in oracles])
+    except _Unknown:
+        return []
+    if found is None or (found.kind == "stops" and told):
+        return []
+    push = found.push
+    if found.kind == "stops":
+        text = f"{san} stops {other}'s {push}, which would now lose material."
+        return [("stops", text, {"type": "purpose", "purpose": "stops", "wish": push})]
+    text = f"{san} prepares {push}, which would have lost material before."
+    return [("push", text, {"type": "purpose", "purpose": "prepares_push", "push": push})]
 
 
 def _poison(
@@ -513,6 +538,8 @@ def positional_reasons(
     out += _guards(board, move, san, side, oracles)
     out += _pawn_support(board, move, san, side, other, oracles)
     out += _stops(board, move, san, other, oracles)
+    told = any(item[0] == "stops" for item in out)
+    out += _centre_push(board, move, san, other, oracles, told)
     out += _tempo(board, move, san, other, oracles)
     out += _trades(board, move, san, side, other)
     out += _unpins(board, move, san, side)
@@ -524,7 +551,9 @@ def positional_reasons(
     out += _squares(board, move, san, side, other, oracles)
     out += _king_side(board, move, san, side)
     if not any(item[0] == "tempo" for item in out):  # The follow-up takes a man that will move.
-        out += _next(board, move, san, side, oracles)
+        pushes = [item[2].get("push") for item in out if len(item) == 3 and item[0] == "push"]
+        follow = _next(board, move, san, side, oracles)
+        out += [i for i in follow if len(i) < 3 or i[2].get("follow") not in pushes]
     if out or not alone:  # A cost is never the only thing said for a good move.
         out += _cover(board, move, san, side)
     return out
