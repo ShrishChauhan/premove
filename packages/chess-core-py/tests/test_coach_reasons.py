@@ -253,15 +253,14 @@ def test_own_doubled_pawns_are_a_cost_and_never_stand_alone() -> None:
     assert kinds == []
 
 
-def test_a_file_is_named_only_when_every_depth_opens_it() -> None:
-    fen = "4k3/8/4p3/3p4/8/2P5/8/2R1K3 w - - 0 1"
-    board = chess.Board(fen)
-    move = board.parse_san("c4")
+def test_a_file_is_named_only_when_a_rook_uses_it_at_every_depth() -> None:
+    board = chess.Board("4k3/8/4p3/3p4/2P5/8/8/3RK3 w - - 0 1")
+    move = board.parse_san("cxd5")
     after = board.copy()
     after.push(move)
-    opens = Level({after.fen(): (Cp(0), ["e8d7", "c4d5", "e6d5"])})
-    told = "After c4, the c-file can open for White's rook."
-    both = positional_reasons(board, move, "c4", [opens, opens], False)
+    used = Level({after.fen(): (Cp(0), ["e6d5", "d1c1"])})
+    told = "cxd5 opens the c-file for White: no white pawn is left on it."
+    both = positional_reasons(board, move, "cxd5", [used, used], False)
     assert told in [item[1] for item in both]
-    split = positional_reasons(board, move, "c4", [opens, Level()], False)
+    split = positional_reasons(board, move, "cxd5", [used, Level()], False)
     assert told not in [item[1] for item in split]

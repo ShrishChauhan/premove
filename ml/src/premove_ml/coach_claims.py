@@ -120,8 +120,6 @@ PURPOSES = (
 """Purposes code can check. Any other purpose is unverifiable."""
 MAX_LINE_PLIES = 6
 """A line claim is checked for its first 6 plies."""
-FILE_LINE_PLIES = 8
-"""A file must open this many plies into the deeper line. The rule itself reads 6."""
 BETTER, WORSE = 55.0, 45.0
 """Win chance bounds for "better" and "worse". "Equal" is 40 to 60."""
 TABLEBASE_WIN, TABLEBASE_LOSS, TABLEBASE_DRAW_SLACK = 70.0, 30.0, 15.0
@@ -491,7 +489,6 @@ def _check_reopened(
     board: chess.Board,
     after: chess.Board,
     move: chess.Move,
-    oracle: Oracle,
 ) -> Verdict:
     """The ideas brought back in c22: trades avoided, files that open, routes, doubled pawns."""
     us, start, to = board.turn, move.from_square, move.to_square
@@ -511,15 +508,9 @@ def _check_reopened(
                 if _doubled(end, not us, file) and not _doubled(board, not us, file):
                     return "correct"
         return "incorrect"
-    _, line = evaluate(oracle, after.fen())
-    end, column = after.copy(stack=False), chess.BB_FILES[file]
-    seen = bool(board.pieces(chess.PAWN, us) & column)
-    for uci in [None, *line[:FILE_LINE_PLIES]]:
-        if uci is not None:
-            end.push_uci(uci)
-        if not end.pieces(chess.PAWN, us) & column and end.pieces(chess.ROOK, us) & column:
-            return _verdict(seen)
-    return "incorrect"
+    column = chess.BB_FILES[file]
+    before, now = (bool(b.pieces(chess.PAWN, us) & column) for b in (board, after))
+    return _verdict(before and not now)
 
 
 def _check_positional(
@@ -568,7 +559,7 @@ def _check_positional(
         moved = bool(line) and chess.Move.from_uci(line[0]).from_square == stay
         return _verdict(moved or _wins_piece(_passed(after), stay, oracle))
     if purpose in ("avoids_trade", "opens_file", "regroups", "doubles", "own_doubled"):
-        return _check_reopened(purpose, f, board, after, move, oracle)
+        return _check_reopened(purpose, f, board, after, move)
     if purpose in ("outpost", "seventh", "half_open", "space", "centre"):
         _, line = evaluate(oracle, after.fen())
         taken = bool(line) and chess.Move.from_uci(line[0]).to_square == to

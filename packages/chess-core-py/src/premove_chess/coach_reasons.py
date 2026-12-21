@@ -535,16 +535,18 @@ def _avoids_trade(
 def _opens_file(
     board: chess.Board, move: chess.Move, san: str, side: str, oracles: Sequence[Oracle]
 ) -> list[Item]:
-    """The same file opens for an own rook in the line of every depth."""
+    """A file the move opens at once, when a rook uses it in the line of every depth.
+
+    The rook only picks the moves worth a word. The text states the board, because 7 of 70 claims
+    that the file opens for the rook failed a deeper search (c22).
+    """
     after = _pushed(board, move)
     known = [_known(o, after.fen()) for o in oracles]
     found = {file_opened_for_rook(board, move, k[1]) if k else None for k in known}
-    if len(found) != 1 or (opened := found.pop()) is None:
+    if len(found) != 1 or (opened := found.pop()) is None or not opened[1]:
         return []
-    file, now = chess.FILE_NAMES[opened[0]], opened[1]
-    text = f"After {san}, the {file}-file can open for {side}'s rook."
-    if now:
-        text = f"{san} opens the {file}-file for {side}'s rook."
+    file = chess.FILE_NAMES[opened[0]]
+    text = f"{san} opens the {file}-file for {side}: no {side.lower()} pawn is left on it."
     return [("opens_file", text, {"type": "purpose", "purpose": "opens_file", "file": file})]
 
 
