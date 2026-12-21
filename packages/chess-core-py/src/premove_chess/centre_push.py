@@ -1,11 +1,11 @@
-"""A move that makes our own centre pawn push safe (c21).
+"""A move that makes our own centre pawn push safe, or makes theirs lose its pawn (c21).
 
-The board part was tested together with its mirror, a move that stops the opponent's push. On
-study moves of new authors kept back for the test, authors who named the centre did so 5 times as
-often when either fired, and all 8 squares they named were the square of the push. With the
-engine's proof our own push was right on 108 of 110 unread moves. The mirror
-was right on 91 of 94 with a loose bound on what the push cost before. With `MAX_SPENT` it is held
-to a stricter bound, and was right on 298 of 300 claims from real games. A knight that only covers a centre square had no link with what authors say.
+The board parts of both rules were tested together. On study moves of new authors kept back for
+the test, authors who named the centre did so 5 times as often when either fired, and all 8
+squares they named were the square of the push. With the engine's proof our own push was right on
+108 of 110 unread moves. Their push was right on 91 of 94 with a loose bound on what it cost
+before, and on 298 of 300 claims from real games with `MAX_SPENT`. A knight that only covers a
+centre square had no link with what authors say.
 """
 
 from collections.abc import Sequence
