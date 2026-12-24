@@ -1020,12 +1020,21 @@ def _check(
             if bounds is None:
                 raise _Malformed
             low, high = bounds
-            checks.append(low - QUALITY_SLACK <= drop < high + QUALITY_SLACK)
+            bound = f.get("quality_bound")
+            if bound not in (None, "at least", "at worst"):
+                raise _Malformed
+            above = bound == "at worst" or low - QUALITY_SLACK <= drop
+            below = bound == "at least" or drop < high + QUALITY_SLACK
+            checks.append(above and below)
         if "cost" in f:
             cost = f["cost"]
             if not isinstance(cost, int | float) or isinstance(cost, bool):
                 raise _Malformed
-            checks.append(abs(max(drop, 0.0) - float(cost)) <= COST_SLACK)
+            if f.get("cost_bound") not in (None, "at least"):
+                raise _Malformed
+            floor = f.get("cost_bound") == "at least"
+            off = max(drop, 0.0) - float(cost)
+            checks.append(off >= 0 if floor else abs(off) <= COST_SLACK)
         if not checks:
             raise _Malformed
         return _verdict(all(checks))

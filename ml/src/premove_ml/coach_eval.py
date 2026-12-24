@@ -103,7 +103,7 @@ Claim types, with their JSON fields:
 - capture: move (SAN, leave out for the played move), piece (the captured piece type)
 - mate_in: color (the side that mates), n (moves)
 - best_move: move (leave out for the played move), is_best (true or false)
-- move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder), cost (the win-chance points the move loses, when the text gives them; a cost is never a win_chance)
+- move_quality: move (leave out for the played move), quality (best, good, inaccuracy, mistake, blunder), cost (the win-chance points the move loses, when the text gives them; a cost is never a win_chance), quality_bound ("at least" or "at worst", only when the text says so before the quality), cost_bound ("at least", only when the text says so before the cost)
 - eval: color, and win_chance (a number from 0 to 100) when the text gives one. Otherwise state: better, equal, drawn or worse, meaning how that side stands against the other side after the played move, not a change from before. "Wins with best play" is better, "loses with best play" is worse
 - result: color, from and to (each win, draw or loss), when the text says the played move changes that side's result with best play
 - line: moves (a list of SAN moves, in order, from the position before or after the played move)

@@ -47,8 +47,13 @@ def after(fen: str, *ucis: str) -> str:
     return board.fen()
 
 
-def oracle(rows: dict[str, tuple[Eval, list[str]]]) -> DictOracle:
-    return DictOracle(rows)
+def oracle(rows: dict[str, tuple[Eval, list[str]]], second: Eval | None = None) -> DictOracle:
+    """`second` is the eval of the second best move in the first position."""
+    without: dict[tuple[str, str], tuple[Eval, list[str]]] = {}
+    if second:
+        fen, (_, line) = next(iter(rows.items()))
+        without[(fen, line[0])] = (second, [])
+    return DictOracle(rows, without)
 
 
 def kinds(found: list[Fact]) -> list[str]:
@@ -64,7 +69,8 @@ def test_fork_gives_check_theme_and_material() -> None:
         {
             FORK: (Cp(500), ["e4d6", "e8e7", "d6c8"]),
             after(FORK, "e4d6"): (Cp(500), ["e8e7", "d6c8"]),
-        }
+        },
+        Cp(0),
     )
     found = facts(FORK, "e4d6", o)
     assert [f.id for f in found] == [f"F{i}" for i in range(1, len(found) + 1)]
@@ -86,11 +92,13 @@ def test_hanging_piece_and_blunder() -> None:
         {
             HANG: (Cp(300), ["e1e2"]),
             after(HANG, "c1g5"): (Cp(0), ["h6g5"]),
-        }
+            after(HANG, "e1e2"): (Cp(300), ["e8e7"]),
+        },
+        Cp(200),
     )
     found = facts(HANG, "c1g5", o)
     assert "After Bg5, White's bishop on g5 is hanging." in text(found)
-    assert "Bg5 is a blunder. It costs White 25 points of win chance." in text(found)
+    assert "Bg5 is a blunder. It costs White at least 20 points of win chance." in text(found)
     assert "After Bg5, White's win chance is 50%." in text(found)
     assert "The engine's best move is Ke2." in text(found)
     # An equal eval does not show a lost bishop, so no material fact (c15a).
@@ -387,7 +395,8 @@ SHALLOW: dict[str, tuple[Eval, list[str]]] = {
 
 
 def two(deep_rows: dict[str, tuple[Eval, list[str]]]) -> list[Fact]:
-    return facts(FORK, "e4d6", oracle(SHALLOW), deep=oracle({**SHALLOW, **deep_rows}))
+    deep = oracle({**SHALLOW, **deep_rows}, Cp(0))
+    return facts(FORK, "e4d6", oracle(SHALLOW, Cp(0)), deep=deep)
 
 
 def of(found: list[Fact], kind: str) -> list[str]:
@@ -395,7 +404,7 @@ def of(found: list[Fact], kind: str) -> list[str]:
 
 
 def test_same_answers_give_the_one_depth_facts() -> None:
-    assert two({}) == facts(FORK, "e4d6", oracle(SHALLOW))
+    assert two({}) == facts(FORK, "e4d6", oracle(SHALLOW, Cp(0)))
 
 
 def test_best_and_quality_need_agreement() -> None:
@@ -403,6 +412,24 @@ def test_best_and_quality_need_agreement() -> None:
     assert of(found, "best") == []
     assert of(found, "quality") == []
     assert of(found, "eval") == of(two({}), "eval")
+
+
+@pytest.mark.parametrize("second", [None, Cp(490)])
+def test_no_best_move_without_a_clear_gap(second: Eval | None) -> None:
+    """The second best move is unknown, or within 2 points (c27)."""
+    assert of(facts(FORK, "e4d6", oracle(SHALLOW, second)), "best") == []
+
+
+def test_best_move_gap_reads_from_the_black_side() -> None:
+    flip = chess.Board(FORK).mirror().fen()
+    rows: dict[str, tuple[Eval, list[str]]] = {
+        flip: (Cp(-500), ["e5d3"]),
+        after(flip, "e5d3"): (Cp(-500), ["e1e2"]),
+        after(flip, "e5f3"): (Cp(0), ["e1e2"]),
+    }
+    want = ["The engine's best move is Nd3+."]
+    assert of(facts(flip, "e5f3", oracle(rows, Cp(0))), "best") == want
+    assert of(facts(flip, "e5f3", oracle(rows, Cp(-490))), "best") == []
 
 
 def test_eval_needs_win_chances_within_five_points() -> None:
