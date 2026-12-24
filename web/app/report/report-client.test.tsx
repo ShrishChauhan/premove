@@ -10,6 +10,7 @@ import { ReportClient } from "@/app/report/report-client";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
 import * as run from "@/lib/report/run-report";
 import * as reports from "@/lib/report/store";
+import * as guests from "@/lib/session/guest-store";
 
 const GOLDEN: Report = JSON.parse(
   readFileSync(
@@ -27,6 +28,21 @@ const SAVED: reports.SavedReport = {
   report: { ...GOLDEN, username: "CCGuest" },
 };
 
+// One planned item. The report only reads the count, so its fields are left out.
+const GUEST: guests.GuestRecord = {
+  version: guests.GUEST_VERSION,
+  clientId: "00000000-0000-4000-8000-000000000001",
+  provider: "chesscom",
+  username: "CCGuest",
+  createdAt: "2026-12-05T10:00:00.000Z",
+  status: "scheduled",
+  upload: "pending",
+  items: [{} as guests.GuestItem],
+  attempts: [],
+};
+
+const sessionLink = () => screen.queryByRole("link", { name: "Play your first session" });
+
 let fetchSpy: ReturnType<typeof vi.fn>;
 let runReport: ReturnType<typeof vi.spyOn>;
 
@@ -34,6 +50,7 @@ beforeEach(() => {
   fetchSpy = vi.fn(async () => new Response("{}", { status: 500 }));
   vi.stubGlobal("fetch", fetchSpy);
   vi.spyOn(reports, "loadReport").mockResolvedValue(undefined);
+  vi.spyOn(guests, "loadGuest").mockResolvedValue(undefined);
   runReport = vi.spyOn(run, "runReport").mockResolvedValue({ kind: "cancelled" });
 });
 
@@ -182,4 +199,79 @@ test("Analyze is disabled in the server HTML and enabled once hydrated", () => {
   render(<ReportClient initialSite="lichess" initialUser="" />);
 
   expect(screen.getByRole("button", { name: "Analyze" }).hasAttribute("disabled")).toBe(false);
+});
+
+test("a reopened report links to the planned first session", async () => {
+  vi.mocked(reports.loadReport).mockResolvedValue(SAVED);
+  vi.mocked(guests.loadGuest).mockResolvedValue(GUEST);
+  render(<ReportClient initialSite="chesscom" initialUser="CCGuest" />);
+  await screen.findByTestId("report-summary");
+  expect(sessionLink()?.getAttribute("href")).toBe("/session");
+
+  // Analyze shows the saved Chess.com report again. The link comes back with it.
+  fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+  expect(sessionLink()).toBeNull();
+  await waitFor(() => expect(sessionLink()).toBeTruthy());
+  expect(runReport).not.toHaveBeenCalled();
+});
+
+test("a reopened report has no session link for a completed session", async () => {
+  vi.mocked(reports.loadReport).mockResolvedValue(SAVED);
+  vi.mocked(guests.loadGuest).mockResolvedValue({ ...GUEST, status: "completed" });
+  render(<ReportClient initialSite="chesscom" initialUser="CCGuest" />);
+  await screen.findByTestId("report-summary");
+  expect(sessionLink()).toBeNull();
+});
+
+test("a saved report that loads after Analyze stays hidden, and so does its link", async () => {
+  let load: (saved: reports.SavedReport) => void = () => {};
+  vi.mocked(reports.loadReport).mockReturnValue(new Promise((resolve) => (load = resolve)));
+  vi.mocked(guests.loadGuest).mockResolvedValue({ ...GUEST, provider: "lichess" });
+  runUntilCancel();
+  render(<ReportClient initialSite="lichess" initialUser="CCGuest" />);
+  fireEvent.click(screen.getByRole("button", { name: "Analyze" }));
+  await screen.findByRole("button", { name: "Cancel" });
+
+  await act(async () => load({ ...SAVED, provider: "lichess" }));
+
+  expect(screen.queryByTestId("report-summary")).toBeNull();
+  expect(sessionLink()).toBeNull();
+});
+
+test("a full run drops the partial line, and a completed session gets no link", async () => {
+  const save = vi.spyOn(reports, "saveReport").mockResolvedValue(true);
+  const completed = { ...GUEST, provider: "lichess" as const, status: "completed" as const };
+  vi.mocked(guests.loadGuest).mockResolvedValue(completed);
+  let finish: () => void = () => {};
+  runReport.mockImplementation(async (_name: string, deps: run.ReportDeps) => {
+    const progress = {
+      movesDone: 20,
+      movesTotal: 40,
+      gamesDone: 1,
+      gamesTotal: 2,
+      linesDone: 0,
+      linesTotal: 0,
+      partialReady: true,
+    };
+    deps.onUpdate?.({ kind: "analyzing", progress, partial: GOLDEN } as run.ReportState);
+    await new Promise<void>((resolve) => (finish = resolve));
+    return { kind: "done", report: GOLDEN, failedMoves: 0, guestMoves: [] };
+  });
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  analyze("CCGuest");
+  expect(await screen.findByTestId("report-partial-at")).toBeTruthy();
+
+  await act(async () => finish());
+
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(guests.loadGuest).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.getByTestId("report-kind").dataset.kind).toBe("full");
+  expect(screen.queryByTestId("report-partial-at")).toBeNull();
+  expect(sessionLink()).toBeNull();
+});
+
+test("the username is required", () => {
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  expect(screen.getByLabelText<HTMLInputElement>("Lichess username").required).toBe(true);
 });

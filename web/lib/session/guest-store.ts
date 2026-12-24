@@ -150,6 +150,24 @@ export function shouldRebuild(
 }
 
 /**
+ * Tells whether the report can link to the guest session. A completed session only opens the
+ * finished screen, so it gets no link.
+ *
+ * @param record - The saved record, if any.
+ * @param username - The username of the report on screen.
+ * @param provider - The site of the report on screen.
+ * @returns True for a record of the same site and username with items left to open.
+ */
+export function canPlayGuest(
+  record: GuestRecord | undefined,
+  username: string,
+  provider: Provider,
+): boolean {
+  if (!record || record.items.length === 0 || record.status === "completed") return false;
+  return reportKey(record.username, providerOf(record)) === reportKey(username, provider);
+}
+
+/**
  * Makes a version 4 UUID for the upload key. `crypto.randomUUID` needs a secure origin, and
  * a phone on the dev server over Wi-Fi has none. `getRandomValues` works on every origin.
  *

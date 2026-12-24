@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AttemptBody } from "@/lib/session/api";
 import type { PlannedGuestItem } from "@/lib/session/guest-plan";
 import {
+  canPlayGuest,
   type GuestRecord,
   guestCalls,
   isGuestRecord,
@@ -146,6 +147,22 @@ describe("withStatus", () => {
   ] as const)("keeps %s on a move to %s", (from, to) => {
     const r = { ...record(), status: from };
     expect(withStatus(r, to)).toBe(r);
+  });
+});
+
+describe("canPlayGuest", () => {
+  it("accepts a scheduled or started record of the same player", () => {
+    expect(canPlayGuest(record(), " fakeuser ", "lichess")).toBe(true);
+    expect(canPlayGuest(withStatus(record(), "started"), "FakeUser", "lichess")).toBe(true);
+  });
+
+  it("refuses no record, no items, a completed record, another name and another site", () => {
+    const completed = withStatus(withStatus(record(), "started"), "completed");
+    expect(canPlayGuest(undefined, "FakeUser", "lichess")).toBe(false);
+    expect(canPlayGuest({ ...record(), items: [] }, "FakeUser", "lichess")).toBe(false);
+    expect(canPlayGuest(completed, "FakeUser", "lichess")).toBe(false);
+    expect(canPlayGuest(record(), "OtherUser", "lichess")).toBe(false);
+    expect(canPlayGuest(record(), "FakeUser", "chesscom")).toBe(false);
   });
 });
 

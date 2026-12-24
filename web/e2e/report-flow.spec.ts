@@ -88,6 +88,7 @@ test("reaches the full report after a partial report, and a reload keeps it", as
   await expect(page.getByTestId("report-kind")).toHaveAttribute("data-kind", "full");
   await expect(page.getByTestId("report-saved")).toHaveText("Saved on this device");
   await expect(page.getByTestId("report-summary")).toHaveText(summary!);
+  await expect(page.getByRole("link", { name: "Play your first session" })).toBeVisible();
 });
 
 test("stops the analysis on cancel", async ({ page }) => {

@@ -13,9 +13,16 @@ import { poolSize } from "@/lib/engine/pool";
 import { ENGINE_URL, startEngine } from "@/lib/engine/worker-engine";
 import { fetchGames } from "@/lib/lichess/games";
 import { type ReportError, type ReportState, runReport } from "@/lib/report/run-report";
-import { loadReport, type Provider, saveReport, STORE_VERSION } from "@/lib/report/store";
+import {
+  loadReport,
+  type Provider,
+  type SavedReport,
+  saveReport,
+  STORE_VERSION,
+} from "@/lib/report/store";
 import { type GuestMove, planGuest, withGuestClose } from "@/lib/session/guest-plan";
 import {
+  canPlayGuest,
   loadGuest,
   newClientId,
   newGuestRecord,
@@ -60,6 +67,14 @@ const KIND_LABEL: Record<Shown["kind"], string> = {
   full: "Full report",
   partial: "Partial report",
 };
+
+/** A saved report, and whether its first session is still open to play. */
+type Saved = { report: SavedReport; canPlay: boolean };
+
+async function loadSaved(provider: Provider, name: string): Promise<Saved | undefined> {
+  const [report, guest] = await Promise.all([loadReport(name, provider), loadGuest()]);
+  return report && { report, canPlay: canPlayGuest(guest, name, provider) };
+}
 
 function statusText(state: ReportState | null, site: string): string {
   if (!state) return "Ready";
@@ -141,13 +156,16 @@ export function ReportClient({
   // Saves run one after another, so a slow partial save never replaces the full report.
   const savingRef = useRef<Promise<void>>(Promise.resolve());
 
+  // Counts the Analyze clicks. Work that ends after a newer click must not change the screen.
+  const runRef = useRef(0);
+
   useEffect(() => {
     let live = true;
+    const run = runRef.current;
     if (initialUser) {
-      void loadReport(initialUser, initialSite).then((saved) => {
-        if (!live || !saved) return;
-        setShown({ kind: saved.kind, report: saved.report });
-        setSaveNote("Saved on this device");
+      void loadSaved(initialSite, initialUser).then((saved) => {
+        if (!live || run !== runRef.current || !saved) return;
+        showSaved(saved);
       });
     }
     return () => {
@@ -155,6 +173,12 @@ export function ReportClient({
       abortRef.current?.abort();
     };
   }, [initialSite, initialUser]);
+
+  function showSaved({ report, canPlay }: Saved) {
+    setShown({ kind: report.kind, report: report.report });
+    setSaveNote("Saved on this device");
+    setGuestReady(canPlay);
+  }
 
   function save(provider: Provider, name: string, kind: Shown["kind"], report: Report) {
     savingRef.current = savingRef.current.then(async () => {
@@ -171,7 +195,7 @@ export function ReportClient({
   }
 
   // Plans the first session from the full report. A started session is kept, as on the server.
-  function saveSession(provider: Provider, name: string, moves: GuestMove[]) {
+  function saveSession(provider: Provider, name: string, moves: GuestMove[], run: number) {
     savingRef.current = savingRef.current.then(async () => {
       let record = await loadGuest();
       if (shouldRebuild(record, name, provider)) {
@@ -179,7 +203,7 @@ export function ReportClient({
         const next = newGuestRecord(name, items, newClientId(), new Date(), provider);
         record = (await saveGuest(next)) ? next : undefined;
       }
-      setGuestReady(!!record && record.items.length > 0);
+      if (run === runRef.current) setGuestReady(canPlayGuest(record, name, provider));
     });
   }
 
@@ -188,6 +212,7 @@ export function ReportClient({
     const name = username.trim();
     if (!name) return;
     const provider = site;
+    const run = ++runRef.current;
     window.history.replaceState(
       null,
       "",
@@ -199,11 +224,11 @@ export function ReportClient({
     setGuestReady(false);
     if (provider === "chesscom") {
       // A saved full report needs no new Chess.com request.
-      const saved = await loadReport(name, provider);
-      if (saved?.kind === "full") {
+      const saved = await loadSaved(provider, name);
+      if (run !== runRef.current) return;
+      if (saved?.report.kind === "full") {
         setState(null);
-        setShown({ kind: "full", report: saved.report });
-        setSaveNote("Saved on this device");
+        showSaved(saved);
         return;
       }
     }
@@ -234,8 +259,9 @@ export function ReportClient({
     abortRef.current = null;
     if (final.kind === "done") {
       setShown({ kind: "full", report: final.report });
+      setPartialAt(null);
       save(provider, name, "full", final.report);
-      saveSession(provider, name, final.guestMoves);
+      saveSession(provider, name, final.guestMoves, run);
     }
   }
 
@@ -281,6 +307,7 @@ export function ReportClient({
         <input
           id="username"
           className="field w-full"
+          required
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
