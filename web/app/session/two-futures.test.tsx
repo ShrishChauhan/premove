@@ -52,6 +52,22 @@ test("steps through the start, the game move line and the engine line", async ()
   expect(engine.searchDeep).toHaveBeenCalledWith(expect.stringMatching(/ b /), 1);
 });
 
+test("Show the result jumps to both win chances, then Continue ends the step", async () => {
+  const onDone = vi.fn();
+  render(<TwoFuturesStep fen={START} played="f2f3" engine={fakeEngine(deep)} onDone={onDone} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Show the result" }));
+  expect(screen.getByTestId("futures-step").textContent).toMatch(
+    /Engine's line 53%\. Your game move 25%\.$/,
+  );
+  // The jump ends nothing, so a player cannot leave without the result.
+  expect(onDone).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: "Show the result" })).toBeNull();
+  const next = screen.getByRole("button", { name: "Continue" });
+  expect(document.activeElement).toBe(next);
+  fireEvent.click(next);
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
 test("a failed search ends the step", async () => {
   const onDone = vi.fn();
   const engine = fakeEngine(async () => {

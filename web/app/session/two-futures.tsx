@@ -59,7 +59,8 @@ export function futuresText(futures: TwoFutures): string {
  *
  * It runs two depth 12 searches: MultiPV 2 in the start position and one after the game move.
  * A failed search, or no futures, ends the step. The board swaps with no animation, so reduced
- * motion needs nothing. One button steps and then continues, so focus stays on it.
+ * motion needs nothing. One button steps and then continues, so focus stays on it. "Show the
+ * result" jumps to the last frame and moves focus to that button, since it then goes away.
  *
  * @param props - See {@link TwoFuturesProps}.
  * @returns The step.
@@ -69,6 +70,7 @@ export function TwoFuturesStep(props: TwoFuturesProps) {
   const [futures, setFutures] = useState<TwoFutures>();
   const [shown, setShown] = useState(0);
   const done = useRef(onDone);
+  const main = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     done.current = onDone;
   });
@@ -114,13 +116,28 @@ export function TwoFuturesStep(props: TwoFuturesProps) {
             : frame?.text}
       </p>
       {futures && (
-        <button
-          type="button"
-          className="btn-primary mt-auto w-full"
-          onClick={() => (last ? onDone() : setShown(shown + 1))}
-        >
-          {last ? "Continue" : "Next move"}
-        </button>
+        <div className="mt-auto flex flex-col gap-2">
+          {!last && (
+            <button
+              type="button"
+              className="btn-secondary w-full"
+              onClick={() => {
+                setShown(all.length - 1);
+                main.current?.focus();
+              }}
+            >
+              Show the result
+            </button>
+          )}
+          <button
+            ref={main}
+            type="button"
+            className="btn-primary w-full"
+            onClick={() => (last ? onDone() : setShown(shown + 1))}
+          >
+            {last ? "Continue" : "Next move"}
+          </button>
+        </div>
       )}
     </section>
   );
