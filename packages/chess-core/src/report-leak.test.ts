@@ -146,7 +146,7 @@ const side = (gameId: string, extra: Partial<LeakMove> = {}, first = 20, wins = 
 const flat = side("x", {}, 20, [50, 50, 50, 50, 50, 50, 50]);
 
 describe("slideLeak", () => {
-  it("counts games with a slide, the games in the sample and the phase", () => {
+  it("counts games with a slide, the games in the sample", () => {
     const moves = [
       ...side("a"),
       ...side("b", { phase: "endgame" }),
@@ -156,13 +156,12 @@ describe("slideLeak", () => {
     expect(slideLeak(moves)).toEqual({
       games: 3,
       total: 4,
-      phases: { opening: 0, middlegame: 2, endgame: 1 },
     });
   });
 
-  it("counts a game once per phase, even with two slides", () => {
+  it("counts a game once, even with two slides", () => {
     const moves = [...side("a"), ...side("a", {}, 40), ...side("b")];
-    expect(slideLeak(moves)?.phases).toEqual({ opening: 0, middlegame: 2, endgame: 0 });
+    expect(slideLeak(moves)).toEqual({ games: 2, total: 2 });
   });
 
   it("needs slides in at least 2 games", () => {

@@ -1,5 +1,5 @@
 import { MISTAKE_DROP } from "./move-tags";
-import type { Criticality, Phase } from "./move-tags";
+import type { Criticality } from "./move-tags";
 import type { MoveFacts } from "./report-facts";
 import { findSlides } from "./slides";
 import type { Color } from "./types";
@@ -84,8 +84,6 @@ export type SlideLeak = {
   games: number;
   /** Games with analyzed moves, the total the leak rests on. */
   total: number;
-  /** Games with a slide that starts in each phase. A game can count in two phases. */
-  phases: Record<Phase, number>;
 };
 
 const IN_LEAK: Record<LeakId, (m: MoveFacts) => boolean> = {
@@ -137,37 +135,21 @@ function moveLeaks(moves: LeakMove[]): LeakCard {
 }
 
 /**
- * Counts the games with a slow slide, by the phase of the slide's first move.
+ * Counts the games with a slow slide. It gives no phase: the instant report analyzes moves
+ * from the middlegame on, so a phase count would always miss the opening.
  *
  * @param moves - The user's moves in report order. A gap in a game's plies, or a move without
  *   `winBefore`, ends a run: no slide spans it.
  * @returns The slide leak. Undefined when fewer than `MIN_LEAK_GAMES` games have a slide.
  */
 export function slideLeak(moves: LeakMove[]): SlideLeak | undefined {
-  const phases: Record<Phase, Set<string>> = {
-    opening: new Set(),
-    middlegame: new Set(),
-    endgame: new Set(),
-  };
+  const games = new Set<string>();
   for (const run of runs(moves)) {
-    for (const slide of findSlides(
-      run.map((m) => ({ ...m, fen: m.fenBefore, win: m.winBefore! })),
-    )) {
-      const first = run.find((m) => m.ply === slide.firstPly)!;
-      phases[first.phase].add(first.gameId);
-    }
+    const plies = run.map((m) => ({ ...m, fen: m.fenBefore, win: m.winBefore! }));
+    if (findSlides(plies).length > 0) games.add(run[0]!.gameId);
   }
-  const games = new Set([...phases.opening, ...phases.middlegame, ...phases.endgame]).size;
-  if (games < MIN_LEAK_GAMES) return undefined;
-  return {
-    games,
-    total: new Set(moves.map((m) => m.gameId)).size,
-    phases: {
-      opening: phases.opening.size,
-      middlegame: phases.middlegame.size,
-      endgame: phases.endgame.size,
-    },
-  };
+  if (games.size < MIN_LEAK_GAMES) return undefined;
+  return { games: games.size, total: new Set(moves.map((m) => m.gameId)).size };
 }
 
 // Splits moves into runs of one game's consecutive own moves that all have a win chance.
