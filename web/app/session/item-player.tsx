@@ -22,6 +22,7 @@ import {
   hintText,
   initPlayer,
   instructionText,
+  isFinding,
   markedSquares,
   moveLocked,
   playerReducer,
@@ -303,7 +304,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
         </div>
       )}
       <div role="status" className="label-muted text-center">
-        {state.lastReply && <p>Opponent played {state.lastReply}</p>}
+        {state.lastReply && isFinding(state) && <p>Opponent played {state.lastReply}</p>}
         {(phase.name === "loading" || phase.name === "reason-pending") && !failed && (
           <p>Analyzing the position</p>
         )}
