@@ -180,7 +180,13 @@ export function ReportClient({
     setGuestReady(canPlay);
   }
 
-  function save(provider: Provider, name: string, kind: Shown["kind"], report: Report) {
+  function save(
+    provider: Provider,
+    name: string,
+    kind: Shown["kind"],
+    report: Report,
+    run: number,
+  ) {
     savingRef.current = savingRef.current.then(async () => {
       const saved = await saveReport({
         version: STORE_VERSION,
@@ -190,7 +196,8 @@ export function ReportClient({
         savedAt: new Date().toISOString(),
         report,
       });
-      setSaveNote(saved ? "Saved on this device" : "Not saved on this device");
+      if (run === runRef.current)
+        setSaveNote(saved ? "Saved on this device" : "Not saved on this device");
     });
   }
 
@@ -237,6 +244,8 @@ export function ReportClient({
     let partialShown = false;
     // Repeat positions reuse cached engine lines (G11). Without IndexedDB every move is searched.
     const cache = await openEngineCache();
+    // Analyze stays enabled until the first update, so a second click can come first.
+    if (run !== runRef.current) return;
     const final = await runReport(name, {
       fetchGames: SITES[provider].fetchGames,
       createEngine: async () => {
@@ -253,14 +262,14 @@ export function ReportClient({
         const { movesDone, movesTotal } = next.progress;
         setShown({ kind: "partial", report: next.partial });
         setPartialAt(`Partial report after ${movesDone} of ${movesTotal} moves`);
-        save(provider, name, "partial", next.partial);
+        save(provider, name, "partial", next.partial, run);
       },
     });
     abortRef.current = null;
     if (final.kind === "done") {
       setShown({ kind: "full", report: final.report });
       setPartialAt(null);
-      save(provider, name, "full", final.report);
+      save(provider, name, "full", final.report, run);
       saveSession(provider, name, final.guestMoves, run);
     }
   }
