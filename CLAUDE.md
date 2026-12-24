@@ -162,3 +162,4 @@ When compacting, keep: current task, decisions made, files changed, failing test
 - Passive effects can run after waitFor sees the DOM. Assert focus inside waitFor.
 - pre-commit check-yaml rejects Compose !reset. Exclude the file, CI runs compose config.
 - Bare Google Fonts hosts answer 404. Probe egress without curl -f.
+- ON CONFLICT index_where needs text(). A bind parameter fails from the sixth run.

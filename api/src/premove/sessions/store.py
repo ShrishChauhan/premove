@@ -25,6 +25,7 @@ from sqlalchemy import (
     func,
     or_,
     select,
+    text,
     true,
     tuple_,
     union_all,
@@ -951,10 +952,11 @@ async def _move_item_ids(
     ]
     # Shared rows plus ON CONFLICT DO NOTHING deadlock if two builds insert in different orders.
     key = (Item.origin_game_id, Item.origin_ply, Item.kind)
+    # Literal SQL: with a bind parameter, Postgres cannot match the partial index in a generic plan.
     await conn.execute(
         insert(Item)
         .values(rows)
-        .on_conflict_do_nothing(index_elements=list(key), index_where=Item.source == "user_game")
+        .on_conflict_do_nothing(index_elements=list(key), index_where=text("source = 'user_game'"))
     )
     wanted = [(item.game_id, item.ply, item.kind) for item in items]
     result = await conn.execute(

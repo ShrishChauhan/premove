@@ -17,7 +17,7 @@ from test_guest_upload import UUID_ID, attempt
 from test_linked_accounts import link, sign_in_google
 from test_sessions_today import add_puzzles, set_up
 
-from premove.sessions.guest import convert_guest_uploads
+from premove.sessions.guest import _item_ids, convert_guest_uploads
 from premove.sessions.router import utc_now
 from premove.sessions.store import save_session
 from premove.sessions.types import PlannedItem
@@ -135,6 +135,19 @@ async def test_a_refused_guest_upload_never_converts(
 
 
 # convert_guest_uploads
+
+
+async def test_item_ids_works_past_the_fifth_run(
+    db: AsyncConnection, api: httpx.AsyncClient
+) -> None:
+    await sign_in(db, api)
+    await import_games(api, GAME)
+    key = (await game_id_of(db, GAME), 2, "better_move")
+
+    # One row each time, so every run uses the same prepared statement.
+    runs = [await _item_ids(db, {key: attempt()}) for _ in range(8)]
+
+    assert runs == [runs[0]] * 8
 
 
 async def test_attempts_become_rows_once(db: AsyncConnection, api: httpx.AsyncClient) -> None:
