@@ -105,7 +105,9 @@ def lines(end_best: int) -> DictOracle:
             after("f2f3"): (Cp(-60), ["e7e5"]),
             after("e2e4", "e7e5"): (Cp(end_best), []),
             after("f2f3", "e7e5"): (Cp(-60), []),
-        }
+            after("e2e4"): (Cp(30), ["e7e5"]),
+        },
+        {(START, "e2e4"): (Cp(0), [])},
     )
 
 

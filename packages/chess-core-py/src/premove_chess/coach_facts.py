@@ -24,6 +24,7 @@ import chess
 import chess.engine
 
 from premove_chess import BLUNDER_DROP, INACCURACY_DROP, MISTAKE_DROP, Color, Cp, Eval, Mate
+from premove_chess.coach_grade import BEST_GAP, grade_text
 from premove_chess.relations import (
     batteries,
     blocks,
@@ -663,11 +664,45 @@ def _view(oracle: Oracle, board: chess.Board, after: chess.Board) -> _View:
     return _View(best_line, reply, after_eval, drop, now, max(0, round(before - now)))
 
 
-def _best(view: _View, board: chess.Board, san: str) -> str | None:
-    if not view.best_line or view.drop < BEST_DROP:
-        return f"{san} is the engine's best move."
-    best_san = san_line(board, view.best_line[:1])
-    return f"The engine's best move is {best_san[0]}." if best_san else None
+def _gap(oracle: Oracle, board: chess.Board, played: chess.Move, view: _View) -> float | None:
+    """How far the best move beats the second best, for the mover. None when unknown."""
+    if board.legal_moves.count() == 1:
+        return 100.0
+    best = chess.Move.from_uci(view.best_line[0])
+    after = board.copy(stack=False)
+    after.push(best)
+    forbid = getattr(oracle, "analyse_without", None)
+    if forbid is None:
+        return None
+    white = board.turn == chess.WHITE
+    try:
+        second = win_chance(forbid(board.fen(), best.uci())[0], "white" if white else "black")
+        if best == played:
+            return view.now - (second if white else 100 - second)
+        top = win_chance(evaluate(oracle, after.fen())[0], "black" if white else "white")
+    except KeyError:
+        return None
+    return top - second if white else second - top
+
+
+def _best(
+    board: chess.Board, played: chess.Move, views: Sequence[tuple[Oracle, _View]]
+) -> str | None:
+    """The best-move sentence, when every depth picks the same clear best move (c27)."""
+    firsts = {v.best_line[0] if v.best_line else None for _, v in views}
+    first = firsts.pop()
+    if firsts or first is None:
+        return None
+    # A move the engine ranks first must also cost nothing, and the reverse.
+    if all(v.drop < BEST_DROP for _, v in views) != (first == played.uci()):
+        return None
+    gaps = [_gap(oracle, board, played, view) for oracle, view in views]
+    if any(gap is None or gap < BEST_GAP for gap in gaps):
+        return None
+    best = board.san(chess.Move.from_uci(first))
+    if first == played.uci():
+        return f"{best} is the engine's best move."
+    return f"The engine's best move is {best}."
 
 
 def _shared(a: Sequence[str], b: Sequence[str]) -> list[str]:
@@ -729,7 +764,7 @@ def facts(
         move_uci: The played move.
         oracle: The engine.
         deep: A deeper engine (G1b). Each engine fact is then stated only when both depths
-            agree: the same best-move verdict, the same grade, win chances within
+            agree: the same clear best move, the same grade, win chances within
             `EVAL_AGREE` points, the same mate, and only the shared plies of the line. Board
             facts never need it. Without it, one depth is trusted, as the API does.
         tablebase: Exact outcomes (G2b). When it knows the position after the move, the eval
@@ -775,23 +810,16 @@ def facts(
         )
         tactic = True
 
-    best = _best(far, board, san)
-    if best is not None and best == _best(near, board, san):
+    views = [(oracle, near)] if deep is None else [(oracle, near), (deep, far)]
+    best = _best(board, move, views)
+    if best is not None:
         texts.append(("best", best))
     grade = quality(far.drop)
     if grade != "good" or quality(near.drop) != "good":
         tactic = True
-    if grade == quality(near.drop):
-        article = "an" if grade == "inaccuracy" else "a"
-        noun = "move" if grade == "good" else ""
-        points = "point" if far.cost == 1 else "points"
-        texts.append(
-            (
-                "quality",
-                f"{san} is {article} {grade} {noun}".rstrip()
-                + f". It costs {side} {far.cost} {points} of win chance.",
-            )
-        )
+    graded = grade_text(san, side, (near.drop, far.drop))
+    if graded is not None:
+        texts.append(("quality", graded))
     exact = probe(tablebase, after)
     if exact is not None:
         now, before = flip(exact), probe(tablebase, board)
