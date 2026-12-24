@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ReportClient } from "@/app/report/report-client";
 import { NOT_AFFILIATED } from "@/lib/chesscom/copy";
+import * as cache from "@/lib/engine/cache-store";
 import * as run from "@/lib/report/run-report";
 import * as reports from "@/lib/report/store";
 import * as guests from "@/lib/session/guest-store";
@@ -269,6 +270,48 @@ test("a full run drops the partial line, and a completed session gets no link", 
   expect(screen.getByTestId("report-kind").dataset.kind).toBe("full");
   expect(screen.queryByTestId("report-partial-at")).toBeNull();
   expect(sessionLink()).toBeNull();
+});
+
+test("a second click before the engine cache opens starts one run only", async () => {
+  let open: (value: undefined) => void = () => {};
+  const opened = new Promise<undefined>((resolve) => {
+    open = resolve;
+  });
+  // The cache stays closed until both clicks are done.
+  const openCache = vi.spyOn(cache, "openEngineCache").mockReturnValue(opened);
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+
+  analyze("first");
+  analyze("second");
+  expect(openCache).toHaveBeenCalledTimes(2);
+  expect(runReport).not.toHaveBeenCalled();
+  await act(async () => open(undefined));
+
+  expect(runReport.mock.calls.map((call: unknown[]) => call[0])).toEqual(["second"]);
+});
+
+test("a save that ends after a new click leaves no note, and the report is still saved", async () => {
+  let finish: (value: boolean) => void = () => {};
+  const saving = new Promise<boolean>((resolve) => {
+    finish = resolve;
+  });
+  const saveReport = vi.spyOn(reports, "saveReport").mockReturnValue(saving);
+  runReport.mockResolvedValueOnce({
+    kind: "done",
+    report: GOLDEN,
+    failedMoves: 0,
+    guestMoves: [],
+  });
+  render(<ReportClient initialSite="lichess" initialUser="" />);
+  analyze("first");
+  await waitFor(() => expect(saveReport).toHaveBeenCalledTimes(1));
+
+  analyze("second");
+  await waitFor(() => expect(runReport).toHaveBeenCalledTimes(2));
+  await act(async () => finish(true));
+
+  expect(saveReport.mock.calls[0]![0].username).toBe("first");
+  expect(screen.queryByTestId("report-saved")).toBeNull();
 });
 
 test("the username is required", () => {
