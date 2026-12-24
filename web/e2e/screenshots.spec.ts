@@ -132,6 +132,7 @@ test("session at 390 px: intro, picked piece, square focus and end", async ({ pa
     "data-target",
     "capture",
   );
+  await expect(page.getByTestId("instruction")).toHaveText("White to move. Find the best move.");
   await page.screenshot({ path: `${DIR}/session-item.png`, fullPage: true });
 
   // Keyboard focus: Tab moves on from d1 to e1 (dark), f1 (light), g1, h1 (light corner).
