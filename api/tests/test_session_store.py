@@ -17,6 +17,7 @@ from premove.sessions.store import (
     POOL_BELOW,
     POOL_THEMED,
     RecentMoves,
+    _move_item_ids,
     active_focus,
     recent_moves,
 )
@@ -875,6 +876,25 @@ async def test_save_session_needs_an_item(db: AsyncConnection) -> None:
 
 
 # End to end
+
+
+async def test_move_item_ids_works_past_the_fifth_run(db: AsyncConnection) -> None:
+    _, account_id = await insert_user(db)
+    game_id = await insert_game(db, account_id, NOON, rating=1500)
+    item = PlannedItem(
+        role="core",
+        kind="better_move",
+        source="user_game",
+        epd=EPD_AFTER_E4,
+        solution_uci=("e7e5",),
+        game_id=game_id,
+        ply=1,
+    )
+
+    # One row each time, so every run uses the same prepared statement.
+    runs = [await _move_item_ids(db, [item]) for _ in range(8)]
+
+    assert runs == [runs[0]] * 8
 
 
 async def test_planned_session_round_trip(db: AsyncConnection) -> None:

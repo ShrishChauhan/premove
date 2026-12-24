@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import exists, func, literal, select, tuple_
+from sqlalchemy import exists, func, literal, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -181,10 +181,11 @@ async def _item_ids(
     ]
     # Sorted rows: shared rows plus ON CONFLICT DO NOTHING deadlock in different orders.
     key = (Item.origin_game_id, Item.origin_ply, Item.kind)
+    # Literal SQL: with a bind parameter, Postgres cannot match the partial index in a generic plan.
     await conn.execute(
         insert(Item)
         .values(rows)
-        .on_conflict_do_nothing(index_elements=list(key), index_where=Item.source == "user_game")
+        .on_conflict_do_nothing(index_elements=list(key), index_where=text("source = 'user_game'"))
     )
     result = await conn.execute(
         select(*key, Item.id).where(Item.source == "user_game", tuple_(*key).in_(keys))

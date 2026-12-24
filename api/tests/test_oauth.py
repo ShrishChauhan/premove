@@ -374,6 +374,14 @@ async def test_link_account_twice_gives_one_user(db: AsyncConnection) -> None:
     assert await count(db, "linked_accounts") == 1
 
 
+async def test_link_account_works_past_the_fifth_run(db: AsyncConnection) -> None:
+    # Postgres may plan a prepared statement without its values from the sixth run on.
+    for n in range(8):
+        await link_account(db, LichessAccount(id=f"new{n}", username=f"New{n}", disabled=False))
+
+    assert await count(db, "linked_accounts") == 8
+
+
 async def test_link_account_race_keeps_winner(
     db: AsyncConnection, monkeypatch: pytest.MonkeyPatch
 ) -> None:

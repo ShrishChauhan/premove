@@ -9,7 +9,7 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -174,9 +174,10 @@ async def link_account(db: AsyncConnection, account: LichessAccount) -> UUID:
             username=account.username,
         )
         # The Lichess key is a partial index, so the conflict target names its WHERE.
+        # Literal SQL: with a bind parameter, Postgres cannot match the index in a generic plan.
         .on_conflict_do_nothing(
             index_elements=["provider", "provider_user_id"],
-            index_where=LinkedAccount.provider == PROVIDER,
+            index_where=text("provider = 'lichess'"),
         )
         .returning(LinkedAccount.user_id)
     )
