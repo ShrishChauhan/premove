@@ -35,18 +35,11 @@ test("large totals get thousands separators", () => {
   expect(rateText({ enough: true, count: 97, total: 1263, share: 97 / 1263 })).toBe("97 of 1,263");
 });
 
-test("the slide fact names its games, its total and the main phase", () => {
-  const slide = { games: 4, total: 20, phases: { opening: 1, middlegame: 3, endgame: 0 } };
-  expect(slideText(slide)).toBe(
-    "In 4 of your last 20 games your position slipped over several moves with no single big " +
-      "mistake, mostly in the middlegame.",
-  );
-});
-
-test("a tie between phases drops the main phase", () => {
-  const slide = { games: 2, total: 9, phases: { opening: 0, middlegame: 1, endgame: 1 } };
-  expect(slideText(slide)).toBe(
-    "In 2 of your last 9 games your position slipped over several moves with no single big " +
+// The report skips opening moves, so the line names no phase. A game without analyzed moves
+// is not in the total, so the line says "we analyzed".
+test("the slide fact names its games and the games analyzed, and no phase", () => {
+  expect(slideText({ games: 4, total: 20 })).toBe(
+    "In 4 of 20 games we analyzed, your position slipped over several moves with no single big " +
       "mistake.",
   );
 });
