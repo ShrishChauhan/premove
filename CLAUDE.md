@@ -33,7 +33,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Before merging to main, the other account reviews the branch diff. Open flaws in talk/loop.py block the merge.
 - End: run /handoff yourself right after the PR opens, before merge review. Never wait for the merge. Then /clear.
 - Hand off at task end or when context passes about half full. Do not drag long sessions.
-- Coding, tests, git, planning and research run in both accounts, by the lanes in docs/process/cowork.md.
+- Coding, tests, git, planning and research run in both accounts, by the lanes in docs/process/cowork.md (local file).
 - Name PRs by branch in commands. Read numbers from gh output or HANDOFF.md, never predict them.
 - Never stack PRs. A split PR branches from main after the previous one merges.
 - Claude merges green PRs with tools/merge-pr.ps1, without asking (Shrish, Dec 21). It refuses unless CI passes.

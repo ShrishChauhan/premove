@@ -16,4 +16,4 @@ Start this session from the handoff. This must run in plan mode (Shift+Tab). If 
 5. Leaving plan mode is not a review.
 6. Build gate. The plan needs a "## Review" section, written by the other account, with verdict "approve" or "approve with changes".
 7. When the gate passes: apply every required change from the Review section, show me what changed, then check out the branch the plan names (create `feat/<task>` from main for a new task) and follow the steps in order.
-8. The build ends with /handoff on the feature branch, before merge review. Do not stop after the PR. Do not wait for the merge. The session is finished only when /handoff replies "Ready for merge review."
+8. The build ends with /handoff on the feature branch, before merge review. Do not stop after the PR. Do not wait for the merge. The session is finished only when /handoff replies "Ready for /clear."
