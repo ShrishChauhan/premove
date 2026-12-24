@@ -9,7 +9,7 @@ import type { PlayOutcome } from "@/lib/session/play-out";
 import { isOwnGameCorrect, ownGameScore } from "@/lib/session/judge";
 import { playPuzzleMove, type PuzzleState, startPuzzle } from "@/lib/session/line";
 import type { Threat } from "@/lib/session/null-move";
-import { playUci, toFen } from "@/lib/session/position";
+import { playUci, sideToMove, toFen } from "@/lib/session/position";
 import type { Fact, WhyCheck } from "@/lib/session/why";
 
 type TodayItem = components["schemas"]["TodayItem"];
@@ -492,6 +492,28 @@ function step(state: PlayerState, action: PlayerAction): PlayerState {
     case "done":
       return state;
   }
+}
+
+// The board waits for a move, or the engine works on one. The item is unsolved in all of these.
+const FINDING = ["move", "threat-pending", "checking"];
+// The board shows the item position, but another line asks the question or none is ready.
+const WAITING = ["loading", "reason-pending", "reason", "choose"];
+
+/**
+ * Builds the line that says whose move it is and what to do.
+ *
+ * The task is the same for every item kind. A kind splits forcing from quiet best moves, so
+ * a line per kind would give a hint. After a G4 pick, the answer line gives the task.
+ *
+ * @param state - The item now.
+ * @returns The line, or undefined on a solved item and on steps with their own heading.
+ */
+export function instructionText(state: PlayerState): string | undefined {
+  const { name } = state.phase;
+  const side = sideToMove(state.fen) === "white" ? "White to move." : "Black to move.";
+  if (WAITING.includes(name)) return side;
+  if (!FINDING.includes(name)) return undefined;
+  return state.reason?.picked ? side : `${side} Find the best move.`;
 }
 
 /**

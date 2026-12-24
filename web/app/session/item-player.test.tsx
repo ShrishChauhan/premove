@@ -377,3 +377,68 @@ test("a slide item reports the play-it-out step off while its flag is off", asyn
     { dropped: false },
   );
 });
+
+// Row session-line: whose move it is and what to do.
+
+const instruction = () => screen.queryByTestId("instruction")?.textContent;
+
+test.each(["puzzle", "better_move", "anything_here", "conversion"] as const)(
+  "a %s item says whose move it is and what to do, the same for each kind",
+  async (kind) => {
+    render(<ItemPlayer item={item({ kind })} engine={fakeEngine()} onDone={() => {}} />);
+    // Before the search ends the board takes no moves, so only the side shows.
+    expect(instruction()).toBe("White to move.");
+    await boardOpen();
+    expect(instruction()).toBe("White to move. Find the best move.");
+  },
+);
+
+test("the instruction names Black when Black moves", async () => {
+  const epd = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -";
+  const lines = [line(cp(20), ["e7e5"]), line(cp(25), ["c7c5"])];
+  const black = item({ epd, solution_uci: ["e7e5"] });
+  render(<ItemPlayer item={black} engine={fakeEngine(lines)} onDone={() => {}} />);
+  await boardOpen();
+  expect(instruction()).toBe("Black to move. Find the best move.");
+});
+
+test("which blunder keeps its question and adds only the side to move", async () => {
+  const blunder = item({ kind: "which_blunder", solution_uci: ["a2a3"] });
+  render(<ItemPlayer item={blunder} engine={fakeEngine()} onDone={() => {}} />);
+  await screen.findByText("Which move lost the most?");
+  expect(instruction()).toBe("White to move.");
+});
+
+test("the instruction stays while a move is checked and hides on the refutation", async () => {
+  const engine = fakeEngine();
+  let answer: (lines: Line[]) => void = () => {};
+  engine.searchAfter = vi.fn(() => new Promise<Line[]>((resolve) => (answer = resolve)));
+  render(<ItemPlayer item={item({})} engine={engine} onDone={() => {}} />);
+  await play("a2a3");
+  await screen.findByText("Checking your move");
+  expect(instruction()).toBe("White to move. Find the best move.");
+  answer([line(cp(-200), ["e7e5"])]);
+  const again = await screen.findByRole("button", { name: "Try again" });
+  expect(instruction()).toBeUndefined();
+  fireEvent.click(again);
+  expect(instruction()).toBe("White to move. Find the best move.");
+});
+
+test("the G4 question and its answer line stand alone beside the side to move", async () => {
+  const armed = item({ epd: BACK_RANK, solution_uci: ["a7a8"], why_arm: "on" });
+  render(<ItemPlayer item={armed} engine={fakeEngine(BACK_RANK_LINES)} onDone={() => {}} />);
+  const group = await screen.findByRole("group", { name: "Reason" });
+  expect(instruction()).toBe("White to move.");
+  fireEvent.click(within(group).getByRole("button", { name: "It gives mate" }));
+  // The answer line already ends in "Now find it.", so the instruction does not repeat it.
+  await screen.findByTestId("reason-line");
+  expect(instruction()).toBe("White to move.");
+});
+
+test("the instruction is gone once the item is solved", async () => {
+  const solved = item({ epd: BACK_RANK, solution_uci: ["a7a8"] });
+  render(<ItemPlayer item={solved} engine={fakeEngine(BACK_RANK_LINES)} onDone={() => {}} />);
+  await play("a7a8");
+  await screen.findByRole("group", { name: "Why" });
+  expect(instruction()).toBeUndefined();
+});

@@ -21,6 +21,7 @@ import {
   type Confidence,
   hintText,
   initPlayer,
+  instructionText,
   markedSquares,
   moveLocked,
   playerReducer,
@@ -219,6 +220,7 @@ export function ItemPlayer(props: ItemPlayerProps) {
 
   const orientation = sideToMove(startFen);
   const hint = hintText(state);
+  const instruction = instructionText(state);
   const canHint = phase.name === "move" && state.mode !== "pick" && state.hintsUsed < 3;
   const locked = moveLocked(state);
   const canSkip = item.role !== "close" && SKIPPABLE.includes(phase.name);
@@ -226,6 +228,11 @@ export function ItemPlayer(props: ItemPlayerProps) {
   return (
     <section aria-label="Item" className="flex flex-1 flex-col gap-4">
       <p className="label-muted text-center tabular-nums">Time {display}</p>
+      {instruction && (
+        <p data-testid="instruction" className="font-display text-center text-lg">
+          {instruction}
+        </p>
+      )}
       {failed && (
         <div data-testid="engine-error" className="notice-error flex flex-col gap-3">
           <p>The engine stopped.</p>
