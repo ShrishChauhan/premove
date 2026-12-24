@@ -49,6 +49,7 @@ CI runs only the jobs whose files changed. Main runs every job. The `ml` job typ
 6. `05-measurement-system`: user-facing and team-facing metrics
 7. `06-monetization-roadmap`: free + ads, switch gate, freemium
 8. `07-capacity-governor`: free tier, waitlist, spend gate
+9. `08-coach-explanation`: Stockfish evals to checked coach text, built and planned stages as of 16 December 2026
 
 ## Key decisions at a glance
 
