@@ -496,8 +496,20 @@ function step(state: PlayerState, action: PlayerAction): PlayerState {
 
 // The board waits for a move, or the engine works on one. The item is unsolved in all of these.
 const FINDING = ["move", "threat-pending", "checking"];
+// The hint stays out of threat-pending: hint 1 asks another question once the search ends.
+const HINTING = ["move", "checking"];
 // The board shows the item position, but another line asks the question or none is ready.
 const WAITING = ["loading", "reason-pending", "reason", "choose"];
+
+/**
+ * Tells whether the user still looks for the move on the current position.
+ *
+ * @param state - The item now.
+ * @returns False on the refutation, on a solved item and before the item is ready.
+ */
+export function isFinding(state: PlayerState): boolean {
+  return FINDING.includes(state.phase.name);
+}
 
 /**
  * Builds the line that says whose move it is and what to do.
@@ -512,7 +524,7 @@ export function instructionText(state: PlayerState): string | undefined {
   const { name } = state.phase;
   const side = sideToMove(state.fen) === "white" ? "White to move." : "Black to move.";
   if (WAITING.includes(name)) return side;
-  if (!FINDING.includes(name)) return undefined;
+  if (!isFinding(state)) return undefined;
   return state.reason?.picked ? side : `${side} Find the best move.`;
 }
 
@@ -520,12 +532,13 @@ export function instructionText(state: PlayerState): string | undefined {
  * Builds the hint text for the hints used so far.
  *
  * @param state - The item now.
- * @returns Hint 1, 2 or 3 for the current position, or undefined before any hint.
+ * @returns Hint 1, 2 or 3 for the current position. Undefined before any hint, and on steps
+ *   with another task, such as the refutation.
  */
 export function hintText(state: PlayerState): string | undefined {
   const { fen, hintsUsed, hintMove } = state;
   const target = hintMove ?? state.target;
-  if (!target || hintsUsed === 0) return undefined;
+  if (!target || hintsUsed === 0 || !HINTING.includes(state.phase.name)) return undefined;
   if (hintsUsed === 1) return hint1(fen, target, threatHere(state));
   if (hintsUsed === 2) return hint2(fen, target, threatHere(state));
   return hintMove ? humanHint3(fen, hintMove) : hint3(fen, state.targetPv);
@@ -535,10 +548,11 @@ export function hintText(state: PlayerState): string | undefined {
  * Picks the squares the board marks for the hint step reached.
  *
  * @param state - The item now.
- * @returns The marked squares, empty before step 2.
+ * @returns The marked squares, empty before step 2 and whenever `hintText` is hidden.
  */
 export function markedSquares(state: PlayerState): string[] {
   const target = state.hintMove ?? state.target;
+  if (!HINTING.includes(state.phase.name)) return [];
   return target ? hintSquares(target, state.hintsUsed, threatHere(state)) : [];
 }
 

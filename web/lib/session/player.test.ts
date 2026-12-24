@@ -402,6 +402,19 @@ describe("hints", () => {
     );
   });
 
+  it("hides the hint and the marks during the refutation, and shows both after retry", () => {
+    const step2 = toStep2("d2d4", START_LINES);
+    const checking = run(step2, move("f2f3"));
+    expect(markedSquares(checking)).toEqual(["d2"]);
+    const wrong = run(checking, after(START_FEN, "f2f3", [line(cp(-300), ["e7e5"])]));
+    expect(wrong.phase.name).toBe("refutation");
+    expect(hintText(wrong)).toBeUndefined();
+    expect(markedSquares(wrong)).toEqual([]);
+    const retried = run(wrong, { type: "retry" });
+    expect(hintText(retried)).toBe(hintText(step2));
+    expect(markedSquares(retried)).toEqual(["d2"]);
+  });
+
   it("shows no hint text before a hint", () => {
     expect(hintText(playing({}, START_LINES))).toBeUndefined();
   });
@@ -429,8 +442,11 @@ describe("skip and the close item", () => {
     // Hint 1 still waits for the threat search.
     state = run(state, { type: "retry" });
     expect(state.phase).toEqual({ name: "threat-pending" });
-    state = run(state, { type: "threat-searched" });
+    // Without the search result, hint 1 would ask another question and then change it.
+    expect(hintText(state)).toBeUndefined();
+    state = run(state, { type: "threat-searched", threat: THREAT });
     expect(state).toMatchObject({ hintsUsed: 1, phase: { name: "move" } });
+    expect(hintText(state)).toBe("What does your opponent threaten?");
   });
 
   it("starts the step 3 lock again when a wrong move reaches step 2", () => {

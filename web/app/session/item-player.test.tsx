@@ -107,7 +107,10 @@ test("the ladder marks squares, then shows the move only after one try", async (
   expect(screen.getByText("Try one move first.")).toBeTruthy();
 
   await play("a2a3");
-  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByTestId("hint")).toBeNull();
+  fireEvent.click(retry);
+  expect(screen.getByTestId("hint").textContent).toBe("Your pawn on e2 is marked. What can it do?");
   const open = (await screen.findByRole("button", { name: "Show the move" })) as HTMLButtonElement;
   expect(open.disabled).toBe(false);
   expect(screen.queryByText("Try one move first.")).toBeNull();
@@ -441,4 +444,22 @@ test("the instruction is gone once the item is solved", async () => {
   await play("a7a8");
   await screen.findByRole("group", { name: "Why" });
   expect(instruction()).toBeUndefined();
+});
+
+test("the last reply shows while the user looks for the move, not during the refutation", async () => {
+  const solution_uci = ["e2e4", "e7e5", "g1f3"];
+  render(
+    <ItemPlayer
+      item={item({ kind: "puzzle", solution_uci })}
+      engine={fakeEngine()}
+      onDone={vi.fn()}
+    />,
+  );
+  await play("e2e4");
+  expect(await screen.findByText("Opponent played e5")).toBeTruthy();
+  await play("a2a3");
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  expect(screen.queryByText("Opponent played e5")).toBeNull();
+  fireEvent.click(retry);
+  expect(screen.getByText("Opponent played e5")).toBeTruthy();
 });
