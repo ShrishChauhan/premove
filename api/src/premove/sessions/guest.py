@@ -4,7 +4,7 @@ The guest plays before sign-in, so the server stores the attempts as JSONB in
 `guest_uploads`. Each attempt names its game and ply. The report names the site: Lichess
 or Chess.com. Once those games are stored, the attempts become one completed session with
 `items` and `attempts` rows. Both imports and the guest upload call
-`convert_guest_uploads`, so whichever lands second converts.
+`convert_guest_uploads`, which locks the user, so whichever lands second converts.
 """
 
 from collections.abc import Sequence
@@ -28,6 +28,23 @@ type _GameKey = tuple[str, str]
 """A site game: provider and provider game id."""
 
 
+async def lock_user(conn: AsyncConnection, user_id: UUID) -> None:
+    """Makes the user's guest upload and game import run one after the other.
+
+    Lock order: user, linked account, games, items. An account deletion uses the same order,
+    since it deletes the user row and the rest cascades. Sign-in updates the linked account
+    first, but it updates the user only until the first 18+ tick, before any import.
+
+    FOR NO KEY UPDATE, not FOR UPDATE. Each insert of a user's row holds FOR KEY SHARE on the
+    user through its foreign key. Two requests that both held it would wait on each other.
+
+    Args:
+        conn: A connection in a transaction. The lock ends with it.
+        user_id: The user.
+    """
+    await conn.execute(select(User.id).where(User.id == user_id).with_for_update(key_share=True))
+
+
 async def convert_guest_uploads(conn: AsyncConnection, user_id: UUID) -> int:
     """Turns the user's unconverted guest uploads into completed sessions.
 
@@ -42,6 +59,9 @@ async def convert_guest_uploads(conn: AsyncConnection, user_id: UUID) -> int:
     Returns:
         The number of sessions made.
     """
+    # Without the lock, an upload and an import at the same time each miss the other's
+    # uncommitted rows, and neither converts.
+    await lock_user(conn, user_id)
     uploads = (
         await conn.execute(
             select(

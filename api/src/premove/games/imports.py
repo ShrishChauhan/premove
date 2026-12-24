@@ -27,7 +27,7 @@ from premove.importer.sync import (
     since_for,
 )
 from premove.profile.router import LimitedBodyRoute
-from premove.sessions.guest import convert_guest_uploads
+from premove.sessions.guest import convert_guest_uploads, lock_user
 from premove.sessions.router import Now
 
 # A second import this soon after the last one is refused. Every app open asks for one.
@@ -167,6 +167,8 @@ async def _plan(db: Db, user: CurrentUser, now: datetime, provider: str) -> Impo
 async def _upload(
     db: Db, user: CurrentUser, now: datetime, provider: str, body: ImportUpload
 ) -> ImportResult:
+    # The user before the linked account, the order an account deletion locks them in.
+    await lock_user(db, user.user_id)
     account = await _ready_account(db, user, now, provider, lock=True)
     done = await import_lines(
         db,
