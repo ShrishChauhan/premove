@@ -28,15 +28,15 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 
 ## Session handoff (always)
 - Start: plan mode (Shift+Tab), then /pickup. Plans save to plans/ (.claude/settings.json).
-- Cowork reviews each plan with docs/process/review-checklist.md. No build until the plan file has a Cowork Review section.
-- Approving in plan mode is not permission to build. /pickup only plans.
-- Before merging to main, Cowork reviews the branch diff.
+- The other account reviews each plan with docs/process/review-checklist.md. The loop rules are in docs/process/loops.md (local file).
+- /pickup only plans. Build starts after the review.
+- Before merging to main, the other account reviews the branch diff. Open flaws in talk/loop.py block the merge.
 - End: run /handoff yourself right after the PR opens, before merge review. Never wait for the merge. Then /clear.
 - Hand off at task end or when context passes about half full. Do not drag long sessions.
-- Coding, tests and git run in Claude Code. Cowork handles planning, research and docs.
+- Coding, tests, git, planning and research run in both accounts, by the lanes in docs/process/cowork.md (local file).
 - Name PRs by branch in commands. Read numbers from gh output or HANDOFF.md, never predict them.
 - Never stack PRs. A split PR branches from main after the previous one merges.
-- Shrish merges with tools/merge-pr.ps1 (docs/how-to/merge-a-pr.md). It refuses unless CI passes.
+- Claude merges green PRs with tools/merge-pr.ps1, without asking (Shrish, Dec 21). It refuses unless CI passes.
 
 ## Guardrails (no drift, no bloat)
 - No new dependency, service, framework or top-level folder unless the approved plan lists it with a reason.
@@ -50,7 +50,7 @@ Habit-first chess trainer: 10-minute daily sessions built from the user's Liches
 - Never ask Shrish to edit `.env` mid-build. He re-copies `.env.example` to `.env`. Real values go into `.env` once, before production.
 - gitleaks runs as a pre-commit hook. Never skip it with `--no-verify`.
 - Commits and PRs carry Shrish's name only. No Co-Authored-By trailers, no "Generated with Claude Code" lines.
-- Push `feat/` branches and open PRs yourself. Never push to main or force-push. Shrish merges PRs. Permissions live in .claude/settings.json (source: setup/claude-settings.json).
+- Push `feat/` branches and open PRs yourself. Never push to main or force-push. Merge green PRs only through tools/merge-pr.ps1. Permissions live in .claude/settings.json (source: setup/claude-settings.json).
 
 ## Working rules
 - Plan before code for anything non-trivial.

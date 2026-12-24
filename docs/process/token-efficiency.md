@@ -20,7 +20,7 @@ Distilled from four project resources (two Claude Code token guides, a video on 
    - **`/clear`** (free, unlike `/compact`).
    - **`/pickup`** in the new session: reads `HANDOFF.md` and only the files it names, summarizes in 5 bullets, proposes a plan.
    A 40-line handoff replaces thousands of tokens of history, and the next session starts with the important facts at the top of a small context. Use `/compact` only when you must keep the conversation itself.
-3. **Plan mode first** (Shift+Tab), then `/pickup`. `plansDirectory` in the project's `.claude/settings.json` saves each plan to `plans/`. Cowork reviews it with `docs/process/review-checklist.md` before code. Wrong-path code is the most expensive waste.
+3. **Plan mode first** (Shift+Tab), then `/pickup`. `plansDirectory` in the project's `.claude/settings.json` saves each plan to `plans/`. The other account reviews it with `docs/process/review-checklist.md` before code. Wrong-path code is the most expensive waste.
 4. **Correct by rewinding, not by follow-ups.** Press Esc as soon as it goes off track; use `/rewind` (or double Esc) to drop the failed attempt, then restate the instruction.
 5. **Don't leave a session idle for long mid-task**, especially on usage credits (5-minute cache). Finish, or hand off and clear.
 6. **Pick the model once per session.** Sonnet for normal coding; Opus only for big design decisions, at the start of a fresh session. Lower `/effort` for simple edits.

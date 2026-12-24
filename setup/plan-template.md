@@ -1,6 +1,6 @@
 # Plan template
 
-Headings for every plan-mode plan. Plans are saved in plans/. Cowork appends the Review section.
+Headings for every plan-mode plan. Plans are saved in plans/. The other account appends the Review section.
 
 - Status: draft | reviewed | approved | in progress | done
 - Session:
@@ -37,7 +37,7 @@ The last steps are always: push `feat/<task>`, open the PR, confirm CI is green,
 ## New dependencies, services or top-level folders (each with reason, license, why existing tools are not enough)
 - None
 
-## Review (Cowork appends this. Leave it out of the draft)
+## Review (the other account appends this. Leave it out of the draft)
 - Verdict: approve | approve with changes | rework
 - Required changes:
 - Notes:

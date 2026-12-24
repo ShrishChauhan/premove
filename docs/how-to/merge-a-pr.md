@@ -1,6 +1,6 @@
 # Merge a PR
 
-Do this after Cowork approves the branch diff. The script refuses to merge unless every CI check passes.
+Do this after the other account approves the branch diff. The script refuses to merge unless every CI check passes.
 
 ## Rules
 
@@ -18,7 +18,7 @@ Do this after Cowork approves the branch diff. The script refuses to merge unles
    ```
 
 2. The script refuses when the folder has a branch other than main or the merged branch checked out. That means a session is working here. Wait for its handoff.
-3. The script waits for CI. A failed check stops it before the merge. Send the output to Cowork.
+3. The script waits for CI. A failed check stops it before the merge. Send the output to the other account.
 4. On success it squashes, deletes the branch, switches to main and pulls.
 
 ## Check
