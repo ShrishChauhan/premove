@@ -1,6 +1,6 @@
 # Review Checklist
 
-Cowork uses this list for every plan review and every pre-merge diff review. Each item is pass or fail. A fail needs a required change.
+The reviewing account uses this list for every plan review and every pre-merge diff review. Each item is pass or fail. A fail needs a required change.
 
 ## Plan review
 1. Scope: the plan covers only this session's row in the session plan. Nothing from later sessions.
